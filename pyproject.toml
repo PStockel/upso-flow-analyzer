@@ -1,0 +1,21 @@
+[project]
+name = "uspo-flow-analyzer"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "black>=25.1.0",
+    "pre-commit>=4.1.0",
+    "pytest>=8.3.5",
+    "ruff>=0.9.10",
+]
+
+[tool.ruff]
+select = ["E","F","D100", "D101","D102", "D103","D105","D106","D107","PT","PL"]
+fixable = ["E","F","D","PT","PL"]
+exclude = ["./tests/**"]
+line-length = 100
