@@ -1,0 +1,65 @@
+[tool.poetry]
+name = "upso-flow-analyzer"
+version = "0.1.0"
+description = "Rosennxt Upstream optimisation flow analyser"
+authors = ["Daniel Heile <dheile@rosen-nxt.com>"]
+readme = "README.md"
+### Currently use poetry only as dependency management
+package-mode = false
+
+### Core dependencies
+[tool.poetry.dependencies]
+python = ">=3.11, <3.13"
+numpy = "^1.26"
+scipy = "^1.14"
+h5py = "^3.12.1"
+
+### Azure ML dependencies
+[tool.poetry.group.azure.dependencies]
+azure-iot-device = "^2.13"
+azure-storage-blob = "^12.24.0"
+azureml-core = "^1.59.0"
+azure-cli = "^2.67.0"
+azure-identity = "^1.19.0"
+azure-ai-ml = "^1.23.1"
+adlfs = "^2024.12.0"
+fsspec = "^2024.12.0"
+
+### ML and Ai dependencies
+[tool.poetry.group.ml.dependencies]
+scikit-learn = "^1.6.0"
+plotly = "^5.24.1"
+torch = {version = "^2.5.1+cu121", source = "pytorch_cuda121"}
+torchvision = {version = "^0.20.1+cu121", source = "pytorch_cuda121"}
+
+[tool.poetry.group.dev]
+optional = true
+
+###development dependencies
+[tool.poetry.group.dev.dependencies]
+matplotlib = "3.9.2"
+spyder = "^5.5.5"
+python-pptx = "^0.6.23"
+pandas = "^2.2.2"
+avro = "^1.11.3"
+black= ">=25.1.0"
+pre-commit = ">=4.1.0"
+pytest = ">=8.3.5"
+ruff = ">=0.9.10"
+
+
+
+[[tool.poetry.source]]
+name = "pytorch_cuda121"
+url = "https://download.pytorch.org/whl/cu121"
+priority = "explicit"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+select = ["E","F","D100", "D101","D102", "D103","D105","D106","D107","PT","PL"]
+fixable = ["E","F","D","PT","PL"]
+exclude = ["./tests/**"]
+line-length = 100
