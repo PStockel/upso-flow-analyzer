@@ -1,5 +1,5 @@
 install:
-	uv install
+	poerty install
 
 pytest:
-	uv run pytest ./tests
+	poetry run pytest ./tests

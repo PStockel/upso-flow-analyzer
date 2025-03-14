@@ -1,7 +1,7 @@
 [tool.poetry]
 name = "upso-flow-analyzer"
 version = "0.1.0"
-description = "Rosennxt Uprstream optimisation flow analyser"
+description = "Rosennxt Upstream optimisation flow analyser"
 authors = ["Daniel Heile <dheile@rosen-nxt.com>"]
 readme = "README.md"
 ### Currently use poetry only as dependency management
