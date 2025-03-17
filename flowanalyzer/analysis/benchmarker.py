@@ -1,214 +1,131 @@
-"""
-Benchmarker compares predicted flow values with ground-truth data and creates
-a benchmark report.
-
-Author(s): Phillip Booker
-"""
-
-
 import numpy as np
 import matplotlib.pyplot as plt
+import pandas as pd
 from scipy.stats import kurtosis, skew, pearsonr, spearmanr
 from math import sqrt
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.platypus import (
-    SimpleDocTemplate,
-    Table,
-    TableStyle,
-    Spacer,
-    Paragraph,
-    Image,
-)
-from reportlab.lib.enums import TA_JUSTIFY
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Spacer, Paragraph, Image
+from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT, TA_JUSTIFY
 from datetime import datetime
 import os
+import utils
 
-
-class Benchmarker:
-    """
-    Benchmarker compares predicted flow values with ground-truth data and creates
-    a benchmark report.
-
-    integrate_segment (method): integrate predicted flows according to ground-truth timestamps
-    plot_data (method): plots the predicted flows and ground-truth data
-    compute_statistics (method): computes descriptive and correlated statistics
-    create_pdf (method): creates pdf report document
-    benchmark_prediction (method): initializes the benchmark process
-    """
-
-    def integrate_segment(
-        self, X_time: np.ndarray, X_vals: np.ndarray, y_time: np.ndarray
-    ) -> np.ndarray:
+class Benchmarker():
+        
+    def segment_integration(self, X_time: np.ndarray, X_vals: np.ndarray, y_time: np.ndarray) -> np.ndarray:
         """
-        Integrate the embedding sectionwise according to timestamps of prediction
-        and ground-truth. For example, all predictions between (n-1)-th to n-th
-        ground-truth time stamp are integrated.
-
+        Integrate the embedding sectionwise
+        
         X_time (np.ndarray): input timestamps
         X_vals (np.ndarray): input values
         y_time (np.ndarray): target timestamps
+        y_vals (np.ndarray): target values
 
         return: X_vals_integrated (np.ndarray)
         """
 
         X_vals_integrated = np.empty(y_time.shape[0])
-
-        for separator_measurement_idx in range(
-            y_time.shape[0]
-        ):  # Loop through all separator measurements
-            # Find time range (min_time, max_time)
-            min_time = (
-                0.0
-                if separator_measurement_idx == 0
-                else y_time[separator_measurement_idx - 1]
-            )
+    
+        for separator_measurement_idx in range(y_time.shape[0]):
+            
+            min_time = 0.0 if separator_measurement_idx == 0 else y_time[separator_measurement_idx-1]
             max_time = y_time[separator_measurement_idx]
+        
+            condition = (X_time>=min_time) & (X_time<max_time)
+            
+            current_X_time, current_X_vals_embedded = X_time[condition], X_vals[condition]
 
-            # Select corresponding values in time range
-            condition = (X_time >= min_time) & (X_time < max_time)
-            current_X_time, current_X_vals_embedded = (
-                X_time[condition],
-                X_vals[condition],
-            )
-
-            # Integrate corresponding values in time range
-            X_vals_integrated[separator_measurement_idx] = np.trapz(
-                current_X_vals_embedded, current_X_time, axis=0
-            )
+            X_vals_integrated[separator_measurement_idx] = np.trapz(current_X_vals_embedded, current_X_time, axis=0)
 
         return X_vals_integrated
 
-    def plot_data(
-        self,
-        X_times: np.ndarray,
-        X_vals: np.ndarray,
-        y_times: np.ndarray,
-        y_pred: np.ndarray,
-        y_vals: np.ndarray,
-    ) -> None:
+    def plot_data(self, X_time: np.ndarray, X_vals: np.ndarray, y_time: np.ndarray, y_pred: np.ndarray, y_vals: np.ndarray) -> None:
         """
-        Plots the predicted flows and ground-truth data and saves the figure temporarily.
-
-        X_times (np.ndarray): input timestamps
+        Plots the data and saves the figure temporarily
+        
+        X_time (np.ndarray): input timestamps
         X_vals (np.ndarray): input values
-        y_times (np.ndarray): target timestamps
-        y_pred (np.ndarray): predicted values
+        y_time (np.ndarray): target timestamps
         y_vals (np.ndarray): target values
 
         return: None
         """
 
-        # Calculate range of plot
-        xmin, xmax = np.min(X_times / 3600) + 1e-6, np.max(X_times / 3600)
-        ymin, ymax = np.min(X_vals) - 0.1, np.max(X_vals) + 0.1
+        xmin, xmax = np.min(X_time/3600)+1e-6, np.max(X_time/3600)
+        ymin, ymax = np.min(X_vals)-0.1, np.max(X_vals)+0.1
 
-        plt.rcParams[
-            "font.family"
-        ] = "DejaVu Sans Mono"  # Set font according to pdf font
+        plt.rcParams['font.family'] = 'DejaVu Sans Mono'
 
-        # Create figure and axes objects
-        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4))
+        fig, (ax1, ax2) = plt.subplots(1,2, figsize=(12,4))
         ax1_twin = ax1.twinx()
 
-        # Plot predicted flow rates
-        ax1.plot(
-            X_times / 3600,
-            X_vals,
-            color="grey",
-            label="Prediction",
-            alpha=1,
-            linewidth=1.4,
-        )
-        ax1.set_xlabel("Time [h]", color="black")
-        ax1.set_ylabel("Flow rate [m$^3$/h]", color="grey", rotation=270)
-        ax1.tick_params(axis="y", labelcolor="grey")
+        ax1.plot(X_times/3600, X_vals, color='grey', label="Prediction", alpha=1, linewidth=1.4)
+        ax1.set_xlabel('Time [h]', color='black')  # Setze die Farbe der zweiten Y-Achse
+        ax1.set_ylabel('Flow rate [m$^3$/h]', color='grey', rotation=270)  # Setze die Farbe der zweiten Y-Achse
+        ax1.tick_params(axis='y', labelcolor='grey')  # Setze die Farbe der Y-Ticks
         ax1.set_ylim([ymin, ymax])
 
-        # Plot predicted separator data and ground-truth
-        ax1_twin.plot(
-            y_times / 3600,
-            y_pred,
-            "D",
-            color="black",
-            label="Ground-truth",
-            linewidth=1.4,
-        )
-
-        ax1_twin.plot(
-            y_times / 3600,
-            y_vals,
-            "--",
-            color="black",
-            label="Prediction",
-            linewidth=1.4,
-        )
-
-        ax1_twin.set_ylabel("Volume [10$^3$ m$^3$]", color="black")
-        ax1_twin.set_xlabel("Time [h]")
-        ax1_twin.tick_params(axis="y", labelcolor="black")
+        ax1_twin.plot(y_times/3600, y_pred, 'D', color='black', label='Ground-truth', linewidth=1.4)
+        ax1_twin.plot(y_times/3600, y_vals, '--', color='black', label='Prediction', linewidth=1.4)
+        ax1_twin.set_ylabel('Volume [10$^3$ m$^3$]', color='black')  # Setze die Farbe der zweiten Y-Achse
+        ax1_twin.set_xlabel('Time [h]')
+        ax1_twin.tick_params(axis='y', labelcolor='black')
         ax1_twin.grid(True, linewidth=1.5)
         ax1_twin.set_xlim([xmin, xmax])
+        
+        ax1.yaxis.set_ticks_position('right')  # Primäre Y-Achse nach rechts verschieben
+        ax1_twin.yaxis.set_ticks_position('left')   # Sekundäre Y-Achse nach links verschieben
 
-        ax1.yaxis.set_ticks_position("right")
-        ax1_twin.yaxis.set_ticks_position("left")
-
-        ax1.yaxis.set_label_coords(1.095, 0.5)
-        ax1_twin.yaxis.set_label_coords(-0.15, 0.5)
+        ax1.yaxis.set_label_coords(1.095, 0.5)  # ax1-Label nach rechts verschieben (1.1, 0.5 für vertikale Mitte)
+        ax1_twin.yaxis.set_label_coords(-0.15, 0.5)  # ax2-Label nach links verschieben (-0.1, 0.5 für vertikale Mitte)
 
         plt.legend()
 
-        # Plot histogram of predicted flow values
-        ax2.hist(
-            X_vals,
-            bins=30,
-            color="black",
-            edgecolor="grey",
-            histtype="bar",
-            alpha=1,
-            orientation="horizontal",
-        )
-        ax2.set_ylabel("Flow rate [m$^3$/h]", color="black", rotation=270)
+        ax2.hist(X_vals, bins=30, color='black', edgecolor='grey', histtype='bar', alpha=1, orientation="horizontal")
+        ax2.set_ylabel('Flow rate [m$^3$/h]', color='black', rotation=270)  # Setze die Farbe der zweiten Y-Achse
         ax2.set_ylim([ymin, ymax])
+        ax2.yaxis.set_ticks_position('right')
 
-        # Set axis parameters for better visibility
-        ax2.yaxis.set_ticks_position("right")
-        ax2.yaxis.set_label_coords(1.095, 0.5)  # Move second axis
-        ax2.tick_params(axis="both", which="major", width=1.4)  # Set major ticks
-        ax2.tick_params(axis="both", which="minor", width=1)  # Set minor ticks
+        ax2.yaxis.set_label_coords(1.095, 0.5)  # ax2-Label nach links verschieben (-0.1, 0.5 für vertikale Mitte)
+
+
+        ax2.tick_params(axis='both', which='major', width=1.4)  # Ticks für Haupt-Ticks
+        ax2.tick_params(axis='both', which='minor', width=1)  # Ticks für Neben-Ticks
         ax2.grid(True, linewidth=1.2)
-        ax2.set_xlabel("Counts [#]")
+        ax2.set_xlabel('Counts [#]')
 
-        ax1.spines["left"].set_linewidth(1.4)  # Left axis
-        ax1.spines["right"].set_linewidth(1.4)  # Right axis
-        ax1.spines["top"].set_linewidth(1.4)  # Top axis
-        ax1.spines["bottom"].set_linewidth(1.4)  # Bottom axis
-        ax2.spines["left"].set_linewidth(1.4)  # Left axis
-        ax2.spines["right"].set_linewidth(1.4)  # Right axis
-        ax2.spines["top"].set_linewidth(1.4)  # Top axis
-        ax2.spines["bottom"].set_linewidth(1.4)  # Bottom axis
-        ax1.tick_params(axis="both", which="major", width=1.4)  # Set major ticks
-        ax1.tick_params(axis="both", which="minor", width=1)  # Set minor ticks
-        ax2.tick_params(axis="both", which="major", width=1.4)  # Set major ticks
-        ax2.tick_params(axis="both", which="minor", width=1)  # Set minor ticks
-        ax2.spines["left"].set_linewidth(1.4)  # Left axis
-        ax2.spines["right"].set_linewidth(1.4)  # Right axis
-        ax2.spines["top"].set_linewidth(1.4)  # Top axis
-        ax2.spines["bottom"].set_linewidth(1.4)  # Bottom axis
 
-        plot_filename = "temp_plot_file.png"  # Filename for temporariliy created file
+        
+        ax1.spines['left'].set_linewidth(1.4)  # Linke Achse
+        ax1.spines['right'].set_linewidth(1.4)  # Rechte Achse
+        ax1.spines['top'].set_linewidth(1.4)  # Oben
+        ax1.spines['bottom'].set_linewidth(1.4)  # Unten
+        ax2.spines['left'].set_linewidth(1.4)  # Linke Achse
+        ax2.spines['right'].set_linewidth(1.4)  # Rechte Achse
+        ax2.spines['top'].set_linewidth(1.4)  # Oben
+        ax2.spines['bottom'].set_linewidth(1.4)  # Unten
+        ax1.tick_params(axis='both', which='major', width=1.4)  # Ticks für Haupt-Ticks
+        ax1.tick_params(axis='both', which='minor', width=1)  # Ticks für Neben-Ticks
+        ax2.tick_params(axis='both', which='major', width=1.4)  # Ticks für Haupt-Ticks
+        ax2.tick_params(axis='both', which='minor', width=1)  # Ticks für Neben-Ticks
+        ax2.spines['left'].set_linewidth(1.4)  # Linke Achse
+        ax2.spines['right'].set_linewidth(1.4)  # Rechte Achse
+        ax2.spines['top'].set_linewidth(1.4)  # Oben
+        ax2.spines['bottom'].set_linewidth(1.4)  # Unten
 
-        plt.savefig(plot_filename, format="png")  # Save as png file
+        plot_filename = "temp_plot_file.png"
 
-    def compute_statistics(
-        self, X_vals: np.ndarray, y_pred: np.ndarray, y_vals: np.ndarray
-    ) -> dict:
+        plt.savefig(plot_filename, format="png")
+        
+    def compute_statistics(self, X_vals: np.ndarray, y_pred: np.ndarray, y_vals: np.ndarray) -> dict:
         """
         Computes descriptive and correlated statistics of inputs
-
+        
+        X_time (np.ndarray): input timestamps
         X_vals (np.ndarray): input values
-        y_pred (np.ndarray): predicted values
+        y_time (np.ndarray): target timestamps
         y_vals (np.ndarray): target values
 
         return: stats (dict)
@@ -217,115 +134,86 @@ class Benchmarker:
         stats = {}
         num_of_decimals = 3
 
-        # Compute the descriptive statistics of X_vals (predicted flows)
-        stats["count_X"] = len(X_vals)
-        stats["mean_X"] = np.round(np.mean(X_vals), num_of_decimals)
-        stats["median_X"] = np.round(np.median(X_vals), num_of_decimals)
-        stats["std_X"] = np.round(np.std(X_vals), num_of_decimals)
-        stats["min_X"] = np.round(np.min(X_vals), num_of_decimals)
-        stats["max_X"] = np.round(np.max(X_vals), num_of_decimals)
-        stats["percentile_25_X"] = np.round(np.percentile(X_vals, 25), num_of_decimals)
-        stats["percentile_50_X"] = np.round(np.percentile(X_vals, 50), num_of_decimals)
-        stats["percentile_75_X"] = np.round(np.percentile(X_vals, 75), num_of_decimals)
-        stats["kurtosis_X"] = np.round(kurtosis(X_vals), num_of_decimals)
-        stats["skewness_X"] = np.round(skew(X_vals), num_of_decimals)
+        stats['count_X'] = len(X_vals)
+        stats['mean_X'] = np.round(np.mean(X_vals), num_of_decimals)
+        stats['median_X'] = np.round(np.median(X_vals), num_of_decimals)
+        stats['std_X'] = np.round(np.std(X_vals), num_of_decimals)
+        stats['min_X'] = np.round(np.min(X_vals), num_of_decimals)
+        stats['max_X'] = np.round(np.max(X_vals), num_of_decimals)
+        stats['percentile_25_X'] = np.round(np.percentile(X_vals, 25), num_of_decimals)
+        stats['percentile_50_X'] = np.round(np.percentile(X_vals, 50), num_of_decimals)
+        stats['percentile_75_X'] = np.round(np.percentile(X_vals, 75), num_of_decimals)
+        stats['kurtosis_X'] = np.round(kurtosis(X_vals), num_of_decimals)
+        stats['skewness_X'] = np.round(skew(X_vals), num_of_decimals)
 
-        # Compute the descriptive statistics of y_pred (predicted separator)
-        stats["count_pred"] = len(y_pred)
-        stats["mean_y_pred"] = np.round(np.mean(y_pred), num_of_decimals)
-        stats["median_y_pred"] = np.round(np.median(y_pred), num_of_decimals)
-        stats["std_y_pred"] = np.round(np.std(y_pred), num_of_decimals)
-        stats["min_y_pred"] = np.round(np.min(y_pred), num_of_decimals)
-        stats["max_y_pred"] = np.round(np.max(y_pred), num_of_decimals)
-        stats["percentile_25_y_pred"] = np.round(
-            np.percentile(y_pred, 25), num_of_decimals
-        )
-        stats["percentile_50_y_pred"] = np.round(
-            np.percentile(y_pred, 50), num_of_decimals
-        )
-        stats["percentile_75_y_pred"] = np.round(
-            np.percentile(y_pred, 75), num_of_decimals
-        )
-        stats["kurtosis_y_pred"] = np.round(kurtosis(y_pred), num_of_decimals)
-        stats["skewness_y_pred"] = np.round(skew(y_pred), num_of_decimals)
+        stats['count_pred'] = len(y_pred)
+        stats['mean_y_pred'] = np.round(np.mean(y_pred), num_of_decimals)
+        stats['median_y_pred'] = np.round(np.median(y_pred), num_of_decimals)
+        stats['std_y_pred'] = np.round(np.std(y_pred), num_of_decimals)
+        stats['min_y_pred'] = np.round(np.min(y_pred), num_of_decimals)
+        stats['max_y_pred'] = np.round(np.max(y_pred), num_of_decimals)
+        stats['percentile_25_y_pred'] = np.round(np.percentile(y_pred, 25), num_of_decimals)
+        stats['percentile_50_y_pred'] = np.round(np.percentile(y_pred, 50), num_of_decimals)
+        stats['percentile_75_y_pred'] = np.round(np.percentile(y_pred, 75), num_of_decimals)
+        stats['kurtosis_y_pred'] = np.round(kurtosis(y_pred), num_of_decimals)
+        stats['skewness_y_pred'] = np.round(skew(y_pred), num_of_decimals)
 
-        # Compute the descriptive statistics of yvals (ground-truth)
-        stats["count_test"] = len(y_vals)
-        stats["mean_y_test"] = np.round(np.mean(y_vals), num_of_decimals)
-        stats["median_y_test"] = np.round(np.median(y_vals), num_of_decimals)
-        stats["std_y_test"] = np.round(np.std(y_vals), num_of_decimals)
-        stats["min_y_test"] = np.round(np.min(y_vals), num_of_decimals)
-        stats["max_y_test"] = np.round(np.max(y_vals), num_of_decimals)
-        stats["percentile_25_y_test"] = np.round(
-            np.percentile(y_vals, 25), num_of_decimals
-        )
-        stats["percentile_50_y_test"] = np.round(
-            np.percentile(y_vals, 50), num_of_decimals
-        )
-        stats["percentile_75_y_test"] = np.round(
-            np.percentile(y_vals, 75), num_of_decimals
-        )
-        stats["kurtosis_y_test"] = np.round(kurtosis(y_vals), num_of_decimals)
-        stats["skewness_y_test"] = np.round(skew(y_vals), num_of_decimals)
+        stats['count_test'] = len(y_vals)
+        stats['mean_y_test'] = np.round(np.mean(y_vals), num_of_decimals)
+        stats['median_y_test'] = np.round(np.median(y_vals), num_of_decimals)
+        stats['std_y_test'] = np.round(np.std(y_vals), num_of_decimals)
+        stats['min_y_test'] = np.round(np.min(y_vals), num_of_decimals)
+        stats['max_y_test'] = np.round(np.max(y_vals), num_of_decimals)
+        stats['percentile_25_y_test'] = np.round(np.percentile(y_vals, 25), num_of_decimals)
+        stats['percentile_50_y_test'] = np.round(np.percentile(y_vals, 50), num_of_decimals)
+        stats['percentile_75_y_test'] = np.round(np.percentile(y_vals, 75), num_of_decimals)
+        stats['kurtosis_y_test'] = np.round(kurtosis(y_vals), num_of_decimals)
+        stats['skewness_y_test'] = np.round(skew(y_vals), num_of_decimals)
 
-        # Calculate Pearson correlation
+        # Pearson und Spearman Korrelation
         statistics, null = pearsonr(y_pred, y_vals)
-        stats["pearson_corr"] = np.round(statistics, num_of_decimals)
-        stats["pearson_null"] = null
+        stats['pearson_corr'] = np.round(statistics, num_of_decimals)
+        stats['pearson_null'] = null
 
-        # Calculate Spearman correlation
         statistics, null = spearmanr(y_pred, y_vals)
-        stats["spearman_corr"] = np.round(statistics, num_of_decimals)
-        stats["spearman_null"] = null
+        stats['spearman_corr'] = np.round(statistics, num_of_decimals) 
+        stats['spearman_null'] = null
 
-        # Calculate RMS deviation
+        # RMS Abweichung
         rms = sqrt(np.mean((y_pred - y_vals) ** 2))
-        stats["rms_deviation"] = np.round(rms, num_of_decimals)
+        stats['rms_deviation'] = np.round(rms, num_of_decimals)
 
         return stats
 
-    def create_pdf(
-        self,
-        stats: dict,
-        info: dict,
-    ) -> None:
+    def create_pdf(self, stats: dict, department: str='N/A', author: str='N/A', project_identifier: str='N/A', document_identifier: str='N/A', version: str='N/A', dataset: str='N/A', comments: str='N/A', report_name: str='statistics_report.pdf') -> None:
         """
         Creates the pdf document from stats
-
+        
         stats (dict): descriptive and correlation statistics
-        info (dict): dictionary with relevant document information.
-        Keys: "department", "author",
-        "document_identifier", "version", "dataset", "comments",
-        and "report_name"
+        department (str): department, ground, ressource
+        author (str): author(s) of document
+        project_identifier (str): identifier of project
+        document_identifier (str): identifier of project document_identifier
+        version (str): version of document
 
         return: None
         """
-
-        # Unpack info dictionary
-        department = info["department"]
-        author = (info["author"],)
-        document_identifier = info["document_identifier"]
-        version = info["version"]
-        dataset = info["dataset"]
-        comments = info["comments"]
-        report_name = info["report_name"]
-
-        # Get current timestamp
+        
         now = datetime.now()
 
-        # Create doc template
+        #report_name = "statistics_report.pdf"#f'Benchmark_report_{now.strftime("%Y-%m-%d_%H-%M-%S")}'
         doc = SimpleDocTemplate(report_name, pagesize=A4)
-        page_width, page_height = A4
+        page_width, page_height = A4  
 
         elements = []
 
-        # Define style for pdf document
+        # Stil für die Tabelle
         styles = getSampleStyleSheet()
 
         heading_style = ParagraphStyle(
             "CustomStyle",
             parent=styles["Heading1"],
-            fontName="Courier",
+            fontName="Courier",  # Verwende die benutzerdefinierte Schriftart
             fontSize=18,
             textColor=colors.black,
             spaceAfter=6,
@@ -334,238 +222,114 @@ class Benchmarker:
         paragraph_style = ParagraphStyle(
             "CustomStyle",
             parent=styles["Normal"],
-            fontName="Courier",
+            fontName="Courier",  # Verwende die benutzerdefinierte Schriftart
             fontSize=11,
             textColor=colors.black,
             spaceAfter=0,
             alignment=TA_JUSTIFY,
         )
 
-        table_style = TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, 0), colors.Color(0.9, 0.9, 0.9)),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.black),
-                ("ALIGN", (0, 0), (-1, -1), "LEFT"),
-                ("FONTNAME", (0, 0), (-1, -1), "Courier"),
-                ("BOTTOMPADDING", (0, 0), (-1, 0), 12),
-                ("GRID", (0, 0), (-1, -1), 1, colors.black),
-            ]
-        )
+        table_style = TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.Color(0.9, 0.9, 0.9)),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.black),
+            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+            ('FONTNAME', (0, 0), (-1, -1), 'Courier'),
+            ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+            ('GRID', (0, 0), (-1, -1), 1, colors.black),
+        ])
 
-        # Header of tables
-        table_descriptive_data = [
-            ["Metric", "X Data (Predicted)", "y Data (Predicted)", "y Data (Test)"]
-        ]
-        table_cross_correlation_data = [
-            ["Metric", "Correlation", "p-Value/%rms", "Comments"]
-        ]
+        table_descriptive_data = [['Metric', 'X Data (Predicted)','y Data (Predicted)', 'y Data (Test)']]
+        table_cross_correlation_data = [['Metric', 'Correlation','p-Value/%rms', 'Comments']]
 
-        # Append descriptive statistics to table
-        table_descriptive_data.append(
-            ["Count", stats["count_X"], stats["count_pred"], stats["count_test"]]
-        )
-        table_descriptive_data.append(
-            ["Mean", stats["mean_X"], stats["mean_y_pred"], stats["mean_y_test"]]
-        )
-        table_descriptive_data.append(
-            [
-                "Median",
-                stats["median_X"],
-                stats["median_y_pred"],
-                stats["median_y_test"],
-            ]
-        )
-        table_descriptive_data.append(
-            [
-                "25th Percentile",
-                stats["percentile_25_X"],
-                stats["percentile_25_y_pred"],
-                stats["percentile_25_y_test"],
-            ]
-        )
-        table_descriptive_data.append(
-            [
-                "50th Percentile",
-                stats["percentile_50_X"],
-                stats["percentile_50_y_pred"],
-                stats["percentile_50_y_test"],
-            ]
-        )
-        table_descriptive_data.append(
-            [
-                "75th Percentile",
-                stats["percentile_75_X"],
-                stats["percentile_75_y_pred"],
-                stats["percentile_75_y_test"],
-            ]
-        )
-        table_descriptive_data.append(
-            ["Minimum", stats["min_X"], stats["min_y_pred"], stats["min_y_test"]]
-        )
-        table_descriptive_data.append(
-            ["Maximum", stats["max_X"], stats["max_y_pred"], stats["max_y_test"]]
-        )
-        table_descriptive_data.append(
-            [
-                "Standard Deviation",
-                stats["std_X"],
-                stats["std_y_pred"],
-                stats["std_y_test"],
-            ]
-        )
-        table_descriptive_data.append(
-            [
-                "Kurtosis",
-                stats["kurtosis_X"],
-                stats["kurtosis_y_pred"],
-                stats["kurtosis_y_test"],
-            ]
-        )
-        table_descriptive_data.append(
-            [
-                "Skewness",
-                stats["skewness_X"],
-                stats["skewness_y_pred"],
-                stats["skewness_y_test"],
-            ]
-        )
-
-        # Add correlation statistics to table
-        rel_rms = np.round(100 * stats["rms_deviation"] / stats["mean_y_test"], 1)
-        table_cross_correlation_data.append(
-            [
-                "Pearson",
-                stats["pearson_corr"],
-                f"{stats['pearson_null']:.3e}",
-                "Correlation of X and y",
-            ]
-        )
-        table_cross_correlation_data.append(
-            [
-                "Spearman",
-                stats["spearman_corr"],
-                f"{stats['spearman_null']:.3e}",
-                "Monotonicity of X and y",
-            ]
-        )
-        table_cross_correlation_data.append(
-            [
-                "RMS Deviation",
-                stats["rms_deviation"],
-                f"{rel_rms}%",
-                "RMS error of X and y",
-            ]
-        )
-
-        # Load plot image
+        # Füge die Statistiken in die Tabelle ein
+        table_descriptive_data.append(['Count', stats['count_X'], stats['count_pred'], stats['count_test']])
+        table_descriptive_data.append(['Mean', stats['mean_X'], stats['mean_y_pred'], stats['mean_y_test']])
+        table_descriptive_data.append(['Median', stats['median_X'], stats['median_y_pred'], stats['median_y_test']])
+        table_descriptive_data.append(['25th Percentile', stats['percentile_25_X'], stats['percentile_25_y_pred'], stats['percentile_25_y_test']])
+        table_descriptive_data.append(['50th Percentile', stats['percentile_50_X'], stats['percentile_50_y_pred'], stats['percentile_50_y_test']])
+        table_descriptive_data.append(['75th Percentile', stats['percentile_75_X'], stats['percentile_75_y_pred'], stats['percentile_75_y_test']])
+        table_descriptive_data.append(['Minimum', stats['min_X'], stats['min_y_pred'], stats['min_y_test']])
+        table_descriptive_data.append(['Maximum', stats['max_X'], stats['max_y_pred'], stats['max_y_test']])
+        table_descriptive_data.append(['Standard Deviation', stats['std_X'], stats['std_y_pred'], stats['std_y_test']])
+        table_descriptive_data.append(['Kurtosis', stats['kurtosis_X'], stats['kurtosis_y_pred'], stats['kurtosis_y_test']])
+        table_descriptive_data.append(['Skewness', stats['skewness_X'], stats['skewness_y_pred'], stats['skewness_y_test']])
+        
+        rel_rms = np.round(100*stats['rms_deviation']/stats['mean_y_test'], 1)
+        table_cross_correlation_data.append(['Pearson', stats['pearson_corr'], f"{stats['pearson_null']:.3e}", 'Correlation of X and y'])
+        table_cross_correlation_data.append(['Spearman', stats['spearman_corr'], f"{stats['spearman_null']:.3e}", 'Monotonicity of X and y'])
+        table_cross_correlation_data.append(['RMS Deviation', stats['rms_deviation'], f'{rel_rms}%', 'RMS error of X and y'])
+        
         plot_filename = "temp_plot_file.png"
-        plot_image = Image(
-            plot_filename, width=540, height=180
-        )  # Scale image if needed
+        plot_image = Image(plot_filename, width=540, height=180)  # Passe die Größe des Plots nach Bedarf an
 
-        # Creative descriptive statistics table
-        table_descriptive = Table(
-            table_descriptive_data,
-            colWidths=[
-                0.2 * page_width,
-                0.2 * page_width,
-                0.2 * page_width,
-                0.2 * page_width,
-            ],
-        )
+        table_descriptive = Table(table_descriptive_data, colWidths=[0.2*page_width, 0.2*page_width, 0.2*page_width, 0.2*page_width])
         table_descriptive.setStyle(table_style)
 
-        # Creative correlation statistics table
-        table_cross_correlation = Table(
-            table_cross_correlation_data,
-            colWidths=[
-                0.2 * page_width,
-                0.15 * page_width,
-                0.15 * page_width,
-                0.3 * page_width,
-            ],
-        )
+        table_cross_correlation = Table(table_cross_correlation_data, colWidths=[0.2*page_width, 0.15*page_width, 0.15*page_width, 0.3*page_width])
         table_cross_correlation.setStyle(table_style)
 
-        # Add elements to document list
-        elements.append(
-            Paragraph(
-                f'<b>Benchmark Report - {now.strftime("%Y-%m-%d")}</b>', heading_style
-            )
-        )
-        elements.append(Paragraph(f"<b>Department:</b> {department}", paragraph_style))
-        elements.append(
-            Paragraph(
-                f"<b>Document Identifier:</b> {document_identifier} ({version})",
-                paragraph_style,
-            )
-        )
-        elements.append(Paragraph(f"<b>Author(s):</b> {author}", paragraph_style))
-        elements.append(Paragraph(f"<b>Dataset:</b> {dataset}", paragraph_style))
-        elements.append(Paragraph(f"<b>Comments:</b> {comments}", paragraph_style))
-        elements.append(
-            Paragraph(
-                f'<b>Timestamp:</b> {now.strftime("%Y-%m-%d %H:%M:%S")}',
-                paragraph_style,
-            )
-        )
-        elements.append(Spacer(1, 12))
+        # Füge die Tabelle hinzu
+        elements.append(Paragraph(f'<b>Benchmark Report - {now.strftime("%Y-%m-%d")}</b>', heading_style))
+        elements.append(Paragraph(f'<b>Department:</b> {department}', paragraph_style))
+        elements.append(Paragraph(f'<b>Document Identifier:</b> {document_identifier} ({version})', paragraph_style))
+        elements.append(Paragraph(f'<b>Author(s):</b> {author}', paragraph_style))
+        elements.append(Paragraph(f'<b>Dataset:</b> {dataset}', paragraph_style))
+        elements.append(Paragraph(f'<b>Comments:</b> {comments}', paragraph_style))
+
+        elements.append(Paragraph(f'<b>Timestamp:</b> {now.strftime("%Y-%m-%d %H:%M:%S")}', paragraph_style))
+        elements.append(Spacer(1,12))
         elements.append(table_descriptive)
-        elements.append(Spacer(1, 12))
+        elements.append(Spacer(1,12))
         elements.append(plot_image)
-        elements.append(Spacer(1, 12))
+        elements.append(Spacer(1,12))
         elements.append(table_cross_correlation)
-        elements.append(Spacer(1, 12))
+        elements.append(Spacer(1,12))
 
-        # Add test results to document list
-        max_correlation, max_rms = 0.05, 20
+        quality = 'Test passed successfully (correlation found)' if (stats['pearson_null']<0.05 and rel_rms<20) else 'Test failed (no correlation found)'
+        null = stats['pearson_null']
+        elements.append(Paragraph(f'<b>{quality}</b>', paragraph_style))
+        #elements.append(Paragraph(f'<b>{quality}</b><br/>The p-value ({f"{null:.3e}"}) and relative RMS value ({rel_rms}%) was used as criteria. The p-value is a statistical measure that helps determine the strength of evidence against a null hypothesis. It represents the probability of obtaining results at least as extreme as the observed results, assuming that the null hypothesis is true.', paragraph_style))
 
-        quality = (
-            "Test passed successfully (correlation found)"
-            if (stats["pearson_null"] < max_correlation and rel_rms < max_rms)
-            else "Test failed (no correlation found)"
-        )
-        elements.append(Paragraph(f"<b>{quality}</b>", paragraph_style))
-
-        # Build document and remove temp plot
+        # Dokument speichern
         doc.build(elements)
         os.remove(plot_filename)
 
-    def benchmark_prediction(
-        self,
-        X_times: np.ndarray,
-        X_vals: np.ndarray,
-        y_times: np.ndarray,
-        y_vals: np.ndarray,
-        info: dict,
-    ) -> None:
+    def benchmark_prediction(self, X_time: np.ndarray, X_vals: np.ndarray, y_time: np.ndarray, y_vals: np.ndarray) -> None:
         """
-        Performs the benchmark test with the predicted values and ground-truth
-
-        X_times (np.ndarray): input timestamps
+        Integrate the embedding sectionwise
+        
+        X_time (np.ndarray): input timestamps
         X_vals (np.ndarray): input values
-        y_times (np.ndarray): target timestamps
+        y_time (np.ndarray): target timestamps
         y_vals (np.ndarray): target values
-        info (dict): dictionary with relevant document information.
-        Keys: "department", "author", "document_identifier",
-        "version", "dataset", "comments", and "report_name"
 
-        return: None
+        return: X_vals_integrated (np.ndarray)
         """
 
         # Calculate prediction
-        y_pred = self.integrate_segment(X_times, X_vals, y_times)
+        y_pred = self.segment_integration(X_times, X_vals, y_times)
 
         # Plot data
         self.plot_data(X_times, X_vals, y_times, y_pred, y_vals)
 
         # Calculate statistics
         stats = self.compute_statistics(X_vals, y_pred, y_vals)
-
+        
         # Create and save pdf file
-        self.create_pdf(
-            stats,
-            info,
-        )
+        self.create_pdf(stats, department=department, author=author, project_identifier=project_identifier, document_identifier=document_identifier, version=version, dataset=dataset, comments=comments, report_name=report_name)
 
         print("PDF created successfully")
+
+# Define Meta data for report document
+
+department = 'Upstream Optimization Team' # str, name of department, group or ressource
+author = 'P. Booker, D. Heile, A. Danilov, C. Bouwmann' # str, name(s) of author(s)
+project_identifier = 'Measurement Campaign #2' # str, name of project or topic
+document_identifier = 'N/A' # str, document identifier
+version = 'v1.0' # str, version of document
+dataset = '\lohfile1\Groups\FlowMeter-DevTeam\Flow_Analyzer\\01_Measurements\\20242511_measurement_campaign_north_dakota (laboratory data, split 4:1 via np.random.permutation/seed=42)' # str, benchmark data set
+comments = 'Benchmark of gas flow rates.' # str, description of benchmark
+report_name = 'oil_flow_statistics_report.pdf' # str, name of pdf file
+
+benchmarker = Benchmarker()
+#benchmarker.benchmark_prediction(X_times, X_vals, y_times, y_vals)
