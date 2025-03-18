@@ -52,11 +52,8 @@ Here are some examples of well-formed commit messages:
 When making changes, please follow these guidelines:
 
 1. **Separate Changes**: If a commit includes multiple changes, try to group them logically and make separate commits.
-
 2. **Be Clear and Concise**: Write clear and concise commit messages. Avoid unnecessary details in the header.
-
 3. **Use Imperative Mood**: Write the description in the imperative mood, e.g., "fix bug" instead of "fixed bug."
-
 4. **Avoid WIP commits**: To have a clean GIT history, please avoid _WIP_ commits or other commits that are not conventional commits. 
    If the Git history contains commits that are not conventional commits, your changes should be squashed when the pull request is merged.
 
@@ -73,5 +70,46 @@ Here are some examples of versioning based on commit messages:
 - **chore**: No version change.
 
 For more details, refer to the [Conventional Commits Specification](https://www.conventionalcommits.org/en/v1.0.0/).
+
+## Using Pre-Commit
+
+Pre-commit hooks are used to automatically check and format your code before it is committed. This helps maintain code quality and consistency across the repository. We use the following pre-commit hooks:
+
+- **ruff**: Linting for Python code.
+- **bandit**: Security checks for Python code.
+- **black**: Code formatting for Python code.
+- **check yaml**: Validate YAML files.
+- **check json**: Validate JSON files.
+- **check toml**: Validate TOML files.
+- **don't commit to branch**: Prevent commits to certain branches.
+- **fix end of files**: Ensure files end with a newline.
+
+Pre-commit will automatically make formatting changes to your code, which you can stage before committing. If it can not resolve the issues automatically, it will return notes on what has to be changed to fulfill the defined coding standards.
+
+Please make sure you resolve all issues before committing.
+
+### Installing Pre-Commit Hooks
+
+The configuration for pre-commit is already present in the repository. To set up pre-commit, run the following command:
+
+```sh
+pre-commit install
+```
+
+This will install the pre-commit hooks defined in the configuration file. These hooks will automatically run checks on your code before you make a commit, helping to maintain code quality and adherence to the guidelines.
+
+### Manually Running Pre-Commit Hooks
+
+You can manually run pre-commit hooks on staged files using:
+
+```sh
+pre-commit run
+```
+
+To run pre-commit hooks on all files, use:
+
+```sh
+pre-commit run --all-files
+```
 
 Thank you for following these commit guidelines! 🚀✨
