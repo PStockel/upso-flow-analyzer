@@ -1,3 +1,7 @@
+.PHONY: clean
+.PHONY: all
+.PHONY: test
+
 install:
 	poerty install --with dev,ml_cuda
 
@@ -6,3 +10,9 @@ install_macos:
 
 test:
 	poetry run pytest ./tests
+
+pre-commit:
+	pre-commit run
+
+pre-commit_all:
+	pre-commit run -a
