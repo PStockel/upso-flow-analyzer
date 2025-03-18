@@ -3,24 +3,66 @@ repos:
   rev: v0.0.264
   hooks:
     - id: ruff
-- repo: https://github.com/PyCQA/bandit
-  rev: 1.7.5
-  hooks:
-  - id: bandit
-    exclude: ^tests/
+      name: "🐍 python · Format with Ruff"
 - repo: https://github.com/psf/black
   rev: 23.3.0
   hooks:
   - id: black
+    name: "🐍 python · Format with Black"
+- repo: https://github.com/PyCQA/bandit
+  rev: 1.7.5
+  hooks:
+  - id: bandit
+    name: "🔒 security · Detect security issues"
+    exclude: ^tests/
+- repo: https://github.com/hukkin/mdformat
+  rev: 0.7.21
+  hooks:
+    - id: mdformat
+      name: "📝 markdown · Format markdown"
+      additional_dependencies:
+        - mdformat-gfm          # GitHub-Flavored Markdown support
+        - mdformat-ruff         # Python code formatting
+        - mdformat-frontmatter  # YAML frontmatter support
+        - ruff                  # Required for mdformat-ruff
 - repo: https://github.com/pre-commit/pre-commit-hooks
   rev: v4.4.0
   hooks:
   - id: check-yaml
     types: [yaml]
+    name: "📝 yaml · Format yaml"
   - id: check-json
+    name: "📝 json · Format json"
     types: [json]
   - id: check-toml
+    name: "📝 toml · Format toml"
     types: [toml]
-  - id: no-commit-to-branch
-    args: ["--branch", "main"]
   - id: end-of-file-fixer
+    name: "📝 all files · Format end of files"
+  - id: no-commit-to-branch
+    name: "🌳 git · Protect main branches"
+    args: ["--branch", "main", "--branch", "develop"]
+  - id: check-added-large-files
+    name: "🌳 git · Block large file commits"
+    args: ['--maxkb=5000']
+- repo: https://github.com/mrtazz/checkmake.git
+  rev: 0.2.2
+  hooks:
+    - id: checkmake
+      name: "🐮 Makefile · Lint Makefile"
+- repo: https://github.com/nbQA-dev/nbQA
+  rev: 1.9.1
+  hooks:
+    - id: nbqa
+      entry: nbqa mdformat
+      name: "📓 notebook · Format markdown cells"
+      args: ["--nbqa-md"]
+      types: [jupyter]
+      additional_dependencies:
+        - mdformat
+        - mdformat-gfm
+        - mdformat-ruff
+        - mdformat-frontmatter
+        - ruff
+    - id: nbqa-mypy
+      name: "📓 notebook · Type-check cells"
