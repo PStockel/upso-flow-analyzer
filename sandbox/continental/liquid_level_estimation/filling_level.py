@@ -1,15 +1,16 @@
 
 from collections import deque
 import numpy as np
-import matplotlib.pyplot as plt
+# import matplotlib.pyplot as plt
 
+# function to normalize data between minimum and maximum value
 def normalize(x,maxx,minx):
     y= (x-minx)/(maxx-minx)
     y[y>1]=1
     y[y<0]=0
     return y
 
-# function calculkating a moving average
+# function calculating a moving average for a data batch
 def movmean_batch(x,k):
 
     k2 = int(np.ceil((k-1)/2))
@@ -18,13 +19,26 @@ def movmean_batch(x,k):
     k2 = int(np.floor((k-1)/2))
     x1 = np.insert(x1,len(x1),np.ones(k2)*np.mean(x[-(k2+1):]))
 
-    
     return  np.convolve(x1, np.ones(k)/k, mode='valid')
 
 
-class fillingLevel(): 
-    def __init__(self,fs_ascan,fs_bscan,n_ascans):
 
+class fillingLevel: 
+    """
+    fillingLevel is used to estimate the liquid level in a pipe. 
+    It was designed based on the data from gas-lift wells in North Dakota (Continental)
+    It assumes annular or stratified wavy flow conditions
+
+    init (method): inits class using paramteres of measurement configuration 
+    estimate (method): estimates liquid level based on continous stream of single bscans
+    estimate_batch (method): estimates lqiuid level for batch of data
+
+    movmean_buffer (method): moving average based on buffered values and timestamps
+    set_minmax(method): calculates minimum and maximum levels for normalization
+
+    """
+
+    def __init__(self,fs_ascan,fs_bscan,n_ascans):
 
         self.fs_ascan = fs_ascan
         self.fs_bscan = fs_bscan
@@ -62,9 +76,24 @@ class fillingLevel():
         self.ema_lam =0.01
         self.filling_level_ema =None
 
-    # method for estimating the filling level while using a singe bscans as input
-    def estimate(self,direct:np.ndarray,transm:np.ndarray,timestamp):
+        self.flow_condition = None
+        self.highest_evaluable_sensor = None
 
+
+
+    # method for 
+    def estimate(self,direct:np.ndarray,transm:np.ndarray,timestamp)->np.ndarray:
+        """
+        Estimating the filling level using a continpous stream of bscans as input
+
+        direct (np.ndarray): input bscans with direct signal measurements (full bscans or direct signal magnitues)
+        transm (np.ndarray): input bscans with trasnmission signal measurements (full bscans or direct signal magnitues)
+        timestamp (float): timestamp of bscan
+
+        return: 
+        filling level (np.ndarray)
+        filling level_mm (np.ndarray): filling level smoothed with exponential moving average
+        """
 
 # --- Process direct signals ------------------------#
         if isinstance(direct,np.ndarray):
@@ -79,27 +108,43 @@ class fillingLevel():
 
             mean_val_direct = np.mean(direct_mag,axis=1)
 
-            
+            cur_direct_std = np.mean(np.std(direct_mag,axis=1),axis=0)
+            if self.direct_std==None: 
+                self.direct_std = cur_direct_std 
+            else:
+                # update exponential moving average depending on how long no data was received
+                oneminlam = (1-self.ema_lam)**(timestamp-self.ema_timestamp)*self.fs_bscan
+                self.direct_std = self.direct_std*oneminlam  +cur_direct_std*(1-oneminlam) 
+
+
             # buffer mean_val
             self.direct_mean_buffer.append((mean_val_direct))
             self.direct_timestamp_buffer.append((timestamp))
 
             # get moving mean for timestamp
-            mm_direct = self.movmean_buffer_direct(timestamp)
+            mm_direct = self.movmean_buffer(timestamp,self.direct_timestamp_buffer,self.direct_mean_buffer)
 
             direct_mag_0mm = direct_mag-mm_direct.reshape((5,-1))
 
-            self.direct_std = self.averaged_bg_deviation(direct_mag)
-            self.direct_minimum_min2max = np.maximum(self.direct_std*2,300)
+            self.direct_minimum_min2max = np.maximum(self.direct_std*2,150)
 
 
             self.direct_minlevel,self.direct_maxlevel = self.set_minmax(direct_mag_0mm,self.direct_minlevel,self.direct_maxlevel,self.direct_minimum_min2max)
             
-            direct_normalized = normalize(-direct_mag_0mm,-self.direct_minlevel,-self.direct_maxlevel)
+
+            if (self.direct_maxlevel[4]-self.direct_minlevel[4])>self.direct_minimum_min2max:
+                self.flow_condition="annular"
+                self.highest_evaluable_sensor = 2 # think of more sophisticated method for chosing highest sesnor
+            else:
+                self.flow_condition="stratified_wavy"
+                self.highest_evaluable_sensor=5
+            
+
+            direct_normalized = normalize(-direct_mag_0mm[:self.highest_evaluable_sensor],-self.direct_minlevel[:self.highest_evaluable_sensor],-self.direct_maxlevel[:self.highest_evaluable_sensor])
             filling_level_activation =direct_normalized>0.5
 
 
-            filling_level_direct = np.max(filling_level_activation*self.filling_percent,axis=0)
+            filling_level_direct = np.max(filling_level_activation*self.filling_percent[:self.highest_evaluable_sensor],axis=0)
         else:
             filling_level_direct=None
 
@@ -122,7 +167,7 @@ class fillingLevel():
             self.transm_mean_buffer.append((mean_val_transm))
             
             # get moving mean for timestamp
-            mm_transm= self.movmean_buffer_transm(timestamp)
+            mm_transm = self.movmean_buffer(timestamp,self.transm_timestamp_buffer,self.transm_mean_buffer)
 
             transm_mag_0mm = transm_mag-mm_transm.reshape((3,-1))
 
@@ -153,12 +198,12 @@ class fillingLevel():
 
         filling_level_ema_bscan =filling_level.copy()
         if self.filling_level_ema==None:
-            self.filling_level_ema = filling_level[i]
+            self.filling_level_ema = filling_level[0]
         else:
             # update exponential moving average depending on how long no data was received
             oneminlam = (1-self.ema_lam)**(timestamp-self.ema_timestamp)*self.fs_bscan
             self.filling_level_ema= self.filling_level_ema*oneminlam  +filling_level[0]*(1-oneminlam) 
-            filling_level_ema_batch[0] = self.filling_level_ema
+            filling_level_ema_bscan[0] = self.filling_level_ema
         for i in range(1,len(filling_level)):
             self.filling_level_ema = self.filling_level_ema*(1-self.ema_lam )+filling_level[i]*self.ema_lam 
             filling_level_ema_bscan[i]=self.filling_level_ema
@@ -167,9 +212,18 @@ class fillingLevel():
         return filling_level,filling_level_ema_bscan
 
 
-
-    # method for estimating the filling level while using a batch of data as input
     def estimate_batch(self,direct:np.ndarray,transm:np.ndarray,timestamps):
+        """
+        Estimating the filling level using a batch of bscans as input
+
+        direct (np.ndarray): input bscans with direct signal measurements (full bscans or direct signal magnitues)
+        transm (np.ndarray): input bscans with trasnmission signal measurements (full bscans or direct signal magnitues)
+        timestamp (float): timestamp of bscan
+
+        return: 
+        filling level (np.ndarray)
+        filling level_mm (np.ndarray): filling level smoothed with exponential moving average
+        """
 
         # --- Process direct signals ------------------------#
         if isinstance(direct,np.ndarray):        
@@ -203,24 +257,41 @@ class fillingLevel():
                 mm_direct= np.zeros(direct_mag.shape)    
                 # get moving mean for timestamp
                 for i in range(len(timestamps)):
-                    mm_direct[:,i,0] = self.movmean_buffer_direct(timestamps[i])
+                    mm_direct[:,i,0] = self.movmean_buffer(timestamps[i],self.direct_timestamp_buffer,self.direct_mean_buffer)
+
 
             cur_direct_std = np.mean(np.mean(np.std(direct_mag,axis=2),axis=1))
-            
+            if self.direct_std==None: 
+                self.direct_std = cur_direct_std 
+            else:
+                # update exponential moving average depending on how long no data was received
+                oneminlam = (1-self.ema_lam)**(timestamps[int(len(timestamps)/2)]-self.ema_timestamp)*self.fs_bscan
+                self.direct_std = self.direct_std*oneminlam  +cur_direct_std*(1-oneminlam) 
+
+
             direct_mag_0mm = (direct_mag-mm_direct).reshape((5,-1))
 
             
-
-            self.direct_minimum_min2max = np.maximum(self.direct_std*2,300)
+            self.direct_minimum_min2max = np.maximum(self.direct_std*3,150)
 
             self.direct_minlevel,self.direct_maxlevel = self.set_minmax(direct_mag_0mm,self.direct_minlevel,self.direct_maxlevel,self.direct_minimum_min2max)
 
-            direct_normalized = normalize(-direct_mag_0mm,-self.direct_minlevel,-self.direct_maxlevel)  
-            plt.plot((direct_normalized+np.array([0,1,2,3,4]).reshape((5,1))).transpose())
+            if (self.direct_maxlevel[4]-self.direct_minlevel[4])>self.direct_minimum_min2max:
+                self.flow_condition="annular"
+                self.highest_evaluable_sensor =2
+            else:
+                self.flow_condition="stratified_wavy"
+                self.highest_evaluable_sensor =5
+
+            print(self.flow_condition)
+            
+            direct_normalized = normalize(-direct_mag_0mm[:self.highest_evaluable_sensor,:],-self.direct_minlevel[:self.highest_evaluable_sensor],-self.direct_maxlevel[:self.highest_evaluable_sensor])
+
+            # plt.plot((direct_normalized+np.arange(self.highest_evaluable_sensor).reshape((self.highest_evaluable_sensor,1))).transpose())
 
             filling_level_activation =direct_normalized>0.5
 
-            filling_level_direct = np.max(filling_level_activation*self.filling_percent,axis=0)
+            filling_level_direct = np.max(filling_level_activation*self.filling_percent[:self.highest_evaluable_sensor],axis=0)
         else:
             filling_level_direct=None
 
@@ -255,7 +326,7 @@ class fillingLevel():
                 mm_transm= np.zeros(transm_mag.shape)    
                 # get moving mean for timestamp
                 for i in range(len(timestamps)):
-                    mm_transm[:,i,0]  = self.movmean_buffer_transm(timestamps[i])
+                    mm_transm[:,i,0]  = self.movmean_buffer(timestamps[i],self.transm_timestamp_buffer,self.transm_mean_buffer)
 
             transm_mag_0mm = (transm_mag-mm_transm).reshape((3,-1))
 
@@ -300,7 +371,19 @@ class fillingLevel():
 
         return filling_level,filling_level_ema_batch
 
-    def set_minmax(self,mag,minlevel,maxlevel, minimum_min2max ):
+    def set_minmax(self,mag:np.ndarray,minlevel,maxlevel, minimum_min2max ):
+        """
+        Calculates the minimum and maximum level based on input magnitudes and old values
+
+        mag (np.ndarray): input magnitudes
+        minlevel (float): current minimum level
+        minlevel (float): current maximum level
+        minimum_min2max (float): minimum distance between minimum and maximum
+
+        return: 
+        minlevel (float): updated minimum level
+        minlevel (float): updated maximum level
+        """
 
         # extract minumum and maximum from ordered statistic (to ignore outliers)
         sorted = np.sort(mag,axis=1)
@@ -342,19 +425,20 @@ class fillingLevel():
     
 
 
+    def movmean_buffer(self,timestamp,timestamp_buffer,level_buffer):
+        """
+        Calculates moving average based on buffered values and timestamps for the input timestamp
 
-    def movmean_buffer_direct(self,timestamp):
-        timestamps = np.array(self.direct_timestamp_buffer)
-        direct_levels =np.array(self.direct_mean_buffer)
+        timestamp (float): input timestamp
+        timestamp_buffer (np.ndarray): buffered timestamps
+        level_buffer (np.ndarray): buffered levels
+
+        return: 
+        mm (float): moving average for input timestamp
+        """
+        timestamps = np.array(timestamp_buffer)
+        levels =np.array(level_buffer)
         conf = np.minimum(1,(self.T_conf/2)/(1e-3+abs(timestamp-timestamps)))
-        mm_direct = np.average(direct_levels,weights=conf,axis=0)
+        mm = np.average(levels,weights=conf,axis=0)
+        return mm
 
-        return mm_direct
-
-    def movmean_buffer_transm(self,timestamp):
-        timestamps = np.array(self.transm_timestamp_buffer)
-        transm_levels =np.array(self.transm_mean_buffer)
-        conf = np.minimum(1,(self.T_conf/2)/(1e-3+abs(timestamp-timestamps)))
-        mm_transm = np.average(transm_levels,weights=conf,axis=0)
-        
-        return mm_transm
