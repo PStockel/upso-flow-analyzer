@@ -76,13 +76,17 @@ For more details, refer to the [Conventional Commits Specification](https://www.
 Pre-commit hooks are used to automatically check and format your code before it is committed. This helps maintain code quality and consistency across the repository. We use the following pre-commit hooks:
 
 - **ruff**: Linting for Python code.
-- **bandit**: Security checks for Python code.
 - **black**: Code formatting for Python code.
+- **bandit**: Security checks for Python code.
+- **mdformat**: Validate Markdown files.
 - **check yaml**: Validate YAML files.
 - **check json**: Validate JSON files.
 - **check toml**: Validate TOML files.
-- **don't commit to branch**: Prevent commits to certain branches.
 - **fix end of files**: Ensure files end with a newline.
+- **no-commit-to-branch**: Protects main & develop branch from direct commits.
+- **check-added-large-files**: Checks that no files larger than 5000kb are committed
+- **checkmake**: Validate Makefiles.
+- **nbqa**: Validate and format Markdown cells in notebooks.
 
 Pre-commit will automatically make formatting changes to your code, which you can stage before committing. If it can not resolve the issues automatically, it will return notes on what has to be changed to fulfill the defined coding standards.
 
