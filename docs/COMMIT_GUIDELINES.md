@@ -90,6 +90,21 @@ Pre-commit will automatically make formatting changes to your code, which you ca
 
 Please make sure you resolve all issues before committing.
 
+If you want to perform a **quick quality check** at any time, run
+
+```sh
+make qc
+```
+
+or, if you want ruff to automatically fix everything it can run
+
+```sh
+make qc_fix
+```
+
+*BUT: Even though, tools like ruff can take care of many issues on their own, please make sure
+to have a look at the automatic changes before committing to prevent unexpected behaviour.*
+
 ### Installing Pre-Commit Hooks
 
 The configuration for pre-commit is already present in the repository. To set up pre-commit, run the following command:
