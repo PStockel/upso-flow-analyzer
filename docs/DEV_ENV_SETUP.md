@@ -16,16 +16,27 @@ cd uspo-flow-analyzer
 
 ## Install dependencies
 
+If you are working on a Linux or Windows system, run
+
 ```bash
 make install
 ```
+
+If you are working on MacOS, run:
+
+```bash
+make install_macos
+```
+
+instead. Unfortunately, you have to install a older pytorch version, 
+because there is no Mac support provided by Pytorch.
 
 ## Run tests
 
 Ensure everything is set up correctly by running the tests:
 
 ```bash
-make pytest
+make test
 ```
 
 If all tests pass, you're ready to start contributing to the project! 🎉

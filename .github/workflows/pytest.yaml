@@ -1,0 +1,46 @@
+name: 🧪 pytest
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: [ "3.11", "3.12"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    name: 🧪 Run pytests
+
+    steps:
+      - name: ⬇️ Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🐍 Setup Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: 🔨 Setup Poetry
+        uses: abatilo/actions-poetry@v3
+        with:
+          poetry-version: "2.1.1"
+
+      - name: 🔨 Install dependencies
+        run: |
+          poetry config virtualenvs.create false
+          poetry install --with dev,ml_cuda
+          poetry run pip list
+
+      - name: 🧪 Run tests
+        run: |
+          mkdir results
+          poetry run pytest --junitxml=results/test-results-${{ matrix.python-version }}.xml
+
+      - name: ⬆️ Upload pytest results
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-results-${{ matrix.python-version }}
+          path: results/test-results-${{ matrix.python-version }}.xml

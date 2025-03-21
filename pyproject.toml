@@ -13,6 +13,9 @@ python = ">=3.11, <3.13"
 numpy = "^1.26"
 scipy = "^1.14"
 h5py = "^3.12.1"
+scikit-learn = "^1.6.0"
+plotly = "^5.24.1"
+flowmeter = {path = "flowmeter-25.3.0-py3-none-any.whl"}
 
 ### Azure ML dependencies
 [tool.poetry.group.azure.dependencies]
@@ -25,12 +28,24 @@ azure-ai-ml = "^1.23.1"
 adlfs = "^2024.12.0"
 fsspec = "^2024.12.0"
 
+
 ### ML and Ai dependencies
-[tool.poetry.group.ml.dependencies]
-scikit-learn = "^1.6.0"
-plotly = "^5.24.1"
-torch = {version = "^2.5.1+cu121", source = "pytorch_cuda121"}
-torchvision = {version = "^0.20.1+cu121", source = "pytorch_cuda121"}
+[tool.poetry.group.ml_cuda]
+optional = true
+
+[tool.poetry.group.ml_cuda.dependencies]
+torch = {version = "^2.5.1+cu121",    source = "pytorch_cuda121",    markers = "sys_platform == 'linux' or sys_platform == 'win32'"}
+torchvision = {version = "^0.20.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'"}
+
+
+### ML and Ai dependencies for macOS
+[tool.poetry.group.ml_macOS]
+optional = true
+
+[tool.poetry.group.ml_macOS.dependencies]
+torch = {version = "2.2", markers = "sys_platform == 'darwin'"}
+torchvision = {version = "^0.17", markers = "sys_platform == 'darwin'"}
+
 
 [tool.poetry.group.dev]
 optional = true
@@ -46,8 +61,7 @@ black= ">=25.1.0"
 pre-commit = ">=4.1.0"
 pytest = ">=8.3.5"
 ruff = ">=0.9.10"
-
-
+commitizen = "^4.4.1"
 
 [[tool.poetry.source]]
 name = "pytorch_cuda121"
@@ -63,3 +77,8 @@ select = ["E","F","D100", "D101","D102", "D103","D105","D106","D107","PT","PL"]
 fixable = ["E","F","D","PT","PL"]
 exclude = ["./tests/**"]
 line-length = 100
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+version = "0.1.0"
+tag_format = "v$version"
