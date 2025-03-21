@@ -33,7 +33,7 @@ This subdirectory contains scripts and modules for data preprocessing before fin
 
 #### ffp_autocalibration
 
-This subdirectory contains scripts and modules for flow fingerprint creation and autocalibration. It shoudl include embedding creation and other fingerprint specific code.
+This subdirectory contains scripts and modules for flow fingerprint creation and autocalibration. It should include embedding creation and other fingerprint specific code.
 
 #### postprocessing
 
