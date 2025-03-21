@@ -16,3 +16,10 @@ pre-commit:
 
 pre-commit_all:
 	pre-commit run -a
+
+# Checking the quality of your code
+qc:
+	ruff check
+
+qc_fix:
+	ruff check --fix

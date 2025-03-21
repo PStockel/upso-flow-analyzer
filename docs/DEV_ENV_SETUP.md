@@ -28,7 +28,7 @@ If you are working on MacOS, run:
 make install_macos
 ```
 
-instead. Unfortunately, you have to install a older pytorch version, 
+instead. Unfortunately, you have to install a older pytorch version,
 because there is no Mac support provided by Pytorch.
 
 ## Run tests
