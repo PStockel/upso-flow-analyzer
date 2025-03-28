@@ -27,24 +27,10 @@ azure-identity = "^1.19.0"
 azure-ai-ml = "^1.23.1"
 adlfs = "^2024.12.0"
 fsspec = "^2024.12.0"
-
-
-### ML and Ai dependencies
-[tool.poetry.group.ml_cuda]
-optional = true
-
-[tool.poetry.group.ml_cuda.dependencies]
-torch = {version = "^2.5.1+cu121",    source = "pytorch_cuda121",    markers = "sys_platform == 'linux' or sys_platform == 'win32'"}
-torchvision = {version = "^0.20.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'"}
-
-
-### ML and Ai dependencies for macOS
-[tool.poetry.group.ml_macOS]
-optional = true
-
-[tool.poetry.group.ml_macOS.dependencies]
-torch = {version = "2.2", markers = "sys_platform == 'darwin'"}
-torchvision = {version = "^0.17", markers = "sys_platform == 'darwin'"}
+torch = [{version = "^2.5.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'"},
+    {version = "2.2", markers = "sys_platform == 'darwin'"}]
+torchvision = [{version = "^0.20.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'"},
+    {version = "^0.17", markers = "sys_platform == 'darwin'"}]
 
 
 [tool.poetry.group.dev]
@@ -52,6 +38,11 @@ optional = true
 
 ###development dependencies
 [tool.poetry.group.dev.dependencies]
+pyqt5 = "^5.15"
+pyqt5-qt5= [{version = "5.15.2", markers = "sys_platform == 'win32'" },
+    {version="^5.15.2", markers = "sys_platform == 'linux' or sys_platform == 'darwin'"}]
+pyqtwebengine-qt5 = [{version = "5.15.2", markers = "sys_platform == 'win32'" },
+    {version="^5.15.2", markers = "sys_platform == 'linux' or sys_platform == 'darwin'"}]
 matplotlib = "3.9.2"
 spyder = "^5.5.5"
 python-pptx = "^0.6.23"
@@ -62,6 +53,8 @@ pre-commit = ">=4.1.0"
 pytest = ">=8.3.5"
 ruff = ">=0.9.10"
 commitizen = "^4.4.1"
+
+
 
 [[tool.poetry.source]]
 name = "pytorch_cuda121"
