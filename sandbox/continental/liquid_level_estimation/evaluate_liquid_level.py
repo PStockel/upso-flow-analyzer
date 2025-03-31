@@ -17,6 +17,11 @@ import utils
 import logging
 
 
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
 class PathManager:
     """
     Handles the setup and validation of paths.
@@ -65,8 +70,8 @@ class DataEvalutator:
         self.output_path = output_path
         self._sensor_files = []
 
-        params = {'fs_ascan':43.42790356725589, 'fs_bscan':1/60.05355510567174, 'n_ascan':2608}
-        self.filling_level_estimator = FillingLevelEstimator(params)
+        self.params = {'fs_ascan':43.42790356725589, 'fs_bscan':1/60.05355510567174, 'n_ascan':2608}
+        self.filling_level_estimator = FillingLevelEstimator(self.params)
 
     def collect_sensor_data(self, file_extension: str = "*.hdf5") -> None:
         """
@@ -100,26 +105,30 @@ class DataEvalutator:
         X_direct = np.array(X_vals)[:,25:34:2,:,:]
         X_trans = np.array(X_vals)[:,35:40:2,:,:]
 
-        n_ascans = X_direct.shape[2]
 
 
-        self.timestamps = (X_time[:,0].reshape((-1,1))+time_of_first_measurement+(np.arange(n_ascans)*1.0/n_ascans*60).reshape((1,-1))).reshape((-1))
+
+        self.timestamps = (X_time[:,0].reshape((-1,1))+
+                           time_of_first_measurement+
+                           (np.arange(self.params['n_ascan'])/self.params['fs_ascan']).reshape((1,-1))).reshape((-1))
 
 
-        filling,stratified_flow_flag = self.filling_level_estimator.evaluate(X_direct,X_trans,X_time)
+        filling,stratified_flow_flag = self.filling_level_estimator.estimate(X_direct,X_trans,X_time[:,0])
 
         self.filling_perc =filling.level
         self.stratified_flow = stratified_flow_flag
-        self.direct_mag = self.filling_level_estimator.get_direct_signal().reshape((X_direct.shape[1],-1))
-        self.transm_mag = self.filling_level_estimator.get_transm_signal().reshape((X_trans.shape[1],-1))
+        self.direct_mag = self.filling_level_estimator.get_direct_mag().reshape((X_direct.shape[1],-1))
+        self.transm_mag = self.filling_level_estimator.get_transm_mag().reshape((X_trans.shape[1],-1))
 
+        logging.info(f"Evaluated file: {input_file}")
 
         self.write_hdf5(input_file)
 
     def write_hdf5(self,input_file_path):
 
-        file_name = input_file_path.split('/')[-1].split('.')[0]
-        file = h5py.File(self.output_path+'/'+file_name+'filling_level.hdf5', "w")
+
+        file_name = input_file_path.split('\\')[-1].split('/')[-1].split('.')[0]
+        file = h5py.File(self.output_path+'/'+file_name+'_filling_level.hdf5', "w")
         file.create_dataset(
                     "timestamps",
                     shape=self.timestamps.shape,
@@ -147,11 +156,13 @@ class DataEvalutator:
         file.create_dataset(
                     "stratified_flow",
                     shape=self.stratified_flow.shape,
-                    data = self.statified_flow,
+                    data = self.stratified_flow,
                     dtype=np.int8,
                 )
+        
+        file.close()
 
-
+        logging.info(f"File written to {self.output_path}/{file_name}_filling_level.hdf5")
 
 def parse_arguments() -> argparse.Namespace:
     """
@@ -190,7 +201,7 @@ def main():
     path_manager.set_output_path()
     data_evalution = DataEvalutator(path_manager.sensor_path,path_manager.output_path)
 
-
+    data_evalution.collect_sensor_data()
     data_evalution.evaluate_files()
     
  
