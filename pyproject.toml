@@ -31,6 +31,7 @@ torch = [{version = "^2.5.1+cu121", source = "pytorch_cuda121", markers = "sys_p
     {version = "2.2", markers = "sys_platform == 'darwin'"}]
 torchvision = [{version = "^0.20.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'"},
     {version = "^0.17", markers = "sys_platform == 'darwin'"}]
+mlflow = "^2.21.2"
 
 
 [tool.poetry.group.dev]
