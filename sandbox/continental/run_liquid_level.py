@@ -38,8 +38,7 @@ inputs = {
 outputs = {
     "output_data": Output(
         type=AssetTypes.URI_FOLDER,
-        # path="azureml://datastores/cluster_job_output/paths/fillingLevels",
-        path="azureml://datastores/cluster_job_output/paths/2025_short_config_evaluations",
+        path="azureml://datastores/cluster_job_output/paths/fillingLevels",
         mode=InputOutputModes.RW_MOUNT,
         # optional: if you want to create a data asset from the output,
         # then uncomment `name` (`name` can be set without setting `version`,
@@ -60,7 +59,7 @@ env_vars["AZURE_ML_WORKSPACE_NAME"] = azure_config["workspace_name"]
 # Define command string for starting the job
 command_str = (
     "poetry run python evaluate_liquid_level.py --input-data ${{ inputs.input_data1 }}"
-    + " --output-data ${{ outputs.output_data }} --sensor PTN06"
+    + " --output-data ${{ outputs.output_data }} --sensor PTN07"
 )
 
 # Define the cluster job
@@ -70,8 +69,8 @@ job = command(
     outputs=outputs,
     environment="azureml:upso_flow_analyzer:4",
     environment_variables=env_vars,
-    compute="cheap-cpu",  # Cheap-cpu or NV12s-v3-cluster
-    code=r"sandbox\continental\liquid_level_estimation",
+    compute="NV12s-v3-cluster",  # Cheap-cpu or NV12s-v3-cluster
+    code=r"sandbox/continental/liquid_level_estimation",
     experiment_name="liquid_level_estimation",
     description="Evaluate the liquid level for short configuration measurements",
 )

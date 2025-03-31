@@ -2,7 +2,7 @@ import h5py
 from azureml.core import Workspace
 from azure.identity import DefaultAzureCredential
 
-import fsspec
+
 from enum import IntEnum  # this is used for conveniently handling waveform data types
 from scipy.signal import resample_poly
 import matplotlib.pyplot as plt
@@ -12,72 +12,19 @@ import re
 import os
 import pandas as pd
 
-def load_data(container_name, start_idx, stop_idx):
-    
 
-    # # example how to use this file below
-    fs = connect_to_az_filesystem()
-    
-    # Gets all logfiles in my container
-    all_files = get_log_files_from_container(fs, container_name=container_name, prefix="*short_config*")
-
-    num_of_data = 10*41*(stop_idx - start_idx)
-    IQs = []
-
-    _bscan_times = []
-
-
-    index = 0
-    print(type(all_files[0]))
-
-    file_idx=0
-    for filename_idx, filename in enumerate(all_files[start_idx:stop_idx]):
-        file_idx+=1
-
-        print(f'Current filename_idx: {filename_idx}')
-        
-        with fs.open(filename, "rb") as azure_log_file:
-            print(filename)
-            with h5py.File(azure_log_file, "r") as log_file:
-
-                state_data = log_file["state_data"]
-                key_idx=0
-                for key in list(state_data.keys()):
-                    
-
-                    current_state_data = state_data[key]
-                    IQs.append(current_state_data[()].view(dtype=">i2").astype(dtype=float).view(dtype=complex))
-                    timestamp = current_state_data.attrs["timestamp"]
-                    _bscan_times.append([timestamp for idx in range(current_state_data.shape[0])])
-
-
-
-    _bscan_times = np.array(_bscan_times)
-
-
-    time_of_first_measurement = _bscan_times[0,0]
-    time_of_last_measurement = _bscan_times[-1,-1] + 3*60 # Add three minutes to account for at least residual bscan
-
-
-        
-    bscan_times = _bscan_times - time_of_first_measurement
-
-    bscan_data = [bscan_times, IQs]
-
-    return bscan_data, time_of_first_measurement, time_of_last_measurement
     
 def load_file(filename):
     
 
     # # example how to use this file below
-    fs = connect_to_az_filesystem()
 
     IQs = []
 
     _bscan_times = []
 
         
-    with fs.open(filename, "rb") as azure_log_file:
+    with open(filename, "rb") as azure_log_file:
         print(filename)
         with h5py.File(azure_log_file, "r") as log_file:
 
@@ -212,48 +159,6 @@ def read_out_log_file(log_file):
 
     return index_mapping
 
-
-
-
-def connect_to_az_filesystem() -> fsspec.AbstractFileSystem:
-    """Connect to workspace and its default blobstorage and return
-    a filesystem for the
-
-
-    Returns:
-        fsspec.AbstractFileSystem: Azure Filesystem
-    """
-    # workspace = Workspace.from_config(path=r"C:\Users\dheile\repos\rofm-hu-apps\daniel_test\config.json")
-    workspace = Workspace.from_config()
-    credential = DefaultAzureCredential()
-    # credential = ManagedIdentityCredential()
-    # workspace = Workspace.from_config()
-    datastore = workspace.get_default_datastore()
-    # Get the blob storage connection string
-    account_name = datastore.account_name
-    account_key = datastore.account_key
-    # Create the fsspec file system for Azure
-
-    fs = fsspec.filesystem("az", account_name=account_name, account_key=account_key)
-
-    return fs
-
-
-def get_log_files_from_container(
-    fs: fsspec.AbstractFileSystem, container_name: str, prefix: str = ""
-) -> list:
-    """Return files orderd by timestmp
-
-    Args:
-        fs (fsspec.AbstractFileSystem): Filesystem connected to Azure Blob Storage
-        container_name (str): Name of container in Blobstorage
-        sub_folder (str, optional): Eventual subfolder in container. Defaults to "".
-
-    Returns:
-        list: _description_
-    """
-    files = fs.glob(f"az://{container_name}/{prefix}/*.hdf5")
-    return [f"az://{file}" for file in sort_files_by_timestamp(files)]
 
 
 def get_iq_data_from_log_file(logfile: h5py.File,sensor: int,superloop: int,state: int,timeslot: int,direction="COMPLEX_IQ_FORWARD",):

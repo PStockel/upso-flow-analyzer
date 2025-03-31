@@ -10,7 +10,7 @@ MINIMUM_MINMAX = 300
 ACTIVATION_THRESHOLD = 0.5
 ANNULARFLOW_THRESHOLD = 150
 ONLY_DIRECT = True
-BUFFER_NORMALIZED = True
+BUFFER_NORMALIZED = False
 
 T_MM = 60 * 30
 T_FLOWCOND = 60 * 15
@@ -290,7 +290,7 @@ class SignalHandler:
                 self.ascan_idx = np.argmax(mean_val, axis=1)
 
             self.mag = np.array(
-                [self.bscans[:, i, :, self.ascan_idx[i]] for i in range(self.bscans.shape[1])]
+                [abs(self.bscans[:, i, :, self.ascan_idx[i]]) for i in range(self.bscans.shape[1])]
             )
         # bscan is already containing only direct signal magnitude
         else:
@@ -422,6 +422,24 @@ class FillingLevelEstimator:
         return filling_level, stratified_flow
 
 
+    def get_direct_mag(self):
+        """
+        Returns direct signal magnitude
+        """   
+        if self.direct_signal_handler.ascan_idx is not None:   
+            return self.direct_signal_handler.mag
+        else:
+            return None
+        
+    def get_transm_mag(self):
+        """
+        Returns direct signal magnitude
+        """   
+        if self.transm_signal_handler.ascan_idx is not None:   
+            return self.transm_signal_handler.mag
+        else:
+            return None
+        
     def get_normalized(self):
         """
         Returns normalized direct and transmission signal magnitudes
