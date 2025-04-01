@@ -59,7 +59,7 @@ env_vars["AZURE_ML_WORKSPACE_NAME"] = azure_config["workspace_name"]
 # Define command string for starting the job
 command_str = (
     "poetry run python evaluate_liquid_level.py --input-data ${{ inputs.input_data1 }}"
-    + " --output-data ${{ outputs.output_data }} --sensor PTN07"
+    + " --output-data ${{ outputs.output_data }} --sensor PTN08"
 )
 
 # Define the cluster job
