@@ -30,7 +30,7 @@ ml_client = MLClient(
 inputs = {
     "input_data1": Input(
         type=AssetTypes.URI_FOLDER,
-        path="azureml://datastores/config_for_ai_test_measurement/paths/03_Continental_ND",
+        path="azureml://datastores/config_for_ai_test_measurement/paths/20250401_measurement_campaign",
         mode=InputOutputModes.RO_MOUNT,
     ),
 }
@@ -59,7 +59,7 @@ env_vars["AZURE_ML_WORKSPACE_NAME"] = azure_config["workspace_name"]
 # Define command string for starting the job
 command_str = (
     "poetry run python evaluate_liquid_level.py --input-data ${{ inputs.input_data1 }}"
-    + " --output-data ${{ outputs.output_data }} --sensor PTN08"
+    + " --output-data ${{ outputs.output_data }} --sensor lab_measurements"
 )
 
 # Define the cluster job
@@ -69,7 +69,7 @@ job = command(
     outputs=outputs,
     environment="azureml:upso_flow_analyzer:4",
     environment_variables=env_vars,
-    compute="NV12s-v3-cluster",  # Cheap-cpu or NV12s-v3-cluster
+    compute="Cheap-cpu",  # Cheap-cpu or NV12s-v3-cluster
     code=r"sandbox/continental/liquid_level_estimation",
     experiment_name="liquid_level_estimation",
     description="Evaluate the liquid level for short configuration measurements",

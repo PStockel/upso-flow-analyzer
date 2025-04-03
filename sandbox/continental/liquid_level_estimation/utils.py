@@ -15,17 +15,21 @@ import pandas as pd
 
     
 def load_file(filename):
-    
+    """
+    Load the hdf5 file and extract the IQ data and timestamps.
 
-    # # example how to use this file below
+    Args:
+        filename (str): Path to the hdf5 file.
+    Returns:
+        tuple: A tuple containing the IQ data and timestamps.
+        time_of_first_measurement (float): Timestamp of the first measurement.
+        time_of_last_measurement (float): Timestamp of the last measurement.
+    """
 
     IQs = []
-
-    _bscan_times = []
-
-        
+    bscan_times = []
+ 
     with open(filename, "rb") as azure_log_file:
-        print(filename)
         with h5py.File(azure_log_file, "r") as log_file:
 
             state_data = log_file["state_data"]
@@ -36,24 +40,13 @@ def load_file(filename):
                 current_state_data = state_data[key]
                 IQs.append(current_state_data[()].view(dtype=">i2").astype(dtype=float).view(dtype=complex))
                 timestamp = current_state_data.attrs["timestamp"]
-                _bscan_times.append([timestamp for idx in range(current_state_data.shape[0])])
+                bscan_times.append(timestamp )
 
 
+    bscan_times = np.array(bscan_times)
+    IQs = np.array(IQs)
 
-    _bscan_times = np.array(_bscan_times)
-
-
-    time_of_first_measurement = _bscan_times[0,0]
-    time_of_last_measurement = _bscan_times[-1,-1] + 3*60 # Add three minutes to account for at least residual bscan
-
-
-        
-    bscan_times = _bscan_times - time_of_first_measurement
-
-    bscan_data = [bscan_times, IQs]
-
-    return bscan_data, time_of_first_measurement, time_of_last_measurement
-
+    return IQs, bscan_times
 
 
 def sort_files_by_timestamp(file_list):
