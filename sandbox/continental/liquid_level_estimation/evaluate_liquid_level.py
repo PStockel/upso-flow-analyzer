@@ -99,21 +99,17 @@ class DataEvalutator:
 
     def evaluate_file(self,input_file):
         
-        bscan_data_raw, time_of_first_measurement, time_of_last_measurement = utils.load_file(input_file)
-        X_time, X_vals = bscan_data_raw[0], bscan_data_raw[1]
+        X_vals, X_time = utils.load_file(input_file)
 
-        X_direct = np.array(X_vals)[:,25:34:2,:,:]
-        X_trans = np.array(X_vals)[:,35:40:2,:,:]
-
+        X_direct = X_vals[:,25:34:2,:,:]
+        X_trans = X_vals[:,35:40:2,:,:]
 
 
-
-        self.timestamps = (X_time[:,0].reshape((-1,1))+
-                           time_of_first_measurement+
+        self.timestamps = (X_time.reshape((-1,1))+
                            (np.arange(self.params['n_ascan'])/self.params['fs_ascan']).reshape((1,-1))).reshape((-1))
 
 
-        filling,stratified_flow_flag = self.filling_level_estimator.estimate(X_direct,X_trans,X_time[:,0])
+        filling,stratified_flow_flag = self.filling_level_estimator.estimate(X_direct,X_trans,X_time)
 
         self.filling_perc =filling.level
         self.stratified_flow = stratified_flow_flag
@@ -197,8 +193,10 @@ def main():
     path_manager = PathManager(args.input_data, args.output_data, args.sensor)
 
     logging.info('path manager finished')
-    path_manager.set_sensor_path()
+    
     path_manager.set_output_path()
+    path_manager.sensor = ''
+    path_manager.set_sensor_path()
     data_evalution = DataEvalutator(path_manager.sensor_path,path_manager.output_path)
 
     data_evalution.collect_sensor_data()
