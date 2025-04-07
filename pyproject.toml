@@ -55,8 +55,6 @@ pytest = ">=8.3.5"
 ruff = ">=0.9.10"
 commitizen = "^4.4.1"
 
-
-
 [[tool.poetry.source]]
 name = "pytorch_cuda121"
 url = "https://download.pytorch.org/whl/cu121"
