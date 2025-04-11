@@ -99,6 +99,7 @@ class DataEvalutator:
 
     def evaluate_file(self,input_file):
         
+
         X_vals, X_time = utils.load_file(input_file)
 
         X_direct = X_vals[:,25:34:2,:,:]
