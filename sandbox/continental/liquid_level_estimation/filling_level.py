@@ -63,6 +63,9 @@ def movmean_batch(x: np.ndarray, window_len: int) -> np.ndarray:
 
 
 class FillingLevel:
+    """
+    FillingLevel describes the current liquid level in the pipe.
+    """
 
     filling_angles = np.array([30, 60, 90, 135, 180]) * np.pi / 180
     filling_percent = (
@@ -71,9 +74,7 @@ class FillingLevel:
 
 
     def __init__(self,direct_normalized:np.ndarray,transm_normalized:np.ndarray):
-        """
 
-        """
         # --------------- postprocess filling level ----------------------#
 
 
@@ -117,6 +118,10 @@ class FillingLevel:
 
 
 class SignalHandler:
+    """
+    SignalHandler is used to process the bscans and extract the direct signal magnitudes.
+    It can be used for direct signal measurements as well as for transmission measurements.
+    """
 
     def __init__(self, params:dict):
         """
