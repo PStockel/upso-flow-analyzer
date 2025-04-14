@@ -28,7 +28,7 @@ jobs:
       - name: 🔨Install dependencies
         run: |
           poetry config virtualenvs.create false
-          poetry install --no-interaction --no-ansi --with dev,ml_cuda
+          poetry install --no-interaction --no-ansi --with dev
           pip install commitizen
       - name: 🚀 Bump version and update changelog
         run: |
