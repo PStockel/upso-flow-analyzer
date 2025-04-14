@@ -3,7 +3,7 @@
 .PHONY: test
 
 install:
-	poerty install --with dev
+	poetry install --with dev
 
 test:
 	poetry run pytest ./tests
