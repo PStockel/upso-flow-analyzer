@@ -1,9 +1,12 @@
 repos:
-- repo: https://github.com/charliermarsh/ruff-pre-commit
-  rev: v0.0.264
+- repo: https://github.com/astral-sh/ruff-pre-commit
+  rev: v0.11.5
   hooks:
     - id: ruff
-      name: "🐍 python · Format, lint and security check with Ruff"
+      args: [ --fix ]
+      name: "🐍 python · Lint and security check with Ruff"
+    - id: ruff-format
+      name: "🐍 python · Format with Ruff"
 - repo: https://github.com/hukkin/mdformat
   rev: 0.7.21
   hooks:
