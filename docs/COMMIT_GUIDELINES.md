@@ -96,7 +96,7 @@ If you want to perform a **quick quality check** at any time, run
 make qc
 ```
 
-or, if you want ruff to automatically fix everything it can run
+or, if you want ruff to automatically fix everything it can (including formatting), run
 
 ```sh
 make qc_fix

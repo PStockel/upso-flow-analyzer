@@ -64,7 +64,10 @@ priority = "explicit"
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
 
-[tool.lint.ruff]
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
 select = [
     "E",    # Errors (pycodestyle)
     "F",    # Pyflakes (general errors)
@@ -77,12 +80,12 @@ select = [
     "D105", # Missing docstring for magic method
     "D106", # Missing docstring for non-public method
     "D107", # Missing docstring for non-public function
-    "PT",   # Pylint-type checks
+    "I",    # Sort imports
     "PL",   # Potential problematic code
     "N",    # pep8-naming
     "RUF",  # Ruff-specific rules
-    "UP",    # Upgrade hints based on new language features
-    "S",     # Bandit security checks
+    "UP",   # Upgrade hints based on new language features
+    "S",    # Bandit security checks
 ]
 
 # Specify which rules are automatically fixable
@@ -91,15 +94,16 @@ fixable = [
     "W",    # Warnings
     "F",    # Pyflakes
     "D",    # Docstring rules (covers D100 to D107)
-    "PT",   # Pylint-type checks
     "PL"    # Potential problematic code
 ]
 
-exclude = ["./tests/**"]
-line-length = 100
+[tool.ruff.format]
+# Format docstrings
+docstring-code-format = true
+docstring-code-line-length = 100
 
-[tool.lint.ruff.overrides]
-"tests/**" = { select = ["E","F","D101","D102","N"], line-length = 100}
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
 
 [tool.commitizen]
 name = "cz_conventional_commits"

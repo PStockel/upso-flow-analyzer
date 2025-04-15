@@ -14,9 +14,12 @@ pre-commit:
 pre-commit_all:
 	pre-commit run -a
 
-# Checking the quality of your code
+# Format and checking the quality of your code
 qc:
+	ruff format
 	ruff check
 
+# Format and fix quality errors where possible
 qc_fix:
+	ruff format
 	ruff check --fix
