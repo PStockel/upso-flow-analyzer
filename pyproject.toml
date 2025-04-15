@@ -16,6 +16,7 @@ h5py = "^3.12.1"
 scikit-learn = "^1.6.0"
 plotly = "^5.24.1"
 flowmeter = {path = "flowmeter-25.3.0-py3-none-any.whl"}
+reportlab = "^4.3.1"
 
 ### Azure ML dependencies
 [tool.poetry.group.azure.dependencies]
@@ -93,6 +94,7 @@ fixable = [
     "E",    # Errors
     "W",    # Warnings
     "F",    # Pyflakes
+    "I",    # Sort Imports
     "D",    # Docstring rules (covers D100 to D107)
     "PL"    # Potential problematic code
 ]
