@@ -1,6 +1,0 @@
-{
-    "azure_client_id": "f25b0c3a-e504-400c-b9de-ed1a6b53e57d",
-    "subscription_id": "4ae604b3-68cf-428f-80f2-be21d3e395b5",
-    "resource_group": "rg-pboai-dev-westeu-001",
-    "workspace_name": "Ai_FlowAnalyzer"
-}
