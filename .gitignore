@@ -6,6 +6,12 @@ __pycache__/
 # C extensions
 *.so
 
+# Azure
+azure_config.json
+
+# VS Code settings
+.vscode/
+
 # Distribution / packaging
 .Python
 build/

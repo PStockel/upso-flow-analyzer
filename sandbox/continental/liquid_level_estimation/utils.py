@@ -13,7 +13,6 @@ import os
 import pandas as pd
 
 
-    
 def load_file(filename):
     """
     Load the hdf5 file and extract the IQ data and timestamps.
@@ -28,20 +27,21 @@ def load_file(filename):
 
     IQs = []
     bscan_times = []
- 
+
     with open(filename, "rb") as azure_log_file:
         with h5py.File(azure_log_file, "r") as log_file:
-
             state_data = log_file["state_data"]
-            key_idx=0
+            key_idx = 0
             for key in list(state_data.keys()):
-                
-
                 current_state_data = state_data[key]
-                IQs.append(current_state_data[()].view(dtype=">i2").astype(dtype=float).view(dtype=complex))
+                IQs.append(
+                    current_state_data[()]
+                    .view(dtype=">i2")
+                    .astype(dtype=float)
+                    .view(dtype=complex)
+                )
                 timestamp = current_state_data.attrs["timestamp"]
-                bscan_times.append(timestamp )
-
+                bscan_times.append(timestamp)
 
     bscan_times = np.array(bscan_times)
     IQs = np.array(IQs)
@@ -63,7 +63,7 @@ def sort_files_by_timestamp(file_list):
     # Sort files using the extracted timestamp
     return sorted(file_list, key=extract_timestamp)
 
-    
+
 def load_iq_data(log_file, superloop, state, data_index):
     """Read out data from a given state and superloop and 'data_index', return a numpy array with data type complex.
     :param file: Path of the hdf5 log file, can be string or Pathlib.path-object.
@@ -87,8 +87,6 @@ def load_iq_data(log_file, superloop, state, data_index):
     signal_complex = signal_float.view(dtype=complex)
 
     return state_dataset.attrs["timestamp"], signal_complex
-
-
 
 
 def read_out_log_file(log_file):
@@ -153,13 +151,22 @@ def read_out_log_file(log_file):
     return index_mapping
 
 
-
-def get_iq_data_from_log_file(logfile: h5py.File,sensor: int,superloop: int,state: int,timeslot: int,direction="COMPLEX_IQ_FORWARD",):
+def get_iq_data_from_log_file(
+    logfile: h5py.File,
+    sensor: int,
+    superloop: int,
+    state: int,
+    timeslot: int,
+    direction="COMPLEX_IQ_FORWARD",
+):
     index_mapping = read_out_log_file(logfile)
     data_index = index_mapping[state][timeslot][sensor][direction]
     return load_iq_data(logfile, superloop, state, data_index)
 
-def extract_timestamp(file_name, timestamp_pattern=re.compile(r"_(\d{8}_\d{6}_\d{3})\.hdf5$")):
+
+def extract_timestamp(
+    file_name, timestamp_pattern=re.compile(r"_(\d{8}_\d{6}_\d{3})\.hdf5$")
+):
     match = timestamp_pattern.search(file_name)
     if match:
         # Convert the timestamp to a datetime object for comparison
@@ -168,7 +175,8 @@ def extract_timestamp(file_name, timestamp_pattern=re.compile(r"_(\d{8}_\d{6}_\d
     else:
         # If no match is found, consider it as a minimal date to sort it at the beginning
         return datetime.min
-        
+
+
 def get_possible_state_data_indices(h5file):
     state_data = h5file["state_data"]
     keys = state_data.keys()
@@ -183,25 +191,30 @@ def get_possible_state_data_indices(h5file):
     return sorted(possible_superloops), sorted(possible_states)
 
 
-
-def create_meta_data_dict() -> dict: 
-    meta_data = {"file": "", "superloop": 0, "sensor": 0, "state": 0, "timeslot": 0,"direction": 0}
+def create_meta_data_dict() -> dict:
+    meta_data = {
+        "file": "",
+        "superloop": 0,
+        "sensor": 0,
+        "state": 0,
+        "timeslot": 0,
+        "direction": 0,
+    }
     return meta_data
 
 
 def build_bscan_time_vector(meta_data_list):
-
     time_vector = []
-    time_delta_superloop = 59.52 + 59.99 + 60.00 # time delta between superloops in s
-    time_delta_timeslot = 0.00125 # time delta between timeslots in s
+    time_delta_superloop = 59.52 + 59.99 + 60.00  # time delta between superloops in s
+    time_delta_timeslot = 0.00125  # time delta between timeslots in s
 
     for meta_data in meta_data_list:
         file = meta_data["file"]
-        timestamp =  extract_timestamp(file).timestamp() #Unix timestamp
+        timestamp = extract_timestamp(file).timestamp()  # Unix timestamp
         superloop = meta_data["superloop"]
-        state = meta_data["state"] # has to be considered for states unequal 0
+        state = meta_data["state"]  # has to be considered for states unequal 0
         timeslot = meta_data["timeslot"]
-        
+
         if state == 0:
             time_delta_state = 0
         if state == 1:
@@ -209,41 +222,40 @@ def build_bscan_time_vector(meta_data_list):
         if state == 2:
             time_delta_state = 59.52 + 59.99
 
-        absolute_time = timestamp + superloop*time_delta_superloop + time_delta_state 
+        absolute_time = timestamp + superloop * time_delta_superloop + time_delta_state
         time_vector.append(absolute_time)
 
     return time_vector
 
 
-
 def get_full_data_from_log_file(fs, file):
     """Iterate through the log file and print out the structure
- 
+
     Args:
         log_file (h5py.File): Log file to be printed out.
     """
-    
-    IQs = [None]*55*10
-    timestamps = [None]*55*10
+
+    IQs = [None] * 55 * 10
+    timestamps = [None] * 55 * 10
     index = 0
 
     with fs.open(file, "rb") as file_name:
-
         with h5py.File(file_name, "r") as log_file:
-
             state_data = log_file["state_data"]
-            
+
             for key in list(state_data.keys()):
-                
                 current_state_data = state_data[key]
-                IQs[index:index+current_state_data.shape[0]] = current_state_data[()]
+                IQs[index : index + current_state_data.shape[0]] = current_state_data[
+                    ()
+                ]
                 timestamp = current_state_data.attrs["timestamp"]
-                timestamps[index:index+current_state_data.shape[0]] = [timestamp for idx in range(current_state_data.shape[0])]
+                timestamps[index : index + current_state_data.shape[0]] = [
+                    timestamp for idx in range(current_state_data.shape[0])
+                ]
 
                 index += current_state_data.shape[0]
 
     return timestamps, IQs
-
 
 
 def get_bscan_from_log_file(
@@ -255,7 +267,7 @@ def get_bscan_from_log_file(
     direction="COMPLEX_IQ_FORWARD",
 ):
     """Get B-Scan data from gvien log file
- 
+
     Args:
         logfile (h5py.File): log file to be read out.
         sensor (int): ID of the sensor.
@@ -264,12 +276,10 @@ def get_bscan_from_log_file(
         timeslot (int): timeslot number.
         direction (str, optional): String giving the detection direction.
                                    Defaults to 'COMPLEX_IQ_FORWARD'.
- 
+
     Returns:
         _type_: Bscan from the log file for the given parameters.
     """
     index_mapping = read_out_log_file(logfile)
     data_index = index_mapping[state][timeslot][sensor][direction]
     return load_iq_data(logfile, superloop, state, data_index)
- 
-
