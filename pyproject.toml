@@ -21,7 +21,7 @@ reportlab = "^4.3.1"
 ### Azure ML dependencies
 [tool.poetry.group.azure.dependencies]
 azure-iot-device = "^2.13"
-azure-storage-blob = "^12.24.0"
+azure-storage-blob = "^12.19.0"
 azureml-core = "^1.59.0"
 azure-cli = "^2.67.0"
 azure-identity = "^1.19.0"
@@ -33,6 +33,7 @@ torch = [{version = "^2.5.1+cu121", source = "pytorch_cuda121", markers = "sys_p
 torchvision = [{version = "^0.20.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'"},
     {version = "^0.17", markers = "sys_platform == 'darwin'"}]
 mlflow = "^2.21.2"
+azureml-mlflow = "^1.60.0.post1"
 
 
 [tool.poetry.group.dev]
