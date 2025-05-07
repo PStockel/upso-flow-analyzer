@@ -5,14 +5,14 @@ Before running this skript make sure to login in azure with az login and
 set the subscription with az account set --subscription <subscription_id>
 """
 
-from azure.ai.ml import command, Input, Output, MLClient
-from azure.ai.ml.constants import AssetTypes, InputOutputModes
-from azure.identity import DefaultAzureCredential
 import json
 
+from azure.ai.ml import Input, MLClient, Output, command
+from azure.ai.ml.constants import AssetTypes, InputOutputModes
+from azure.identity import DefaultAzureCredential
 
 # Get the AzureML configuration and subscription information from the azure config file
-with open(r"azure_config.json", "r") as config_json:
+with open(r"azure_config.json") as config_json:
     azure_config = json.load(config_json)
 
 

@@ -7,13 +7,11 @@ Author(s): Phillip Booker
 import numpy as np
 import torch
 import torchvision
-from torchvision import transforms
 from scipy.stats import pearsonr
+from torchvision import transforms
 
 
-def norm_from_min_to_max(
-    array: np.ndarray, min_val: float, max_val: float
-) -> np.ndarray:
+def norm_from_min_to_max(array: np.ndarray, min_val: float, max_val: float) -> np.ndarray:
     """
     Rescale the input array between min_val and max_val
 
@@ -47,11 +45,7 @@ def integrate_segment(
         y_time.shape[0]
     ):  # Loop through all separator measurements
         # Find time range (min_time, max_time)
-        min_time = (
-            0.0
-            if separator_measurement_idx == 0
-            else y_time[separator_measurement_idx - 1]
-        )
+        min_time = 0.0 if separator_measurement_idx == 0 else y_time[separator_measurement_idx - 1]
         max_time = y_time[separator_measurement_idx]
 
         # Select corresponding values in time range
@@ -104,9 +98,7 @@ def embed(
     resnet.eval()  # Freeze weights
 
     # Initialize normalization for ResNet model
-    preprocess = transforms.Normalize(
-        mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]
-    )
+    preprocess = transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
 
     # Number of values to embed
     num_of_vals = len(X_vals)
@@ -201,14 +193,12 @@ def reduce_embedding_dims(
         ffp_indices = np.argsort(np.abs(correlation))
 
         # Store reduced axis in new array
-        X_vals_embedded_reduced[
-            np.array(configuration) == configuration_idx, :-1
-        ] = X_vals_embedded[np.array(configuration) == configuration_idx, :][
-            :, ffp_indices[-dims_to_keep:]
-        ]  # Only keep dims_to_keep
-        X_vals_embedded_reduced[
-            np.array(configuration) == configuration_idx, -1
-        ] = X_vals_embedded[
+        X_vals_embedded_reduced[np.array(configuration) == configuration_idx, :-1] = (
+            X_vals_embedded[np.array(configuration) == configuration_idx, :][
+                :, ffp_indices[-dims_to_keep:]
+            ]
+        )  # Only keep dims_to_keep
+        X_vals_embedded_reduced[np.array(configuration) == configuration_idx, -1] = X_vals_embedded[
             np.array(configuration) == configuration_idx, -1
         ]  # Keep last entry
 

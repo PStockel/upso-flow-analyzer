@@ -5,25 +5,25 @@ a benchmark report.
 Author(s): Phillip Booker
 """
 
-
-import numpy as np
-import matplotlib.pyplot as plt
-from scipy.stats import kurtosis, skew, pearsonr, spearmanr
+import os
+from datetime import datetime
 from math import sqrt
-from reportlab.lib.pagesizes import A4
+
+import matplotlib.pyplot as plt
+import numpy as np
 from reportlab.lib import colors
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.enums import TA_JUSTIFY
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.platypus import (
+    Image,
+    Paragraph,
     SimpleDocTemplate,
+    Spacer,
     Table,
     TableStyle,
-    Spacer,
-    Paragraph,
-    Image,
 )
-from reportlab.lib.enums import TA_JUSTIFY
-from datetime import datetime
-import os
+from scipy.stats import kurtosis, pearsonr, skew, spearmanr
 
 
 class Benchmarker:
@@ -60,9 +60,7 @@ class Benchmarker:
         ):  # Loop through all separator measurements
             # Find time range (min_time, max_time)
             min_time = (
-                0.0
-                if separator_measurement_idx == 0
-                else y_time[separator_measurement_idx - 1]
+                0.0 if separator_measurement_idx == 0 else y_time[separator_measurement_idx - 1]
             )
             max_time = y_time[separator_measurement_idx]
 
@@ -104,9 +102,7 @@ class Benchmarker:
         xmin, xmax = np.min(X_times / 3600) + 1e-6, np.max(X_times / 3600)
         ymin, ymax = np.min(X_vals) - 0.1, np.max(X_vals) + 0.1
 
-        plt.rcParams[
-            "font.family"
-        ] = "DejaVu Sans Mono"  # Set font according to pdf font
+        plt.rcParams["font.family"] = "DejaVu Sans Mono"  # Set font according to pdf font
 
         # Create figure and axes objects
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4))
@@ -237,15 +233,9 @@ class Benchmarker:
         stats["std_y_pred"] = np.round(np.std(y_pred), num_of_decimals)
         stats["min_y_pred"] = np.round(np.min(y_pred), num_of_decimals)
         stats["max_y_pred"] = np.round(np.max(y_pred), num_of_decimals)
-        stats["percentile_25_y_pred"] = np.round(
-            np.percentile(y_pred, 25), num_of_decimals
-        )
-        stats["percentile_50_y_pred"] = np.round(
-            np.percentile(y_pred, 50), num_of_decimals
-        )
-        stats["percentile_75_y_pred"] = np.round(
-            np.percentile(y_pred, 75), num_of_decimals
-        )
+        stats["percentile_25_y_pred"] = np.round(np.percentile(y_pred, 25), num_of_decimals)
+        stats["percentile_50_y_pred"] = np.round(np.percentile(y_pred, 50), num_of_decimals)
+        stats["percentile_75_y_pred"] = np.round(np.percentile(y_pred, 75), num_of_decimals)
         stats["kurtosis_y_pred"] = np.round(kurtosis(y_pred), num_of_decimals)
         stats["skewness_y_pred"] = np.round(skew(y_pred), num_of_decimals)
 
@@ -256,15 +246,9 @@ class Benchmarker:
         stats["std_y_test"] = np.round(np.std(y_vals), num_of_decimals)
         stats["min_y_test"] = np.round(np.min(y_vals), num_of_decimals)
         stats["max_y_test"] = np.round(np.max(y_vals), num_of_decimals)
-        stats["percentile_25_y_test"] = np.round(
-            np.percentile(y_vals, 25), num_of_decimals
-        )
-        stats["percentile_50_y_test"] = np.round(
-            np.percentile(y_vals, 50), num_of_decimals
-        )
-        stats["percentile_75_y_test"] = np.round(
-            np.percentile(y_vals, 75), num_of_decimals
-        )
+        stats["percentile_25_y_test"] = np.round(np.percentile(y_vals, 25), num_of_decimals)
+        stats["percentile_50_y_test"] = np.round(np.percentile(y_vals, 50), num_of_decimals)
+        stats["percentile_75_y_test"] = np.round(np.percentile(y_vals, 75), num_of_decimals)
         stats["kurtosis_y_test"] = np.round(kurtosis(y_vals), num_of_decimals)
         stats["skewness_y_test"] = np.round(skew(y_vals), num_of_decimals)
 
@@ -356,9 +340,7 @@ class Benchmarker:
         table_descriptive_data = [
             ["Metric", "X Data (Predicted)", "y Data (Predicted)", "y Data (Test)"]
         ]
-        table_cross_correlation_data = [
-            ["Metric", "Correlation", "p-Value/%rms", "Comments"]
-        ]
+        table_cross_correlation_data = [["Metric", "Correlation", "p-Value/%rms", "Comments"]]
 
         # Append descriptive statistics to table
         table_descriptive_data.append(
@@ -459,9 +441,7 @@ class Benchmarker:
 
         # Load plot image
         plot_filename = "temp_plot_file.png"
-        plot_image = Image(
-            plot_filename, width=540, height=180
-        )  # Scale image if needed
+        plot_image = Image(plot_filename, width=540, height=180)  # Scale image if needed
 
         # Creative descriptive statistics table
         table_descriptive = Table(
@@ -489,9 +469,7 @@ class Benchmarker:
 
         # Add elements to document list
         elements.append(
-            Paragraph(
-                f'<b>Benchmark Report - {now.strftime("%Y-%m-%d")}</b>', heading_style
-            )
+            Paragraph(f"<b>Benchmark Report - {now.strftime('%Y-%m-%d')}</b>", heading_style)
         )
         elements.append(Paragraph(f"<b>Department:</b> {department}", paragraph_style))
         elements.append(
@@ -505,7 +483,7 @@ class Benchmarker:
         elements.append(Paragraph(f"<b>Comments:</b> {comments}", paragraph_style))
         elements.append(
             Paragraph(
-                f'<b>Timestamp:</b> {now.strftime("%Y-%m-%d %H:%M:%S")}',
+                f"<b>Timestamp:</b> {now.strftime('%Y-%m-%d %H:%M:%S')}",
                 paragraph_style,
             )
         )
