@@ -24,7 +24,7 @@ jobs:
       - name: 🔨 Setup poetry
         uses: abatilo/actions-poetry@v2.0.0
         with:
-          poetry-version: "2.1.1"
+          poetry-version: "2.1.2"
       - name: 🔨Install dependencies
         run: |
           poetry config virtualenvs.create false
