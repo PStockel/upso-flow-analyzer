@@ -254,6 +254,7 @@ def test_analyze_frequency_calculations(mock_data):
                 )
                 assert False
 
+
 @pytest.mark.parametrize(
     "ground_truth_filtered, prediction_filtered, expected_rms_error, expected_mean_error, "
     "expected_max_error",

@@ -12,6 +12,9 @@ azure_config.json
 # VS Code settings
 .vscode/
 
+# MLFlow
+mlruns/
+
 # Distribution / packaging
 .Python
 build/
@@ -173,6 +176,7 @@ cython_debug/
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 
+
 # Ruff stuff:
 .ruff_cache/
 
@@ -183,5 +187,6 @@ cython_debug/
 /data
 config.json
 
-.tmp*
+.tmp_dagster_home_*
 experiment_output
+.vscode

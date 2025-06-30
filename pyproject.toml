@@ -15,8 +15,10 @@ scikit-learn = "^1.6.0"
 plotly = "^5.24.1"
 flowmeter = {path = "flowmeter-25.3.0-py3-none-any.whl"}
 reportlab = "^4.3.1"
-dagster = "^1.10.17"
-dagster-webserver = "^1.10.17"
+dagster = "^1.10.18"
+dagster-webserver = "^1.10.18"
+dotenv = "^0.9.9"
+dagster-k8s = "^0.26.20"
 
 ### Azure ML dependencies
 [tool.poetry.group.azure.dependencies]

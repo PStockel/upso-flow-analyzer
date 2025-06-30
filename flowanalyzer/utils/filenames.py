@@ -18,4 +18,4 @@ class Dirnames:
     model: str = "model"
     iq_raw: str = "00_raw_iq"
     iq_cleaned: str = "10_cleaned_iq"
-    autocalibration: str = "30_autocalibration"
+    embedding: str = "20_embeddings"
