@@ -19,3 +19,4 @@ class Dirnames:
     iq_raw: str = "00_raw_iq"
     iq_cleaned: str = "10_cleaned_iq"
     embedding: str = "20_embeddings"
+    autocalibration: str = "30_autocalibration"
