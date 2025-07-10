@@ -26,6 +26,9 @@ jobs:
         with:
           poetry-version: "2.1.2"
       - name: 🔨Install dependencies
+        env:
+          POETRY_HTTP_BASIC_AZ_SLID_USERNAME: ${{ secrets.POETRY_HTTP_BASIC_AZ_SLID_USERNAME }}
+          POETRY_HTTP_BASIC_AZ_SLID_PASSWORD: ${{ secrets.POETRY_HTTP_BASIC_AZ_SLID_PASSWORD }}
         run: |
           poetry config virtualenvs.create false
           poetry install --no-interaction --no-ansi --with dev

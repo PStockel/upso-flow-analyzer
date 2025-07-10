@@ -106,7 +106,7 @@ def save_bscans_to_hdf5(context, bscans: list[BScan], filename: str = "bscans.hd
 
         config_grp = file.create_group("config")
         commit_hash = (
-            subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode("ascii").strip()
+            subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode("ascii").strip()  # noqa: S603, S607
         )
         config_grp.create_dataset("git_commit_hash", data=commit_hash)
         config_grp.create_dataset("dagster_run_id", data=context.run_id)
@@ -157,6 +157,49 @@ def load_bscans_from_file(sensor_file: EmatSensorDataFile) -> list[BScan]:
                 # TODO: add more meta information
 
     return bscans
+
+
+def get_multi_state_bscans_from_file(sensor_file: EmatSensorDataFile) -> dict[str, list[BScan]]:
+    """
+    Get the sensor data from an HDF5 file containing multiple different states.
+    Args:
+        sensor_file (EmatSensorDataFile): The sensor data file to load.
+    Returns:
+        dict: A dictionary where keys are state numbers (as strings like '000', '001')
+        and the corresponding values are lists of BScan objects for that state, where the
+        number of elements in the list corresponds to the number of ascans in that state.
+    """
+    with h5py.File(sensor_file.filepath, "r") as iq_file:
+        state_data = iq_file["state_data"]
+        state_dict = dict()
+
+        ascan_sampling_time = get_sampling_time(iq_file=iq_file)
+        measurement_descriptions = get_measurement_descriptions(iq_file=iq_file)
+
+        for state_key in state_data.keys():
+            # Extract the state number from the key, e.g., "state_000" -> "000"
+            state_number = state_key.split("_")[-1]
+            if state_number not in state_dict:
+                state_dict[state_number] = list()
+
+        for index, current_state in enumerate(state_data.keys()):
+            state_number = current_state.split("_")[-1]
+            data = (
+                state_data[current_state][()]
+                .view(dtype=">i2")
+                .astype(dtype=float)
+                .view(dtype=complex)
+            )
+            state_dict[state_number].append(
+                BScan(
+                    timestamp=state_data[current_state].attrs["timestamp"],
+                    scan_data=data,
+                    ascan_sampling_time=ascan_sampling_time,
+                    measurement_descriptions=measurement_descriptions,
+                )
+            )
+
+    return state_dict
 
 
 class UnknownStateError(Exception):

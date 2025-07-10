@@ -1,0 +1,161 @@
+"""
+Factory function for creating instances of different DataStorage implementations
+based on the provided path.
+
+This module handles the logic for determining the appropriate DataStorage class
+(LocalDataStorage or AzureBlobDataStorage) and instantiating it with the
+necessary configuration based on the path prefix and environment variables.
+"""
+
+import logging
+import os
+
+from azure.identity import DefaultAzureCredential
+from dotenv import load_dotenv
+
+from flowanalyzer.datastorage.azureblobdatastorage import AzureBlobConfig, AzureBlobDataStorage
+from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.datastorage.localdatastorage import LocalDataStorage
+
+load_dotenv()
+
+
+def create_data_storage(path: str) -> DataStorage:
+    """
+    Creates an instance of a DataStorage implementation based on the provided path.
+
+    The path determines the type of storage to be accessed:
+    - Paths starting with 'az://' will create an AzureBlobDataStorage instance.
+    - Paths starting with 'file://' will create a LocalDataStorage instance with the
+        specified path as the base.
+    - Paths starting with '/mnt/azureml/' are recognized as Azure ML mounted datastore names
+        (based on environment variables) will create a LocalDataStorage instance pointing to
+        the mount path.
+    - All other paths will default to creating a LocalDataStorage instance with the given path as
+        the base.
+
+    For Azure Blob Storage, authentication is attempted using either the
+    'AZURE_STORAGE_CONNECTION_STRING' or the 'AZURE_STORAGE_ACCOUNT_NAME'
+    environment variable (in which case DefaultAzureCredential is used).
+
+    Args:
+        path (str): The path or identifier for the storage location.
+
+    Returns:
+        DataStorage: An instance of a concrete DataStorage subclass.
+
+    Raises:
+        ValueError: Propagated from helper functions if the Azure Blob Storage path format is
+            invalid or if neither connection string nor account name is found in the
+            environment variables for Azure Blob Storage.
+        ImportError: Propagated from helper functions if required Azure packages are not installed.
+    """
+    if path.startswith("az://") or path.startswith("azureml://"):
+        container_name, blob_path = _handle_azure_path(path)
+        return _setup_azure_blob_storage(container_name, blob_path)
+    elif path.startswith("file://"):
+        local_path = path[7:]
+        return LocalDataStorage(base_path=local_path)
+    elif path.startswith("/mnt/azureml/"):
+        logging.info(f"Mount point of new data storage: {path}")
+        return LocalDataStorage(base_path=path)
+    else:
+        # Fallback if no other conditions are met
+        logging.info(f"Using local data storage for path: {path}")
+        return LocalDataStorage(base_path=path)
+
+
+def _handle_azure_path(path: str) -> tuple[str, str]:
+    """
+    Extracts the container name and blob path from an Azure Blob Storage or Azure ML path.
+    Args:
+        path (str): The Azure Blob Storage or Azure ML path.
+    Returns:
+        tuple: A tuple containing the container name and blob path.
+    Raises:
+        ValueError: If the path does not start with 'az://' or 'azureml://
+    """
+    container_name = ""
+    blob_path = ""
+
+    if not path.startswith(("az://", "azureml://")):
+        raise ValueError(
+            f"Invalid Azure Blob Storage path format: {path}."
+            "Path must start with 'az://' for Azure Blob Storage"
+            + "or 'azureml://' for Azure ML paths."
+        )
+    if "\\" in path:
+        raise ValueError(
+            f"Invalid Azure Blob Storage path format: {path}. "
+            "Path must not contain backslashes ('\\')."
+        )
+
+    if path.startswith("az://"):
+        container_name, blob_path = path[5:].split("/", 1) if "/" in path[5:] else (path[5:], "")
+    else:
+        # azureml:// urls have the form ....datastores/<datastorage>/paths/<blob_path>
+        # typically datastorage name is equal to the container name except "_"
+        # is replaced by "-"
+        path_split = path[10:].split("paths", 1)
+        container_name = path_split[0].strip("/").split("/")[-1].replace("_", "-")
+        blob_path = path_split[-1].strip("/") if path_split[-1] else ""
+
+    return container_name, blob_path
+
+
+def _setup_azure_blob_storage(container_name: str, blob_path: str = "") -> AzureBlobDataStorage:
+    """
+    Sets up Azure Blob Storage access using the provided container name and blob path.
+    Args:
+        container_name (str): The name of the Azure Blob Storage container.
+        blob_path (str, optional): The path within the container. Defaults to "".
+    Returns:
+        AzureBlobDataStorage: An instance of AzureBlobDataStorage configured with the provided
+            container name and blob path.
+    Raises:
+        ValueError: If neither AZURE_STORAGE_CONNECTION_STRING nor AZURE_STORAGE_ACCOUNT_NAME
+            environment variables are set, or if the provided container name or blob path are
+            invalid.
+        ImportError: If the 'azure-storage-blob' or 'azure-identity' packages are not installed.
+    """
+
+    account_name = os.environ.get("AZURE_STORAGE_ACCOUNT_NAME")
+    connection_string = os.environ.get("AZURE_STORAGE_CONNECTION_STRING")
+
+    if not account_name and not connection_string:
+        raise ValueError(
+            "Environment variables AZURE_STORAGE_CONNECTION_STRING or "
+            "AZURE_STORAGE_ACCOUNT_NAME must be set for Azure Blob Storage access."
+        )
+
+    try:
+        if connection_string:
+            config = AzureBlobConfig(
+                container_name=container_name,
+                connection_string=connection_string,
+                blob_path=blob_path,
+            )
+            return AzureBlobDataStorage(config=config)
+        elif account_name:
+            try:
+                config = AzureBlobConfig(
+                    container_name=container_name,
+                    credential=DefaultAzureCredential(),
+                    account_url=f"https://{account_name}.blob.core.windows.net",
+                    blob_path=blob_path,
+                )
+                return AzureBlobDataStorage(config=config)
+            except ImportError:
+                raise ImportError(
+                    "The 'azure-identity' package must be installed to use Azure AD "
+                    "authentication for Azure Blob Storage."
+                )
+    except ValueError as e:
+        raise ValueError(
+            f"Invalid Azure Blob Storage path format: az://{container_name}/{blob_path}. Expected "
+            f"'az://<container-name>/<blob-path>'. {e}"
+        )
+    except ImportError:
+        raise ImportError(
+            "The 'azure-storage-blob' package must be installed to use Azure Blob Storage."
+        )

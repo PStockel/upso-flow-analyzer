@@ -137,7 +137,7 @@ celerybeat.pid
 *.sage.py
 
 # Environments
-.env
+.env*
 .venv
 env/
 venv/
@@ -190,3 +190,5 @@ config.json
 .tmp_dagster_home_*
 experiment_output
 .vscode
+.tmp*
+experiment_output

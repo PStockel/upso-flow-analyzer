@@ -1,0 +1,165 @@
+"""
+Defines the abstract base class for interacting with different data storage systems.
+
+This base class outlines the common operations for file and directory management,
+providing a consistent interface across various storage solutions like local file
+systems and cloud-based object storage.
+"""
+
+from abc import ABC, abstractmethod
+from typing import BinaryIO, Union
+
+
+class DataStorage(ABC):
+    """
+    Abstract base class for data storage operations.
+    """
+
+    @abstractmethod
+    def exists(self, path: str) -> bool:
+        """Checks if a file or directory exists at the given path.
+
+        Args:
+            path (str): The path to check.
+
+        Returns:
+            bool: True if the path exists, False otherwise.
+        """
+        pass
+
+    @abstractmethod
+    def is_file(self, path: str) -> bool:
+        """Checks if the path points to a file.
+
+        Args:
+            path (str): The path to check.
+
+        Returns:
+            bool: True if the path is a file, False otherwise.
+        """
+        pass
+
+    @abstractmethod
+    def is_dir(self, path: str) -> bool:
+        """Checks if the path points to a directory.
+
+        Args:
+            path (str): The path to check.
+
+        Returns:
+            bool: True if the path is a directory, False otherwise.
+        """
+        pass
+
+    @abstractmethod
+    def get(self, path: str) -> BinaryIO:
+        """Returns a file-like object for reading in binary mode.
+
+        Args:
+            path (str): The path of the file to read.
+
+        Returns:
+            BinaryIO: A file-like object opened in binary read mode.
+
+        Raises:
+            FileNotFoundError: If the file does not exist.
+        """
+        pass
+
+    @abstractmethod
+    def put(self, path: str, data: Union[BinaryIO, bytes]):
+        """Saves data to the specified path.
+
+        Args:
+            path (str): The path where the data should be saved.
+            data (Union[BinaryIO, bytes]): The data to be saved, either as a
+                file-like object (in binary read mode) or as bytes.
+        """
+        pass
+
+    @abstractmethod
+    def delete(self, path: str, recursive: bool = False):
+        """Deletes a file or directory at the given path.
+
+        Args:
+            path (str): The path to the file or directory to delete.
+            recursive (bool, optional): If True and the path is a directory,
+                all contents will be recursively deleted. Defaults to False.
+
+        Raises:
+            FileNotFoundError: If the file or directory does not exist.
+            OSError: If the directory is not empty and recursive is False.
+        """
+        pass
+
+    @abstractmethod
+    def ls(self, path: str = "", recursive: bool = False) -> list[str]:
+        """Lists the content of a directory.
+
+        Args:
+            path (str, optional): The path of the directory to list.
+                Defaults to the root of the storage.
+            recursive (bool, optional): If True, lists all files and subdirectories recursively.
+            If False, lists only immediate children (files and subdirectories).
+
+        Returns:
+            list[str]: A list of names (files and subdirectories) within the directory.
+
+        Raises:
+            NotADirectoryError: If the given path is not a directory.
+        """
+        pass
+
+    @abstractmethod
+    def mkdir(self, path: str, parents: bool = True, exist_ok: bool = True):
+        """Creates a new directory at the given path.
+
+        Args:
+            path (str): The path of the directory to create.
+            parents (bool, optional): If True, any missing parent directories
+                will be created. Defaults to True.
+            exist_ok (bool, optional): If True, no error will be raised if the
+                target directory already exists. Defaults to True.
+
+        Raises:
+            OSError: If the directory cannot be created (e.g., due to permissions).
+        """
+        pass
+
+    @abstractmethod
+    def get_metadata(self, path: str) -> dict[str, str]:
+        """Retrieves metadata for a file or directory.
+
+        Args:
+            path (str): The path to the file or directory.
+
+        Returns:
+            dict[str, str]: A dictionary containing the metadata.
+        """
+        pass
+
+    @abstractmethod
+    def set_metadata(self, path: str, metadata: dict[str, str]):
+        """Sets metadata for a file or directory.
+
+        Args:
+            path (str): The path to the file or directory.
+            metadata (dict[str, str]): A dictionary containing the metadata to set.
+        """
+        pass
+
+    @abstractmethod
+    def move(
+        self, source_path: str, destination_path: str, destination_storage: "DataStorage" = None
+    ):
+        """Moves a file or directory from the source path to the destination path.
+
+        Args:
+            source_path (str): The path of the item to move.
+            destination_path (str): The destination path for the item.
+            destination_storage ('DataStorage', optional): If provided and is a
+                different DataStorage instance, the move operation will occur
+                between the two storage systems. Defaults to None (move within
+                the same storage).
+        """
+        pass
