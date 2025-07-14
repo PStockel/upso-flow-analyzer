@@ -1,17 +1,19 @@
 """Module for BScan for EMAT sensor data and its utility functions."""
 
-import subprocess
+import json
 from abc import ABC
+from logging import Logger
 from os.path import join
 
 import h5py
 import numpy as np
 import torch
 
-from flowanalyzer.data.sensordata.file import EmatSensorDataFile
-from flowanalyzer.preprocessing.ops.load import get_measurement_descriptions, get_sampling_time
+from flowanalyzer.data.file import DataFile
+from flowanalyzer.data.sensordata.file import EmatSensorDataFile, UnknownStateError
 from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.locations import get_data_path
+from flowanalyzer.utils.schema import Measurements
 
 
 class BScan(ABC):
@@ -20,27 +22,33 @@ class BScan(ABC):
     timestamp: float
     ascan_sampling_time: float
     scan_data: np.ndarray
-    measurement_descriptions: list[str]
+    scr_file: DataFile
+    measurement_names: list[str]
 
     def __init__(
         self,
         timestamp: float,
         scan_data: np.ndarray,
         ascan_sampling_time: float,
-        measurement_descriptions: list[str] = [],
+        scr_file: DataFile,
+        measurement_names: list[str] = [],
     ):
         """
         Initialize a BScan instance.
 
         Args:
-            timestamp: timestamp of the BScan in seconds.
-            scan_data: scan data of the BScan
-            ascan_sampling_time: Sampling time of the ascans in seconds.
+            timestamp: Timestamp of the BScan in seconds
+            scan_data: Scan data of the BScan
+            ascan_sampling_time: Sampling time of the ascans in seconds
+            scr_file: DataFile object of data source
+            measurement_names: List of measurement names
         """
+
         self.timestamp = timestamp
         self.scan_data = scan_data
         self.ascan_sampling_time = ascan_sampling_time
-        self.measurement_descriptions = measurement_descriptions
+        self.scr_file = scr_file
+        self.measurement_names = measurement_names
 
     def __len__(self):
         """Get the number of ascans in the BScan."""
@@ -67,13 +75,13 @@ def get_bscans_in_time(bscans: list[BScan], start_time: int, end_time: int | Non
     form start_time to the end of the list.
 
     Args:
-        bscans (list[BScan]): List of BScan objects.
-        start_time (int): Start time in seconds.
-        end_time (int | None): End time in seconds.
-            If None, it will return all BScans from start_time to the end.
+        bscans (list[BScan]): List of BScan objects
+        start_time (int): Start time in seconds
+        end_time (int | None): End time in seconds
+            If None, it will return all BScans from start_time to the end
 
     Returns:
-        list[BScan]: List of BScan objects within the specified time range.
+        list[BScan]: List of BScan objects within the specified time range
     """
     if end_time:
         bscans_in_file = [bscan for bscan in bscans if start_time <= bscan.timestamp < end_time]
@@ -82,130 +90,155 @@ def get_bscans_in_time(bscans: list[BScan], start_time: int, end_time: int | Non
     return bscans_in_file
 
 
-def save_bscans_to_hdf5(context, bscans: list[BScan], filename: str = "bscans.hdf5"):
+def save_bscans_to_hdf5(logger: Logger, bscans: list[BScan], sensor_files: list[DataFile]):
     """
     Save list of BScan objects to an HDF5 file.
-    Args:
-        context: The context for logging and file handling.
-        bscans: list[BScan]: List of BScan objects to save.
-        filename: str: Name of the output HDF5 file. Default is "bscans.hdf5".
-
-    """
-    filepath = join(get_data_path(subdir=Dirnames.iq_cleaned), filename)
-    with h5py.File(filepath, "w") as file:
-        data_group_in_hdf5 = file.create_group("data")
-        for i, bscan in enumerate(bscans):
-            group_name = f"bscan_{i:03d}"
-            group = data_group_in_hdf5.create_group(group_name)
-            group.attrs["timestamp"] = bscan.timestamp
-            group.attrs["ascan_sampling_time"] = bscan.ascan_sampling_time
-            group.create_dataset("data", data=bscan.scan_data)
-            group.create_dataset(
-                "measurement_descriptions", data=np.array(bscan.measurement_descriptions, dtype="S")
-            )
-
-        config_grp = file.create_group("config")
-        commit_hash = (
-            subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode("ascii").strip()  # noqa: S603, S607
-        )
-        config_grp.create_dataset("git_commit_hash", data=commit_hash)
-        config_grp.create_dataset("dagster_run_id", data=context.run_id)
-    context.log.info(f"Saving {len(bscans)} BScan objects to {filepath}")
-
-
-def load_bscans_from_file(sensor_file: EmatSensorDataFile) -> list[BScan]:
-    """
-    Load bscans from the Emat sensor HDF5 file.
 
     Args:
-        sensor_file (EmatSensorDataFile): The sensor data file to load.
+        logger: Logger instance for warnings and infos
+        bscans: List of BScan objects to save
+        sensor_files: List of the HDF5 files to save the BScans to
+    """
+
+    for sensor_file_idx, sensor_file in enumerate(sensor_files):
+        bscans_in_file = [
+            bscan for bscan in bscans if bscan.scr_file.filename == sensor_file.filename
+        ]
+
+        filepath = join(get_data_path(subdir=Dirnames.iq_cleaned), sensor_file.filename)
+
+        with h5py.File(filepath, "w") as file:
+            data_group_in_hdf5 = file.create_group("data")
+
+            for i, bscan in enumerate(bscans_in_file):
+                group_name = f"bscan_{i:03d}"
+                group = data_group_in_hdf5.create_group(group_name)
+                group.attrs["timestamp"] = bscan.timestamp
+                group.attrs["ascan_sampling_time"] = bscan.ascan_sampling_time
+                group.create_dataset("data", data=bscan.scan_data)
+                group.create_dataset(
+                    "measurement_names", data=np.array(bscan.measurement_names, dtype="S")
+                )
+
+        logger.info(f"Saving {len(bscans_in_file)} BScan objects to {filepath}")
+
+
+def load_bscans_from_file_list(
+    sensor_file_list: list[EmatSensorDataFile], measurements_to_load: list[str]
+) -> list[BScan]:
+    """
+    Load bscans from the sensor HDF5 file.
+
+    Args:
+        sensor_file_list: List of files to be loaded
+        measurements_to_load: List of measurement indices that are loaded
 
     Returns:
-        list of BScan objects.
+        list[BScan]: list of BScan objects.
+    """
+
+    bscans_loaded = []
+
+    for sensor_file in sensor_file_list:
+        loaded_bscans = load_bscans_from_hdf5(
+            sensor_file=sensor_file, measurements_to_load=measurements_to_load
+        )
+
+        bscans_loaded.extend(loaded_bscans)
+
+    return bscans_loaded
+
+
+def get_timeslot_list(sensor_file: h5py._hl.files.File) -> list[dict]:
+    """
+    Get the list timeslots from an EMAT sensor data file.
+
+    Args:
+        sensor_file: HDF5 file containing the EMAT sensor data.
+
+    Returns:
+        list[dict]: List of timeslot dictionaries
+    """
+
+    mpf_config_bytes = sensor_file["meta"]["config"]["mpf_measurement"][()]
+
+    if isinstance(mpf_config_bytes, bytes):
+        mpf_config_bytes = mpf_config_bytes.decode("utf-8")
+
+    measurement_config_dict = json.loads(mpf_config_bytes)
+
+    timeslot_list = measurement_config_dict["StateList"][0]["TimeslotList"]
+
+    return timeslot_list
+
+
+def get_sampling_time(sensor_file: h5py._hl.files.File) -> float:
+    """
+    Get the total sampling time of the ascans in the EMAT sensor data file.
+
+    Args:
+        sensor_file: HDF5 file containing the EMAT sensor data.
+
+    Returns:
+        float: Total sampling time in seconds.
+    """
+
+    timeslots = get_timeslot_list(sensor_file)
+
+    sampling_time = sum([timeslot["Duration"] for timeslot in timeslots])
+
+    return sampling_time
+
+
+def load_bscans_from_hdf5(
+    sensor_file: EmatSensorDataFile, measurements_to_load: list[str]
+) -> list[BScan]:
+    """
+    Load bscans from sensor_file (hdf5). Multiple bscan per sensor_file are possible.
+
+    Args:
+        sensor_file: EmatSensorDataFile object containing the file path to the HDF5 file.
+        measurements_to_load: List of measurement names to beloaded
+
+    Returns:
+        list[BScan]: List of BScan objects.
     """
 
     if not (sensor_file.filepath.endswith(".hdf5") or sensor_file.filepath.endswith(".hdf5.keep")):
         raise ValueError(f"Path must end with '.hdf5' or 'hdf5.keep', got {sensor_file.filepath}.")
 
+    indices_to_load = Measurements().get_index_from_names(measurements_to_load)
+
     with open(sensor_file.filepath, "rb") as file:
         with h5py.File(file, "r") as iq_file:
             state_data = iq_file["state_data"]
 
-            if len(iq_file["meta"]["states"]) > 1 or sensor_file.config_type != "short_config":
+            if len(iq_file["meta"]["states"]) > 1:
                 raise UnknownStateError(state_cnt=len(iq_file["meta"]["states"]))
 
             bscans: list[BScan] = []
 
-            ascan_sampling_time = get_sampling_time(iq_file=iq_file)
-            measurement_descriptions = get_measurement_descriptions(iq_file=iq_file)
+            ascan_sampling_time = get_sampling_time(sensor_file=iq_file)
 
             for state_idx, state_name in enumerate(state_data.keys()):
-                cur_state_data = state_data[state_name]
-                cur_scan_data = (
-                    cur_state_data[()].view(dtype=">i2").astype(dtype=float).view(dtype=complex)
-                )
-                cur_timestamp = cur_state_data.attrs["timestamp"]
+                current_state_data = state_data[state_name]
 
-                bscans.append(
-                    BScan(
-                        timestamp=cur_timestamp,
-                        scan_data=cur_scan_data,
-                        ascan_sampling_time=ascan_sampling_time,
-                        measurement_descriptions=measurement_descriptions,
-                    )
+                current_scan_data = (
+                    current_state_data[()].view(dtype=">i2").astype(dtype=float).view(dtype=complex)
                 )
-                # TODO: add more meta information
+
+                current_scan_data = current_scan_data[indices_to_load]
+
+                current_timestamp = current_state_data.attrs["timestamp"]
+
+                current_bscan = BScan(
+                    timestamp=current_timestamp,
+                    scan_data=current_scan_data,
+                    ascan_sampling_time=ascan_sampling_time,
+                    scr_file=sensor_file,
+                    measurement_names=measurements_to_load,
+                )
+
+                bscans.append(current_bscan)
 
     return bscans
-
-
-def get_multi_state_bscans_from_file(sensor_file: EmatSensorDataFile) -> dict[str, list[BScan]]:
-    """
-    Get the sensor data from an HDF5 file containing multiple different states.
-    Args:
-        sensor_file (EmatSensorDataFile): The sensor data file to load.
-    Returns:
-        dict: A dictionary where keys are state numbers (as strings like '000', '001')
-        and the corresponding values are lists of BScan objects for that state, where the
-        number of elements in the list corresponds to the number of ascans in that state.
-    """
-    with h5py.File(sensor_file.filepath, "r") as iq_file:
-        state_data = iq_file["state_data"]
-        state_dict = dict()
-
-        ascan_sampling_time = get_sampling_time(iq_file=iq_file)
-        measurement_descriptions = get_measurement_descriptions(iq_file=iq_file)
-
-        for state_key in state_data.keys():
-            # Extract the state number from the key, e.g., "state_000" -> "000"
-            state_number = state_key.split("_")[-1]
-            if state_number not in state_dict:
-                state_dict[state_number] = list()
-
-        for index, current_state in enumerate(state_data.keys()):
-            state_number = current_state.split("_")[-1]
-            data = (
-                state_data[current_state][()]
-                .view(dtype=">i2")
-                .astype(dtype=float)
-                .view(dtype=complex)
-            )
-            state_dict[state_number].append(
-                BScan(
-                    timestamp=state_data[current_state].attrs["timestamp"],
-                    scan_data=data,
-                    ascan_sampling_time=ascan_sampling_time,
-                    measurement_descriptions=measurement_descriptions,
-                )
-            )
-
-    return state_dict
-
-
-class UnknownStateError(Exception):
-    """Custom exception for unknown state errors."""
-
-    def __init__(self, state_cnt: int):
-        """Initialize an UnknownStateError instance."""
-        super().__init__(f"Unknow number of states: {state_cnt}.")
-        self.state_cnt = state_cnt

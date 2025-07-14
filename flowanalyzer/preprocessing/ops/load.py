@@ -1,84 +1,12 @@
 """Load data from files."""
 
 import glob
-import json
 import os
 from datetime import datetime, timezone
 from logging import Logger, getLogger
 from typing import Optional
 
-import h5py
-import numpy as np
-
 from flowanalyzer.data.sensordata.file import EmatSensorDataFile
-
-
-def get_timeslot_list(iq_file: h5py._hl.files.File) -> list[dict]:
-    """
-    Get the list timeslots from an EMAT sensor data file.
-    Args:
-        iq_file: HDF5 file containing the EMAT sensor data.
-
-    Returns:
-        list[dict]: list of timeslot dictionaries
-    """
-
-    mpf_config_bytes = iq_file["meta"]["config"]["mpf_measurement"][()]
-
-    if isinstance(mpf_config_bytes, bytes):
-        mpf_config_bytes = mpf_config_bytes.decode("utf-8")
-
-    measurement_config_dict = json.loads(mpf_config_bytes)
-
-    timeslot_list = measurement_config_dict["StateList"][0]["TimeslotList"]
-
-    return timeslot_list
-
-
-def get_sampling_time(iq_file: h5py._hl.files.File) -> float:
-    """
-    Get the total sampling time of the ascans in the EMAT sensor data file.
-
-    Args:
-        iq_file: HDF5 file containing the EMAT sensor data.
-
-    Returns:
-        float: Total sampling time in seconds.
-    """
-
-    timeslots = get_timeslot_list(iq_file)
-
-    sampling_time = sum([timeslot["Duration"] for timeslot in timeslots])
-
-    return sampling_time
-
-
-def get_measurement_descriptions(iq_file: h5py._hl.files.File) -> list[str]:
-    """
-    Get the measurement description from the EMAT sensor data file.
-
-    Args:
-        iq_file: HDF5 file containing the EMAT sensor data.
-
-    Returns:
-        str: Measurement description.
-    """
-
-    timeslots = get_timeslot_list(iq_file)
-
-    measurement_descriptions = []
-
-    for timeslot in timeslots:
-        timeslot_name = timeslot["TimeslotName"]
-        sensor_settings = timeslot["SensorTimeslots"]
-
-        if sensor_settings[0]["Rx"]["Direction"] > 0:  # Check if first receiver is active
-            measurement_descriptions.append(f"{timeslot_name}_firstRx")
-
-        if sensor_settings[1]["Rx"]["Direction"] > 0:  # Check if second receiver is active
-            measurement_descriptions.append(f"{timeslot_name}_secondRx")
-
-    return measurement_descriptions
 
 
 def collect_sensor_files(  # noqa: PLR0913
@@ -127,14 +55,14 @@ def collect_sensor_files(  # noqa: PLR0913
         )
         return []
     else:
-        selected_files = []
+        sensor_file_list = []
         for file in file_list:
             sensor_file = EmatSensorDataFile(filepath=file, config_type=config_type)
 
             if start_time.timestamp() <= sensor_file.unix_timestamp < stop_time.timestamp():
-                selected_files.append(sensor_file)
+                sensor_file_list.append(sensor_file)
 
-        if not selected_files:
+        if not sensor_file_list:
             if not logger:
                 logger = getLogger(__name__)
             logger.warning(
@@ -143,6 +71,6 @@ def collect_sensor_files(  # noqa: PLR0913
             )
             return []
 
-        file_timestamps = [file.unix_timestamp for file in selected_files]
-        selected_files = [selected_files[i] for i in np.argsort(file_timestamps)]
-        return selected_files
+        sensor_file_list = sorted(sensor_file_list, key=lambda file: file.unix_timestamp)
+
+        return sensor_file_list

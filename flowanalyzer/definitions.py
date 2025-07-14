@@ -12,36 +12,55 @@ from flowanalyzer.benchmarking.assets import (
     predictions,
     unit_grid_assets,
 )
-from flowanalyzer.preprocessing.assets import (
-    emat_sensor_data,
-    emat_sensor_data_cleaned,
-    emat_sensor_data_normalized,
-    emat_sensor_data_preprocessed,
-    emat_sensor_data_sampled,
+from flowanalyzer.fingerprint.assets import (
     emat_sensor_embeddings,
     emat_sensor_embeddings_postprocessed,
     encoder,
-    sensor_files,
+    postprocessing_parameters,
 )
+from flowanalyzer.preprocessing.assets import (
+    emat_sensor_data_cleaned,
+    emat_sensor_data_loaded,
+    emat_sensor_data_normalized,
+    emat_sensor_data_sampled,
+    emat_sensor_files,
+    normalization_parameters,
+)
+
+job_preprocessing_train = define_asset_job(
+    name="job_preprocessing_train",
+    selection=AssetSelection.groups("preprocessing", "normalization_train"),
+    description="Job to train the EMAT sensor data normalization.",
+)
+
+
+job_postprocessing_train = define_asset_job(
+    name="job_postprocessing_train",
+    selection=AssetSelection.groups(
+        "preprocessing", "normalization_inference", "fingerprint", "postprocessing_train"
+    ),
+    description="Job to preprocess EMAT sensor data and reference data.",
+)
+
+
+job_fingerprint = define_asset_job(
+    name="job_fingerprint",
+    selection=AssetSelection.groups(
+        "preprocessing", "normalization_inference", "fingerprint", "postprocessing_inference"
+    ),
+    description="Job to preprocess EMAT sensor data and reference data.",
+)
+
 
 job_benchmark_model = define_asset_job(
     name="job_benchmark_model", selection=AssetSelection.groups("Benchmarking")
 )
 
 
-job_preprocess_data = define_asset_job(
-    name="job_preprocess_data",
-    selection=AssetSelection.groups("preprocessing", "Fingerprint"),
-    description="Job to preprocess EMAT sensor data and reference data.",
-)
-
-
 def get_job_list():
     """returns a list of all jobs"""
-    return [
-        job_benchmark_model,
-        job_preprocess_data,
-    ]
+
+    return [job_preprocessing_train, job_postprocessing_train, job_fingerprint, job_benchmark_model]
 
 
 def get_resources():
@@ -53,16 +72,18 @@ def get_resources():
 
 def get_assets_list():
     """returns a list of all assets"""
+
     return [
-        sensor_files,
-        emat_sensor_data,
+        emat_sensor_files,
+        emat_sensor_data_loaded,
         emat_sensor_data_cleaned,
         emat_sensor_data_sampled,
         emat_sensor_data_normalized,
+        normalization_parameters,
         encoder,
-        emat_sensor_data_preprocessed,
         emat_sensor_embeddings,
         emat_sensor_embeddings_postprocessed,
+        postprocessing_parameters,
         predictions,
         ground_truths,
         benchmarking_results,

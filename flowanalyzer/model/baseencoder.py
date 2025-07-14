@@ -3,7 +3,6 @@
 import os
 from abc import abstractmethod
 
-import numpy as np
 import torch
 import torchvision
 
@@ -23,22 +22,18 @@ class BaseEncoder(BasePytorchModel):
 
     def __init__(self, id: str, model_type: str):
         """
-        Initializes the encoder with an ID and model type.
+        Initializes the encoder with an ID, model type, and optional weights path.
 
         Args:
             id (str): Unique identifier for the encoder.
             model_type (str): Type of the model.
+            weights_path (str): Path to the weights file. If None, default weights are used.
         """
 
         super().__init__(id=id, model_type=model_type)
 
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self._initialize_encoder()
-
-        param_dict = np.load(
-            os.path.join(self.dir, Filenames.model_parameters), allow_pickle=True
-        ).item()
-        self.commit_hash = param_dict["commit_hash"]
 
     def _initialize_encoder(self):
         """
@@ -48,13 +43,24 @@ class BaseEncoder(BasePytorchModel):
         """
         # todo: Implement load_weights function to handle custom weights loading
         self.encoder = torchvision.models.resnet50(weights="DEFAULT")
+        self._save()
         self.encoder.eval()
         self.encoder.to(self.device)
 
-    @abstractmethod
-    def encode_bscans(self, bscans: list[BScan]) -> list[Embedding]:
+    def _save(self):
         """
-        Encodes a list of BScans into a list of embeddings.
+        Save the encoder weights to a file.
+        This method should be called after training or initializing the encoder.
+        """
+        torch.save(
+            self.encoder.state_dict(),
+            os.path.join(self.dir, Filenames.encoder_weights),
+        )
+
+    @abstractmethod
+    def embed_bscans(self, bscans: list[BScan]) -> list[Embedding]:
+        """
+        Embeds a list of BScans into a list of embeddings.
         BScans should be preprocessed before encoding.
 
         Args:
@@ -62,40 +68,4 @@ class BaseEncoder(BasePytorchModel):
 
         Returns:
             List[Embedding]: List of encoded embeddings.
-        """
-
-    @abstractmethod
-    def normalize_bscans(self, bscans: list[BScan]) -> list[BScan]:
-        """
-        Normalizes a list of BScans.
-
-        Args:
-            bscans (list[BScan]): List of BScan objects to normalize.
-
-        Returns:
-            List[BScan]: List of normalized BScans.
-        """
-
-    @abstractmethod
-    def preprocess_bscans(self, bscans: list[BScan]) -> list[BScan]:
-        """
-        Preprocesses a list of BScans.
-
-        Args:
-            bscans (list[BScan]): List of BScan objects to preprocess.
-
-        Returns:
-            List[BScan]: List of preprocessed BScans.
-        """
-
-    @abstractmethod
-    def postprocess_embeddings(self, embeddings: list[Embedding]) -> list[Embedding]:
-        """
-        Postprocesses a list of embeddings.
-
-        Args:
-            embeddings (list[Embedding]): List of embeddings to postprocess.
-
-        Returns:
-            List[Embedding]: List of postprocessed embeddings.
         """

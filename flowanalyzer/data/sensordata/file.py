@@ -29,3 +29,12 @@ class EmatSensorDataFile(DataFile):
         """
         super().__init__(filepath)
         self.config_type = config_type
+
+
+class UnknownStateError(Exception):
+    """Custom exception for unknown state errors."""
+
+    def __init__(self, state_cnt: int):
+        """Initialize an UnknownStateError instance."""
+        super().__init__(f"Unknow number of states: {state_cnt}.")
+        self.state_cnt = state_cnt

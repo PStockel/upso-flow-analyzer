@@ -11,11 +11,11 @@ def plot_sensor_data(sensor_data: list[BScan], measurements: list[int] = [0, 5, 
     Plot the elements from list of sensor data.
 
     Args:
-        sensor data (list[Bscan]): list of sensor data
-        measurements (list[int]): list of integers that represent the type of measurement
+        sensor_data: list of sensor data
+        measurements: list of integers that represent the type of measurement
 
     Returns:
-        None
+        fig [matplotlib.figure.Figure]: Figure of plotted sensor data
     """
 
     fig, ax = plt.subplots(
@@ -44,4 +44,5 @@ def plot_sensor_data(sensor_data: list[BScan], measurements: list[int] = [0, 5, 
             )
 
     plt.show()
+
     return fig

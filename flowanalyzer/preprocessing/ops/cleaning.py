@@ -1,6 +1,6 @@
 """Cleaning functions for EMAT sensor data."""
 
-import logging
+from logging import Logger
 
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
@@ -9,7 +9,10 @@ from flowanalyzer.data.sensordata.bscan import BScan
 
 
 def clean_emat_sensor_data(
-    bscans: list[BScan], interpolate: bool = False, interpolation_type: str = "mean"
+    logger: Logger,
+    bscans: list[BScan],
+    interpolate: bool = False,
+    interpolation_type: str = "mean",
 ) -> list[BScan]:
     """
     Clean EMAT sensor data by checking for NaN values and optionally interpolating them.
@@ -17,82 +20,78 @@ def clean_emat_sensor_data(
     scipy.interpolate.RegularGridInterpolator.
 
     Args:
+        logger: Logger instance for warnings and infos
         bscans: List of BScan objects containing scan_data data.
         interpolate: Boolean indicating whether to interpolate NaN values.
-        interpolation_type: type of interpolation to use if interpolate is True.
+        interpolation_type: Type of interpolation to use if interpolate is True.
+            Possible options: 'mean', 'zeros', 'linear', 'nearest', 'slinear',
+            'cubic', and 'quintic'
 
     Returns:
-        Cleaned list of BScan objects with NaN values handled.
+        list[BScan]: Cleaned list of BScan objects with NaN values handled.
     """
 
     bscans_cleaned = []
 
     for bscan in bscans:
         if (bscan.scan_data is None) or (bscan.scan_data.size == 0):
-            logging.warning("No scan_data found in bscan. Current bscan is skipped.")
+            logger.warning("No scan_data found in bscan. Current bscan is skipped.")
             continue
 
         if not isinstance(bscan.timestamp, float):
-            logging.warning(
-                f"Timestamp data is if type {type(bscan.timestamp)} and not of float type."
+            logger.warning(
+                f"Timestamp data is of type {type(bscan.timestamp)} and not of float type."
+                f"Attempting to cast to float."
             )
             try:
                 bscan.timestamp = bscan.timestamp.astype(float)
-            except Exception as error_message:
-                logging.warning("Could not cast timestamp to float. Current bscan is skipped.")
-                logging.info(error_message)
+            except Exception:
+                logger.warning(
+                    f"Float type casting unsuccessful. Bscan at {bscan.timestamp} is skipped."
+                )
                 continue
 
         if not np.issubdtype(bscan.scan_data.dtype, np.complexfloating):
-            logging.warning(
-                f"Scan_data is of type {bscan.scan_data.dtype} and not of complex type."
+            logger.warning(
+                f"Scan_data is of type {bscan.scan_data.dtype} and not of complex type. "
+                f"Attempting to cast to complex."
             )
             try:
                 bscan.scan_data = bscan.scan_data.astype(complex)
-            except Exception as error_message:
-                logging.warning(
-                    "Could not cast timestamp to complex type. Current bscan is skipped."
+            except Exception:
+                logger.warning(
+                    f"Complex type casting unsuccessful. Bscan at {bscan.timestamp} is skipped."
                 )
-                logging.info(error_message)
                 continue
 
-        bscan_cleaned = bscan.scan_data.copy()
-        bscan_cleaned[np.isinf(bscan_cleaned)] = np.nan
+        scan_data_cleaned = bscan.scan_data.copy()
+        scan_data_cleaned[np.isinf(scan_data_cleaned)] = np.nan
 
-        if np.isnan(bscan_cleaned).any():
-            num_nan_ascans = np.sum(np.isnan(bscan_cleaned).any(axis=(0, 2)))
-            logging.warning(f"{num_nan_ascans} NaN ascan(s) found in bscan at {bscan.timestamp}.")
+        if np.isnan(scan_data_cleaned).any():
+            num_nan_ascans = np.sum(np.isnan(scan_data_cleaned).any(axis=(0, 2)))
+            logger.warning(f"{num_nan_ascans} NaN ascan(s) found in bscan at {bscan.timestamp}.")
 
             if interpolate:
-                logging.info(
+                logger.info(
                     f"Interpolating NaN values in scan_data of bscan at timestamp "
                     f"{bscan.timestamp}. NaNs will be replaced with interpolated values "
                     f"({interpolation_type = })."
                 )
 
-                if interpolation_type == "mean":
-                    col_mean = np.nanmean(bscan_cleaned, axis=1)
-                    nan_idxs = np.where(np.isnan(bscan_cleaned))
-                    bscan_cleaned[nan_idxs] = col_mean[(nan_idxs[0], nan_idxs[2])]
-
-                if interpolation_type == "zeros":
-                    nan_idxs = np.where(np.isnan(bscan_cleaned))
-                    bscan_cleaned[nan_idxs] = 0.0
-
-                else:
-                    bscan_cleaned = interpolate_nans(bscan_cleaned, interpolation_type)
+                scan_data_cleaned = interpolate_nans(logger, scan_data_cleaned, interpolation_type)
 
             else:
-                logging.warning(
+                logger.warning(
                     f"NaN values found in scan_data of bscan at timestamp "
                     f"{bscan.timestamp}. NaNs are kept."
                 )
 
         bscan_cleaned = BScan(
             timestamp=bscan.timestamp,
-            scan_data=bscan_cleaned,
+            scan_data=scan_data_cleaned,
             ascan_sampling_time=bscan.ascan_sampling_time,
-            measurement_descriptions=bscan.measurement_descriptions,
+            scr_file=bscan.scr_file,
+            measurement_names=bscan.measurement_names,
         )
 
         bscans_cleaned.append(bscan_cleaned)
@@ -100,35 +99,51 @@ def clean_emat_sensor_data(
     return bscans_cleaned
 
 
-def interpolate_nans(bscan_with_nans: np.ndarray, interpolation_type) -> np.ndarray:
+def interpolate_nans(logger: Logger, scan_data: np.ndarray, interpolation_type) -> np.ndarray:
     """
     Interpolate NaN values in a scan_data using RegularGridInterpolator.
 
     Args:
-        bscan_with_nans: A 3D numpy array representing the scan_data data with NaN values.
-        interpolation_type: the type of interpolation to use for RegularGridInterpolator
+        logger: Logger instance for warnings and infos
+        scan_data: A 3D numpy array representing the scan_data data with NaN values.
+        interpolation_type: The type of interpolation to use for RegularGridInterpolator.
+            Possible options: 'linear', 'nearest', 'slinear', 'cubic', and 'quintic'
 
     Returns:
         np.ndarray: A 3D numpy array with NaN values replaced by interpolated values.
     """
 
-    bscan_filled = bscan_with_nans.copy()
+    if interpolation_type == "mean":
+        col_mean = np.nanmean(scan_data, axis=1)
+        nan_idxs = np.where(np.isnan(scan_data))
+        scan_data[nan_idxs] = col_mean[(nan_idxs[0], nan_idxs[2])]
 
-    for measurement_idx in range(bscan_filled.shape[0]):
-        scan_data_cleaned = bscan_filled[measurement_idx, :, :]
-        scan_data = scan_data_cleaned.copy()
-        scan_nan_indices = np.argwhere(np.isnan(scan_data))
-        valid_mask_samples = np.argwhere(~np.isnan(scan_data).any(axis=1)).reshape(-1)
+    elif interpolation_type == "zeros":
+        nan_idxs = np.where(np.isnan(scan_data))
+        scan_data[nan_idxs] = 0.0
 
-        indices_samples = np.linspace(0, scan_data.shape[0] - 1, scan_data.shape[0])
-        indices_ascan = np.linspace(0, scan_data.shape[1] - 1, scan_data.shape[1])
+    elif interpolation_type in ["linear", "nearest", "slinear", "cubic", "quintic"]:
+        for measurement_idx in range(scan_data.shape[0]):
+            current_scan_data = scan_data[measurement_idx, :, :]
+            scan_nan_indices = np.argwhere(np.isnan(current_scan_data))
+            valid_mask_samples = np.argwhere(~np.isnan(current_scan_data).any(axis=1)).reshape(-1)
 
-        interpolator = RegularGridInterpolator(
-            (indices_samples[valid_mask_samples], indices_ascan),
-            scan_data[valid_mask_samples, :],
-            method=interpolation_type,
-        )
+            indices_samples = np.linspace(
+                0, current_scan_data.shape[0] - 1, current_scan_data.shape[0]
+            )
+            indices_ascan = np.linspace(
+                0, current_scan_data.shape[1] - 1, current_scan_data.shape[1]
+            )
 
-        scan_data_cleaned[np.isnan(scan_data)] = interpolator(scan_nan_indices)
+            interpolator = RegularGridInterpolator(
+                (indices_samples[valid_mask_samples], indices_ascan),
+                current_scan_data[valid_mask_samples, :],
+                method=interpolation_type,
+            )
 
-    return bscan_filled
+            current_scan_data[np.isnan(current_scan_data)] = interpolator(scan_nan_indices)
+
+    else:
+        logger.warning(f"Interpolation type {interpolation_type} not supported. NaNs are kept.")
+
+    return scan_data

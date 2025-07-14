@@ -18,11 +18,16 @@ def get_data_path(subdir: Optional[str] = None, create=True) -> str:
     Raises:
         ValueError: If DATA_LOCATION environment variable is not set.
     """
+
     data_location = os.getenv("DATA_LOCATION", "")
+
     if not data_location:
         raise ValueError("DATA_LOCATION environment variable is not set.")
+
     if subdir:
         data_location = os.path.join(data_location, subdir)
+
     if create:
         os.makedirs(data_location, exist_ok=True)
+
     return data_location

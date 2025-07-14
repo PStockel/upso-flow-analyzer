@@ -1,0 +1,96 @@
+"""Assets for fingerprint generation of EMAT sensor data."""
+
+from dagster import AssetExecutionContext, asset
+
+from flowanalyzer.data.sensordata.embedding import Embedding, save_embeddings_to_hdf5
+from flowanalyzer.fingerprint.configs import (
+    ModelConfig,
+    PostprocessingParametersConfig,
+    ReductionConfig,
+)
+from flowanalyzer.fingerprint.ops.postprocessing import (
+    PostprocessingParameters,
+    reduce_embeddings,
+)
+from flowanalyzer.model.baseencoder import BaseEncoder
+from flowanalyzer.model.resnetencoder import channel_bscans
+from flowanalyzer.model.utils import get_encoder_from_type
+
+
+@asset(group_name="fingerprint")
+def encoder(config: ModelConfig) -> BaseEncoder:
+    """Asset to load the encoder."""
+
+    encoder = get_encoder_from_type(id=config.id, type=config.type)
+
+    return encoder
+
+
+@asset(group_name="fingerprint")
+def emat_sensor_embeddings(emat_sensor_data_normalized, encoder: BaseEncoder) -> list[Embedding]:
+    """Asset to create embeddings from sampled EMAT sensor data."""
+
+    bscans_channeled = channel_bscans(emat_sensor_data_normalized)
+
+    embeddings = encoder.embed_bscans(bscans_channeled)
+
+    return embeddings
+
+
+@asset(group_name="postprocessing_inference")
+def emat_sensor_embeddings_postprocessed(
+    context: AssetExecutionContext,
+    emat_sensor_embeddings,
+    emat_sensor_files,
+    config: ReductionConfig,
+) -> list[Embedding]:
+    """Asset to postprocess embeddings from EMAT sensor data."""
+
+    postprocessing_parameters = PostprocessingParameters.load(logger=context.log)
+
+    dims_to_keep = config.dims_to_keep
+    max_dims = len(postprocessing_parameters.embedding_list)
+
+    if dims_to_keep > max_dims:
+        raise Exception(
+            f"Numbers of requested PCA dimensions greater than training samples. "
+            f"Got dims_to_keep: {dims_to_keep} and n_samples: {max_dims}. "
+            f"Try executing job 'postprocessing_train' with more than {dims_to_keep} "
+            f"training samples."
+        )
+
+    embeddings_postprocessed = reduce_embeddings(
+        embeddings=emat_sensor_embeddings,
+        pca=postprocessing_parameters.pca,
+        dims_to_keep=dims_to_keep,
+        logger=context.log,
+    )
+
+    for sensor_file in emat_sensor_files:
+        embeddings_in_file = [
+            embedding
+            for embedding in embeddings_postprocessed
+            if embedding.scr_file.filename == sensor_file.filename
+        ]
+
+        save_embeddings_to_hdf5(
+            logger=context.log,
+            file_embeddings=embeddings_in_file,
+            filename=sensor_file.filename,
+            run_id=context.run_id,
+        )
+
+    return embeddings_postprocessed
+
+
+@asset(group_name="postprocessing_train")
+def postprocessing_parameters(
+    context: AssetExecutionContext, emat_sensor_embeddings, config: PostprocessingParametersConfig
+):
+    """Asset to postprocess embeddings from EMAT sensor data."""
+
+    postprocessing_parameters = PostprocessingParameters.load(logger=context.log)
+    if config.reset_parameters:
+        postprocessing_parameters.reset(logger=context.log)
+
+    postprocessing_parameters.update(emat_sensor_embeddings, logger=context.log)
