@@ -15,7 +15,7 @@ from flowanalyzer.benchmarking.assets import (
 from flowanalyzer.fingerprint.assets import (
     emat_sensor_embeddings,
     emat_sensor_embeddings_postprocessed,
-    encoder,
+    encoder_training,
     postprocessing_parameters,
 )
 from flowanalyzer.preprocessing.assets import (
@@ -34,19 +34,26 @@ job_preprocessing_train = define_asset_job(
 )
 
 
+job_encoder_train = define_asset_job(
+    name="job_encoder_train",
+    selection=AssetSelection.groups("preprocessing", "normalization_inference", "encoder_train"),
+    description="Job to train EMAT sensor data autoencoder.",
+)
+
+
 job_postprocessing_train = define_asset_job(
     name="job_postprocessing_train",
     selection=AssetSelection.groups(
-        "preprocessing", "normalization_inference", "fingerprint", "postprocessing_train"
+        "preprocessing", "normalization_inference", "encoder_inference", "postprocessing_train"
     ),
     description="Job to preprocess EMAT sensor data and reference data.",
 )
 
 
-job_fingerprint = define_asset_job(
-    name="job_fingerprint",
+job_inference = define_asset_job(
+    name="job_inference",
     selection=AssetSelection.groups(
-        "preprocessing", "normalization_inference", "fingerprint", "postprocessing_inference"
+        "preprocessing", "normalization_inference", "encoder_inference", "postprocessing_inference"
     ),
     description="Job to preprocess EMAT sensor data and reference data.",
 )
@@ -60,7 +67,13 @@ job_benchmark_model = define_asset_job(
 def get_job_list():
     """returns a list of all jobs"""
 
-    return [job_preprocessing_train, job_postprocessing_train, job_fingerprint, job_benchmark_model]
+    return [
+        job_preprocessing_train,
+        job_encoder_train,
+        job_postprocessing_train,
+        job_inference,
+        job_benchmark_model,
+    ]
 
 
 def get_resources():
@@ -80,7 +93,7 @@ def get_assets_list():
         emat_sensor_data_sampled,
         emat_sensor_data_normalized,
         normalization_parameters,
-        encoder,
+        encoder_training,
         emat_sensor_embeddings,
         emat_sensor_embeddings_postprocessed,
         postprocessing_parameters,

@@ -1,13 +1,30 @@
 """Configs for fingerprint generation of EMAT sensor data."""
 
+from typing import ClassVar
+
 from dagster import Config
 
 
 class ModelConfig(Config):
     """Configuration class for the encoder."""
 
-    id: str = "resnet_encoder_v1"
-    type: str = "resnet"
+    id: str = "custom_encoder_v1"
+    type: str = "custom"
+    # model_params: ClassVar[dict] = {} # For ResNetAutoEncoder
+    model_params: ClassVar[dict] = {  # For CustomAutoEncoder
+        "input_dim": 1141652,
+        "hidden_dim": 128,
+        "encoding_dim": 10,
+        "output_dim": 1141652,
+    }
+
+
+class ModelTrainConfig(ModelConfig):
+    """Configuration class for the encoder training."""
+
+    epochs: int = 10
+    batch_size: int = 5
+    learning_rate: float = 1e-3
 
 
 class ReductionConfig(Config):

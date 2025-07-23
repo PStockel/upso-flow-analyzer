@@ -125,7 +125,6 @@ class PostprocessingParameters:
         logger.info(log_msg) if logger else print(log_msg)
 
 
-# TODO: what does max_dims mean? It is not used in the function.
 def reduce_embeddings(
     embeddings: list[Embedding],
     pca: PCA,

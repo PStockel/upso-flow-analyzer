@@ -43,15 +43,16 @@ def sample_emat_sensor_data(
             scan_data=current_scan_data, num_of_partitions=num_of_partitions
         )
 
+        time_delta = bscan.scan_data.shape[-2] * bscan.ascan_sampling_time / num_of_partitions
         bscan_sampled = [
             BScan(
-                timestamp=bscan.timestamp,
+                timestamp=bscan.timestamp + current_scan_data_idx * time_delta,
                 scan_data=current_scan_data,
                 ascan_sampling_time=bscan.ascan_sampling_time,
                 scr_file=bscan.scr_file,
                 measurement_names=bscan.measurement_names,
             )
-            for current_scan_data in current_scan_data_list
+            for current_scan_data_idx, current_scan_data in enumerate(current_scan_data_list)
         ]
 
         bscans_sampled.extend(bscan_sampled)

@@ -5,6 +5,7 @@ from dagster import AssetExecutionContext, asset
 from flowanalyzer.data.sensordata.embedding import Embedding, save_embeddings_to_hdf5
 from flowanalyzer.fingerprint.configs import (
     ModelConfig,
+    ModelTrainConfig,
     PostprocessingParametersConfig,
     ReductionConfig,
 )
@@ -12,29 +13,55 @@ from flowanalyzer.fingerprint.ops.postprocessing import (
     PostprocessingParameters,
     reduce_embeddings,
 )
-from flowanalyzer.model.baseencoder import BaseEncoder
-from flowanalyzer.model.resnetencoder import channel_bscans
 from flowanalyzer.model.utils import get_encoder_from_type
 
 
-@asset(group_name="fingerprint")
-def encoder(config: ModelConfig) -> BaseEncoder:
+@asset(group_name="encoder_train")
+def encoder_training(emat_sensor_data_normalized, config: ModelTrainConfig):
     """Asset to load the encoder."""
 
-    encoder = get_encoder_from_type(id=config.id, type=config.type)
+    encoder = get_encoder_from_type(
+        id=config.id, type=config.type, model_params=config.model_params
+    )
+
+    bscans_channeled = encoder.channel_bscans(emat_sensor_data_normalized)
+
+    encoder.train_encoder(
+        bscans=bscans_channeled,
+        epochs=config.epochs,
+        batch_size=config.batch_size,
+        learning_rate=config.learning_rate,
+    )
 
     return encoder
 
 
-@asset(group_name="fingerprint")
-def emat_sensor_embeddings(emat_sensor_data_normalized, encoder: BaseEncoder) -> list[Embedding]:
+@asset(group_name="encoder_inference")
+def emat_sensor_embeddings(emat_sensor_data_normalized, config: ModelConfig) -> list[Embedding]:
     """Asset to create embeddings from sampled EMAT sensor data."""
 
-    bscans_channeled = channel_bscans(emat_sensor_data_normalized)
+    encoder = get_encoder_from_type(
+        id=config.id, type=config.type, model_params=config.model_params
+    )
+
+    bscans_channeled = encoder.channel_bscans(emat_sensor_data_normalized)
 
     embeddings = encoder.embed_bscans(bscans_channeled)
 
     return embeddings
+
+
+@asset(group_name="postprocessing_train")
+def postprocessing_parameters(
+    context: AssetExecutionContext, emat_sensor_embeddings, config: PostprocessingParametersConfig
+):
+    """Asset to postprocess embeddings from EMAT sensor data."""
+
+    postprocessing_parameters = PostprocessingParameters.load(logger=context.log)
+    if config.reset_parameters:
+        postprocessing_parameters.reset(logger=context.log)
+
+    postprocessing_parameters.update(emat_sensor_embeddings, logger=context.log)
 
 
 @asset(group_name="postprocessing_inference")
@@ -81,16 +108,3 @@ def emat_sensor_embeddings_postprocessed(
         )
 
     return embeddings_postprocessed
-
-
-@asset(group_name="postprocessing_train")
-def postprocessing_parameters(
-    context: AssetExecutionContext, emat_sensor_embeddings, config: PostprocessingParametersConfig
-):
-    """Asset to postprocess embeddings from EMAT sensor data."""
-
-    postprocessing_parameters = PostprocessingParameters.load(logger=context.log)
-    if config.reset_parameters:
-        postprocessing_parameters.reset(logger=context.log)
-
-    postprocessing_parameters.update(emat_sensor_embeddings, logger=context.log)

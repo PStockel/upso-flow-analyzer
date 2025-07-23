@@ -1,6 +1,6 @@
 """Normalization functions for EMAT sensor data."""
 
-import logging
+from logging import Logger
 from pathlib import Path
 from typing import Optional
 
@@ -48,7 +48,7 @@ class NormalizationParameters:
         """
         return {"mean": self.mean, "max": self.max, "num": self.num}
 
-    def save(self, logger: Optional[logging.Logger] = None):
+    def save(self, logger: Optional[Logger] = None):
         """
         Save the normalization parameters to a file.
 
@@ -62,7 +62,7 @@ class NormalizationParameters:
             logger.info(f"Normalization parameters saved to: {file_path}")
 
     @classmethod
-    def load(cls, logger: Optional[logging.Logger] = None) -> "NormalizationParameters":
+    def load(cls, logger: Optional[Logger] = None) -> "NormalizationParameters":
         """
         Load the normalization parameters from a file and return a
         NormalizationParameters instance.
@@ -92,7 +92,7 @@ class NormalizationParameters:
             logger.error(error_msg)
             raise Exception(error_msg)
 
-    def reset(self, logger: Optional[logging.Logger] = None):
+    def reset(self, logger: Optional[Logger] = None):
         """
         Reset the normalization parameters by saving a new, default instance in the file.
 
@@ -104,9 +104,7 @@ class NormalizationParameters:
         log_msg = f"Normalization parameters reset to default values: {self.as_dict()}"
         logger.info(log_msg) if logger else print(log_msg)
 
-    def update(
-        self, bscans: list[BScan], window_size: int = 100, logger: Optional[logging.Logger] = None
-    ):
+    def update(self, bscans: list[BScan], window_size: int = 100, logger: Optional[Logger] = None):
         """
         Update the normalization parameters (exponential-moving-average of mean
         and max as well as number of iterations) from a file.
@@ -135,7 +133,7 @@ class NormalizationParameters:
 def normalize_emat_sensor_data(
     bscans: list[BScan],
     normalization_parameters: NormalizationParameters,
-    logger: Optional[logging.Logger] = None,
+    logger: Optional[Logger] = None,
 ) -> list[BScan]:
     """
     Normalize the input data using the mean and max values of an exponential-
