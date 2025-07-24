@@ -12,7 +12,7 @@ from flowanalyzer.data.sensordata.bscan import (
     load_bscans_from_file_list,
     save_bscans_to_hdf5,
 )
-from flowanalyzer.data.sensordata.file import EmatSensorDataFile
+from flowanalyzer.data.sensordata.file import EmatSensorDataFile, collect_sensor_files
 from flowanalyzer.preprocessing.configs import (
     CleanEmatSensorDataConfig,
     FilesConfig,
@@ -21,7 +21,6 @@ from flowanalyzer.preprocessing.configs import (
     SampleEmatSensorDataConfig,
 )
 from flowanalyzer.preprocessing.ops.cleaning import clean_emat_sensor_data
-from flowanalyzer.preprocessing.ops.load import collect_sensor_files
 from flowanalyzer.preprocessing.ops.normalization import (
     NormalizationParameters,
     normalize_emat_sensor_data,

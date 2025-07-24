@@ -8,15 +8,15 @@ from dagster import Config
 class ModelConfig(Config):
     """Configuration class for the encoder."""
 
-    id: str = "custom_encoder_v1"
-    type: str = "custom"
-    # model_params: ClassVar[dict] = {} # For ResNetAutoEncoder
-    model_params: ClassVar[dict] = {  # For CustomAutoEncoder
-        "input_dim": 1141652,
-        "hidden_dim": 128,
-        "encoding_dim": 10,
-        "output_dim": 1141652,
-    }
+    id: str = "resnet_encoder_v1"
+    type: str = "resnet"
+    model_params: ClassVar[dict] = {}  # For ResNetAutoEncoder
+    # model_params: ClassVar[dict] = {  # For CustomAutoEncoder
+    #    "input_dim": 1141652,
+    #    "hidden_dim": 128,
+    #    "encoding_dim": 10,
+    #    "output_dim": 1141652,
+    # }
 
 
 class ModelTrainConfig(ModelConfig):
@@ -30,7 +30,7 @@ class ModelTrainConfig(ModelConfig):
 class ReductionConfig(Config):
     """Configuration class for reduction."""
 
-    dims_to_keep: int = 10
+    dims_to_keep: int = 100
 
 
 class PostprocessingParametersConfig(Config):

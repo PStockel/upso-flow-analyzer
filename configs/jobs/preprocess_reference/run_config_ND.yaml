@@ -1,0 +1,39 @@
+resources:
+  load_raw_params:
+    config:
+      file_path: Foster CTB 06_26_25.csv
+      # well_type: "gaslift"
+      # header: [0,]
+      # connection_string: ""
+      column_groups:
+        gas: [0, 2]
+        oil: [0, 1]
+        water: [0, 3]  
+  standardize_params:
+    config:
+      standardize_column_names: {
+        replacements: {
+          "Time_Raw": "Time",
+          "FOSTER CTB G-01 METER - Volume Totalizer Gas": "gas_volume",
+          "FOSTER CTB C-01 METER - Volume Totalizer Crude": "oil_volume",
+          "FOSTER CTB W-01 METER - Volume Totalizer Waer": "water_volume",
+        },
+      }
+      standardize_timestamp: {}
+      # clean_redundant_columns: True
+      # clean_redundant_rows: True
+  filter_params:
+    config:
+      filter_by_time:
+        time_col: Time_Raw
+        start_time: "2025-04-01T00:00:00Z"
+        end_time: "2025-07-31T23:59:59Z"
+  # interpolate_params: {}
+  # group_params:
+  #   config:
+  #     time_col: Time_Raw
+  #     time_group: year
+  save_processed_params:
+    config:
+      output_path: 
+      file_format: csv

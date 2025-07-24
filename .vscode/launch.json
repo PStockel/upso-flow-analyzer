@@ -2,24 +2,32 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Python: Current File",
-            "type": "python",
-            "request": "launch",
-            "program": "${file}",
-            "console": "integratedTerminal",
-            "env": {
-                "PYTHONPATH" : "${workspaceFolder}"
-            }
-        },
-        {
-            "name": "Python Debugger: Current File",
+            "name": "Python Debugger: Current File with Arguments",
             "type": "debugpy",
             "request": "launch",
             "program": "${file}",
             "console": "integratedTerminal",
+            "args": "${command:pickArgs}"
+        },
+        {
+            "name": "Debug Dagster Job: job_preprocess_data",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "C:/Users/pstockel/pipx/venvs/poetry/Scripts/dagster.exe",
+            "args": [
+                "job",
+                "execute",
+                "-m",
+                "flowanalyzer.definitions",
+                "-j",
+                "job_autocalibration_train"
+            ],
+            "cwd": "${workspaceFolder}",
             "env": {
-                "PYTHONPATH" : "${workspaceFolder}"
-            }
-        }                
+                "PYTHONPATH": "${workspaceFolder}"
+            },
+            "console": "integratedTerminal",
+            "justMyCode": false
+        }
     ]
 }

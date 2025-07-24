@@ -14,6 +14,7 @@ from flowanalyzer.fingerprint.ops.postprocessing import (
     reduce_embeddings,
 )
 from flowanalyzer.model.utils import get_encoder_from_type
+from flowanalyzer.utils.filenames import Dirnames
 
 
 @asset(group_name="encoder_train")
@@ -37,7 +38,12 @@ def encoder_training(emat_sensor_data_normalized, config: ModelTrainConfig):
 
 
 @asset(group_name="encoder_inference")
-def emat_sensor_embeddings(emat_sensor_data_normalized, config: ModelConfig) -> list[Embedding]:
+def emat_sensor_embeddings(
+    context: AssetExecutionContext,
+    emat_sensor_data_normalized,
+    emat_sensor_files,
+    config: ModelConfig,
+) -> list[Embedding]:
     """Asset to create embeddings from sampled EMAT sensor data."""
 
     encoder = get_encoder_from_type(
@@ -48,6 +54,20 @@ def emat_sensor_embeddings(emat_sensor_data_normalized, config: ModelConfig) -> 
 
     embeddings = encoder.embed_bscans(bscans_channeled)
 
+    for sensor_file in emat_sensor_files:
+        embeddings_in_file = [
+            embedding
+            for embedding in embeddings
+            if embedding.scr_file.filename == sensor_file.filename
+        ]
+
+        save_embeddings_to_hdf5(
+            logger=context.log,
+            directory=Dirnames.embedding,
+            file_embeddings=embeddings_in_file,
+            filename=sensor_file.filename,
+            run_id=context.run_id,
+        )
     return embeddings
 
 
@@ -102,6 +122,7 @@ def emat_sensor_embeddings_postprocessed(
 
         save_embeddings_to_hdf5(
             logger=context.log,
+            directory=Dirnames.embedding_postprocessed,
             file_embeddings=embeddings_in_file,
             filename=sensor_file.filename,
             run_id=context.run_id,

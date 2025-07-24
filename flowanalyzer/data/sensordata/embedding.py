@@ -8,7 +8,6 @@ import numpy as np
 from git import Repo
 
 from flowanalyzer.data.file import DataFile
-from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.locations import get_data_path
 
 
@@ -22,7 +21,7 @@ class Embedding:
     embedding_data: np.ndarray
     scr_file: DataFile
 
-    def __init__(self, embedding_data: np.ndarray, timestamp: float, scr_file: DataFile):
+    def __init__(self, embedding_data: np.ndarray, timestamp: float, scr_file: DataFile = None):
         """
         Initializes the embedding with a numpy array and a timestamp.
 
@@ -66,6 +65,7 @@ def get_embeddings_in_time(
 
 def save_embeddings_to_hdf5(
     logger: logging.Logger,
+    directory: str,
     file_embeddings: list[Embedding],
     filename: str = "embeddings.hdf5",
     run_id: str = "default",
@@ -80,7 +80,7 @@ def save_embeddings_to_hdf5(
         run_id (str): ID of the Dagster run. Default is "default".
     """
 
-    filepath = join(get_data_path(subdir=Dirnames.embedding), filename)
+    filepath = join(get_data_path(subdir=directory), filename)
 
     with h5py.File(filepath, "w") as file:
         data_group_in_hdf5 = file.create_group("data")

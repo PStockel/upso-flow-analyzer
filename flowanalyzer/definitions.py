@@ -2,6 +2,21 @@
 
 from dagster import AssetSelection, Definitions, define_asset_job
 
+from flowanalyzer.autocalibration.assets import (
+    autocalibration_model,
+    embedding_files,
+    embeddings_aggregated,
+    embeddings_loaded,
+    embeddings_normalized,
+    embeddings_preprocessed,
+    embeddings_preprocessed_train,
+    eval_data_aggregated,
+    evaluation_results,
+    flow_estimations,
+    normalization_train,
+    references_loaded,
+    training_data_aggregated,
+)
 from flowanalyzer.benchmarking.assets import (
     benchmarking_plots,
     benchmarking_results,
@@ -58,6 +73,25 @@ job_inference = define_asset_job(
     description="Job to preprocess EMAT sensor data and reference data.",
 )
 
+job_autocalibration_train = define_asset_job(
+    name="job_autocalibration_train",
+    selection=AssetSelection.groups("load_embeddings", "load_references", "autocalibration_train"),
+    description="Job to train autocalibration.",
+)
+
+job_autocalibration_test = define_asset_job(
+    name="job_autocalibration_test",
+    selection=AssetSelection.groups(
+        "load_embeddings", "load_references", "autocalibration", "autocalibration_eval"
+    ),
+    description="Job to test autocalibration.",
+)
+
+job_autocalibration_inference = define_asset_job(
+    name="job_autocalibration_inference",
+    selection=AssetSelection.groups("load_embeddings", "autocalibration"),
+    description="Job to estimate flows from fingerprints.",
+)
 
 job_benchmark_model = define_asset_job(
     name="job_benchmark_model", selection=AssetSelection.groups("Benchmarking")
@@ -73,6 +107,9 @@ def get_job_list():
         job_postprocessing_train,
         job_inference,
         job_benchmark_model,
+        job_autocalibration_train,
+        job_autocalibration_inference,
+        job_autocalibration_test,
     ]
 
 
@@ -105,6 +142,19 @@ def get_assets_list():
         descriptive_statistics_pred,
         descriptive_statistics_gt,
         benchmarking_plots,
+        embedding_files,
+        embeddings_loaded,
+        references_loaded,
+        training_data_aggregated,
+        embeddings_aggregated,
+        embeddings_preprocessed,
+        embeddings_preprocessed_train,
+        embeddings_normalized,
+        normalization_train,
+        autocalibration_model,
+        flow_estimations,
+        evaluation_results,
+        eval_data_aggregated,
     ]
 
 
