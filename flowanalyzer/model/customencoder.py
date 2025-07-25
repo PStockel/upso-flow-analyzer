@@ -6,10 +6,11 @@ from torch import nn, optim
 
 from flowanalyzer.data.sensordata.bscan import BScan
 from flowanalyzer.data.sensordata.embedding import Embedding
-from flowanalyzer.model.baseencoder import BaseAutoEncoder, BaseDecoder, BaseEncoder
+from flowanalyzer.model.baseautoencoder import BaseAutoEncoder
+from flowanalyzer.model.baseencoder import BaseConverterModel
 
 
-class CustomEncoder(BaseEncoder):
+class CustomEncoder(BaseConverterModel):
     """
     Custom class for encoder models.
     Encoders are used to convert data into a format suitable for training models.
@@ -17,16 +18,37 @@ class CustomEncoder(BaseEncoder):
 
     def __init__(
         self,
+        weights_path: str,
         input_dim: int,
         hidden_dim: int,
         encoding_dim: int,
+        **kwargs,
     ):
         """
         Initializes the CustomEncoder model.
         """
 
-        super().__init__()
-        self.encoder_model = nn.Sequential(
+        super().__init__(
+            weights_path=weights_path,
+            input_dim=input_dim,
+            hidden_dim=hidden_dim,
+            encoding_dim=encoding_dim,
+        )
+
+    def _initialize_model(self, **kwargs):
+        """
+        Initialize the model.
+        CustomEncoder uses a fully-connected model with ReLU activation.
+
+        Args:
+            input_dim (int): Dimensions of encoder input.
+            hidden_dim (int): Dimensions of hidden layer.
+            encoding_dim (int): Dimensions of encoding.
+        """
+        input_dim = kwargs.get("input_dim")
+        hidden_dim = kwargs.get("hidden_dim")
+        encoding_dim = kwargs.get("encoding_dim")
+        self.model = nn.Sequential(
             nn.Linear(input_dim, hidden_dim),
             nn.ReLU(),
             nn.Linear(hidden_dim, encoding_dim),
@@ -43,10 +65,10 @@ class CustomEncoder(BaseEncoder):
             x (torch.tensor): Output tensor
         """
 
-        return self.encoder_model(x)
+        return self.model(x)
 
 
-class CustomDecoder(BaseDecoder):
+class CustomDecoder(BaseConverterModel):
     """
     Custom class for decoder models.
     Decoders are used to convert data into a format suitable for training models.
@@ -54,15 +76,37 @@ class CustomDecoder(BaseDecoder):
 
     def __init__(
         self,
+        weights_path: str,
         encoding_dim: int,
         hidden_dim: int,
         output_dim: int,
+        **kwargs,
     ):
         """
-        Initializes the CustomDecoder model.
+        Initializes the CustomEncoder model.
         """
-        super().__init__()
-        self.decoder_model = nn.Sequential(
+
+        super().__init__(
+            weights_path=weights_path,
+            encoding_dim=encoding_dim,
+            hidden_dim=hidden_dim,
+            output_dim=output_dim,
+        )
+
+    def _initialize_model(self, **kwargs):
+        """
+        Initialize the model.
+        CustomDecoder uses a fully-connected model with ReLU activation.
+
+        Args:
+            encoding_dim (int): Dimensions of encoding.
+            hidden_dim (int): Dimensions of hidden layer.
+            output_dim (int): Dimensions of decoder output.
+        """
+        output_dim = kwargs.get("output_dim")
+        hidden_dim = kwargs.get("hidden_dim")
+        encoding_dim = kwargs.get("encoding_dim")
+        self.model = nn.Sequential(
             nn.Linear(encoding_dim, hidden_dim),
             nn.ReLU(),
             nn.Linear(hidden_dim, output_dim),
@@ -80,7 +124,7 @@ class CustomDecoder(BaseDecoder):
             x (torch.tensor): Output tensor
         """
 
-        return self.decoder_model(x)
+        return self.model(x)
 
 
 class CustomAutoEncoder(BaseAutoEncoder):
@@ -93,47 +137,63 @@ class CustomAutoEncoder(BaseAutoEncoder):
 
     def __init__(  # noqa: PLR0913
         self,
+        id: str,
+        model_type: str,
+        encoder_weights_path: str,
+        decoder_weights_path: str,
         input_dim: int,
         hidden_dim: int,
         encoding_dim: int,
         output_dim: int,
-        id: str = "na",
-        model_type: str = "custom",
     ):
         """
         Initializes the CustomAutoEncoder with a fully-connected model.
 
         Args:
+            id: Unique identifier for the model.
+            model_type: Type of the model, should be "custom".
+            encoder_weights_path: Path to the encoder weights file.
+            decoder_weights_path: Path to the decoder weights file.
             input_dim: Dimensions of encoder input
             hidden_dim: Dimensions of hidden layer
             encoding_dim: Dimensions of encoding
             output_dim: Dimensions of decoder output
-            id: Unique identifier for the model.
-            model_type: Type of the model, should be "custom".
-
         """
 
-        self.input_dim = input_dim
-        self.hidden_dim = hidden_dim
-        self.encoding_dim = encoding_dim
-        self.output_dim = output_dim
+        if model_type.lower() != "custom":
+            raise ValueError(
+                f"Model type {model_type} is not supported for CustomAutoEncoder. Only for "
+                f"'Custom'."
+            )
 
-        super().__init__(id=id, model_type=model_type)
+        super().__init__(
+            id=id,
+            model_type=model_type,
+            encoder_weights_path=encoder_weights_path,
+            decoder_weights_path=decoder_weights_path,
+            input_dim=input_dim,
+            hidden_dim=hidden_dim,
+            encoding_dim=encoding_dim,
+            output_dim=output_dim,
+        )
 
-    def _initialize_model(self):
+    def _initialize_model(self, **kwargs):
         """
         Initialize the model. This method is called in the initialization.
         """
+        input_dim = kwargs.get("input_dim")
+        output_dim = kwargs.get("output_dim")
+        hidden_dim = kwargs.get("hidden_dim")
+        encoding_dim = kwargs.get("encoding_dim")
 
-        self.encoder = CustomEncoder(self.input_dim, self.hidden_dim, self.encoding_dim)
-        self.decoder = CustomDecoder(self.encoding_dim, self.hidden_dim, self.output_dim)
+        self.encoder = CustomEncoder(
+            input_dim=input_dim, hidden_dim=hidden_dim, encoding_dim=encoding_dim
+        )
+        self.decoder = CustomDecoder(
+            encoding_dim=encoding_dim, hidden_dim=hidden_dim, output_dim=output_dim
+        )
 
-        self.encoder.to(self.device)
-        self.decoder.to(self.device)
-
-    def train_encoder(
-        self, bscans: list[BScan], epochs: int, batch_size: int, learning_rate: float = 1e-3
-    ):
+    def train(self, bscans: list[BScan], epochs: int, batch_size: int, learning_rate: float = 1e-3):
         """
         Train the encoder weights by Adam method (default) and MSELoss (default) and saves all
         trained parameters to model path.
@@ -161,7 +221,7 @@ class CustomAutoEncoder(BaseAutoEncoder):
                 input = torch.tensor(
                     np.array([bscan.scan_data for bscan in bscan_batched]),
                     dtype=torch.float,
-                    device=self.device,
+                    device=self.encoder.device,
                 )
 
                 output = self.decoder(self.encoder(input))
@@ -172,66 +232,49 @@ class CustomAutoEncoder(BaseAutoEncoder):
                 loss.backward()
                 optimizer.step()
 
-        self._save_encoder_weights()
+        self.encoder.save_weights()
+        self.decoder.save_weights()
 
-    def embed_bscans(self, bscans: list[BScan]) -> list[Embedding]:
+    def get_bscan_embedding(self, bscan: BScan) -> Embedding:
         """
-        Embeds a list of BScans into a list of embeddings using the ResNet model.
+        Creates a single embedding for a BScan using the encoder model.
 
         Args:
-            bscans (list[BScan]): List of BScan objects to encode.
+            bscan: BScan object to encode.
 
         Returns:
-            List[Embedding]: List of encoded embeddings.
+            Embedding: A single embedding for a BScan using the encoder model.
         """
+        bscan_transformed = torch.tensor(
+            bscan.scan_data, dtype=torch.float, device=self.encoder.device
+        )
 
-        self.encoder.eval()
+        embedding_data = self.encoder(bscan_transformed)
+        embedding_data = embedding_data.squeeze(-1).squeeze(-1).detach().cpu().numpy()
 
-        embeddings = []
+        return Embedding(
+            timestamp=bscan.timestamp, embedding_data=embedding_data, scr_file=bscan.scr_file
+        )
 
-        for bscan in bscans:
-            bscan_transformed = torch.tensor(bscan.scan_data, dtype=torch.float, device=self.device)
-
-            embedding_data = self.encoder(bscan_transformed)
-            embedding_data = embedding_data.squeeze(-1).squeeze(-1).detach().cpu().numpy()
-
-            embedding = Embedding(
-                timestamp=bscan.timestamp, embedding_data=embedding_data, scr_file=bscan.scr_file
-            )
-
-            embeddings.append(embedding)
-
-        return embeddings
-
-    def channel_bscans(self, bscans: list[BScan]) -> list[BScan]:
+    def get_channeled_bscan(self, bscan: BScan) -> BScan:
         """
-        Transform a list of BScans into a list of appropriate input tensors for the ResNet model.
-
+        Creates a single-channeled BScan.
         Args:
-            bscans (list[BScan]): List of BScan objects to encode.
-
+            bscan: BScan object to encode.
         Returns:
-            List[Bscan]: List of channeled bscans.
+            BScan: A single channeled BScan.
         """
+        bscan_size = bscan.scan_data.size
 
-        bscans_channeled = []
+        current_scan_data = np.empty(2 * bscan_size)
 
-        for bscan in bscans:
-            bscan_size = bscan.scan_data.size
+        current_scan_data[:bscan_size] = np.real(bscan.scan_data).flatten()
+        current_scan_data[bscan_size:] = np.imag(bscan.scan_data).flatten()
 
-            current_scan_data = np.empty(2 * bscan_size)
-
-            current_scan_data[:bscan_size] = np.real(bscan.scan_data).flatten()
-            current_scan_data[bscan_size:] = np.imag(bscan.scan_data).flatten()
-
-            bscan_channeled = BScan(
-                timestamp=bscan.timestamp,
-                scan_data=current_scan_data,
-                ascan_sampling_time=bscan.ascan_sampling_time,
-                scr_file=bscan.scr_file,
-                measurement_names=bscan.measurement_names,
-            )
-
-            bscans_channeled.append(bscan_channeled)
-
-        return bscans_channeled
+        return BScan(
+            timestamp=bscan.timestamp,
+            scan_data=current_scan_data,
+            ascan_sampling_time=bscan.ascan_sampling_time,
+            scr_file=bscan.scr_file,
+            measurement_names=bscan.measurement_names,
+        )

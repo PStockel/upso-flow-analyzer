@@ -1,0 +1,25 @@
+ops:
+  emat_sensor_data_cleaned:
+    config:
+      interpolate: true
+      interpolation_type: nearest
+  emat_sensor_data_sampled:
+    config:
+      a_scan_stride: 4
+      ascan_start: 5
+      ascan_stop: 108
+      num_of_partitions: 2
+  emat_sensor_files:
+    config:
+      config_type: single_state
+      file_pattern: "*.hdf5*"
+      input_dir: 00_raw_iq
+      start_time: 2025-06-11 12:00:00
+      stop_time: 2025-06-11 17:30:00
+  encoder_training:
+    config:
+      batch_size: 5
+      epochs: 10
+      id: resnet_encoder_v1
+      learning_rate: 0.001
+      type: resnet

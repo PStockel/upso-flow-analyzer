@@ -11,9 +11,9 @@ class FilesConfig(Config):
     """Configuration for finding input files."""
 
     input_dir: str = Dirnames.iq_raw
-    start_time: str = "2025-06-11 12:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    stop_time: str = "2025-06-11 17:30:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    config_type: str = "single_state"
+    start_time: str = "2025-03-01 12:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    stop_time: str = "2025-03-10 17:30:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    config_type: str = "short_config"
     file_pattern: str = "*.hdf5*"
 
 

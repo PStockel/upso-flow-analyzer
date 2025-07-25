@@ -22,12 +22,12 @@ def encoder_training(emat_sensor_data_normalized, config: ModelTrainConfig):
     """Asset to load the encoder."""
 
     encoder = get_encoder_from_type(
-        id=config.id, type=config.type, model_params=config.model_params
+        encoder_id=config.id, encoder_type=config.type, **config.model_params
     )
 
     bscans_channeled = encoder.channel_bscans(emat_sensor_data_normalized)
 
-    encoder.train_encoder(
+    encoder.train(
         bscans=bscans_channeled,
         epochs=config.epochs,
         batch_size=config.batch_size,
@@ -47,7 +47,7 @@ def emat_sensor_embeddings(
     """Asset to create embeddings from sampled EMAT sensor data."""
 
     encoder = get_encoder_from_type(
-        id=config.id, type=config.type, model_params=config.model_params
+        encoder_id=config.id, encoder_type=config.type, **config.model_params
     )
 
     bscans_channeled = encoder.channel_bscans(emat_sensor_data_normalized)

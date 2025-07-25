@@ -1,28 +1,30 @@
 """Encoder for ResNet models."""
 
+from typing import Optional
+
 import numpy as np
 import torch
 import torchvision as tv
 
 from flowanalyzer.data.sensordata.bscan import BScan
 from flowanalyzer.data.sensordata.embedding import Embedding
-from flowanalyzer.model.baseencoder import BaseAutoEncoder, BaseEncoder
+from flowanalyzer.model.baseautoencoder import BaseAutoEncoder
+from flowanalyzer.model.baseencoder import BaseConverterModel
 
 
-class ResNetEncoder(BaseEncoder):
+class ResNetEncoder(BaseConverterModel):
     """
     ResNet class for encoder models.
     Encoders are used to convert data into a format suitable for training models.
     """
 
-    def __init__(self):
+    def _initialize_model(self, **kwargs):
         """
-        Initializes the ResNetEncoder model.
+        Initialize the model. This method is called in the initialization.
         """
 
-        super().__init__()
         resnet = tv.models.resnet18(weights="DEFAULT")
-        self.encoder_model = torch.nn.Sequential(*(list(resnet.children())[:-1]))
+        self.model = torch.nn.Sequential(*(list(resnet.children())[:-1]))
 
     def forward(self, x: torch.tensor) -> torch.tensor:
         """
@@ -35,20 +37,30 @@ class ResNetEncoder(BaseEncoder):
             x (torch.tensor): Output tensor
         """
 
-        return self.encoder_model(x)
+        return self.model(x)
 
 
 class ResNetAutoEncoder(BaseAutoEncoder):
     """Encoder for ResNet Encoder models."""
 
-    def __init__(self, id: str, model_type: str = "ResNet"):
+    def __init__(
+        self,
+        id: str,
+        model_type: str,
+        encoder_weights_path: str,
+        decoder_weights_path: Optional[str] = None,
+    ):
         """
         Initializes the ResNetEncoder with a ResNet model.
 
         Args:
             id (str): Unique identifier for the model.
             model_type (str): Type of the model, should be "ResNet".
-
+            encoder_weights_path (str): Path to the encoder weights file.
+            decoder_weights_path (str): Path to the decoder weights file.
+                ResNet does not use a decoder, so this can be None.
+        Raises:
+            ValueError: If the model_type is not "ResNet".
         """
 
         if model_type.lower() != "resnet":
@@ -56,22 +68,32 @@ class ResNetAutoEncoder(BaseAutoEncoder):
                 f"Model type {model_type} is not supported for ResNetEncoder. Only for 'ResNet'."
             )
 
-        super().__init__(id=id, model_type=model_type)
+        super().__init__(
+            id=id,
+            model_type=model_type,
+            encoder_weights_path=encoder_weights_path,
+            decoder_weights_path=decoder_weights_path,
+        )
 
         self.transform = tv.transforms.Normalize(
             mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]
         )
 
-    def _initialize_model(self):
-        """
-        Initialize the model. This method is called in the initialization.
-        """
-
-        self.encoder = ResNetEncoder()
-
-    def train_encoder(
-        self, bscans: list[BScan], epochs: int, batch_size: int, learning_rate: float
+    def _initialize_model(
+        self, encoder_weights_path: str, decoder_weights_path: Optional[str] = None, **kwargs
     ):
+        """
+        Initialize the encoder model. This method is called in the initialization.
+        Note: ResNet does not use a decoder, so decoder_weights_path is not used.
+
+        Args:
+            encoder_weights_path (str): Path to the encoder weights file.
+            decoder_weights_path (str): Path to the decoder weights file. Not used for ResNet.
+        """
+
+        self.encoder = ResNetEncoder(weights_path=encoder_weights_path)
+
+    def train(self, bscans: list[BScan], epochs: int, batch_size: int, learning_rate: float):
         """
         In case of pretrained ResNet, no training is required and the downloaded weights are saved.
 
@@ -84,67 +106,49 @@ class ResNetAutoEncoder(BaseAutoEncoder):
 
         raise Exception("Training of ResNet not implemented; use different model for training.")
 
-    def embed_bscans(self, bscans: list[BScan]) -> list[Embedding]:
+    def get_channeled_bscan(self, bscan: BScan) -> BScan:
         """
-        Embeds a list of BScans into a list of embeddings using the ResNet model.
+        Creates a single-channeled BScan.
+        Args:
+            bscan: BScan object to encode.
+        Returns:
+            BScan: A single channeled BScan.
+        """
+        bscan_shape = bscan.scan_data.shape
+
+        current_scan_data = np.empty((bscan_shape[0], 3, bscan_shape[1], bscan_shape[2]))
+
+        current_scan_data[:, 0, :, :] = np.abs(bscan.scan_data)
+        current_scan_data[:, 1, :, :] = np.real(bscan.scan_data)
+        current_scan_data[:, 2, :, :] = np.imag(bscan.scan_data)
+
+        return BScan(
+            timestamp=bscan.timestamp,
+            scan_data=current_scan_data,
+            ascan_sampling_time=bscan.ascan_sampling_time,
+            scr_file=bscan.scr_file,
+            measurement_names=bscan.measurement_names,
+        )
+
+    def get_bscan_embedding(self, bscan: BScan) -> Embedding:
+        """
+        Creates a single embedding for a BScan using the encoder model.
 
         Args:
-            bscans (list[BScan]): List of BScan objects to encode.
+            bscan: BScan object to encode.
 
         Returns:
-            List[Embedding]: List of encoded embeddings.
+            Embedding: A single embedding for a BScan using the encoder model.
         """
+        bscan_transformed = torch.tensor(
+            bscan.scan_data, dtype=torch.float, device=self.encoder.device
+        )
 
-        self.encoder.eval()
+        bscan_transformed = self.transform(bscan_transformed)
 
-        embeddings = []
+        embedding_data = self.encoder(bscan_transformed)
+        embedding_data = embedding_data.squeeze(-1).squeeze(-1).detach().cpu().numpy()
 
-        for bscan in bscans:
-            bscan_transformed = torch.tensor(bscan.scan_data, dtype=torch.float, device=self.device)
-
-            bscan_transformed = self.transform(bscan_transformed)
-
-            embedding_data = self.encoder(bscan_transformed)
-            embedding_data = embedding_data.squeeze(-1).squeeze(-1).detach().cpu().numpy()
-
-            embedding = Embedding(
-                timestamp=bscan.timestamp, embedding_data=embedding_data, scr_file=bscan.scr_file
-            )
-
-            embeddings.append(embedding)
-
-        return embeddings
-
-    def channel_bscans(self, bscans: list[BScan]) -> list[BScan]:
-        """
-        Transform a list of BScans into a list of appropriate input tensors for the ResNet model.
-
-        Args:
-            bscans (list[BScan]): List of BScan objects to encode.
-
-        Returns:
-            List[Bscan]: List of channeled bscans.
-        """
-
-        bscans_channeled = []
-
-        for bscan in bscans:
-            bscan_shape = bscan.scan_data.shape
-
-            current_scan_data = np.empty((bscan_shape[0], 3, bscan_shape[1], bscan_shape[2]))
-
-            current_scan_data[:, 0, :, :] = np.abs(bscan.scan_data)
-            current_scan_data[:, 1, :, :] = np.real(bscan.scan_data)
-            current_scan_data[:, 2, :, :] = np.imag(bscan.scan_data)
-
-            bscan_channeled = BScan(
-                timestamp=bscan.timestamp,
-                scan_data=current_scan_data,
-                ascan_sampling_time=bscan.ascan_sampling_time,
-                scr_file=bscan.scr_file,
-                measurement_names=bscan.measurement_names,
-            )
-
-            bscans_channeled.append(bscan_channeled)
-
-        return bscans_channeled
+        return Embedding(
+            timestamp=bscan.timestamp, embedding_data=embedding_data, scr_file=bscan.scr_file
+        )

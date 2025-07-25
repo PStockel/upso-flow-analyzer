@@ -10,6 +10,7 @@ class Filenames:
     postprocessing_parameters: str = "postprocessing_parameters.npy"
     model_parameters: str = "param.npy"
     encoder_weights: str = "encoder.pth"
+    decoder_weights: str = "decoder.pth"
     autocalibration_model: str = "autocalibration_model.npy"
     autocalibration_preprocessing_parameters: str = "autocalibration_preprocessing_parameters.npy"
     autocalibration_normalization_parameters: str = "autocalibration_normalization_parameters.npy"
