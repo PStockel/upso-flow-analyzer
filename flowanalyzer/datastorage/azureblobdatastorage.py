@@ -10,6 +10,7 @@ import io
 import logging
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import BinaryIO, Optional, Union
 
 from azure.core.exceptions import ResourceNotFoundError
@@ -74,7 +75,7 @@ class AzureBlobDataStorage(DataStorage):
             Exception: If there is an error accessing or creating the container.
         """
         self.container_name = config.container_name
-        self.blob_path = config.blob_path
+        self.base_path = config.blob_path
         if config.blob_service_client:
             self.blob_service_client = config.blob_service_client
         elif config.connection_string:
@@ -102,22 +103,24 @@ class AzureBlobDataStorage(DataStorage):
                 f"Error accessing or creating container '{self.container_name}': {error}"
             ) from error
 
-    def _resolve_path(self, path: str) -> str:
-        """Resolves the blob path by ensuring it starts with the blob_path."""
-        if not path.startswith(self.blob_path):
-            path = f"{self.blob_path}/{path}" if self.blob_path else path
+    def _resolve_path(self, path: str | Path) -> str:
+        """Resolves the blob path by ensuring it starts with the base_path."""
+        if isinstance(path, Path):
+            path = str(path).replace("\\", "/")
+        if not path.startswith(self.base_path):
+            path = f"{self.base_path}/{path}" if self.base_path else path
         return path.strip("/")
 
-    def _get_blob_client(self, path: str):
+    def _get_blob_client(self, path: str | Path) -> BlobServiceClient:
         """Returns a BlobClient for the given path within the container."""
         path = self._resolve_path(path)
         return self.container_client.get_blob_client(path)
 
-    def exists(self, path: str) -> bool:
+    def exists(self, path: str | Path) -> bool:
         """Checks if a blob exists at the given path.
 
         Args:
-            path (str): The path of the blob to check.
+            path (str | Path): The path of the blob to check.
 
         Returns:
             bool: True if the blob exists, False otherwise.
@@ -133,11 +136,11 @@ class AzureBlobDataStorage(DataStorage):
                 f"Error checking existence of '{path}' (Azure Blob Storage): {e}"
             ) from e
 
-    def is_file(self, path: str) -> bool:
+    def is_file(self, path: str | Path) -> bool:
         """Checks if a blob exists at the given path (Blobs are treated as files).
 
         Args:
-            path (str): The path of the blob to check.
+            path (str | Path): The path of the blob to check.
 
         Returns:
             bool: True if a blob exists at the path, False otherwise.
@@ -145,11 +148,11 @@ class AzureBlobDataStorage(DataStorage):
         path = self._resolve_path(path)
         return self.exists(path)
 
-    def is_dir(self, path: str) -> bool:
+    def is_dir(self, path: str | Path) -> bool:
         """Check if the given path is a directory within the container.
 
         Args:
-            path (str): The directory path to check.
+            path (str | Path): The directory path to check.
 
         Returns:
             bool: True if the directory exists, False otherwise.
@@ -157,11 +160,11 @@ class AzureBlobDataStorage(DataStorage):
         path = self._resolve_path(path)
         return any(self.container_client.list_blobs(name_starts_with=path + "/"))
 
-    def get(self, path: str) -> BinaryIO:
+    def get(self, path: str | Path) -> BinaryIO:
         """Returns a file-like object for reading the content of a blob.
 
         Args:
-            path (str): The path of the blob to read.
+            path (str | Path): The path of the blob to read.
 
         Returns:
             BinaryIO: A file-like object containing the blob's content.
@@ -179,11 +182,11 @@ class AzureBlobDataStorage(DataStorage):
         except Exception as e:
             raise Exception(f"Error retrieving '{path}' (Azure Blob Storage): {e}") from e
 
-    def put(self, path: str, data: Union[BinaryIO, bytes]):
+    def put(self, path: str | Path, data: Union[BinaryIO, bytes]):
         """Saves data to a blob at the specified path.
 
         Args:
-            path (str): The path where the blob should be saved.
+            path (str | Path): The path where the blob should be saved.
             data (Union[BinaryIO, bytes]): The data to be saved, either as a
                 file-like object (in binary read mode) or as bytes.
 
@@ -197,11 +200,11 @@ class AzureBlobDataStorage(DataStorage):
         except Exception as e:
             raise Exception(f"Error saving to '{path}' (Azure Blob Storage): {e}") from e
 
-    def delete(self, path: str, recursive: bool = False):
+    def delete(self, path: str | Path, recursive: bool = False):
         """Deletes a blob or a 'directory' (prefix) with all its contents.
 
         Args:
-            path (str): The path of the blob or prefix to delete.
+            path (str | Path): The path of the blob or prefix to delete.
             recursive (bool, optional): If True and the path is a prefix,
                 all blobs with that prefix will be deleted. Defaults to False.
 
@@ -221,11 +224,11 @@ class AzureBlobDataStorage(DataStorage):
         except Exception as e:
             raise Exception(f"Error deleting '{path}' (Azure Blob Storage): {e}") from e
 
-    def ls(self, path: str = "", recursive: bool = False) -> list[str]:
+    def ls(self, path: str | Path = "", recursive: bool = False) -> list[str]:
         """Lists the blobs and 'subdirectories' directly under the given prefix.
 
         Args:
-            path (str, optional): The prefix to list. Defaults to the root.
+            path (str | Path, optional): The prefix to list. Defaults to the root.
             recursive (bool, optional): If True, lists all blobs recursively under the prefix.
             If False, lists only immediate children (files and subdirectories).
 
@@ -259,11 +262,11 @@ class AzureBlobDataStorage(DataStorage):
             except Exception as error:
                 raise Exception(f"Error listing '{path}' (Azure Blob Storage): {error}") from error
 
-    def mkdir(self, path: str, parents: bool = True, exist_ok: bool = True):
+    def mkdir(self, path: str | Path, parents: bool = True, exist_ok: bool = True):
         """Creates a 'directory' (by creating a zero-byte blob with a trailing slash).
 
         Args:
-            path (str): The path of the 'directory' to create.
+            path (str | Path): The path of the 'directory' to create.
             parents (bool, optional): Not applicable for Blob Storage
                 as Blob Storage doesn't have a hierarchical file system. Defaults to True.
             exist_ok (bool, optional): If True, no error will be raised if the
@@ -283,11 +286,11 @@ class AzureBlobDataStorage(DataStorage):
                 f"Error creating 'directory' '{path}' (Azure Blob Storage): {error}"
             ) from error
 
-    def get_metadata(self, path: str) -> dict[str, str]:
+    def get_metadata(self, path: str | Path) -> dict[str, str]:
         """Retrieves metadata for a blob.
 
         Args:
-            path (str): The path of the blob.
+            path (str | Path): The path of the blob.
 
         Returns:
             dict[str, str]: A dictionary containing the blob's metadata.
@@ -308,11 +311,11 @@ class AzureBlobDataStorage(DataStorage):
                 f"Error retrieving metadata for '{path}' (Azure Blob Storage): {error}"
             ) from error
 
-    def set_metadata(self, path: str, metadata: dict[str, str]):
+    def set_metadata(self, path: str | Path, metadata: dict[str, str]):
         """Sets metadata for a blob.
 
         Args:
-            path (str): The path of the blob.
+            path (str | Path): The path of the blob.
             metadata (dict[str, str]): A dictionary containing the metadata to set.
 
         Raises:
@@ -328,13 +331,16 @@ class AzureBlobDataStorage(DataStorage):
             ) from error
 
     def move(
-        self, source_path: str, destination_path: str, destination_storage: "DataStorage" = None
+        self,
+        source_path: str | Path,
+        destination_path: str | Path,
+        destination_storage: "DataStorage" = None,
     ):
         """Moves a blob from the source path to the destination path.
 
         Args:
-            source_path (str): The path of the blob to move.
-            destination_path (str): The destination path for the blob.
+            source_path (str | Path): The path of the blob to move.
+            destination_path (str | Path): The destination path for the blob.
             destination_storage ('DataStorage', optional): If provided and is a
                 different DataStorage instance, the move operation will occur
                 between the two storage systems (download and upload).
@@ -344,6 +350,7 @@ class AzureBlobDataStorage(DataStorage):
             FileNotFoundError: If the source blob does not exist.
             Exception: If there is an error moving the blob.
         """
+        source_path = self._resolve_path(source_path)
         if destination_storage is None or (
             isinstance(destination_storage, AzureBlobDataStorage)
             and destination_storage.container_client.account_name
@@ -351,6 +358,7 @@ class AzureBlobDataStorage(DataStorage):
             and destination_storage.container_name == self.container_name
         ):
             try:
+                destination_path = self._resolve_path(destination_path)
                 source_blob_client = self._get_blob_client(source_path)
                 destination_blob_client = self._get_blob_client(destination_path)
 
@@ -382,6 +390,7 @@ class AzureBlobDataStorage(DataStorage):
                     f"(Azure Blob Storage): {error}"
                 ) from error
         else:
+            destination_path = destination_storage._resolve_path(destination_path)
             try:
                 with self.get(source_path) as data:
                     destination_storage.put(destination_path, data)

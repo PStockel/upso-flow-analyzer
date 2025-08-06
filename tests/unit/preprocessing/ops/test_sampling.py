@@ -1,7 +1,8 @@
 import numpy as np
 
-from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensordata.bscan import BScan
+from flowanalyzer.data.sensordata.file import EmatSensorDataFile
+from flowanalyzer.preprocessing.configs import SampleEmatSensorDataConfig
 from flowanalyzer.preprocessing.ops.sampling import sample_emat_sensor_data
 
 
@@ -25,7 +26,7 @@ def mock_data(num_of_measurements=16, num_of_ascans=64, num_of_points=64):
     return mock_scan_data
 
 
-def test_clean_emat_sensor_data():
+def test_sample_emat_sensor_data():
     """
     Tests the sample_emat_sensor_data function with mock data.
     """
@@ -35,6 +36,8 @@ def test_clean_emat_sensor_data():
     num_of_bscans = 5
     bscans = []
 
+    sensor_config = SampleEmatSensorDataConfig()
+
     for bscan_idx in range(num_of_bscans):
         mock_scan_data = mock_data(num_of_measurements=16, num_of_ascans=64, num_of_points=64)
 
@@ -42,23 +45,28 @@ def test_clean_emat_sensor_data():
             timestamp=np.random.rand(),
             scan_data=mock_scan_data,
             ascan_sampling_time=1.0,
-            scr_file=DataFile("./scr_short_config_20240506_121212_000.hdf5"),
+            scr_file=EmatSensorDataFile(
+                "./scr_short_config_20240506_121212_000.hdf5", config_type="short_config"
+            ),
             measurement_names=[],
         )
 
         bscans.append(current_bscan)
 
     bscans_sampled = sample_emat_sensor_data(
-        bscans=bscans, ascan_start=5, ascan_stop=108, a_scan_stride=2, num_of_partitions=2
+        bscans=bscans,
+        ascan_stop=sensor_config.ascan_stop,
+        ascan_start=sensor_config.ascan_start,
+        a_scan_stride=sensor_config.a_scan_stride,
+        num_of_partitions=sensor_config.num_of_partitions,
     )
-
+    print(bscans_sampled[0].scan_data[8, 4, 30])
     assert len(bscans_sampled) == 10, (
         f"Wrong number of sampled bscans. Got {len(bscans)} instead of 10."
     )
-    assert bscans_sampled[0].scan_data.shape == (16, 16, 59), (
-        f"Wrong shape of scan_data. Got {bscans_sampled[0].scan_data.shape} "
-        f"instead of (16, 16, 59)."
+    assert bscans_sampled[0].scan_data.shape == (16, 8, 59), (
+        f"Wrong shape of scan_data. Got {bscans_sampled[0].scan_data.shape} instead of (16, 8, 59)."
     )
     assert np.isclose(
-        bscans_sampled[0].scan_data[8, 8, 30], 0.408172388731037 + 0.815454948762138j, atol=1e-6
+        bscans_sampled[0].scan_data[8, 4, 30], 0.408172388731037 + 0.815454948762138j, atol=1e-6
     ), "Wrong value in scan_data."

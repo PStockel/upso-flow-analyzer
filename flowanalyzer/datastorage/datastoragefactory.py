@@ -20,14 +20,31 @@ from flowanalyzer.datastorage.localdatastorage import LocalDataStorage
 load_dotenv()
 
 
+def get_joined_path(base_path: str, subfolders: list[str]) -> str:
+    """
+    Generates a file path by joining base_path and subfolders using the separators
+    found in base_path
+
+    Args:
+        base_path (str): The base path to which subfolders will be appended.
+        subfolders (list[str]): A list of subfolder names to append to the base path.
+    Returns:
+        str: The joined path as a string.
+    """
+    if "\\" in base_path:
+        return base_path + "\\" + "\\".join(subfolders)
+    elif "/" in base_path:
+        return base_path + "/" + "/".join(subfolders)
+    else:
+        return os.path.join(base_path, *subfolders)
+
+
 def create_data_storage(path: str) -> DataStorage:
     """
     Creates an instance of a DataStorage implementation based on the provided path.
 
     The path determines the type of storage to be accessed:
     - Paths starting with 'az://' will create an AzureBlobDataStorage instance.
-    - Paths starting with 'file://' will create a LocalDataStorage instance with the
-        specified path as the base.
     - Paths starting with '/mnt/azureml/' are recognized as Azure ML mounted datastore names
         (based on environment variables) will create a LocalDataStorage instance pointing to
         the mount path.
@@ -53,9 +70,6 @@ def create_data_storage(path: str) -> DataStorage:
     if path.startswith("az://") or path.startswith("azureml://"):
         container_name, blob_path = _handle_azure_path(path)
         return _setup_azure_blob_storage(container_name, blob_path)
-    elif path.startswith("file://"):
-        local_path = path[7:]
-        return LocalDataStorage(base_path=local_path)
     elif path.startswith("/mnt/azureml/"):
         logging.info(f"Mount point of new data storage: {path}")
         return LocalDataStorage(base_path=path)

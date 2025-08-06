@@ -4,6 +4,7 @@ import os
 from typing import Optional
 
 
+# TODO: remove this, when data storage is implemented everywhere
 def get_data_path(subdir: Optional[str] = None, create=True) -> str:
     """
     Returns the data location directory path with optional subdirectory.

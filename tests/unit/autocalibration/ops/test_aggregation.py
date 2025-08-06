@@ -105,14 +105,17 @@ def test_aggregation():
 
     references = {
         "water": FlowData(
+            phase_name="water",
             timestamps=mock_flow_timestamps,
             flowrates=mock_flow_data,
         ),
         "oil": FlowData(
+            phase_name="oil",
             timestamps=mock_flow_timestamps,
             flowrates=mock_flow_data,
         ),
         "gas": FlowData(
+            phase_name="gas",
             timestamps=mock_flow_timestamps,
             flowrates=mock_flow_data,
         ),

@@ -1,26 +1,17 @@
 """Configurations for the preprocessing pipeline."""
 
-from typing import ClassVar
-
 from dagster import Config
-
-from flowanalyzer.utils.filenames import Dirnames
-
-
-class FilesConfig(Config):
-    """Configuration for finding input files."""
-
-    input_dir: str = Dirnames.iq_raw
-    start_time: str = "2025-03-01 12:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    stop_time: str = "2025-03-10 17:30:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    config_type: str = "short_config"
-    file_pattern: str = "*.hdf5*"
 
 
 class LoadEmatSensorDataConfig(Config):
-    """Configuration class for loading EMAT sensor data."""
+    """Configuration for loading EMAT sensor data files."""
 
-    measurements_to_load: ClassVar[list[str]] = [
+    start_time: str = "2025-03-01 12:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    stop_time: str = "2025-03-10 17:30:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    config_type: str = "short_config"
+    filter_string: str = ""
+    file_extension: str = ".hdf5"
+    measurements_to_load: list[str] = [
         "04F_04F_00",
         "04F_04F_01",
         "04F_04F_02",
@@ -62,3 +53,4 @@ class SampleEmatSensorDataConfig(Config):
     ascan_stop: int = 108
     a_scan_stride: int = 4
     num_of_partitions: int = 2
+    save: bool = False

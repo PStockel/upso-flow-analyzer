@@ -1,20 +1,22 @@
 """This module contains the AutoCalibrationModel class and related functions"""
 
+import io
 import logging
 from pathlib import Path
 from typing import Optional
 
 import h5py
 import numpy as np
+import torch
 from scipy.stats import pearsonr
 from sklearn.linear_model import BayesianRidge
 from sklearn.metrics import r2_score
 
-from flowanalyzer.autocalibration.config import AutoCalibrationConfig
 from flowanalyzer.data.flowdata.flowdata import FlowData
 from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.model.file import ModelFile
 from flowanalyzer.utils.filenames import Dirnames, Filenames
-from flowanalyzer.utils.locations import get_data_path
 
 
 class AutoCalibrationModel:
@@ -22,80 +24,86 @@ class AutoCalibrationModel:
     Class to hold the autocalibration model
     """
 
+    id: str
+    file: ModelFile
+    device: torch.device
     model: dict[str, None | BayesianRidge]
 
-    def __init__(self, model: Optional[dict[str, None | BayesianRidge]] = {}):
+    def __init__(
+        self,
+        model_storage: DataStorage,
+        model_id: str,
+        model: Optional[dict[str, None | BayesianRidge]] = {},
+    ):
         """
         Initialize the AutoCalibrationModel instance.
 
         """
+        self.id = model_id
+        self.file = ModelFile(model_storage=model_storage, filepath=self._get_path())
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.model = model
 
-    @classmethod
-    def _get_file_path(cls) -> Path:
-        """Helper class method to get the common save/load file path."""
-        data_path = Path(get_data_path())
-        return data_path / Dirnames.autocalibration_model / Filenames.autocalibration_model
-
-    def as_dict(self) -> dict[str, dict[str, None | BayesianRidge]]:
+    def _get_path(self) -> Path:
         """
-        Convert the NormalizationParameters instance to a dictionary.
+        Helper class method to get the common save/load file path.
+        File path is defined as Dirnames.autocalibration_model/Filenames.
+        autocalibration_model.
 
         Returns:
-            dict: Dictionary representation of the normalization parameters.
+            Path to the file path for the autocalibration model.
         """
-        return {"model": self.model}
+        return Path(*[Dirnames.autocalibration_model, self.id, Filenames.autocalibration_model])
 
-    def save(self, logger: Optional[logging.Logger] = None):
+    def save(
+        self,
+        logger: Optional[logging.Logger] = None,
+    ):
         """
-        Save the normalization parameters to a file.
+        Save the model to a file.
+        Output path is defined as Dirnames.autocalibration_model/Filenames.
+        autocalibration_model.
 
         Args:
             logger: A logger object to use for logging messages.
         """
-        file_path = self._get_file_path()
-        file_path.parent.mkdir(parents=True, exist_ok=True)
-        np.save(file_path, self.as_dict(), allow_pickle=True)
+        file_path = self._get_path()
+        with io.BytesIO() as buffer:
+            np.save(buffer, self.model, allow_pickle=True)
+            buffer.seek(0)
+            self.file.model_storage.mkdir(file_path.parent, exist_ok=True)
+            self.file.model_storage.put(file_path, buffer)
         if logger:
             logger.info(f"Autocalibration model saved to: {file_path}")
 
-    @classmethod
-    def load(cls, logger: Optional[logging.Logger] = None) -> "AutoCalibrationModel":
+    def load(self, logger: Optional[logging.Logger] = None) -> None:
         """
-        Load the normalization parameters from a file and return a
-        NormalizationParameters instance.
+        Load the model from a file.
 
         Args:
             logger: A logger object to use for logging messages.
-
-        Returns:
-            NormalizationParameters: An instance of NormalizationParameters
-                                     with loaded data, or a new instance if
-                                     the file doesn't exist or loading fails.
         """
-        file_path = cls._get_file_path()
         try:
-            loaded_data = np.load(file_path, allow_pickle=True).item()
-            log_msg = f"Autocalibration model loaded from: {file_path}"
+            with self.file.model_storage.get(self._get_path()) as file:
+                loaded_data = np.load(file, allow_pickle=True).item()
+                self.model = loaded_data
+            log_msg = f"Autocalibration model loaded from: {self._get_path()}"
             logger.info(log_msg) if logger else print(log_msg)
-            return cls(**loaded_data)
         except FileNotFoundError:
-            error_msg = (
-                f"Normalization parameters file not found at {file_path}. Returning new instance."
-            )
+            error_msg = f"Model file not found at {self._get_path()}. Using default."
             logger.warning(error_msg) if logger else print(error_msg)
-            return cls()
-        except Exception as e:
-            error_msg = f"Failed to load normalization parameters from {file_path}: {e}."
+        except Exception as error:
+            error_msg = f"Failed to load model from {self._get_path()}: {error}."
             logger.error(error_msg)
             raise Exception(error_msg)
 
-    def fit(
+    def fit(  # noqa: PLR0913
         self,
         phase,
         embeddings: list[Embedding],
         reference: FlowData,
-        config: AutoCalibrationConfig,
+        bayes_alpha_1: float,
+        bayes_alpha_2: float,
         logger: Optional[logging.Logger] = None,
     ):
         """
@@ -104,14 +112,16 @@ class AutoCalibrationModel:
         Args:
             phase: The phase for which to fit the normalization parameters.
             embeddings: List of Embedding objects containing the embedding data to use for fitting.
+            reference: FlowData object containing the reference flow rates to use for fitting.
+            bayes_alpha_1: Hyperparameter for Bayesian Ridge regression.
+            bayes_alpha_2: Hyperparameter for Bayesian Ridge regression.
+            logger: A logger object to use for logging messages.
         """
 
         x = np.squeeze(np.array([embedding.embedding_data for embedding in embeddings]))
         y = np.squeeze(reference.flowrates)
 
-        self.model[phase] = BayesianRidge(
-            alpha_1=config.bayes_alpha_1, alpha_2=config.bayes_alpha_2
-        )
+        self.model[phase] = BayesianRidge(alpha_1=bayes_alpha_1, alpha_2=bayes_alpha_2)
         self.model[phase].fit(x, y)
 
         y_pred = self.model[phase].predict(x)
@@ -119,28 +129,30 @@ class AutoCalibrationModel:
         logger.info(log_msg) if logger else print(log_msg)
         self.model[phase].fit(x, y)
 
+    def predict_flow_rate(self, phase: str, embedding: Embedding) -> float:
+        """
+        Predict the flow rate for a given phase and embedding using the autocalibration model.
 
-def predict_flow_rate(phase: str, embedding: Embedding, model: AutoCalibrationModel) -> float:
-    """
-    Predict the flow rate for a given phase and embedding using the autocalibration model.
+        Args:
+            phase (str): The phase for which to predict the flow rate.
+            embedding (Embedding): The embedding object containing the data to use for prediction.
+            model (AutoCalibrationModel): The autocalibration model to use for prediction.
 
-    Args:
-        phase (str): The phase for which to predict the flow rate.
-        embedding (Embedding): The embedding object containing the data to use for prediction.
-        model (AutoCalibrationModel): The autocalibration model to use for prediction.
+        Returns:
+            float: The predicted flow rate.
+        """
 
-    Returns:
-        float: The predicted flow rate.
-    """
+        if phase not in self.model:
+            raise ValueError(f"No model found for phase '{phase}'")
+        prediction = self.model[phase].predict(embedding.embedding_data.reshape(1, -1))[0]
 
-    if phase not in model.model:
-        raise ValueError(f"No model found for phase '{phase}'")
-
-    prediction = model.model[phase].predict(embedding.embedding_data.reshape(1, -1))[0]
-    return prediction
+        return prediction
 
 
-def evaluate_estimations(estimations: dict[str, FlowData], references: dict[str, FlowData]):
+def evaluate_estimations(
+    estimations: dict[str, FlowData],
+    references: dict[str, FlowData],
+) -> dict[str, dict[str, float]]:
     """
     Evaluate the flow estimations against the reference data.
     Args:
@@ -153,7 +165,7 @@ def evaluate_estimations(estimations: dict[str, FlowData], references: dict[str,
     estimation_results = {}
     for phase, estimation in estimations.items():
         rms = np.sqrt(
-            np.mean((np.squeeze(estimation.flowrates) - references[phase].flowrates) ** 2)
+            np.mean((np.squeeze(estimation.flowrates) - references[phase].flowrates) ** 2),
         )
         estimation_results[phase] = {"rms": rms}
         corr = pearsonr(np.squeeze(estimation.flowrates), np.squeeze(references[phase].flowrates))
@@ -163,21 +175,33 @@ def evaluate_estimations(estimations: dict[str, FlowData], references: dict[str,
     return estimation_results
 
 
-def save_evaluation_results(evaluation_results, logger: Optional[logging.Logger] = None):
+def save_evaluation_results(
+    evaluation_results: dict[str, dict[str, float]],
+    data_storage: DataStorage,
+    subdir: Optional[str | Path] = "",
+    logger: Optional[logging.Logger] = None,
+):
     """
     Save the flow evaluation results to a file.
 
     Args:
         evaluation_results (dict): Dictionary containing the evaluation results to save.
+        data_storage (DataStorage): DataStorage object to handle the saving of the results.
+        subdir (Optional[str | Path]): Subdirectory where the results should be saved.
+              E.G. Job_name of dagster run. Optional defaults to empty string.
         logger: A logger object to use for logging messages.
     """
 
-    file_path = Path(get_data_path()) / Dirnames.autocalibration / "evaluation_results.hdf5"
+    filepath = Path(*[subdir, Dirnames.autocalibration, "evaluation_results.hdf5"])
 
-    with h5py.File(file_path, "w") as f:
-        for phase, results in evaluation_results.items():
-            grp = f.create_group(phase)
-            for key, value in results.items():
-                grp.create_dataset(key, data=value)
+    with io.BytesIO() as buffer:
+        with h5py.File(buffer, "w") as file:
+            for phase, results in evaluation_results.items():
+                grp = file.create_group(phase)
+                for key, value in results.items():
+                    grp.create_dataset(key, data=value)
+            buffer.seek(0)
+            data_storage.mkdir(Path(filepath).parent, exist_ok=True)
+            data_storage.put(filepath, buffer)
     if logger:
-        logger.info(f"Flow evaluation results saved to: {file_path}")
+        logger.info(f"Flow evaluation results saved to: {filepath}")

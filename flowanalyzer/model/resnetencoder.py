@@ -1,18 +1,17 @@
 """Encoder for ResNet models."""
 
-from typing import Optional
-
 import numpy as np
 import torch
 import torchvision as tv
 
 from flowanalyzer.data.sensordata.bscan import BScan
 from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.model.baseautoencoder import BaseAutoEncoder
-from flowanalyzer.model.baseencoder import BaseConverterModel
+from flowanalyzer.model.baseencoder import BaseEncoderModel
 
 
-class ResNetEncoder(BaseConverterModel):
+class ResNetEncoder(BaseEncoderModel):
     """
     ResNet class for encoder models.
     Encoders are used to convert data into a format suitable for training models.
@@ -45,20 +44,20 @@ class ResNetAutoEncoder(BaseAutoEncoder):
 
     def __init__(
         self,
-        id: str,
+        model_id: str,
         model_type: str,
-        encoder_weights_path: str,
-        decoder_weights_path: Optional[str] = None,
+        model_storage: DataStorage,
+        **kwargs,
     ):
         """
         Initializes the ResNetEncoder with a ResNet model.
+        ResNet is a pretrained model, so no training is required.
+        Only encoders are used, no decoders.
 
         Args:
-            id (str): Unique identifier for the model.
+            model_storage (DataStorage): Storage instance for the model.
+            model_id (str): Unique identifier for the model.
             model_type (str): Type of the model, should be "ResNet".
-            encoder_weights_path (str): Path to the encoder weights file.
-            decoder_weights_path (str): Path to the decoder weights file.
-                ResNet does not use a decoder, so this can be None.
         Raises:
             ValueError: If the model_type is not "ResNet".
         """
@@ -69,29 +68,26 @@ class ResNetAutoEncoder(BaseAutoEncoder):
             )
 
         super().__init__(
-            id=id,
+            model_id=model_id,
             model_type=model_type,
-            encoder_weights_path=encoder_weights_path,
-            decoder_weights_path=decoder_weights_path,
+            model_storage=model_storage,
+            **kwargs,
         )
 
-        self.transform = tv.transforms.Normalize(
-            mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]
-        )
-
-    def _initialize_model(
-        self, encoder_weights_path: str, decoder_weights_path: Optional[str] = None, **kwargs
-    ):
+    def _initialize_model(self, **kwargs):
         """
         Initialize the encoder model. This method is called in the initialization.
         Note: ResNet does not use a decoder, so decoder_weights_path is not used.
-
-        Args:
-            encoder_weights_path (str): Path to the encoder weights file.
-            decoder_weights_path (str): Path to the decoder weights file. Not used for ResNet.
         """
 
-        self.encoder = ResNetEncoder(weights_path=encoder_weights_path)
+        self.encoder = ResNetEncoder(model_storage=self.model_storage, model_id=self.id, **kwargs)
+
+        # Get normalization config from kwargs if present
+        transform_config = kwargs.get("transform_normalisation", {})
+        mean = transform_config.get("mean", [0.485, 0.456, 0.406])
+        std = transform_config.get("std", [0.229, 0.224, 0.225])
+
+        self.transform = tv.transforms.Normalize(mean=mean, std=std)
 
     def train(self, bscans: list[BScan], epochs: int, batch_size: int, learning_rate: float):
         """

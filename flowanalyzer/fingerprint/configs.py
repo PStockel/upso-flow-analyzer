@@ -1,8 +1,9 @@
 """Configs for fingerprint generation of EMAT sensor data."""
 
-from typing import ClassVar
+from typing import Any
 
-from dagster import Config
+from dagster import Config, Permissive
+from pydantic import Field
 
 
 class ModelConfig(Config):
@@ -10,7 +11,11 @@ class ModelConfig(Config):
 
     id: str = "resnet_encoder_v1"
     type: str = "resnet"
-    model_params: ClassVar[dict] = {}  # For ResNetAutoEncoder
+    model_params: dict[str, Any] = Field(
+        config_type=Permissive(),
+        default_value={},
+        description="Parameters for the model, configurable as a dictionary.",
+    )  # For ResNetAutoEncoder
     # model_params: ClassVar[dict] = {  # For CustomAutoEncoder
     #    "input_dim": 1141652,
     #    "hidden_dim": 128,

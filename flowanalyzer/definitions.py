@@ -6,7 +6,6 @@ from flowanalyzer.autocalibration.assets import (
     autocalibration_model,
     embedding_files,
     embeddings_aggregated,
-    embeddings_loaded,
     embeddings_normalized,
     embeddings_preprocessed,
     embeddings_preprocessed_train,
@@ -35,29 +34,30 @@ from flowanalyzer.fingerprint.assets import (
 )
 from flowanalyzer.preprocessing.assets import (
     emat_sensor_data_cleaned,
-    emat_sensor_data_loaded,
     emat_sensor_data_normalized,
     emat_sensor_data_sampled,
-    emat_sensor_files,
+    load_emat_sensor_files,
     normalization_parameters,
 )
+from flowanalyzer.resources import input_storage, model_storage, output_storage, reference_storage
+from flowanalyzer.utils.filenames import Jobnames
 
 job_preprocessing_train = define_asset_job(
-    name="job_preprocessing_train",
+    name=Jobnames.preprocessing_train,
     selection=AssetSelection.groups("preprocessing", "normalization_train"),
     description="Job to train the EMAT sensor data normalization.",
 )
 
 
 job_encoder_train = define_asset_job(
-    name="job_encoder_train",
+    name=Jobnames.encoder_train,
     selection=AssetSelection.groups("preprocessing", "normalization_inference", "encoder_train"),
     description="Job to train EMAT sensor data autoencoder.",
 )
 
 
 job_postprocessing_train = define_asset_job(
-    name="job_postprocessing_train",
+    name=Jobnames.postprocessing_train,
     selection=AssetSelection.groups(
         "preprocessing", "normalization_inference", "encoder_inference", "postprocessing_train"
     ),
@@ -66,7 +66,7 @@ job_postprocessing_train = define_asset_job(
 
 
 job_inference = define_asset_job(
-    name="job_inference",
+    name=Jobnames.inference,
     selection=AssetSelection.groups(
         "preprocessing", "normalization_inference", "encoder_inference", "postprocessing_inference"
     ),
@@ -74,13 +74,13 @@ job_inference = define_asset_job(
 )
 
 job_autocalibration_train = define_asset_job(
-    name="job_autocalibration_train",
+    name=Jobnames.autocalibration_train,
     selection=AssetSelection.groups("load_embeddings", "load_references", "autocalibration_train"),
     description="Job to train autocalibration.",
 )
 
 job_autocalibration_test = define_asset_job(
-    name="job_autocalibration_test",
+    name=Jobnames.autocalibration_test,
     selection=AssetSelection.groups(
         "load_embeddings", "load_references", "autocalibration", "autocalibration_eval"
     ),
@@ -88,13 +88,13 @@ job_autocalibration_test = define_asset_job(
 )
 
 job_autocalibration_inference = define_asset_job(
-    name="job_autocalibration_inference",
+    name=Jobnames.autocalibration_inference,
     selection=AssetSelection.groups("load_embeddings", "autocalibration"),
     description="Job to estimate flows from fingerprints.",
 )
 
 job_benchmark_model = define_asset_job(
-    name="job_benchmark_model", selection=AssetSelection.groups("Benchmarking")
+    name=Jobnames.benchmark, selection=AssetSelection.groups("Benchmarking")
 )
 
 
@@ -116,7 +116,10 @@ def get_job_list():
 def get_resources():
     """returns a list of all resources"""
     return {
-        # "mlflow_resource": MyMlflowResource(),
+        "input_storage": input_storage,
+        "output_storage": output_storage,
+        "reference_storage": reference_storage,
+        "model_storage": model_storage,
     }
 
 
@@ -124,8 +127,7 @@ def get_assets_list():
     """returns a list of all assets"""
 
     return [
-        emat_sensor_files,
-        emat_sensor_data_loaded,
+        load_emat_sensor_files,
         emat_sensor_data_cleaned,
         emat_sensor_data_sampled,
         emat_sensor_data_normalized,
@@ -143,7 +145,6 @@ def get_assets_list():
         descriptive_statistics_gt,
         benchmarking_plots,
         embedding_files,
-        embeddings_loaded,
         references_loaded,
         training_data_aggregated,
         embeddings_aggregated,

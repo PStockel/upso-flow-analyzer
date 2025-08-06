@@ -6,14 +6,13 @@ class Filenames:
     A class to manage filenames for FlowAnalyzer.
     """
 
+    preprocessing_parameters: str = "preprocessing_parameters.npy"
     normalization_parameters: str = "normalization_parameters.npy"
     postprocessing_parameters: str = "postprocessing_parameters.npy"
     model_parameters: str = "param.npy"
     encoder_weights: str = "encoder.pth"
     decoder_weights: str = "decoder.pth"
     autocalibration_model: str = "autocalibration_model.npy"
-    autocalibration_preprocessing_parameters: str = "autocalibration_preprocessing_parameters.npy"
-    autocalibration_normalization_parameters: str = "autocalibration_normalization_parameters.npy"
 
 
 class Dirnames:
@@ -21,14 +20,28 @@ class Dirnames:
     A class to manage directory names for FlowAnalyzer.
     """
 
-    model: str = "model"
-    reference: str = "01_raw_separator"
-    iq_raw: str = "00_raw_iq"
-    iq_cleaned: str = "10_cleaned_iq"
-    embedding: str = "20_embeddings"
-    embedding_postprocessed: str = "21_postprocessed_embeddings"
-    full_embedding: str = "21_full_embeddings"
-    autocalibration: str = "30_autocalibration"
+    iq_cleaned: str = "cleaned_iq"
+    reference_cleaned: str = "cleaned_reference"
+    parameters: str = "embedding_parameters"
+    embedding: str = "embeddings"
+    embedding_postprocessed: str = "postprocessed_embeddings"
+    full_embedding: str = "full_embeddings"
+    autocalibration_parameters: str = "autocalibration_parameters"
+    autocalibration: str = "autocalibration"
     autocalibration_model: str = "autocalibration_model"
-    reference_raw: str = "01_raw_reference"
-    reference_cleaned: str = "11_cleaned_reference"
+
+
+class Jobnames:
+    """
+    A class to manage job names for FlowAnalyzer.
+    """
+
+    preprocessing_train: str = "00_job_preprocessing_train"
+    encoder_train: str = "01_job_encoder_train"
+    postprocessing_train: str = "02_job_postprocessing_train"
+    inference: str = "03_job_inference"
+    preprocess_reference: str = "10_job_preprocess_reference"
+    autocalibration_train: str = "20_job_autocalibration_train"
+    autocalibration_test: str = "21_job_autocalibration_test"
+    autocalibration_inference: str = "22_job_autocalibration_inference"
+    benchmark: str = "30_job_benchmark"

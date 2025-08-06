@@ -17,15 +17,7 @@ from flowanalyzer.datastorage.datastoragefactory import create_data_storage
 from flowanalyzer.datastorage.localdatastorage import LocalDataStorage
 
 
-def test_create_local_storage_with_file_prefix(tmp_path):
-    """Tests creating LocalDataStorage with a 'file://' prefix."""
-    test_dir = tmp_path / "test_data"
-    storage = create_data_storage(f"file://{test_dir}")
-    assert isinstance(storage, LocalDataStorage)
-    assert str(storage.base_path) == str(test_dir.resolve())
-
-
-def test_create_local_storage_without_prefix(tmp_path):
+def test_create_local_storage_on_os_path(tmp_path):
     """Tests creating LocalDataStorage without a specific prefix (defaults to local)."""
     storage = create_data_storage(f"{tmp_path}/local_data")
     assert isinstance(storage, LocalDataStorage)

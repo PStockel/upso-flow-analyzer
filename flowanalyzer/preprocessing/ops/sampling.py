@@ -20,6 +20,7 @@ def sample_emat_sensor_data(
         bscans: List of BScan objects containing the scan data.
         ascan_start: Start index for cropping ascans
         ascan_stop: Stop index for cropping ascans, -1 means till the end
+        a_scan_stride: Stride for the bscan in sample direction
         num_of_partitions: Number of fractional parts per bscan
 
     Returns:
@@ -32,7 +33,9 @@ def sample_emat_sensor_data(
         current_scan_data = bscan.scan_data
 
         current_scan_data = crop_scan_data(  # Crop bscan in ascan direction
-            scan_data=current_scan_data, scan_start=ascan_start, scan_stop=ascan_stop
+            scan_data=current_scan_data,
+            scan_start=ascan_start,
+            scan_stop=ascan_stop,
         )
 
         current_scan_data = stride_scan_data(  # Stride bscan in sample direction
@@ -101,7 +104,7 @@ def stride_scan_data(
 
     if scan_data.shape[1] % scan_stride != 0:
         raise Exception(
-            f"Scan_data.shape is not divisible by stride. Got {scan_data.shape[1] = }"
+            f"Scan_data.shape is not divisible by stride. Got {scan_data.shape[1] = } "
             f"and {scan_stride = }."
         )
 

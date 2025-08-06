@@ -1,18 +1,19 @@
 """Module for BScan for EMAT sensor data and its utility functions."""
 
+import io
 import json
 from abc import ABC
 from logging import Logger
-from os.path import join
+from pathlib import Path
+from typing import Optional
 
 import h5py
 import numpy as np
 import torch
 
-from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensordata.file import EmatSensorDataFile, UnknownStateError
+from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames
-from flowanalyzer.utils.locations import get_data_path
 from flowanalyzer.utils.schema import Measurements
 
 
@@ -22,7 +23,7 @@ class BScan(ABC):
     timestamp: float
     ascan_sampling_time: float
     scan_data: np.ndarray
-    scr_file: DataFile
+    scr_file: EmatSensorDataFile
     measurement_names: list[str]
 
     def __init__(
@@ -30,7 +31,7 @@ class BScan(ABC):
         timestamp: float,
         scan_data: np.ndarray,
         ascan_sampling_time: float,
-        scr_file: DataFile,
+        scr_file: EmatSensorDataFile,
         measurement_names: list[str] = [],
     ):
         """
@@ -90,7 +91,13 @@ def get_bscans_in_time(bscans: list[BScan], start_time: int, end_time: int | Non
     return bscans_in_file
 
 
-def save_bscans_to_hdf5(logger: Logger, bscans: list[BScan], sensor_files: list[DataFile]):
+def save_bscans_to_hdf5(
+    data_storage: DataStorage,
+    logger: Logger,
+    bscans: list[BScan],
+    sensor_files: list[EmatSensorDataFile],
+    subdir: Optional[str | Path] = "",
+):
     """
     Save list of BScan objects to an HDF5 file.
 
@@ -105,32 +112,38 @@ def save_bscans_to_hdf5(logger: Logger, bscans: list[BScan], sensor_files: list[
             bscan for bscan in bscans if bscan.scr_file.filename == sensor_file.filename
         ]
 
-        filepath = join(get_data_path(subdir=Dirnames.iq_cleaned), sensor_file.filename)
+        filepath = Path(subdir, Dirnames.iq_cleaned, sensor_file.filename)
+        with io.BytesIO() as buffer:
+            with h5py.File(buffer, "w") as file:
+                data_group_in_hdf5 = file.create_group("data")
 
-        with h5py.File(filepath, "w") as file:
-            data_group_in_hdf5 = file.create_group("data")
-
-            for i, bscan in enumerate(bscans_in_file):
-                group_name = f"bscan_{i:03d}"
-                group = data_group_in_hdf5.create_group(group_name)
-                group.attrs["timestamp"] = bscan.timestamp
-                group.attrs["ascan_sampling_time"] = bscan.ascan_sampling_time
-                group.create_dataset("data", data=bscan.scan_data)
-                group.create_dataset(
-                    "measurement_names", data=np.array(bscan.measurement_names, dtype="S")
-                )
+                for i, bscan in enumerate(bscans_in_file):
+                    group_name = f"bscan_{i:03d}"
+                    group = data_group_in_hdf5.create_group(group_name)
+                    group.attrs["timestamp"] = bscan.timestamp
+                    group.attrs["ascan_sampling_time"] = bscan.ascan_sampling_time
+                    group.create_dataset("data", data=bscan.scan_data)
+                    group.create_dataset(
+                        "measurement_names", data=np.array(bscan.measurement_names, dtype="S")
+                    )
+            buffer.seek(0)
+            data_storage.mkdir(filepath.parent, exist_ok=True)
+            data_storage.put(filepath, buffer)
 
         logger.info(f"Saving {len(bscans_in_file)} BScan objects to {filepath}")
 
 
 def load_bscans_from_file_list(
-    sensor_file_list: list[EmatSensorDataFile], measurements_to_load: list[str]
+    sensor_files: list[EmatSensorDataFile],
+    data_storage: DataStorage,
+    measurements_to_load: list[str],
 ) -> list[BScan]:
     """
     Load bscans from the sensor HDF5 file.
 
     Args:
-        sensor_file_list: List of files to be loaded
+        sensor_files: List of files to be loaded
+        data_storage: DataStorage object to access the files
         measurements_to_load: List of measurement indices that are loaded
 
     Returns:
@@ -139,9 +152,11 @@ def load_bscans_from_file_list(
 
     bscans_loaded = []
 
-    for sensor_file in sensor_file_list:
+    for sensor_file in sensor_files:
         loaded_bscans = load_bscans_from_hdf5(
-            sensor_file=sensor_file, measurements_to_load=measurements_to_load
+            sensor_file=sensor_file,
+            data_storage=data_storage,
+            measurements_to_load=measurements_to_load,
         )
 
         bscans_loaded.extend(loaded_bscans)
@@ -191,25 +206,30 @@ def get_sampling_time(sensor_file: h5py._hl.files.File) -> float:
 
 
 def load_bscans_from_hdf5(
-    sensor_file: EmatSensorDataFile, measurements_to_load: list[str]
+    sensor_file: EmatSensorDataFile,
+    data_storage: DataStorage,
+    measurements_to_load: list[str],
 ) -> list[BScan]:
     """
     Load bscans from sensor_file (hdf5). Multiple bscan per sensor_file are possible.
 
     Args:
         sensor_file: EmatSensorDataFile object containing the file path to the HDF5 file.
+        data_storage: DataStorage object to access the files.
         measurements_to_load: List of measurement names to beloaded
 
     Returns:
         list[BScan]: List of BScan objects.
     """
 
-    if not (sensor_file.filepath.endswith(".hdf5") or sensor_file.filepath.endswith(".hdf5.keep")):
-        raise ValueError(f"Path must end with '.hdf5' or 'hdf5.keep', got {sensor_file.filepath}.")
+    if sensor_file.filepath.suffix not in [".hdf5", ".hdf5.keep"]:
+        raise ValueError(
+            f"Path must end with '.hdf5' or 'hdf5.keep', got {sensor_file.filepath.suffix}."
+        )
 
     indices_to_load = Measurements().get_index_from_names(measurements_to_load)
 
-    with open(sensor_file.filepath, "rb") as file:
+    with data_storage.get(sensor_file.filepath) as file:
         with h5py.File(file, "r") as iq_file:
             state_data = iq_file["state_data"]
 

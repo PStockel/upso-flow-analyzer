@@ -1,12 +1,12 @@
 """Module for File representation for EMAT sensor data."""
 
-import glob
-import os
+import logging
 from datetime import datetime, timezone
-from logging import Logger, getLogger
+from pathlib import Path
 from typing import Optional
 
 from flowanalyzer.data.file import DataFile
+from flowanalyzer.datastorage.datastoragebase import DataStorage
 
 
 class EmatSensorDataFile(DataFile):
@@ -21,10 +21,12 @@ class EmatSensorDataFile(DataFile):
     """
 
     config_type: str
+    dt_timestamp: datetime
+    unix_timestamp: float
 
     def __init__(
         self,
-        filepath: str,
+        filepath: str | Path,
         config_type: str,
     ):
         """
@@ -35,6 +37,11 @@ class EmatSensorDataFile(DataFile):
         """
         super().__init__(filepath)
         self.config_type = config_type
+        date_str, time_str = self.filename.rsplit("_", 3)[-3:-1]
+        self.dt_timestamp = datetime.strptime(f"{date_str}_{time_str}", "%Y%m%d_%H%M%S").replace(
+            tzinfo=timezone.utc
+        )
+        self.unix_timestamp = int(self.dt_timestamp.timestamp())
 
 
 class UnknownStateError(Exception):
@@ -47,21 +54,24 @@ class UnknownStateError(Exception):
 
 
 def collect_sensor_files(  # noqa: PLR0913
-    data_path: str,
+    data_storage: DataStorage,
     start_time: str,
     stop_time: str,
+    sub_directory: Optional[str | Path] = "",
     filter_str: Optional[str] = None,
-    file_extension: str = "*.hdf5",
+    file_extension: str = ".hdf5",
     config_type: str = "short_config",
-    logger: Optional[Logger] = None,
+    logger: Optional[logging.Logger] = None,
 ) -> list[EmatSensorDataFile]:
     """
     Collect sensor data files with the specified extension between start and stop time.
 
     Args:
-        data_path (str): Path to the directory containing sensor data files.
+        data_storage (DataStorage): Data storage instance to access files.
         start_time (str): Start time for filtering files.
         stop_time (str): Stop time for filtering files.
+        sub_directory (str | Path): Optional subdirectory within the data storage to search for
+            files.
         filter_str (str): Optional string to filter files by name.
         file_extension (str): The file extension to look for.
         config_type (str): Type of configuration used for the data.
@@ -77,20 +87,21 @@ def collect_sensor_files(  # noqa: PLR0913
     stop_time = datetime.strptime(stop_time, "%Y-%m-%d %H:%M:%S")
     stop_time = stop_time.replace(tzinfo=timezone.utc)
 
-    file_list = glob.glob(
-        os.path.join(data_path, "**", file_extension),
-        recursive=True,
-    )
+    file_list = data_storage.ls(path=sub_directory, recursive=True)
+    file_list = [file for file in file_list if file.endswith(file_extension)]
+
     if filter_str:
         file_list = [file for file in file_list if filter_str in file]
 
     if not file_list:
         if not logger:
-            logger = getLogger(__name__)
-        logger.warning(
-            f"No sensor files found in {data_path} " + f"with extension {file_extension}"
+            logger = logging.getLogger(__name__)
+        error = FileNotFoundError(
+            f"No sensor files found in {Path(*[data_storage.base_path, sub_directory])} with "
+            f"extension {file_extension} and filter '{filter_str}'."
         )
-        return []
+        logger.error(error)
+        raise error
     else:
         sensor_file_list = []
         for file in file_list:
@@ -101,12 +112,14 @@ def collect_sensor_files(  # noqa: PLR0913
 
         if not sensor_file_list:
             if not logger:
-                logger = getLogger(__name__)
-            logger.warning(
-                f"No sensor files found in {data_path} "
-                f"between {start_time} and {stop_time} with extension {file_extension}"
+                logger = logging.getLogger(__name__)
+            error = FileNotFoundError(
+                f"No sensor files found in {Path(*[data_storage.base_path, sub_directory])} "
+                f"between {start_time} and {stop_time} with extension {file_extension} and "
+                f"filter '{filter_str}'."
             )
-            return []
+            logger.error(error)
+            raise error
 
         sensor_file_list = sorted(sensor_file_list, key=lambda file: file.unix_timestamp)
 

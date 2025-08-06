@@ -9,17 +9,73 @@ ops:
       ascan_start: 5
       ascan_stop: 108
       num_of_partitions: 2
-  emat_sensor_files:
-    config:
-      config_type: single_state
-      file_pattern: "*.hdf5*"
-      input_dir: 00_raw_iq
-      start_time: 2025-06-11 12:00:00
-      stop_time: 2025-06-11 17:30:00
+      save: false
   encoder_training:
+   config:
+     batch_size: 5
+     epochs: 10
+     id: resnet_encoder_v1
+     learning_rate: 0.001
+     type: resnet
+     model_params: {}
+#  encoder_training:
+#   config:
+#     batch_size: 5
+#     epochs: 10
+#     model_id: custom_encoder_v1
+#     learning_rate: 0.001
+#     type: custom
+#     model_params:
+#       input_dim: 1141652
+#       hidden_dim: 128
+#       output_dim: 1141652
+#       encoding_dim: 10
+  load_emat_sensor_files:
     config:
-      batch_size: 5
-      epochs: 10
-      id: resnet_encoder_v1
-      learning_rate: 0.001
-      type: resnet
+      filter_string: state_config
+      file_extension: .hdf5
+      start_time: 2025-06-11 12:00:00
+      stop_time: 2025-06-11 13:30:00
+# test azure blob storage iothub default
+#      start_time: 2025-07-23 08:03:00
+#      stop_time: 2025-07-23 08:29:00
+      measurements_to_load:
+        - 04F_04F_00
+        - 04F_04F_01
+        - 04F_04F_02
+        - 04F_04F_03
+        - 04F_04F_04
+        - 04F_04F_05
+        - 04F_04F_06
+        - 04F_04F_07
+        - 04F_04F_08
+        - 04F_08B_01
+        - 03F_11B_01
+        - 11B_11B_01
+        - 07F_11B_01
+        - 02F_14B_01
+        - 02F_02F_01
+        - 01F_09B_01
+        - 06F_10B_01
+resources:
+  input_storage:
+    config:
+      experiment_id: default_experiment
+      input_base_path: ./data/iothub
+      sensor_id: default_sensor
+# test azure blob storage iothub default
+#      experiment_id: short_config_v11_datahandler_test
+#      input_base_path: az://iothub
+#      sensor_id: rofm-emat-n01-0006
+  model_storage:
+    config:
+      model_base_path: ./data/models
+  output_storage:
+    config:
+      experiment_id: default_experiment
+      output_base_path: ./data/results
+      sensor_id: default_sensor
+# test azure blob storage iothub default
+#      experiment_id: short_config_v11_datahandler_test
+#      output_base_path: ./data/results
+#      sensor_id: rofm-emat-n01-0006

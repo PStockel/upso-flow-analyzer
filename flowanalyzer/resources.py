@@ -1,0 +1,85 @@
+"""This file contains Dagster resources for managing input and output data storage."""
+
+import os
+
+from dagster import AssetExecutionContext, Config, resource
+
+from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
+
+
+class StorageConfig(Config):
+    """Base class for storage configurations."""
+
+    @classmethod
+    def from_context(cls, context: AssetExecutionContext):
+        """Extracts configuration from the context."""
+        config_dict = context.resource_config or {}
+        return cls(**config_dict)
+
+
+class InputStorageConfig(StorageConfig):
+    """Configuration for input data storage."""
+
+    input_base_path: str = os.getenv("INPUT_DATA_LOCATION", "./data/iothub")
+    sensor_id: str = "default_sensor"
+    experiment_id: str = "default_experiment"
+
+
+class OutputStorageConfig(StorageConfig):
+    """Configuration for output data storage."""
+
+    output_base_path: str = os.getenv("OUTPUT_DATA_LOCATION", "./data/results")
+    sensor_id: str = "default_sensor"
+    experiment_id: str = "default_experiment"
+
+
+class ReferenceStorageConfig(StorageConfig):
+    """Configuration for reference data storage."""
+
+    reference_base_path: str = os.getenv("REFERENCE_DATA_LOCATION", "./data/reference")
+    separator_id: str = "default_separator"
+    experiment_id: str = "default_experiment"
+
+
+class ModelStorageConfig(StorageConfig):
+    """Configuration for model data storage."""
+
+    model_base_path: str = os.getenv("MODEL_LOCATION", "./data/models")
+
+
+@resource(config_schema=InputStorageConfig.to_config_schema())
+def input_storage(context: AssetExecutionContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the input data path."""
+    config = InputStorageConfig.from_context(context)
+    data_path = get_joined_path(config.input_base_path, [config.sensor_id, config.experiment_id])
+    storage = create_data_storage(data_path)
+    return storage
+
+
+@resource(config_schema=OutputStorageConfig.to_config_schema())
+def output_storage(context: AssetExecutionContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the output data path."""
+    config = OutputStorageConfig.from_context(context)
+    data_path = get_joined_path(config.output_base_path, [config.sensor_id, config.experiment_id])
+    storage = create_data_storage(data_path)
+    return storage
+
+
+@resource(config_schema=ReferenceStorageConfig.to_config_schema())
+def reference_storage(context: AssetExecutionContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the reference data path."""
+    config = ReferenceStorageConfig.from_context(context)
+    data_path = get_joined_path(
+        config.reference_base_path, [config.separator_id, config.experiment_id]
+    )
+    storage = create_data_storage(data_path)
+    return storage
+
+
+@resource(config_schema=ModelStorageConfig.to_config_schema())
+def model_storage(context: AssetExecutionContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the model data path."""
+    config = ModelStorageConfig.from_context(context)
+    storage = create_data_storage(config.model_base_path)
+    return storage

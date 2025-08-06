@@ -2,6 +2,7 @@
 preprocessing the embeddings before applying the autocalibration model.
 """
 
+import io
 import logging
 from pathlib import Path
 from typing import Optional
@@ -9,25 +10,10 @@ from typing import Optional
 import numpy as np
 from sklearn.preprocessing import StandardScaler
 
-from flowanalyzer.autocalibration.config import PreprocessingConfig
 from flowanalyzer.data.flowdata.flowdata import FlowData
 from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames, Filenames
-from flowanalyzer.utils.locations import get_data_path
-
-
-def get_corr(v1, v2):
-    """Calculate the correlation between two vectors.
-    Args:
-        v1 (np.ndarray): First vector.
-        v2 (np.ndarray): Second vector.
-    Returns:
-        float: Correlation coefficient between the two vectors.
-    """
-    corr = np.dot(v1, v2)
-    if corr != 0:
-        corr = corr / np.linalg.norm(v1) / np.linalg.norm(v2)
-    return corr
 
 
 class PreprocessingParameters:
@@ -37,26 +23,37 @@ class PreprocessingParameters:
 
     feature_indices: dict[str, list[int]]
 
-    def __init__(self, feature_indices: Optional[dict[str, list[int]]] = {}):
+    def __init__(self, feature_indices: Optional[dict[str, list[int]]] = None):
         """
         Initialize the Autocalibration Preprocessing Parameters instance.
 
         Args:
-        feature_indices: indexes of features to extract.
+            feature_indices: indexes of features to extract.
         """
-        self.feature_indices = feature_indices
+        self.feature_indices = feature_indices if feature_indices is not None else {}
 
     @classmethod
-    def _get_file_path(cls) -> Path:
-        """Helper class method to get the common save/load file path."""
-        data_path = Path(get_data_path())
-        return (
-            data_path
-            / Dirnames.autocalibration_model
-            / Filenames.autocalibration_preprocessing_parameters
+    def _get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
+        """
+        Helper class method to get the common save/load file path.
+        File path is defined as subdir/Dirnames.autocalibration_parameters/Filenames.
+        autocalibration_preprocessing_parameters.
+
+        Args:
+            subdir: Subdirectory where the parameters should be saved or loaded from.
+                    E.G. Job_name of dagster run. Optional defaults to empty string.
+        Returns:
+            Path: The file path for the preprocessing parameters.
+        """
+        return Path(
+            *[
+                subdir,
+                Dirnames.autocalibration_parameters,
+                Filenames.preprocessing_parameters,
+            ]
         )
 
-    def as_dict(self) -> dict[dict[str, list[int]]]:
+    def as_dict(self) -> dict[str, dict[str, list[int]]]:
         """
         Convert the PreprocessingParameters instance to a dictionary.
 
@@ -65,26 +62,47 @@ class PreprocessingParameters:
         """
         return {"feature_indices": self.feature_indices}
 
-    def save(self, logger: Optional[logging.Logger] = None):
+    def save(
+        self,
+        data_storage: DataStorage,
+        subdir: Optional[str | Path] = "",
+        logger: Optional[logging.Logger] = None,
+    ):
         """
         Save the preprocessing parameters to a file.
+        Output path is defined as subdir/Dirnames.autocalibration_parameters/Filenames.
+        autocalibration_preprocessing_parameters.
 
         Args:
+            data_storage: DataStorage object to use for saving the parameters.
+            subdir: Subdirectory where the parameters should be saved.
+                     E.G. Job_name of dagster run. Optional defaults to empty string.
             logger: A logger object to use for logging messages.
         """
-        file_path = self._get_file_path()
-        file_path.parent.mkdir(parents=True, exist_ok=True)
-        np.save(file_path, self.as_dict(), allow_pickle=True)
+        file_path = self._get_file_path(subdir=subdir)
+        with io.BytesIO() as buffer:
+            np.save(buffer, self.as_dict(), allow_pickle=True)
+            buffer.seek(0)
+            data_storage.mkdir(file_path.parent, exist_ok=True)
+            data_storage.put(file_path, buffer)
         if logger:
             logger.info(f"Autocalibration preprocessing parameters saved to: {file_path}")
 
     @classmethod
-    def load(cls, logger: Optional[logging.Logger] = None) -> "PreprocessingParameters":
+    def load(
+        cls,
+        data_storage: DataStorage,
+        subdir: Optional[str | Path] = "",
+        logger: Optional[logging.Logger] = None,
+    ) -> "PreprocessingParameters":
         """
         Load the preprocessing parameters from a file and return a
         PreprocessingParameters instance.
 
         Args:
+            data_storage: DataStorage object to use for loading the parameters.
+            subdir: Subdirectory where the parameters should be loaded from.
+                        E.G. Job_name of dagster run. Optional defaults to empty string.
             logger: A logger object to use for logging messages.
 
         Returns:
@@ -92,9 +110,10 @@ class PreprocessingParameters:
                                      with loaded data, or a new instance if
                                      the file doesn't exist or loading fails.
         """
-        file_path = cls._get_file_path()
+        file_path = cls._get_file_path(subdir=subdir)
         try:
-            loaded_data = np.load(file_path, allow_pickle=True).item()
+            with data_storage.get(file_path) as data:
+                loaded_data = np.load(data, allow_pickle=True).item()
             log_msg = f"Preprocessing parameters loaded from: {file_path}"
             logger.info(log_msg) if logger else print(log_msg)
             return cls(**loaded_data)
@@ -109,21 +128,23 @@ class PreprocessingParameters:
             logger.error(error_msg)
             raise Exception(error_msg)
 
-    def fit(
+    def update(
         self,
-        phase,
+        phase: str,
         embeddings: list[Embedding],
         flow_data: FlowData,
-        config: PreprocessingConfig,
-        logger: Optional[logging.Logger] = None,
+        number_of_selected_features: int,
     ):
         """
-        Select featuresfor the preprocessing based on the provided embeddings and separator data.
+        Fit the preprocessing parameters for the considered phase based on the provided embeddings.
+        This method calculates the correlation between each feature in the embeddings and the
+        flow data and selects the top features based on the specified number of selected features.
 
         Args:
+            phase: Phase for which the preprocessing parameters are being fitted.
             embeddings: List of Embedding objects containing the embedding data to use for updating.
             flow_data: FlowData object containing the flow data to use for updating.
-            logger: A logger object to use for logging messages.
+            number_of_selected_features: Number of features to select based on correlation.
         """
 
         embeddings_array = np.squeeze(
@@ -134,6 +155,9 @@ class PreprocessingParameters:
         scaler = StandardScaler()  # make one scaler; reuse if you want *global* scaling
         embeddings_array = scaler.fit_transform(embeddings_array)  # .ravel()   # 1-D back again
 
+        # TODO: this resets the parameters. is this intended?
+        # as the function is called 'fit', it is expected to update the parameters,
+        # not to reset them. Maybe add a flag or don't reset them?
         self.feature_indices[phase] = []
         correlations = []
         for idx_in_embedding in range(embeddings_array.shape[1]):
@@ -142,17 +166,38 @@ class PreprocessingParameters:
             correlations.append([idx_in_embedding, corr])
         # select the data
         vector = sorted(correlations, key=lambda x: x[1], reverse=True)
-        for id, _ in vector[: config.number_of_selected_features]:
+        for id, _ in vector[:number_of_selected_features]:
             self.feature_indices[phase].append(id)
+
+    def reset(
+        self,
+        data_storage: DataStorage,
+        subdir: Optional[str | Path] = "",
+        logger: Optional[logging.Logger] = None,
+    ):
+        """
+        Reset the preprocessing parameters by saving a new, default instance in the file.
+
+        Args:
+            data_storage: The data storage backend to use for saving the parameters.
+            subdir: Subdirectory where the parameters should be saved or loaded from.
+                    E.G. Job_name of dagster run. Optional defaults to empty string.
+            logger: A logger object to use for logging messages.
+        """
+        self.__init__()
+        self.save(data_storage=data_storage, subdir=subdir, logger=logger)
+        log_msg = f"Preprocessing parameters reset to default values: {self.as_dict()}"
+        logger.info(log_msg) if logger else print(log_msg)
 
 
 def preprocess_embeddings(
-    phase, embedding: Embedding, preprocessing_parameters: PreprocessingParameters
+    phase: str, embedding: Embedding, preprocessing_parameters: PreprocessingParameters
 ) -> Embedding:
     """
     Preprocess the embedding data using the provided preprocessing parameters.
 
     Args:
+        phase: Phase for which the preprocessing is being done.
         embedding: Embedding object containing the embedding data to preprocess.
         preprocessing_parameters: object containing the parameters for preprocessing.
 
@@ -161,3 +206,17 @@ def preprocess_embeddings(
     """
     preprocessed_data = embedding.embedding_data[preprocessing_parameters.feature_indices[phase]]
     return Embedding(timestamp=embedding.timestamp, embedding_data=preprocessed_data)
+
+
+def get_corr(v1, v2):
+    """Calculate the correlation between two vectors.
+    Args:
+        v1 (np.ndarray): First vector.
+        v2 (np.ndarray): Second vector.
+    Returns:
+        float: Correlation coefficient between the two vectors.
+    """
+    corr = np.dot(v1, v2)
+    if corr != 0:
+        corr = corr / np.linalg.norm(v1) / np.linalg.norm(v2)
+    return corr

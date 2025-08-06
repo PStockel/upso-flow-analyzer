@@ -1,64 +1,62 @@
 """Base class for autoencoder models."""
 
-import os
 from abc import ABC, abstractmethod
 
 from flowanalyzer.data.sensordata.bscan import BScan
 from flowanalyzer.data.sensordata.embedding import Embedding
-from flowanalyzer.model.baseencoder import BaseConverterModel
-from flowanalyzer.utils.filenames import Dirnames
-from flowanalyzer.utils.locations import get_data_path
+from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.model.baseencoder import BaseDecoderModel, BaseEncoderModel
 
 
 class BaseAutoEncoder(ABC):
     """
     Base class for autoencoder models.
-    AutoEncoders use an encoder and a decoder to convert data into a format suitable for training
-    models.
+    AutoEncoders use an encoder and a decoder to convert data into a
+    format suitable for training models.
     """
 
     id: str
     type: str
-    dir: str
-    encoder: BaseConverterModel
-    decoder: BaseConverterModel
+    model_storage: DataStorage
+    encoder: BaseEncoderModel
+    decoder: BaseDecoderModel
 
     def __init__(
         self,
-        id: str,
+        model_id: str,
         model_type: str,
-        encoder_weights_path: str,
-        decoder_weights_path: str,
+        model_storage: DataStorage,
         **kwargs,
     ):
         """
         Initializes the base model with an ID, type, and directory.
 
         Args:
-            id (str): Unique identifier for the model.
+            model_id (str): Unique identifier for the model.
             model_type (str): Type of the model.
-            encoder_weights_path (str): Path to the encoder weights file.
-            decoder_weights_path (str): Path to the decoder weights file.
+            model_storage (DataStorage): Storage instance for the model.
             **kwargs: Additional parameters for the model
         """
-        self.id = id
+        self.id = model_id
         self.type = model_type
-        self.dir = os.path.join(get_data_path(subdir=Dirnames.model, create=False), id)
+        self.model_storage = model_storage
 
-        self._initialize_model(
-            encoder_weights_path=encoder_weights_path,
-            decoder_weights_path=decoder_weights_path,
-            **kwargs,
-        )
+        self._initialize_model(**kwargs)
 
     @abstractmethod
-    def _initialize_model(self, encoder_weights_path: str, decoder_weights_path: str, **kwargs):
+    def _initialize_model(self, **kwargs):
         """
-        Initialize the model. This method is called in the initialization.
+        Initialize the encoder and decoder models.
+        This method is called in the initialization.
+
+        Args:
+            **kwargs: Additional parameters for the encoder and decoder model.
         """
 
-        self.encoder = BaseConverterModel(weights_path=encoder_weights_path, **kwargs)
-        self.decoder = BaseConverterModel(weights_path=decoder_weights_path, **kwargs)
+        self.encoder = BaseEncoderModel(model_storage=self.model_storage, model_id=self.id**kwargs)
+        self.decoder = BaseDecoderModel(
+            model_storage=self.model_storage, model_id=self.id, **kwargs
+        )
 
     @abstractmethod
     def train(self, bscans: list[BScan], epochs: int, batch_size: int, learning_rate: float):

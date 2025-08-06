@@ -1,0 +1,37 @@
+ops:
+  embedding_files:
+    config:
+      config_type: single_state
+      file_extension: .hdf5
+      reference_file_pattern: gaslift
+      start_time: 2025-06-11 12:00:00
+      stop_time: 2025-06-11 18:30:00
+      use_full_embeddings: true
+  embeddings_aggregated:
+    config:
+      combine_to_liquid: true
+      interpolate_reference_data: true
+      separator_sampling_time: 900
+  embeddings_preprocessed:
+    config:
+      apply_preprocessing: true
+      number_of_selected_features: 100
+  eval_data_aggregated:
+    config:
+      combine_to_liquid: true
+      interpolate_reference_data: true
+      separator_sampling_time: 900
+  references_loaded:
+    config:
+      config_type: single_state
+      file_extension: .hdf5
+      reference_file_pattern: gaslift
+      start_time: 2025-06-11 12:00:00
+      stop_time: 2025-06-11 18:30:00
+      use_full_embeddings: true
+resources:
+  output_storage:
+    config:
+      experiment_id: default_experiment
+      output_base_path: ./data/results
+      sensor_id: default_sensor

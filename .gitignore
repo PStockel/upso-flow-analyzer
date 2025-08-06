@@ -185,10 +185,11 @@ cython_debug/
 
 /.idea
 /data
+/results
+/models
 config.json
 
 .tmp_dagster_home_*
 experiment_output
-.vscode
+/.vscode
 .tmp*
-experiment_output

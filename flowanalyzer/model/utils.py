@@ -1,19 +1,22 @@
 """Model utility functions."""
 
+from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.model.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.customencoder import CustomAutoEncoder
 from flowanalyzer.model.resnetencoder import ResNetAutoEncoder
-from flowanalyzer.utils.filenames import Filenames
 
 
-def get_encoder_from_type(encoder_id: str, encoder_type: str, **kwargs) -> BaseAutoEncoder:
+def get_encoder_from_type(
+    encoder_id: str, encoder_type: str, model_storage: DataStorage, **kwargs
+) -> BaseAutoEncoder:
     """
     Factory function to get an encoder based on the model type.
 
     Args:
         encoder_id (str): Unique identifier for the encoder.
         encoder_type (str): Type of the model (e.g. "resnet" or "custom").
-        **kwargs: Additional parameters for custom encoders, such as:
+        model_storage (DataStorage): Storage instance for the model.
+                **kwargs: Additional parameters for custom encoders, such as:
             - input_dim (int): Dimensions of encoder input.
             - hidden_dim (int): Dimensions of hidden layer.
             - encoding_dim (int): Dimensions of encoding.
@@ -25,19 +28,16 @@ def get_encoder_from_type(encoder_id: str, encoder_type: str, **kwargs) -> BaseA
 
     if encoder_type.lower() == "resnet":
         return ResNetAutoEncoder(
-            id=encoder_id,
+            model_id=encoder_id,
             model_type=encoder_type,
-            # TODO: replace with data access
-            encoder_weights_path=f"./data/models/{encoder_id}/{Filenames.encoder_weights}",
-            decoder_weights_path=None,
+            model_storage=model_storage,
         )
 
     if encoder_type.lower() == "custom":
         return CustomAutoEncoder(
-            id=encoder_id,
+            model_id=encoder_id,
             model_type=encoder_type,
-            encoder_weights_path=f"./data/models/{encoder_id}/{Filenames.encoder_weights}",
-            decoder_weights_path=f"./data/models/{encoder_id}/{Filenames.decoder_weights}",
+            model_storage=model_storage,
             input_dim=kwargs["input_dim"],
             hidden_dim=kwargs["hidden_dim"],
             encoding_dim=kwargs["encoding_dim"],

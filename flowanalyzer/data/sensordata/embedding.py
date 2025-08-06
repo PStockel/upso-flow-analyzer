@@ -1,14 +1,16 @@
 """Module for Embedding and its utility functions."""
 
+import io
 import logging
-from os.path import join
+from pathlib import Path
 
 import h5py
 import numpy as np
 from git import Repo
 
 from flowanalyzer.data.file import DataFile
-from flowanalyzer.utils.locations import get_data_path
+from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.utils.filenames import Dirnames
 
 
 class Embedding:
@@ -63,49 +65,59 @@ def get_embeddings_in_time(
     return embedding_in_file
 
 
-def save_embeddings_to_hdf5(
-    logger: logging.Logger,
-    directory: str,
+def save_embeddings_to_hdf5(  # noqa: PLR0913
+    data_storage: DataStorage,
     file_embeddings: list[Embedding],
-    filename: str = "embeddings.hdf5",
-    run_id: str = "default",
+    filename: str,
+    logger: logging.Logger,
+    run_id: str = "",
+    job_name: str = "",
 ):
     """
     Save list of Embedding objects to an HDF5 file.
 
     Args:
-        logger: Logger instance for warnings and infos
+        data_storage: DataStorage instance to save the file.
         file_embeddings: List of Embedding objects to save in file
-        filename (str): Name of the output HDF5 file. Default is "embeddings.hdf5"
-        run_id (str): ID of the Dagster run. Default is "default".
+        filename (str): Name of the output HDF5 file.
+        logger: Logger instance for warnings and infos
+        run_id (str): ID of the Dagster run.
+        job_name (str): Name of the Dagster job to store the embeddings in.
     """
 
-    filepath = join(get_data_path(subdir=directory), filename)
+    filepath = Path(*[job_name, Dirnames.embedding, filename])
 
-    with h5py.File(filepath, "w") as file:
-        data_group_in_hdf5 = file.create_group("data")
+    with io.BytesIO() as file:
+        with h5py.File(file, "w") as h5file:
+            data_group_in_hdf5 = h5file.create_group("data")
 
-        for embedding_idx, embedding in enumerate(file_embeddings):
-            group_name = f"embedding_{embedding_idx:03d}"
-            group = data_group_in_hdf5.create_group(group_name)
-            group.attrs["timestamp"] = embedding.timestamp
-            group.create_dataset("data", data=embedding.embedding_data)
+            for embedding_idx, embedding in enumerate(file_embeddings):
+                group_name = f"embedding_{embedding_idx:03d}"
+                group = data_group_in_hdf5.create_group(group_name)
+                group.attrs["timestamp"] = embedding.timestamp
+                group.create_dataset("data", data=embedding.embedding_data)
 
-        config_grp = file.create_group("config")
+            config_grp = h5file.create_group("config")
 
-        commit_hash = Repo(".").head.commit.hexsha[:7]
+            commit_hash = Repo(".").head.commit.hexsha[:7]
 
-        config_grp.create_dataset("commit_hash", data=commit_hash)
-        config_grp.create_dataset("dagster_run_id", data=run_id)
+            config_grp.create_dataset("commit_hash", data=commit_hash)
+            config_grp.create_dataset("dagster_run_id", data=run_id)
+        file.seek(0)
+        data_storage.mkdir(Path(filepath).parent, exist_ok=True)
+        data_storage.put(filepath, file)
 
     logger.info(f"Saving {len(file_embeddings)} Embedding objects to {filepath}")
 
 
-def load_embeddings_from_file(embedding_file: DataFile) -> list[Embedding]:
+def load_embeddings_from_file(
+    data_storage: DataStorage, embedding_file: DataFile
+) -> list[Embedding]:
     """
     Load embeddings from a file.
 
     Args:
+        data_storage: DataStorage instance to read the file.
         embedding_file: Path to the embedding file.
 
     Returns:
@@ -114,7 +126,7 @@ def load_embeddings_from_file(embedding_file: DataFile) -> list[Embedding]:
 
     embeddings = []
 
-    with open(embedding_file.filepath, "rb") as file:
+    with data_storage.get(embedding_file.filepath) as file:
         with h5py.File(file, "r") as hdf5_file:
             data_group_in_hdf5 = hdf5_file["data"]
             for group_name in data_group_in_hdf5.keys():

@@ -48,6 +48,7 @@ def test_normalization():
         )
 
     references = FlowData(
+        phase_name=phase,
         timestamps=np.random.rand(),
         flowrates=mock_data(num_of_embeddings),
     )

@@ -1,12 +1,15 @@
+"""This module provides functionality for normalizing and denormalizing flow and embedding data"""
+
+import io
 import logging
 from pathlib import Path
 from typing import Optional, Union
 
 import numpy as np
 
+from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.arrayutils import denorm_from_min_to_max, norm_from_min_to_max
 from flowanalyzer.utils.filenames import Dirnames, Filenames
-from flowanalyzer.utils.locations import get_data_path
 
 
 class NormalizationParameters:
@@ -14,10 +17,10 @@ class NormalizationParameters:
     Class to hold normalization parameters for different phases.
     """
 
-    embedding_min: dict[np.ndarray]
-    embedding_max: dict[np.ndarray]
-    flow_min: dict[np.ndarray]
-    flow_max: dict[np.ndarray]
+    embedding_min: dict[str, np.ndarray]
+    embedding_max: dict[str, np.ndarray]
+    flow_min: dict[str, np.ndarray]
+    flow_max: dict[str, np.ndarray]
 
     def __init__(
         self,
@@ -30,8 +33,14 @@ class NormalizationParameters:
         Initialize the NormalizationParameters instance.
 
         Args:
-            min: Min value for normalization, as a NumPy array. Defaults to a 1x1 zero array.
-            max: Max value for normalization, as a NumPy array. Defaults to a 1x1 zero array.
+            embedding_min: Min value for embedding normalization, as a NumPy array.
+                Default to a 1x1 zero array.
+            embedding_max: Max value for embedding normalization, as a NumPy array.
+                Default to a 1x1 zero array.
+            flow_min: Min value for flow normalization, as a NumPy array or float.
+                Default to a 1x1 zero array.
+            flow_max: Max value for flow normalization, as a NumPy array or float.
+                Default to a 1x1 zero array.
         """
         self.embedding_min = embedding_min
         self.embedding_max = embedding_max
@@ -39,16 +48,27 @@ class NormalizationParameters:
         self.flow_max = flow_max
 
     @classmethod
-    def _get_file_path(cls) -> Path:
-        """Helper class method to get the common save/load file path."""
-        data_path = Path(get_data_path())
-        return (
-            data_path
-            / Dirnames.autocalibration_model
-            / Filenames.autocalibration_normalization_parameters
+    def _get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
+        """
+        Helper class method to get the common save/load file path.
+        File path is defined as subdir/Dirnames.autocalibration_parameters/Filenames.
+        autocalibration_normalization_parameters.
+
+        Args:
+            subdir: Subdirectory where the parameters should be saved or loaded from.
+                    E.G. Job_name of dagster run. Optional defaults to empty string.
+        Returns:
+            Path to the file path for the normalization parameters.
+        """
+        return Path(
+            *[
+                subdir,
+                Dirnames.autocalibration_parameters,
+                Filenames.normalization_parameters,
+            ]
         )
 
-    def as_dict(self) -> dict[str, dict[str, np.ndarray | float]]:
+    def as_dict(self) -> dict[str, dict[str, Union[np.ndarray, float]]]:
         """
         Convert the NormalizationParameters instance to a dictionary.
 
@@ -62,26 +82,47 @@ class NormalizationParameters:
             "flow_max": self.flow_max,
         }
 
-    def save(self, logger: Optional[logging.Logger] = None):
+    def save(
+        self,
+        data_storage: DataStorage,
+        subdir: Optional[str | Path] = "",
+        logger: Optional[logging.Logger] = None,
+    ):
         """
         Save the normalization parameters to a file.
+        Output path is defined as subdir/Dirnames.autocalibration_parameters/Filenames.
+        autocalibration_normalization_parameters.
 
         Args:
+            data_storage: DataStorage object to use for saving the parameters.
+            subdir: Subdirectory where the parameters should be saved.
+                        E.G. Job_name of dagster run. Optional defaults to empty string.
             logger: A logger object to use for logging messages.
         """
-        file_path = self._get_file_path()
-        file_path.parent.mkdir(parents=True, exist_ok=True)
-        np.save(file_path, self.as_dict(), allow_pickle=True)
+        file_path = self._get_file_path(subdir=subdir)
+        with io.BytesIO() as buffer:
+            np.save(buffer, self.as_dict(), allow_pickle=True)
+            buffer.seek(0)
+            data_storage.mkdir(file_path.parent, exist_ok=True)
+            data_storage.put(file_path, buffer)
         if logger:
             logger.info(f"Normalization parameters saved to: {file_path}")
 
     @classmethod
-    def load(cls, logger: Optional[logging.Logger] = None) -> "NormalizationParameters":
+    def load(
+        cls,
+        data_storage: DataStorage,
+        subdir: Optional[str | Path] = "",
+        logger: Optional[logging.Logger] = None,
+    ) -> "NormalizationParameters":
         """
         Load the normalization parameters from a file and return a
         NormalizationParameters instance.
 
         Args:
+            data_storage: DataStorage object to use for loading the parameters.
+            subdir: Subdirectory where the parameters should be loaded from.
+                        E.G. Job_name of dagster run. Optional defaults to empty string.
             logger: A logger object to use for logging messages.
 
         Returns:
@@ -89,9 +130,10 @@ class NormalizationParameters:
                                      with loaded data, or a new instance if
                                      the file doesn't exist or loading fails.
         """
-        file_path = cls._get_file_path()
+        file_path = cls._get_file_path(subdir=subdir)
         try:
-            loaded_data = np.load(file_path, allow_pickle=True).item()
+            with data_storage.get(file_path) as data:
+                loaded_data = np.load(data, allow_pickle=True).item()
             log_msg = f"Normalization parameters loaded from: {file_path}"
             logger.info(log_msg) if logger else print(log_msg)
             return cls(**loaded_data)
@@ -106,15 +148,18 @@ class NormalizationParameters:
             logger.error(error_msg)
             raise Exception(error_msg)
 
-    def fit(self, phase: str, embedding_data: np.ndarray, flow_data: np.ndarray):
+    def update(self, phase: str, embedding_data: np.ndarray, flow_data: np.ndarray):
         """
         Fit the normalization parameters for the considered phase based on the provided embeddings.
 
         Args:
             phase: The phase for which to fit the normalization parameters.
-            embeddings: List of Embedding objects containing the embedding data to use for fitting.
+            embedding_data: List of Embedding objects containing the embedding data to use for
+                fitting.
+            flow_data: FlowData object containing the flow data to use for fitting.
         """
 
+        # TODO: this resets the normalization parameters for the phase. Is this intended?
         self.embedding_min[phase] = np.min(embedding_data, axis=0, keepdims=True)
         self.embedding_max[phase] = np.max(embedding_data, axis=0, keepdims=True)
         self.flow_min[phase] = np.min(flow_data, axis=0, keepdims=True)
@@ -127,15 +172,16 @@ def normalize_flows(
     normalization_parameters: NormalizationParameters,
 ) -> np.ndarray:
     """
-    Normalize the input data using the min and max values from the normalization parameters.
+    Normalize the flow data using the min and max values from the normalization parameters.
 
     Args:
-        data: The input data to normalize.
+        phase: The phase for which to normalize the data.
+        flow_data: The input flow data to normalize.
         normalization_parameters: NormalizationParameters object containing the
             normalization parameters (min and max).
 
     Returns:
-        np.ndarray: The normalized data.
+        np.ndarray: The normalized flow data.
     """
     # Apply min-max normalization
 
@@ -153,7 +199,7 @@ def denormalize_flows(
     normalization_parameters: NormalizationParameters,
 ) -> np.ndarray:
     """
-    Denormalize the input data using the min and max values from the normalization parameters.
+    Denormalize the flow data using the min and max values from the normalization parameters.
 
     Args:
         phase: The phase for which to denormalize the data.
@@ -180,18 +226,17 @@ def normalize_embeddings(
     normalization_parameters: NormalizationParameters,
 ) -> np.ndarray:
     """
-    Normalize the input data using the min and max values from the normalization parameters.
+    Normalize the embedding data using the min and max values from the normalization parameters.
 
     Args:
-        data: The input data to normalize.
+        phase: The phase for which to normalize the data.
+        embedding_data: The embedding data to normalize.
         normalization_parameters: NormalizationParameters object containing the
             normalization parameters (min and max).
 
     Returns:
         np.ndarray: The normalized data.
     """
-    # Apply min-max normalization
-
     normalized_embedding = norm_from_min_to_max(
         embedding_data,
         normalization_parameters.embedding_min[phase],

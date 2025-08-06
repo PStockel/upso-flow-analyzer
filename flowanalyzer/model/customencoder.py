@@ -6,11 +6,12 @@ from torch import nn, optim
 
 from flowanalyzer.data.sensordata.bscan import BScan
 from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.model.baseautoencoder import BaseAutoEncoder
-from flowanalyzer.model.baseencoder import BaseConverterModel
+from flowanalyzer.model.baseencoder import BaseDecoderModel, BaseEncoderModel
 
 
-class CustomEncoder(BaseConverterModel):
+class CustomEncoder(BaseEncoderModel):
     """
     Custom class for encoder models.
     Encoders are used to convert data into a format suitable for training models.
@@ -18,7 +19,8 @@ class CustomEncoder(BaseConverterModel):
 
     def __init__(
         self,
-        weights_path: str,
+        model_storage: DataStorage,
+        model_id: str,
         input_dim: int,
         hidden_dim: int,
         encoding_dim: int,
@@ -26,13 +28,21 @@ class CustomEncoder(BaseConverterModel):
     ):
         """
         Initializes the CustomEncoder model.
+
+        Args:
+            model_storage (DataStorage): Storage instance for the model.
+            input_dim (int): Dimensions of encoder input.
+            hidden_dim (int): Dimensions of hidden layer.
+            encoding_dim (int): Dimensions of encoding.
         """
 
         super().__init__(
-            weights_path=weights_path,
+            model_storage=model_storage,
+            model_id=model_id,
             input_dim=input_dim,
             hidden_dim=hidden_dim,
             encoding_dim=encoding_dim,
+            **kwargs,
         )
 
     def _initialize_model(self, **kwargs):
@@ -68,7 +78,7 @@ class CustomEncoder(BaseConverterModel):
         return self.model(x)
 
 
-class CustomDecoder(BaseConverterModel):
+class CustomDecoder(BaseDecoderModel):
     """
     Custom class for decoder models.
     Decoders are used to convert data into a format suitable for training models.
@@ -76,7 +86,7 @@ class CustomDecoder(BaseConverterModel):
 
     def __init__(
         self,
-        weights_path: str,
+        model_storage: DataStorage,
         encoding_dim: int,
         hidden_dim: int,
         output_dim: int,
@@ -84,13 +94,20 @@ class CustomDecoder(BaseConverterModel):
     ):
         """
         Initializes the CustomEncoder model.
+
+        Args:
+            model_storage (DataStorage): Storage instance for the model.
+            encoding_dim (int): Dimensions of encoding.
+            hidden_dim (int): Dimensions of hidden layer.
+            output_dim (int): Dimensions of decoder output.
         """
 
         super().__init__(
-            weights_path=weights_path,
+            model_storage=model_storage,
             encoding_dim=encoding_dim,
             hidden_dim=hidden_dim,
             output_dim=output_dim,
+            **kwargs,
         )
 
     def _initialize_model(self, **kwargs):
@@ -137,10 +154,9 @@ class CustomAutoEncoder(BaseAutoEncoder):
 
     def __init__(  # noqa: PLR0913
         self,
-        id: str,
+        model_id: str,
         model_type: str,
-        encoder_weights_path: str,
-        decoder_weights_path: str,
+        model_storage: DataStorage,
         input_dim: int,
         hidden_dim: int,
         encoding_dim: int,
@@ -150,10 +166,9 @@ class CustomAutoEncoder(BaseAutoEncoder):
         Initializes the CustomAutoEncoder with a fully-connected model.
 
         Args:
-            id: Unique identifier for the model.
+            model_id: Unique identifier for the model.
             model_type: Type of the model, should be "custom".
-            encoder_weights_path: Path to the encoder weights file.
-            decoder_weights_path: Path to the decoder weights file.
+            model_storage: Storage instance for the model.
             input_dim: Dimensions of encoder input
             hidden_dim: Dimensions of hidden layer
             encoding_dim: Dimensions of encoding
@@ -167,10 +182,9 @@ class CustomAutoEncoder(BaseAutoEncoder):
             )
 
         super().__init__(
-            id=id,
+            model_id=model_id,
             model_type=model_type,
-            encoder_weights_path=encoder_weights_path,
-            decoder_weights_path=decoder_weights_path,
+            model_storage=model_storage,
             input_dim=input_dim,
             hidden_dim=hidden_dim,
             encoding_dim=encoding_dim,
@@ -187,10 +201,18 @@ class CustomAutoEncoder(BaseAutoEncoder):
         encoding_dim = kwargs.get("encoding_dim")
 
         self.encoder = CustomEncoder(
-            input_dim=input_dim, hidden_dim=hidden_dim, encoding_dim=encoding_dim
+            model_storage=self.model_storage,
+            model_id=self.id,
+            input_dim=input_dim,
+            hidden_dim=hidden_dim,
+            encoding_dim=encoding_dim,
         )
         self.decoder = CustomDecoder(
-            encoding_dim=encoding_dim, hidden_dim=hidden_dim, output_dim=output_dim
+            model_storage=self.model_storage,
+            model_id=self.id,
+            encoding_dim=encoding_dim,
+            hidden_dim=hidden_dim,
+            output_dim=output_dim,
         )
 
     def train(self, bscans: list[BScan], epochs: int, batch_size: int, learning_rate: float = 1e-3):
