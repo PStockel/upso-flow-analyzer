@@ -13,7 +13,7 @@ ops:
   load_emat_sensor_files:
     config:
       config_type: short_config
-      filter_string: state_config
+      filter_string: single_state
       file_extension: .hdf5
       start_time: 2025-06-11 12:00:00
       stop_time: 2025-06-11 13:30:00

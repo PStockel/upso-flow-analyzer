@@ -202,14 +202,14 @@ class CustomAutoEncoder(BaseAutoEncoder):
 
         self.encoder = CustomEncoder(
             model_storage=self.model_storage,
-            model_id=self.id,
+            model_id=self.model_id,
             input_dim=input_dim,
             hidden_dim=hidden_dim,
             encoding_dim=encoding_dim,
         )
         self.decoder = CustomDecoder(
             model_storage=self.model_storage,
-            model_id=self.id,
+            model_id=self.model_id,
             encoding_dim=encoding_dim,
             hidden_dim=hidden_dim,
             output_dim=output_dim,

@@ -11,18 +11,19 @@ ops:
       num_of_partitions: 2
       save: false
   emat_sensor_embeddings:
-    # config:
-    #   model_id: resnet_encoder_v1
-    #   type: resnet
-    #   model_params: {}
-    config:
-      id: custom_encoder_v1
-      type: custom
-      model_params:
-        input_dim: 1141652
-        hidden_dim: 128
-        output_dim: 1141652
-        encoding_dim: 10
+     config:
+       model_id: resnet_encoder_v1
+       model_type: resnet
+       model_params:
+        default: default
+#    config:
+#      model_id: custom_encoder_v1
+#      model_type: custom
+#      model_params:
+#        input_dim: 1141652
+#        hidden_dim: 128
+#        output_dim: 1141652
+#        encoding_dim: 15
   emat_sensor_embeddings_postprocessed:
     config:
       dims_to_keep: 10

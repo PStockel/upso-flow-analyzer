@@ -80,7 +80,9 @@ class ResNetAutoEncoder(BaseAutoEncoder):
         Note: ResNet does not use a decoder, so decoder_weights_path is not used.
         """
 
-        self.encoder = ResNetEncoder(model_storage=self.model_storage, model_id=self.id, **kwargs)
+        self.encoder = ResNetEncoder(
+            model_storage=self.model_storage, model_id=self.model_id, **kwargs
+        )
 
         # Get normalization config from kwargs if present
         transform_config = kwargs.get("transform_normalisation", {})

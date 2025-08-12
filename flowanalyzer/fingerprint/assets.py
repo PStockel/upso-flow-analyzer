@@ -28,8 +28,8 @@ def encoder_training(
 
     encoder = get_encoder_from_type(
         model_storage=context.resources.model_storage,
-        encoder_id=config.id,
-        encoder_type=config.type,
+        encoder_id=config.model_id,
+        encoder_type=config.model_type,
         **config.model_params,
     )
 
@@ -55,8 +55,8 @@ def emat_sensor_embeddings(
     """Asset to create embeddings from sampled EMAT sensor data."""
 
     encoder = get_encoder_from_type(
-        encoder_id=config.id,
-        encoder_type=config.type,
+        encoder_id=config.model_id,
+        encoder_type=config.model_type,
         model_storage=context.resources.model_storage,
         **config.model_params,
     )

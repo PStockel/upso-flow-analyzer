@@ -14,25 +14,26 @@ ops:
    config:
      batch_size: 5
      epochs: 10
-     id: resnet_encoder_v1
+     model_id: resnet_encoder_v1
      learning_rate: 0.001
-     type: resnet
-     model_params: {}
+     model_type: resnet
+     model_params:
+      default: default
 #  encoder_training:
 #   config:
 #     batch_size: 5
 #     epochs: 10
 #     model_id: custom_encoder_v1
 #     learning_rate: 0.001
-#     type: custom
+#     model_type: custom
 #     model_params:
 #       input_dim: 1141652
 #       hidden_dim: 128
 #       output_dim: 1141652
-#       encoding_dim: 10
+#       encoding_dim: 15
   load_emat_sensor_files:
     config:
-      filter_string: state_config
+      filter_string: single_state
       file_extension: .hdf5
       start_time: 2025-06-11 12:00:00
       stop_time: 2025-06-11 13:30:00

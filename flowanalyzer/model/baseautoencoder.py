@@ -15,8 +15,8 @@ class BaseAutoEncoder(ABC):
     format suitable for training models.
     """
 
-    id: str
-    type: str
+    model_id: str
+    model_type: str
     model_storage: DataStorage
     encoder: BaseEncoderModel
     decoder: BaseDecoderModel
@@ -37,8 +37,8 @@ class BaseAutoEncoder(ABC):
             model_storage (DataStorage): Storage instance for the model.
             **kwargs: Additional parameters for the model
         """
-        self.id = model_id
-        self.type = model_type
+        self.model_id = model_id
+        self.model_type = model_type
         self.model_storage = model_storage
 
         self._initialize_model(**kwargs)
@@ -53,9 +53,11 @@ class BaseAutoEncoder(ABC):
             **kwargs: Additional parameters for the encoder and decoder model.
         """
 
-        self.encoder = BaseEncoderModel(model_storage=self.model_storage, model_id=self.id**kwargs)
+        self.encoder = BaseEncoderModel(
+            model_storage=self.model_storage, model_id=self.model_id, **kwargs
+        )
         self.decoder = BaseDecoderModel(
-            model_storage=self.model_storage, model_id=self.id, **kwargs
+            model_storage=self.model_storage, model_id=self.model_id, **kwargs
         )
 
     @abstractmethod
