@@ -16,7 +16,7 @@ from flowanalyzer.autocalibration.assets import (
 )
 from flowanalyzer.benchmarking.assets import model_benchmark
 from flowanalyzer.data.assets import (
-    embedding_files,
+    embeddings_loaded,
     references_loaded,
 )
 from flowanalyzer.fingerprint.assets import (
@@ -131,7 +131,7 @@ def get_assets_list():
         emat_sensor_embeddings,
         emat_sensor_embeddings_postprocessed,
         postprocessing_parameters,
-        embedding_files,
+        embeddings_loaded,
         references_loaded,
         training_data_aggregated,
         embeddings_aggregated,

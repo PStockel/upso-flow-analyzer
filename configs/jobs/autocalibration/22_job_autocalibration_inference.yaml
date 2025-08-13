@@ -1,11 +1,10 @@
 ops:
-  embedding_files:
+  embeddings_loaded:
     config:
-      config_type: single_state
-      file_extension: .hdf5
-      reference_file_pattern: gaslift
       start_time: 2025-06-11 12:00:00
       stop_time: 2025-06-11 18:30:00
+      config_type: single_state
+      file_extension: .hdf5
       use_full_embeddings: true
   embeddings_aggregated:
     config:

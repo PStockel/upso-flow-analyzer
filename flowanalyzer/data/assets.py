@@ -18,13 +18,13 @@ from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 @multi_asset(
     required_resource_keys={"output_storage"},
-    group_name="load_embedding",
+    group_name="load_embeddings",
     outs={
         "embedding_files": AssetOut(),
         "embeddings_loaded": AssetOut(),
     },
 )
-def embedding_files(
+def embeddings_loaded(
     context: AssetExecutionContext,
     config: LoadEmbeddingsConfig,
 ):

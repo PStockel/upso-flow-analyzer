@@ -3,7 +3,7 @@ ops:
     config:
       bayes_alpha_1: 0.001
       bayes_alpha_2: 0.01
-  embedding_files:
+  embeddings_loaded:
     config:
       start_time: 2025-06-11 12:00:00
       stop_time: 2025-06-11 18:30:00

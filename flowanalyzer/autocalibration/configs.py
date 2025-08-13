@@ -2,34 +2,6 @@
 
 from dagster import Config
 
-from flowanalyzer.data.configs import (
-    LoadEmbeddingsConfig,
-    LoadReferencesConfig,
-)
-
-
-class LoadAutocalibrationEmbeddingsConfig(LoadEmbeddingsConfig):
-    """
-    Configuration for the embedding data asset of the autocalibration module.
-    """
-
-    start_time: str = "2025-06-11 12:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    stop_time: str = "2025-06-11 18:30:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    config_type: str = "single_state"
-    file_extension: str = ".hdf5"
-    use_full_embeddings: bool = True
-
-
-class LoadAutocalibrationReferencesConfig(LoadReferencesConfig):
-    """
-    Configuration for the reference data asset of the autocalibration module.
-    """
-
-    start_time: str = "2025-06-11 12:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    stop_time: str = "2025-06-11 18:30:00"  # Format: "%Y-%m-%d %H:%M:%S"
-
-    reference_file_pattern: str = "gaslift"
-
 
 class AggregationConfig(Config):
     """Configuration for aggregating EMAT sensor data."""
