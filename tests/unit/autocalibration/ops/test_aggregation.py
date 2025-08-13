@@ -1,6 +1,6 @@
 import numpy as np
 
-from flowanalyzer.autocalibration.config import AggregationConfig
+from flowanalyzer.autocalibration.configs import AggregationConfig
 from flowanalyzer.autocalibration.ops.aggregation import (
     aggregate_training_data,
 )

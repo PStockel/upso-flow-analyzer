@@ -3,7 +3,7 @@
 import numpy as np
 from scipy import interpolate
 
-from flowanalyzer.autocalibration.config import AggregationConfig
+from flowanalyzer.autocalibration.configs import AggregationConfig
 from flowanalyzer.data.flowdata.flowdata import FlowData
 from flowanalyzer.data.sensordata.embedding import Embedding
 

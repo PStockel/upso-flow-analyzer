@@ -4,7 +4,6 @@ from dagster import AssetSelection, Definitions, define_asset_job
 
 from flowanalyzer.autocalibration.assets import (
     autocalibration_model,
-    embedding_files,
     embeddings_aggregated,
     embeddings_normalized,
     embeddings_preprocessed,
@@ -13,18 +12,12 @@ from flowanalyzer.autocalibration.assets import (
     evaluation_results,
     flow_estimations,
     normalization_train,
-    references_loaded,
     training_data_aggregated,
 )
-from flowanalyzer.benchmarking.assets import (
-    benchmarking_plots,
-    benchmarking_results,
-    descriptive_statistics_gt,
-    descriptive_statistics_pred,
-    ground_truths,
-    input_data_metadata,
-    predictions,
-    unit_grid_assets,
+from flowanalyzer.benchmarking.assets import model_benchmark
+from flowanalyzer.data.assets import (
+    embedding_files,
+    references_loaded,
 )
 from flowanalyzer.fingerprint.assets import (
     emat_sensor_embeddings,
@@ -73,6 +66,7 @@ job_inference = define_asset_job(
     description="Job to preprocess EMAT sensor data and reference data.",
 )
 
+
 job_autocalibration_train = define_asset_job(
     name=Jobnames.autocalibration_train,
     selection=AssetSelection.groups("load_embeddings", "load_references", "autocalibration_train"),
@@ -93,8 +87,9 @@ job_autocalibration_inference = define_asset_job(
     description="Job to estimate flows from fingerprints.",
 )
 
-job_benchmark_model = define_asset_job(
-    name=Jobnames.benchmark, selection=AssetSelection.groups("Benchmarking")
+job_model_benchmarking = define_asset_job(
+    name=Jobnames.model_benchmark,
+    selection=AssetSelection.groups("load_embeddings", "load_references", "model_benchmark"),
 )
 
 
@@ -106,10 +101,10 @@ def get_job_list():
         job_encoder_train,
         job_postprocessing_train,
         job_inference,
-        job_benchmark_model,
         job_autocalibration_train,
         job_autocalibration_inference,
         job_autocalibration_test,
+        job_model_benchmarking,
     ]
 
 
@@ -136,14 +131,6 @@ def get_assets_list():
         emat_sensor_embeddings,
         emat_sensor_embeddings_postprocessed,
         postprocessing_parameters,
-        predictions,
-        ground_truths,
-        benchmarking_results,
-        input_data_metadata,
-        unit_grid_assets,
-        descriptive_statistics_pred,
-        descriptive_statistics_gt,
-        benchmarking_plots,
         embedding_files,
         references_loaded,
         training_data_aggregated,
@@ -156,6 +143,7 @@ def get_assets_list():
         flow_estimations,
         evaluation_results,
         eval_data_aggregated,
+        model_benchmark,
     ]
 
 

@@ -45,3 +45,4 @@ class Jobnames:
     autocalibration_test: str = "21_job_autocalibration_test"
     autocalibration_inference: str = "22_job_autocalibration_inference"
     benchmark: str = "30_job_benchmark"
+    model_benchmark: str = "40_job_model_benchmarking"

@@ -1,0 +1,22 @@
+ops:
+  model_benchmark_embedding_files:
+    config:
+      start_time: 2025-06-11 12:00:00
+      stop_time: 2025-06-11 18:30:00
+      config_type: single_state
+      file_extension: .hdf5
+      use_full_embeddings: true
+  model_benchmark_references_loaded:
+    config:
+      start_time: 2025-06-11 12:00:00
+      stop_time: 2025-06-11 18:30:00
+      reference_file_pattern: gaslift
+resources:
+  output_storage:
+    config:
+      experiment_id: default_experiment
+      output_base_path: ./data/results
+      sensor_id: default_sensor
+  model_storage:
+    config:
+      model_base_path: ./data/models

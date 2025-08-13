@@ -2,19 +2,31 @@
 
 from dagster import Config
 
-# Assuming Dirnames is a simple Enum or class with string attributes,
-# and doesn't require complex path operations here.
+from flowanalyzer.data.configs import (
+    LoadEmbeddingsConfig,
+    LoadReferencesConfig,
+)
 
 
-class FilesConfig(Config):
-    """Configuration for finding input files."""
-
-    use_full_embeddings: bool = True
+class LoadAutocalibrationEmbeddingsConfig(LoadEmbeddingsConfig):
+    """
+    Configuration for the embedding data asset of the autocalibration module.
+    """
 
     start_time: str = "2025-06-11 12:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
     stop_time: str = "2025-06-11 18:30:00"  # Format: "%Y-%m-%d %H:%M:%S"
     config_type: str = "single_state"
     file_extension: str = ".hdf5"
+    use_full_embeddings: bool = True
+
+
+class LoadAutocalibrationReferencesConfig(LoadReferencesConfig):
+    """
+    Configuration for the reference data asset of the autocalibration module.
+    """
+
+    start_time: str = "2025-06-11 12:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    stop_time: str = "2025-06-11 18:30:00"  # Format: "%Y-%m-%d %H:%M:%S"
 
     reference_file_pattern: str = "gaslift"
 
