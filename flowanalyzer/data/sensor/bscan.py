@@ -11,7 +11,7 @@ import h5py
 import numpy as np
 import torch
 
-from flowanalyzer.data.sensordata.file import EmatSensorDataFile, UnknownStateError
+from flowanalyzer.data.sensor.file import EmatSensorDataFile, UnknownStateError
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.schema import Measurements

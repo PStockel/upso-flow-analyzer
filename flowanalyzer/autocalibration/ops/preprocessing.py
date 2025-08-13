@@ -10,8 +10,8 @@ from typing import Optional
 import numpy as np
 from sklearn.preprocessing import StandardScaler
 
-from flowanalyzer.data.flowdata.flowdata import FlowData
-from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.data.separator.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 

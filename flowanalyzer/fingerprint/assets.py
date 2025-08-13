@@ -2,7 +2,7 @@
 
 from dagster import AssetExecutionContext, asset
 
-from flowanalyzer.data.sensordata.embedding import Embedding, save_embeddings_to_hdf5
+from flowanalyzer.data.sensor.embedding import Embedding, save_embeddings_to_hdf5
 from flowanalyzer.fingerprint.configs import (
     ModelConfig,
     ModelTrainConfig,

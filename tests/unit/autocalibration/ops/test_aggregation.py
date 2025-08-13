@@ -4,8 +4,8 @@ from flowanalyzer.autocalibration.config import AggregationConfig
 from flowanalyzer.autocalibration.ops.aggregation import (
     aggregate_training_data,
 )
-from flowanalyzer.data.flowdata.flowdata import FlowData
-from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.data.separator.flowdata import FlowData
 
 
 def mock_embeddings(n_embeddings, embedding_dim, sampling_time=60):

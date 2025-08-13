@@ -7,7 +7,7 @@ from typing import Optional
 
 import numpy as np
 
-from flowanalyzer.data.sensordata.bscan import BScan
+from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 

@@ -2,12 +2,12 @@
 
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 
-from flowanalyzer.data.sensordata.bscan import (
+from flowanalyzer.data.sensor.bscan import (
     BScan,
     load_bscans_from_file_list,
     save_bscans_to_hdf5,
 )
-from flowanalyzer.data.sensordata.file import EmatSensorDataFile, collect_sensor_files
+from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.preprocessing.configs import (
     CleanEmatSensorDataConfig,

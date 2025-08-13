@@ -20,6 +20,7 @@ dagster = "^1.10.18"
 dagster-webserver = "^1.10.18"
 dagster-k8s = "^0.26.20"
 flowmeter = {version="25.6.1", source = "az_slid" }
+openpyxl = "^3.1.5"
 
 ### Azure ML dependencies
 [tool.poetry.group.azure.dependencies]
@@ -59,6 +60,7 @@ pre-commit = ">=4.1.0"
 pytest = ">=8.3.5"
 ruff = ">=0.9.10"
 commitizen = "^4.4.1"
+pyyaml = "^6.0.2"
 
 [[tool.poetry.source]]
 name = "pytorch_cuda121"

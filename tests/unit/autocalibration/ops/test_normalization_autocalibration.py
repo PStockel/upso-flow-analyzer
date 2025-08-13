@@ -5,8 +5,8 @@ from flowanalyzer.autocalibration.ops.normalization import (
     normalize_embeddings,
     normalize_flows,
 )
-from flowanalyzer.data.flowdata.flowdata import FlowData
-from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.data.separator.flowdata import FlowData
 
 
 def mock_data(shape):

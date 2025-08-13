@@ -2,6 +2,7 @@
 
 import io
 import logging
+import os
 from pathlib import Path
 
 import h5py
@@ -99,9 +100,10 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
 
             config_grp = h5file.create_group("config")
 
-            commit_hash = Repo(".").head.commit.hexsha[:7]
-
-            config_grp.create_dataset("commit_hash", data=commit_hash)
+            image_name = os.getenv("DAGSTER_CURRENT_IMAGE", None)
+            config_grp.create_dataset(
+                "code_version", data=image_name if image_name else Repo(".").head.commit.hexsha[:7]
+            )
             config_grp.create_dataset("dagster_run_id", data=run_id)
         file.seek(0)
         data_storage.mkdir(Path(filepath).parent, exist_ok=True)

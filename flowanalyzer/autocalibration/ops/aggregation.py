@@ -4,8 +4,8 @@ import numpy as np
 from scipy import interpolate
 
 from flowanalyzer.autocalibration.config import AggregationConfig
-from flowanalyzer.data.flowdata.flowdata import FlowData
-from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.data.separator.flowdata import FlowData
 
 
 def interpolate_reference_data(
@@ -153,7 +153,7 @@ def aggregate_test_data(
     Args:
         estimations (dict[str, FlowData]): Dictionary of FlowData objects containing the flow
             estimations indexed by their keys.
-        reference (dict[str, FlowData]): Dictionary of FlowData objects containing the reference
+        reference (dict[str, PhaseData]): Dictionary of FlowData objects containing the reference
             data indexed by their keys.
         combine_to_liquid (bool): Whether to combine water and oil phases into a single liquid
             phase.

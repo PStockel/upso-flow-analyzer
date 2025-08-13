@@ -5,8 +5,8 @@ from pytest import fixture
 
 from flowanalyzer.autocalibration.config import AutoCalibrationConfig
 from flowanalyzer.autocalibration.ops.autocalibration import AutoCalibrationModel
-from flowanalyzer.data.flowdata.flowdata import FlowData
-from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.data.separator.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 
 np.random.seed(42)  # Set seed for reproducibility

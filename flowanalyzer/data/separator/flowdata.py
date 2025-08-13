@@ -14,7 +14,7 @@ from flowanalyzer.utils.filenames import Dirnames
 
 class FlowData:
     """
-    Class to hold flow data for different phases.
+    Class to hold flow data of a phase.
     """
 
     phase: str
@@ -47,6 +47,7 @@ class FlowData:
         Returns:
             Path to the file path for the flow data.
         """
+        # TODO: is 'estimations' the right word here?
         return Path(*[subdir, Dirnames.autocalibration, f"{phase_name}_estimations.hdf5"])
 
     def save(

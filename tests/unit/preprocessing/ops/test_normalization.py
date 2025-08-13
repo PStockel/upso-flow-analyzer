@@ -1,7 +1,7 @@
 import numpy as np
 
 from flowanalyzer.data.file import DataFile
-from flowanalyzer.data.sensordata.bscan import BScan
+from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.preprocessing.ops.normalization import (
     NormalizationParameters,
     normalize_emat_sensor_data,

@@ -3,7 +3,7 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from flowanalyzer.data.sensordata.bscan import BScan
+from flowanalyzer.data.sensor.bscan import BScan
 
 
 def plot_sensor_data(sensor_data: list[BScan], measurements: list[int] = [0, 5, 10]) -> plt.Figure:

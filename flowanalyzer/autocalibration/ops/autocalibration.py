@@ -12,8 +12,8 @@ from scipy.stats import pearsonr
 from sklearn.linear_model import BayesianRidge
 from sklearn.metrics import r2_score
 
-from flowanalyzer.data.flowdata.flowdata import FlowData
-from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.data.separator.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.model.file import ModelFile
 from flowanalyzer.utils.filenames import Dirnames, Filenames

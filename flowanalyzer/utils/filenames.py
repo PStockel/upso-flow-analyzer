@@ -29,6 +29,7 @@ class Dirnames:
     autocalibration_parameters: str = "autocalibration_parameters"
     autocalibration: str = "autocalibration"
     autocalibration_model: str = "autocalibration_model"
+    reference_raw: str = "raw_reference"
 
 
 class Jobnames:

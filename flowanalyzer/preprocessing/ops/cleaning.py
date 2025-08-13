@@ -5,7 +5,7 @@ from logging import Logger
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 
-from flowanalyzer.data.sensordata.bscan import BScan
+from flowanalyzer.data.sensor.bscan import BScan
 
 
 def clean_emat_sensor_data(

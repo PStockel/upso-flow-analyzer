@@ -8,7 +8,7 @@ from typing import Optional
 import numpy as np
 from sklearn.decomposition import PCA
 
-from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 
