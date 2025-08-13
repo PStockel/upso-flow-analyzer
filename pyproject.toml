@@ -1,7 +1,7 @@
 [tool.poetry]
 name = "flowanalyzer"
 version = "0.1.0"
-description = "Rosennxt Upstream optimisation flow analyser"
+description = "Rosennxt Upstream optimisation flow analyzer"
 authors = ["Daniel Heile <dheile@rosen-nxt.com>"]
 readme = "README.md"
 
@@ -16,11 +16,12 @@ plotly = "^5.24.1"
 reportlab = "^4.3.1"
 GitPython = "^3.1.44"
 dotenv = "^0.9.9"
-dagster = "^1.10.18"
+dagster = "^1.11.0"
 dagster-webserver = "^1.10.18"
-dagster-k8s = "^0.26.20"
 flowmeter = {version="25.6.1", source = "az_slid" }
 openpyxl = "^3.1.5"
+pandas = "^2.2.2"
+matplotlib = "3.9.2"
 
 ### Azure ML dependencies
 [tool.poetry.group.azure.dependencies]
@@ -50,10 +51,8 @@ pyqt5-qt5= [{version = "5.15.2", markers = "sys_platform == 'win32'" },
     {version="^5.15.2", markers = "sys_platform == 'linux' or sys_platform == 'darwin'"}]
 pyqtwebengine-qt5 = [{version = "5.15.2", markers = "sys_platform == 'win32'" },
     {version="^5.15.2", markers = "sys_platform == 'linux' or sys_platform == 'darwin'"}]
-matplotlib = "3.9.2"
 spyder = "^5.5.5"
 python-pptx = "^0.6.23"
-pandas = "^2.2.2"
 avro = "^1.11.3"
 black= ">=25.1.0"
 pre-commit = ">=4.1.0"
@@ -61,6 +60,12 @@ pytest = ">=8.3.5"
 ruff = ">=0.9.10"
 commitizen = "^4.4.1"
 pyyaml = "^6.0.2"
+
+
+[tool.poetry.group.dagster-k8s.dependencies]
+dagster-k8s = "^0.27.0"
+dagster-postgres = "^0.27.0"
+dagster-azure = "^0.27.4"
 
 [[tool.poetry.source]]
 name = "pytorch_cuda121"

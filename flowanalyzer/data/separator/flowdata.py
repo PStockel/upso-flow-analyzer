@@ -71,7 +71,6 @@ class FlowData:
                 file.create_dataset("flow_estimations", data=self.flowrates)
                 file.create_dataset("timestamps", data=self.timestamps)
             buffer.seek(0)
-            data_storage.mkdir(Path(filepath).parent, exist_ok=True)
             data_storage.put(filepath, buffer)
         if logger:
             logger.info(f"flow data for phase '{self.phase}' saved to: {filepath}")

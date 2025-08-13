@@ -1,11 +1,11 @@
 ops:
   embedding_files:
     config:
-      config_type: single_state
+      config_type: short_config
+      filter_string: state_config
       file_extension: .hdf5
-      reference_file_pattern: gaslift
       start_time: 2025-06-11 12:00:00
-      stop_time: 2025-06-11 18:30:00
+      stop_time: 2025-06-11 13:30:00
       use_full_embeddings: true
   embeddings_aggregated:
     config:
@@ -19,10 +19,5 @@ ops:
 resources:
   output_storage:
     config:
-      experiment_id: default_experiment
-      output_base_path: ./data/results
-      sensor_id: default_sensor
-  model_storage:
-    config:
-      model_base_path: ./data/models
-      
+      experiment_id: continental_single_state_config
+      sensor_id: rofm-emat-n01-0008

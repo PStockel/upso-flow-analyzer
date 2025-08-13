@@ -103,7 +103,6 @@ class NormalizationParameters:
         with io.BytesIO() as buffer:
             np.save(buffer, self.as_dict(), allow_pickle=True)
             buffer.seek(0)
-            data_storage.mkdir(file_path.parent, exist_ok=True)
             data_storage.put(file_path, buffer)
         if logger:
             logger.info(f"Normalization parameters saved to: {file_path}")

@@ -10,13 +10,18 @@ class FilesConfig(Config):
     """Configuration for finding input files."""
 
     use_full_embeddings: bool = True
-
+    filter_string: str = "state_config"
     start_time: str = "2025-06-11 12:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
     stop_time: str = "2025-06-11 18:30:00"  # Format: "%Y-%m-%d %H:%M:%S"
     config_type: str = "single_state"
     file_extension: str = ".hdf5"
 
+
+class ReferenceFilesConfig(Config):
+    """Configuration for loading reference files."""
+
     reference_file_pattern: str = "gaslift"
+    file_extension: str = ".csv"
 
 
 class AggregationConfig(Config):

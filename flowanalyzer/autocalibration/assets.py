@@ -12,6 +12,7 @@ from flowanalyzer.autocalibration.config import (
     FlowEstimationConfig,
     NormalizationConfig,
     PreprocessingConfig,
+    ReferenceFilesConfig,
 )
 from flowanalyzer.autocalibration.ops.aggregation import (
     aggregate_embeddings,
@@ -69,7 +70,8 @@ def embedding_files(
         sub_directory=sub_directory,
         start_time=config.start_time,
         stop_time=config.stop_time,
-        filter_str=config.config_type,
+        filter_str=config.filter_string,
+        config_type=config.config_type,
         file_extension=config.file_extension,
         logger=context.log,
     )
@@ -93,7 +95,7 @@ def embedding_files(
 
 @asset(required_resource_keys={"reference_output_storage"}, group_name="load_references")
 def references_loaded(
-    context: AssetExecutionContext, embeddings_loaded: list[Embedding], config: FilesConfig
+    context: AssetExecutionContext, embeddings_loaded: list[Embedding], config: ReferenceFilesConfig
 ) -> dict[str, FlowData]:
     """Asset to load reference data for training the autocalibration."""
 
@@ -106,6 +108,7 @@ def references_loaded(
         data_storage=context.resources.reference_storage,
         sub_directory=sub_directory,
         file_pattern=config.reference_file_pattern,
+        file_extension=config.file_extension,
         time_of_first_measurement=start_time,
         time_of_last_measurement=stop_time,
         logger=context.log,

@@ -33,13 +33,11 @@ ops:
 #       encoding_dim: 15
   load_emat_sensor_files:
     config:
-      filter_string: single_state
+      config_type: short_config
+      filter_string: state_config
       file_extension: .hdf5
       start_time: 2025-06-11 12:00:00
       stop_time: 2025-06-11 13:30:00
-# test azure blob storage iothub default
-#      start_time: 2025-07-23 08:03:00
-#      stop_time: 2025-07-23 08:29:00
       measurements_to_load:
         - 04F_04F_00
         - 04F_04F_01
@@ -61,22 +59,15 @@ ops:
 resources:
   input_storage:
     config:
-      experiment_id: default_experiment
-      input_base_path: ./data/iothub
-      sensor_id: default_sensor
+#      experiment_id: default_experiment
+#      sensor_id: default_sensor
 # test azure blob storage iothub default
-#      experiment_id: short_config_v11_datahandler_test
-#      input_base_path: az://iothub
-#      sensor_id: rofm-emat-n01-0006
-  model_storage:
-    config:
-      model_base_path: ./data/models
+      experiment_id: continental_single_state_config
+      sensor_id: rofm-emat-n01-0008
   output_storage:
     config:
-      experiment_id: default_experiment
-      output_base_path: ./data/results
-      sensor_id: default_sensor
+#      experiment_id: default_experiment
+#      sensor_id: default_sensor
 # test azure blob storage iothub default
-#      experiment_id: short_config_v11_datahandler_test
-#      output_base_path: ./data/results
-#      sensor_id: rofm-emat-n01-0006
+      experiment_id: continental_single_state_config
+      sensor_id: rofm-emat-n01-0008

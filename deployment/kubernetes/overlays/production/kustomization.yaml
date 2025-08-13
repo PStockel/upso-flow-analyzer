@@ -1,0 +1,37 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dagster
+nameSuffix: -prod
+resources:
+- ../../base
+- config.yaml
+
+images:
+- name: acrbasedevnortheuzm72.azurecr.io/flowmeter-nxt/upso-flow-analyzer
+  newTag: sha-f62e496518490aa0ce2c07381cea3fd3fb36003c
+
+replacements:
+- source:
+    fieldPath: spec.template.spec.containers.[name=dagster-user-deployments].image
+    kind: Deployment
+    name: dagster-user-deployments-flowanalyzer-dagster
+  targets:
+  - fieldPaths:
+    - spec.template.spec.containers.[name=dagster-user-deployments].env.[name=DAGSTER_CURRENT_IMAGE].value
+    options:
+      create: true
+    select:
+      kind: Deployment
+      name: dagster-user-deployments-flowanalyzer-dagster
+  - fieldPaths:
+    - data.DAGSTER_CURRENT_IMAGE
+    options:
+      create: true
+    select:
+      kind: ConfigMap
+      name: dagster-user-deployments-flowanalyzer-dagster-user-env
+
+labels:
+- includeSelectors: true
+  pairs:
+    environment: production

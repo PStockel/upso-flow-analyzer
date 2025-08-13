@@ -127,7 +127,6 @@ def save_bscans_to_hdf5(
                         "measurement_names", data=np.array(bscan.measurement_names, dtype="S")
                     )
             buffer.seek(0)
-            data_storage.mkdir(filepath.parent, exist_ok=True)
             data_storage.put(filepath, buffer)
 
         logger.info(f"Saving {len(bscans_in_file)} BScan objects to {filepath}")

@@ -106,7 +106,6 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
             )
             config_grp.create_dataset("dagster_run_id", data=run_id)
         file.seek(0)
-        data_storage.mkdir(Path(filepath).parent, exist_ok=True)
         data_storage.put(filepath, file)
 
     logger.info(f"Saving {len(file_embeddings)} Embedding objects to {filepath}")
