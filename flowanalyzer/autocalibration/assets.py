@@ -81,8 +81,8 @@ def embeddings_aggregated(
 @asset(required_resource_keys={"output_storage"}, group_name="autocalibration_train")
 def embeddings_preprocessed_train(
     context: AssetExecutionContext,
-    embeddings_aggregated_train,
-    references_aggregated_train,
+    embeddings_aggregated_train: dict[str, list[Embedding]],
+    references_aggregated_train: dict[str, list[FlowData]],
     config: PreprocessingConfig,
 ):
     """Asset to fit the preprocessing parameters."""
@@ -163,7 +163,7 @@ def embeddings_preprocessed(
 def normalization_train(
     context: AssetExecutionContext,
     embeddings_preprocessed_train: dict[str, list[Embedding]],
-    references_aggregated_train: dict[str, FlowData],
+    references_aggregated_train: dict[str, list[FlowData]],
 ):
     """Asset to fit normalization parameters for reference daat and embeddings."""
 
@@ -176,7 +176,9 @@ def normalization_train(
     for phase, embeddings in embeddings_preprocessed_train.items():
         # Apply normalization logic here
         embeddings_array = np.array([embedding.embedding_data for embedding in embeddings])
-        reference_array = references_aggregated_train[phase].flowrates
+        reference_array = np.array(
+            [flow_data.flowrate for flow_data in references_aggregated_train[phase]]
+        )
         normalization_parameters.update(phase, embeddings_array, reference_array)
     normalization_parameters.save(
         data_storage=context.resources.output_storage, subdir=context.job_name, logger=context.log
@@ -188,7 +190,9 @@ def normalization_train(
         embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
         embedding_array = normalize_embeddings(phase, embedding_array, normalization_parameters)
 
-        reference_array = references_aggregated_train[phase].flowrates
+        reference_array = np.array(
+            [flow_data.flowrate for flow_data in references_aggregated_train[phase]]
+        )
         reference_array = normalize_flows(phase, reference_array, normalization_parameters)
 
         embeddings_normalized_train[phase] = [
@@ -196,11 +200,14 @@ def normalization_train(
             for idx, embedding in enumerate(embeddings)
         ]
 
-        references_normalized_train[phase] = FlowData(
-            phase_name=phase,
-            timestamps=references_aggregated_train[phase].timestamps,
-            flowrates=reference_array,
-        )
+        references_normalized_train[phase] = [
+            FlowData(
+                phase_name=phase,
+                timestamp=references_aggregated_train[phase][idx].timestamp,
+                flowrate=reference_array[idx],
+            )
+            for idx in range(len(reference_array))
+        ]
 
     yield Output(embeddings_normalized_train, output_name="embeddings_normalized_train")
     yield Output(references_normalized_train, output_name="references_normalized_train")
@@ -235,7 +242,9 @@ def embeddings_normalized(
 
 
 @asset(required_resource_keys={"output_storage"}, group_name="autocalibration_eval")
-def references_normalized(context: AssetExecutionContext, references_aggregated):
+def references_normalized(
+    context: AssetExecutionContext, references_aggregated: dict[str, list[FlowData]]
+) -> dict[str, list[FlowData]]:
     """Asset to normalized references."""
 
     normalization_parameters = NormalizationParameters.load(
@@ -248,7 +257,7 @@ def references_normalized(context: AssetExecutionContext, references_aggregated)
     for phase, references in references_aggregated.items():
         normalized_references[phase] = []
 
-        reference_array = references.flowrates
+        reference_array = np.array([flow_data.flowrate for flow_data in references])
 
         reference_array = normalize_flows(
             phase=phase,
@@ -256,9 +265,12 @@ def references_normalized(context: AssetExecutionContext, references_aggregated)
             normalization_parameters=normalization_parameters,
         )
 
-        normalized_references[phase] = FlowData(
-            phase_name=phase, timestamps=references.timestamps, flowrates=reference_array
-        )
+        normalized_references[phase] = [
+            FlowData(
+                phase_name=phase, timestamp=references[idx].timestamp, flowrate=reference_array[idx]
+            )
+            for idx in range(len(reference_array))
+        ]
 
     return normalized_references
 

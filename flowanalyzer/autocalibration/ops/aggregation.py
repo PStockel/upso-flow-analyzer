@@ -21,7 +21,7 @@ def interpolate_reference_data(
         separator_sampling_time (float): The time interval for interpolation in seconds.
 
     Returns:
-        dict[str, list[FlowData]]: Dictionary of FlowData objects with interpolated timestamps and 
+        dict[str, list[FlowData]]: Dictionary of FlowData objects with interpolated timestamps and
             flowrates indexed with phase.
     """
 

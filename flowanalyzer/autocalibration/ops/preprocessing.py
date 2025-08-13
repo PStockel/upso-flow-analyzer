@@ -132,7 +132,7 @@ class PreprocessingParameters:
         self,
         phase: str,
         embeddings: list[Embedding],
-        flow_data: FlowData,
+        flow_data: list[FlowData],
         number_of_selected_features: int,
     ):
         """
@@ -150,7 +150,7 @@ class PreprocessingParameters:
         embeddings_array = np.squeeze(
             np.array([embedding.embedding_data for embedding in embeddings])
         )
-        reference_array = np.squeeze(np.array([flow_data.flowrates]))
+        reference_array = np.array([flow_data.flowrate for flow_data in flow_data])
 
         scaler = StandardScaler()  # make one scaler; reuse if you want *global* scaling
         embeddings_array = scaler.fit_transform(embeddings_array)  # .ravel()   # 1-D back again
