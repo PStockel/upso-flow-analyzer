@@ -41,7 +41,7 @@ from flowanalyzer.utils.filenames import Jobnames
 def training_data_aggregated(
     context: AssetExecutionContext,
     embeddings_loaded: list[Embedding],
-    references_loaded: dict[str, FlowData],
+    references_loaded: dict[str, list[FlowData]],
     config: AggregationConfig,
 ):
     """Asset to aggregate the embeddings and according to the reference data timestamps."""

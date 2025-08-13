@@ -3,16 +3,15 @@
 import io
 import logging
 from pathlib import Path
-from typing import Optional
 
-from git import Repo
 import h5py
 import numpy as np
-from torch import embedding
+from git import Repo
 
+from flowanalyzer.data.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames
-from flowanalyzer.data.file import DataFile
+
 
 class FlowData:
     """
@@ -20,10 +19,12 @@ class FlowData:
     """
 
     phase: str
-    timestamp: np.ndarray
-    flowrate: np.ndarray
+    timestamp: float
+    flowrate: float
 
-    def __init__(self, phase_name: str, timestamp: np.ndarray, flowrate: np.ndarray, scr_file: DataFile = None):
+    def __init__(
+        self, phase_name: str, timestamp: float, flowrate: float, scr_file: DataFile = None
+    ):
         """
         Initialize the FlowData object with timestamps and flow rates.
 
@@ -35,7 +36,7 @@ class FlowData:
         self.phase = phase_name
         self.timestamp = timestamp
         self.flowrate = flowrate
-        self.scr_file =scr_file
+        self.scr_file = scr_file
 
 
 def get_flowdata_in_time(
@@ -59,15 +60,13 @@ def get_flowdata_in_time(
             flowdata for flowdata in embeddings if start_time <= flowdata.timestamp < end_time
         ]
     else:
-        flowdata_in_file = [
-            flowdata for flowdata in embeddings if start_time <= flowdata.timestamp
-        ]
+        flowdata_in_file = [flowdata for flowdata in embeddings if start_time <= flowdata.timestamp]
     return flowdata_in_file
 
 
-def save_flowdata_to_hdf5(  
+def save_flowdata_to_hdf5(
     data_storage: DataStorage,
-    multiphase_flowdata: dict[str,list[FlowData]],
+    multiphase_flowdata: dict[str, list[FlowData]],
     filename: str,
     logger: logging.Logger,
     run_id: str = "",
@@ -89,17 +88,14 @@ def save_flowdata_to_hdf5(
 
     with io.BytesIO() as file:
         with h5py.File(file, "w") as h5file:
-
             data_group_in_hdf5 = h5file.create_group("data")
             for phase, flowdata_list in multiphase_flowdata.items():
-
                 phase_group_in_hdf5 = data_group_in_hdf5.create_group(phase)
                 timestamps = np.array([flowdata.timestamp for flowdata in flowdata_list])
                 flowrates = np.array([flowdata.flowrate for flowdata in flowdata_list])
 
-                phase_group_in_hdf5 .create_dataset("flowrates", data=flowrates)
-                phase_group_in_hdf5 .create_dataset("timestamps", data=timestamps)
-
+                phase_group_in_hdf5.create_dataset("flowrates", data=flowrates)
+                phase_group_in_hdf5.create_dataset("timestamps", data=timestamps)
 
             config_grp = h5file.create_group("config")
 
@@ -140,7 +136,9 @@ def load_flowdata_from_file(
                 for idx in range(len(timestamps)):
                     flowdata[phase].append(
                         FlowData(
-                            timestamp=timestamps[idx], flowrate=flowrates[idx], scr_file=flowdata_file
+                            timestamp=timestamps[idx],
+                            flowrate=flowrates[idx],
+                            scr_file=flowdata_file,
                         )
                     )
 

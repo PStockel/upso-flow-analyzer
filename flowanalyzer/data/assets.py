@@ -69,7 +69,7 @@ def embeddings_loaded(
 @asset(required_resource_keys={"output_storage"}, group_name="load_references")
 def references_loaded(
     context: AssetExecutionContext, embeddings_loaded: list[Embedding], config: LoadReferencesConfig
-) -> dict[str, FlowData]:
+) -> dict[str, list[FlowData]]:
     """Asset to load reference data for training the autocalibration."""
 
     start_time = embeddings_loaded[0].timestamp

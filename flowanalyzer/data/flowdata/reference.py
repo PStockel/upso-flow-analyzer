@@ -18,7 +18,7 @@ def load_cleaned_reference_from_file(  # noqa: PLR0913
     time_of_last_measurement: float,
     logger: logging.Logger,
     sub_directory: str | Path = "",
-) -> dict[str, FlowData]:
+) -> dict[str, list[FlowData]]:
     """
     Load the reference data from a files that were preprocessed by the reference pipeline.
 
@@ -55,7 +55,7 @@ def load_cleaned_reference_from_file(  # noqa: PLR0913
 
 def get_separator_data_in_timerange(
     data_storage: DataStorage, reference_files: list[DataFile], start_time: float, stop_time: float
-) -> dict[str, FlowData]:
+) -> dict[str, list[FlowData]]:
     """
     Get the reference phase data in a specified time range.
     This function reads the reference files and extracts the flow data for each phase
@@ -83,13 +83,19 @@ def get_separator_data_in_timerange(
             references[phase] = separator_data[phase + "_volume"].to_numpy()
     separator_data = {}
     for phase, phase_timestamps in reference_timestamps.items():
-        separator_data[phase] = FlowData(
-            phase_name=phase,
-            timestamps=np.array(phase_timestamps)[
-                (phase_timestamps >= start_time) & (phase_timestamps < stop_time)
-            ],
-            flowrates=np.array(references[phase])[
-                (phase_timestamps >= start_time) & (phase_timestamps < stop_time)
-            ],
-        )
+        timestamps = np.array(phase_timestamps)[
+            (phase_timestamps >= start_time) & (phase_timestamps < stop_time)
+        ]
+        flowrates = np.array(references[phase])[
+            (phase_timestamps >= start_time) & (phase_timestamps < stop_time)
+        ]
+        separator_data[phase] = []
+        for idx in range(len(timestamps)):
+            separator_data[phase].append(
+                FlowData(
+                    phase_name=phase,
+                    timestamp=timestamps[idx],
+                    flowrate=flowrates[idx],
+                )
+            )
     return separator_data
