@@ -148,6 +148,26 @@ class NormalizationParameters:
             logger.error(error_msg)
             raise Exception(error_msg)
 
+    def reset(
+        self,
+        data_storage: DataStorage,
+        subdir: Optional[str | Path] = "",
+        logger: Optional[logging.Logger] = None,
+    ):
+        """
+        Reset the normalization parameters by saving a new, default instance in the file.
+
+        Args:
+            data_storage: The data storage backend to use for saving the parameters.
+            subdir: Subdirectory where the parameters should be saved or loaded from.
+                    E.G. Job_name of dagster run. Optional defaults to empty string.
+            logger: A logger object to use for logging messages.
+        """
+        self.__init__()
+        self.save(data_storage=data_storage, subdir=subdir, logger=logger)
+        log_msg = f"Normalization parameters reset to default values: {self.as_dict()}"
+        logger.info(log_msg) if logger else print(log_msg)
+
     def update(self, phase: str, embedding_data: np.ndarray, flow_data: np.ndarray):
         """
         Fit the normalization parameters for the considered phase based on the provided embeddings.
@@ -159,11 +179,24 @@ class NormalizationParameters:
             flow_data: FlowData object containing the flow data to use for fitting.
         """
 
-        # TODO: this resets the normalization parameters for the phase. Is this intended?
-        self.embedding_min[phase] = np.min(embedding_data, axis=0, keepdims=True)
-        self.embedding_max[phase] = np.max(embedding_data, axis=0, keepdims=True)
-        self.flow_min[phase] = np.min(flow_data, axis=0, keepdims=True)
-        self.flow_max[phase] = np.max(flow_data, axis=0, keepdims=True)
+        if phase in self.embedding_min:
+            self.embedding_min[phase] = np.minimum(
+                self.embedding_min[phase], np.min(embedding_data, axis=0, keepdims=True)
+            )
+            self.embedding_max[phase] = np.maximum(
+                self.embedding_max[phase], np.max(embedding_data, axis=0, keepdims=True)
+            )
+            self.flow_min[phase] = np.minimum(
+                self.flow_min[phase], np.min(flow_data, axis=0, keepdims=True)
+            )
+            self.flow_max[phase] = np.maximum(
+                self.flow_max[phase], np.max(flow_data, axis=0, keepdims=True)
+            )
+        else:
+            self.embedding_min[phase] = np.min(embedding_data, axis=0, keepdims=True)
+            self.embedding_max[phase] = np.max(embedding_data, axis=0, keepdims=True)
+            self.flow_min[phase] = np.min(flow_data, axis=0, keepdims=True)
+            self.flow_max[phase] = np.max(flow_data, axis=0, keepdims=True)
 
 
 def normalize_flows(

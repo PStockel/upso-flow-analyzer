@@ -70,6 +70,7 @@ def collect_files(
         List[DataFile]: A list of sensor data files.
     """
     file_list = data_storage.ls(path=sub_directory, recursive=True)
+
     file_list = [file for file in file_list if file.endswith(file_extension)]
 
     if filter_str:
@@ -79,7 +80,7 @@ def collect_files(
         if not logger:
             logger = logging.getLogger(__name__)
         error = FileNotFoundError(
-            f"No files found in {str(Path(*[data_storage.base_path, sub_directory]))} with "
+            f"No files found in {Path(*[data_storage.base_path, sub_directory])!s} with "
             f"extension {file_extension} and filter '{filter_str}'."
         )
         logger.warning(error)

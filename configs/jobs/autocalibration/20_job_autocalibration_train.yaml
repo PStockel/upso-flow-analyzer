@@ -34,6 +34,11 @@ resources:
       experiment_id: default_experiment
       output_base_path: ./data/results
       sensor_id: default_sensor
+  reference_storage:
+    config:
+      experiment_id: default_experiment
+      reference_base_path: ./data/results
+      separator_id: default_separator
   model_storage:
     config:
       model_base_path: ./data/models

@@ -245,33 +245,30 @@ def aggregate_embeddings(
     max_time = embedding_timestamps.max()
     common_reference_time = np.arange(min_time, max_time, separator_sampling_time)
 
+    embeddings_aggregated = []
+    timestamps_aggregated = []
+
+    last_timestamp = common_reference_time[0] - separator_sampling_time
+    for timestamp in np.squeeze(common_reference_time):
+        embedding_section = embedding_array[
+            np.bitwise_and(
+                embedding_timestamps > last_timestamp,
+                embedding_timestamps <= timestamp,
+            )
+        ]
+        if embedding_section.shape[0] > 0:
+            embeddings_aggregated.append(np.mean(embedding_section, axis=0))
+            timestamps_aggregated.append(timestamp)
+
+        last_timestamp = timestamp
+
     if combine_to_liquid:
         phases = ["liquid", "gas"]
     else:
         phases = ["water", "oil", "gas"]
+
     embeddings = {}
-
     for phase in phases:
-        # TODO: this does the same for all phases and does not use the phase information.
-        # If this is correct, process the data one time and apply to all phases.
-        # If not, use the phase information to select the correct data.
-        embeddings_aggregated = []
-        timestamps_aggregated = []
-
-        last_timestamp = common_reference_time[0] - separator_sampling_time
-        for timestamp in np.squeeze(common_reference_time):
-            embedding_section = embedding_array[
-                np.bitwise_and(
-                    embedding_timestamps > last_timestamp,
-                    embedding_timestamps <= timestamp,
-                )
-            ]
-            if embedding_section.shape[0] > 0:
-                embeddings_aggregated.append(np.mean(embedding_section, axis=0))
-                timestamps_aggregated.append(timestamp)
-
-            last_timestamp = timestamp
-
         embeddings[phase] = [
             Embedding(timestamp=timestamps_aggregated[idx], embedding_data=embedding)
             for idx, embedding in enumerate(embeddings_aggregated)
