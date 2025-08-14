@@ -42,6 +42,14 @@ class ReferenceStorageConfig(StorageConfig):
     experiment_id: str = "default_experiment"
 
 
+class ReferenceOutputStorageConfig(StorageConfig):
+    """Configuration for reference data storage."""
+
+    reference_out_base_path: str = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION", "./data/results")
+    separator_id: str = "default_separator"
+    experiment_id: str = "default_experiment"
+
+
 class ModelStorageConfig(StorageConfig):
     """Configuration for model data storage."""
 
@@ -72,6 +80,17 @@ def reference_storage(context: AssetExecutionContext) -> DataStorage:
     config = ReferenceStorageConfig.from_context(context)
     data_path = get_joined_path(
         config.reference_base_path, [config.separator_id, config.experiment_id]
+    )
+    storage = create_data_storage(data_path)
+    return storage
+
+
+@resource(config_schema=ReferenceOutputStorageConfig.to_config_schema())
+def reference_output_storage(context: AssetExecutionContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the reference output data path."""
+    config = ReferenceOutputStorageConfig.from_context(context)
+    data_path = get_joined_path(
+        config.reference_out_base_path, [config.separator_id, config.experiment_id]
     )
     storage = create_data_storage(data_path)
     return storage

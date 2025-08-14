@@ -7,6 +7,7 @@ from flowanalyzer.autocalibration.configs import (
     AggregationConfig,
     AutoCalibrationConfig,
     FlowEstimationConfig,
+    NormalizationConfig,
     PreprocessingConfig,
 )
 from flowanalyzer.autocalibration.ops.aggregation import (
@@ -164,6 +165,7 @@ def normalization_train(
     context: AssetExecutionContext,
     embeddings_preprocessed_train: dict[str, list[Embedding]],
     references_aggregated_train: dict[str, list[FlowData]],
+    config: NormalizationConfig,
 ):
     """Asset to fit normalization parameters for reference daat and embeddings."""
 
@@ -172,9 +174,15 @@ def normalization_train(
         subdir=context.job_name,
         logger=context.log,
     )
-    # TODO: how should we normalize?
+
+    if config.reset_parameters:
+        normalization_parameters.reset(
+            data_storage=context.resources.output_storage,
+            subdir=context.job_name,
+            logger=context.log,
+        )
+
     for phase, embeddings in embeddings_preprocessed_train.items():
-        # Apply normalization logic here
         embeddings_array = np.array([embedding.embedding_data for embedding in embeddings])
         reference_array = np.array(
             [flow_data.flowrate for flow_data in references_aggregated_train[phase]]

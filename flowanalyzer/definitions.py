@@ -4,7 +4,7 @@ from dagster import AssetSelection, Definitions, define_asset_job
 
 from flowanalyzer.autocalibration.assets import (
     autocalibration_model,
-    embeddings_aggregated,
+    embeddings_per_phase,
     embeddings_normalized,
     embeddings_preprocessed,
     embeddings_preprocessed_train,
@@ -134,7 +134,7 @@ def get_assets_list():
         embeddings_loaded,
         references_loaded,
         training_data_aggregated,
-        embeddings_aggregated,
+        embeddings_per_phase,
         embeddings_preprocessed,
         embeddings_preprocessed_train,
         embeddings_normalized,
