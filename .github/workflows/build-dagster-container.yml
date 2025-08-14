@@ -8,6 +8,7 @@ on:
       - poetry.lock
       - pyproject.toml
       - Dockerfile
+      - .github/workflows
 env:
   IMAGE: ${{ vars.AZURE_ACR_NAME }}/${{ github.repository }}
   IMAGE_TAG: 'sha-${{ github.sha }}'
