@@ -11,8 +11,8 @@ from flowanalyzer.benchmarking.configs import (
 )
 from flowanalyzer.data.flowdata.flowdata import FlowData
 from flowanalyzer.data.flowdata.reference import load_cleaned_reference_from_file
-from flowanalyzer.data.sensordata.embedding import Embedding, load_embeddings_from_file
-from flowanalyzer.data.sensordata.file import collect_sensor_files
+from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file
+from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
