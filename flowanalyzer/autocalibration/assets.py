@@ -32,7 +32,7 @@ from flowanalyzer.autocalibration.ops.preprocessing import (
 )
 from flowanalyzer.data.flowdata.flowdata import FlowData, save_flowdata_to_hdf5
 from flowanalyzer.data.sensordata.embedding import Embedding
-from flowanalyzer.data.sensordata.file import DataFile
+from flowanalyzer.data.sensordata.file import EmatSensorDataFile
 from flowanalyzer.utils.filenames import Jobnames
 
 
@@ -242,7 +242,7 @@ def embeddings_normalized(
         embedding_array = normalize_embeddings(phase, embedding_array, normalization_parameters)
 
         normalized_embeddings[phase] = [
-            Embedding(timestamp=embedding.timestamp, embedding_data=embedding_array[idx])
+            Embedding(timestamp=embedding.timestamp, embedding_data=embedding_array[idx], source_file=embedding.source_file)
             for idx, embedding in enumerate(embeddings)
         ]
 
@@ -314,10 +314,68 @@ def autocalibration_model(
 @asset(required_resource_keys={"output_storage", "model_storage"}, group_name="autocalibration")
 def flow_estimations(
     context: AssetExecutionContext,
-    embedding_files: list[DataFile],
+    embedding_files: list[EmatSensorDataFile],
     embeddings_normalized: dict[str, list[Embedding]],
     config: FlowEstimationConfig,
-) -> dict[str, FlowData]:
+) -> dict[str, list[FlowData]]:
+    """Asset to estimate flows from embeddings using the autocalibration model."""
+
+    autocalibration_model = AutoCalibrationModel(
+        model_storage=context.resources.model_storage,
+        model_id=config.autocalibration_model_id,
+    )
+    autocalibration_model.load(logger=context.log)
+    normalization_parameters = NormalizationParameters.load(
+        context.resources.output_storage, subdir=Jobnames.autocalibration_train, logger=context.log
+    )
+
+
+    estimations = {}
+    for phase, embeddings in embeddings_normalized.items():
+        estimations[phase] = []
+
+        context.log.info(f"Filename (path): {embeddings[0].source_file.filepath.name}")
+        context.log.info(f"Filename: {embeddings[0].source_file.filename}")
+
+        for embedding in embeddings:
+            estimation = autocalibration_model.predict_flowrate(phase, embedding)
+            estimation = denormalize_flows(phase, estimation, normalization_parameters)
+            estimations[phase].append(
+                FlowData(
+                    phase_name=phase,
+                    timestamp=embedding.timestamp,
+                    flowrate=estimation,
+                    source_file=embedding.source_file,
+                )
+            )
+            context.log.info(f"Flow estimation for {embedding.source_file.filename} completed.")
+
+    for embedding_file in embedding_files:
+        flowdata_in_file = {}
+        for phase, phase_estimations in estimations.items():
+            flowdata_in_file[phase] = [
+                flowdata
+                for flowdata in phase_estimations
+                if flowdata.source_file.filename == embedding_file.filename
+            ]
+        save_flowdata_to_hdf5(
+            data_storage=context.resources.output_storage,
+            multiphase_flowdata=estimations,
+            filename=embedding_file.filename,
+            logger=context.log,
+            run_id=context.run_id,
+            job_name=context.job_name,
+        )
+
+    return estimations
+
+
+@asset(required_resource_keys={"output_storage", "model_storage"}, group_name="autocalibration_eval")
+def flow_estimations_eval(
+    context: AssetExecutionContext,
+    embeddings_normalized: dict[str, list[Embedding]],
+    config: FlowEstimationConfig,
+) -> dict[str, list[FlowData]]:
     """Asset to estimate flows from embeddings using the autocalibration model."""
 
     autocalibration_model = AutoCalibrationModel(
@@ -333,33 +391,15 @@ def flow_estimations(
     for phase, embeddings in embeddings_normalized.items():
         estimations[phase] = []
         for embedding in embeddings:
-            estimation = autocalibration_model.predict_flow_rate(phase, embedding)
+            estimation = autocalibration_model.predict_flowrate(phase, embedding)
             estimation = denormalize_flows(phase, estimation, normalization_parameters)
             estimations[phase].append(
                 FlowData(
                     phase_name=phase,
                     timestamp=embedding.timestamp,
-                    flowrate=estimation,
-                    scr_file=embedding.scr_file,
+                    flowrate=estimation
                 )
             )
-
-    for embedding_file in embedding_files:
-        flowdata_in_file = {}
-        for phase, phase_estimations in estimations.items():
-            flowdata_in_file[phase] = [
-                flowdata
-                for flowdata in phase_estimations
-                if flowdata.scr_file.filename == embedding_file.filename
-            ]
-        save_flowdata_to_hdf5(
-            data_storage=context.resources.output_storage,
-            multiphase_flowdata=estimations,
-            filename=embedding_file.filename,
-            logger=context.log,
-            run_id=context.run_id,
-            job_name=context.job_name,
-        )
 
     return estimations
 
@@ -370,20 +410,19 @@ def flow_estimations(
 )
 def eval_data_aggregated(
     context: AssetExecutionContext,
-    flow_estimations: dict[str, list[FlowData]],
+    flow_estimations_eval: dict[str, list[FlowData]],
     references_loaded: dict[str, list[FlowData]],
     config: AggregationConfig,
 ):
     """Asset to aggregate the estimated flows to match with the reference data timestamps."""
 
     flow_estimations_aggregated, references_aggregated = aggregate_test_data(
-        estimations=flow_estimations,
+        estimations=flow_estimations_eval,
         reference=references_loaded,
-        combine_to_liquid=config.combine_to_liquid,
-        separator_sampling_time=config.separator_sampling_time,
+        config=config,
     )
     context.log.info(
-        f"Aggregated {len(flow_estimations)} flow estimations and "
+        f"Aggregated {len(flow_estimations_eval)} flow estimations and "
         f"{len(references_loaded)} reference data items."
     )
 

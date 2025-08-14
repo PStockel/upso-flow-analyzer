@@ -66,7 +66,7 @@ def embeddings_loaded(
     yield Output(embeddings, output_name="embeddings_loaded")
 
 
-@asset(required_resource_keys={"output_storage"}, group_name="load_references")
+@asset(required_resource_keys={"reference_output_storage"}, group_name="load_references")
 def references_loaded(
     context: AssetExecutionContext, embeddings_loaded: list[Embedding], config: LoadReferencesConfig
 ) -> dict[str, list[FlowData]]:
@@ -78,7 +78,7 @@ def references_loaded(
     sub_directory = Path(*[Jobnames.preprocess_reference, Dirnames.reference_cleaned])
 
     phase_reference = load_cleaned_reference_from_file(
-        data_storage=context.resources.output_storage,
+        data_storage=context.resources.reference_output_storage,
         sub_directory=sub_directory,
         file_pattern=config.reference_file_pattern,
         time_of_first_measurement=start_time,
@@ -88,7 +88,7 @@ def references_loaded(
     context.log.info(
         f"Loaded {len(phase_reference)} reference data for time range"
         f" {start_time} to {stop_time} from "
-        f"{Path(*[context.resources.output_storage.base_path, sub_directory])!s} "
+        f"{Path(*[context.resources.reference_output_storage.base_path, sub_directory])!s} "
         f"with file pattern {config.reference_file_pattern}."
     )
     return phase_reference

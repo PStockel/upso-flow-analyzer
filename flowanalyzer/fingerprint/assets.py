@@ -69,7 +69,7 @@ def emat_sensor_embeddings(
         embeddings_in_file = [
             embedding
             for embedding in embeddings
-            if embedding.scr_file.filename == sensor_file.filename
+            if embedding.source_file.filename == sensor_file.filename
         ]
         save_embeddings_to_hdf5(
             logger=context.log,
@@ -120,7 +120,7 @@ def emat_sensor_embeddings_postprocessed(
         embeddings_in_file = [
             embedding
             for embedding in embeddings_postprocessed
-            if embedding.scr_file.filename == sensor_file.filename
+            if embedding.source_file.filename == sensor_file.filename
         ]
 
         save_embeddings_to_hdf5(

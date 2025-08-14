@@ -26,7 +26,7 @@ class EmatSensorDataFile(DataFile):
 
     def __init__(
         self,
-        filepath: str | Path,
+        filepath: Path,
         config_type: str,
     ):
         """

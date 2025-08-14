@@ -50,7 +50,7 @@ def interpolate_reference_data(
     # interpolate reference data to common time base
     for phase, flowdata_list in reference_flowdata.items():
         reference_time = [flowdata.timestamp for flowdata in flowdata_list]
-        reference_array = np.array([flowdata.flowrates for flowdata in flowdata_list])
+        reference_array = np.array([flowdata.flowrate for flowdata in flowdata_list])
 
         f = interpolate.interp1d(
             np.squeeze(reference_time),
@@ -93,7 +93,7 @@ def aggregate_training_data(
 
     if config.interpolate_reference_data:
         reference = interpolate_reference_data(
-            reference=reference, separator_sampling_time=config.separator_sampling_time
+            reference_flowdata=reference, separator_sampling_time=config.separator_sampling_time
         )
 
         if config.combine_to_liquid:
@@ -122,7 +122,7 @@ def aggregate_training_data(
         timestamps_aggregated = []
         reference_aggregated = []
 
-        last_timestamp = reference_time[0, 0] - config.separator_sampling_time
+        last_timestamp = reference_time[0] - config.separator_sampling_time
         for reference_idx, timestamp in enumerate(np.squeeze(reference_time)):
             if (
                 config.separator_sampling_time * 0.5
@@ -161,18 +161,16 @@ def aggregate_training_data(
 def aggregate_test_data(
     estimations: dict[str, list[FlowData]],
     reference: dict[str, list[FlowData]],
-    separator_sampling_time: float,
+    config: AggregationConfig
 ) -> tuple[dict[str, list[FlowData]], dict[str, list[FlowData]]]:
     """
-    Interpolate the reference data.
+    Aggregate the test data by averaging the flowestimations based on the reference data timestamps
     Args:
         estimations (dict[str, list[FlowData]]): Dictionary of Lists FlowData objects containing
             the flow estimations indexed by their keys.
         reference (dict[str, list[FlowData]]): Dictionary of Lists FlowData objects containing the
             reference data indexed by their keys.
-        combine_to_liquid (bool): Whether to combine water and oil phases into a single liquid
-            phase.
-        separator_sampling_time (float): The time interval for interpolation in seconds.
+        config (AggregationConfig): Configuration object for aggregation.
     Returns:
         tuple: A tuple containing two dictionaries:
             - estimations (dict[str, list[FlowData]]): Aggregated flow estimations indexed by phase
@@ -181,8 +179,8 @@ def aggregate_test_data(
 
     if interpolate_reference_data:
         reference = interpolate_reference_data(
-            reference=reference,
-            separator_sampling_time=separator_sampling_time,
+            reference_flowdata=reference,
+            separator_sampling_time=config.separator_sampling_time
         )
 
         if config.combine_to_liquid:
@@ -216,12 +214,12 @@ def aggregate_test_data(
         timestamps_aggregated = []
         reference_aggregated = []
 
-        last_timestamp = reference_time[0, 0] - separator_sampling_time
+        last_timestamp = reference_time[0] - config.separator_sampling_time
         for reference_idx, timestamp in enumerate(np.squeeze(reference_time)):
             if (
-                separator_sampling_time * 0.5
+                config.separator_sampling_time * 0.5
                 < timestamp - last_timestamp
-                < separator_sampling_time * 1.5
+                < config.separator_sampling_time * 1.5
             ):
                 estimation_section = estimation_array[
                     np.bitwise_and(estimation_time > last_timestamp, estimation_time <= timestamp)
@@ -229,7 +227,7 @@ def aggregate_test_data(
                 if estimation_section.shape[0] > 0:
                     estimations_aggregated.append(np.mean(estimation_section, axis=0))
                     timestamps_aggregated.append(timestamp)
-                    reference_aggregated.append(reference_array[0, reference_idx])
+                    reference_aggregated.append(reference_array[reference_idx])
 
             last_timestamp = timestamp
 
@@ -258,30 +256,22 @@ def distribute_embeddings_to_phases(
     config: AggregationConfig,
 ) -> dict[str, Embedding]:
     """
-    Interpolate the reference data.
+    Distribute embeddings to their phases defined in the configuration.
 
     Args:
         embeddings (list[Embedding]): List of Embedding objects containing the embedding data.
-        separator_sampling_time (float): The time interval for aggregation in seconds.
-        combine_to_liquid (bool): Whether to combine water and oil phases into a single liquid
-            phase.
+        config (AggregationConfig): Configuration object for aggregation.
     Returns:
-        dict: A dictionary containing aggregated embeddings indexed by phase.
+        dict: A dictionary containing embeddings for each phase.
     """
 
-    embedding_timestamps = np.array([embedding.timestamp for embedding in embeddings])
-    embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
-
-    embeddings = {}
     if config.combine_to_liquid:
         phases = ["liquid", "gas"]
     else:
         phases = ["water", "oil", "gas"]
 
+    embeddings_per_phase = {}
     for phase in phases:
-        embeddings[phase] = [
-            Embedding(timestamp=embedding_timestamps[idx], embedding_data=embedding)
-            for idx, embedding in enumerate(embedding_array)
-        ]
+        embeddings_per_phase[phase] = embeddings.copy()
 
-    return embeddings
+    return embeddings_per_phase

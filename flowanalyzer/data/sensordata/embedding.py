@@ -21,9 +21,9 @@ class Embedding:
 
     timestamp: float
     embedding_data: np.ndarray
-    scr_file: DataFile
+    source_file: DataFile
 
-    def __init__(self, embedding_data: np.ndarray, timestamp: float, scr_file: DataFile = None):
+    def __init__(self, embedding_data: np.ndarray, timestamp: float, source_file: DataFile = None):
         """
         Initializes the embedding with a numpy array and a timestamp.
 
@@ -35,7 +35,7 @@ class Embedding:
 
         self.embedding_data = embedding_data
         self.timestamp = timestamp
-        self.scr_file = scr_file
+        self.source_file = source_file
 
 
 def get_embeddings_in_time(
@@ -135,7 +135,7 @@ def load_embeddings_from_file(
                 embedding_data = group["data"][:]
                 embeddings.append(
                     Embedding(
-                        timestamp=timestamp, embedding_data=embedding_data, scr_file=embedding_file
+                        timestamp=timestamp, embedding_data=embedding_data, source_file=embedding_file
                     )
                 )
 

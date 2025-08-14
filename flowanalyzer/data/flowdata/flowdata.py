@@ -23,7 +23,7 @@ class FlowData:
     flowrate: float
 
     def __init__(
-        self, phase_name: str, timestamp: float, flowrate: float, scr_file: DataFile = None
+        self, phase_name: str, timestamp: float, flowrate: float, source_file: DataFile = None
     ):
         """
         Initialize the FlowData object with timestamps and flow rates.
@@ -36,7 +36,7 @@ class FlowData:
         self.phase = phase_name
         self.timestamp = timestamp
         self.flowrate = flowrate
-        self.scr_file = scr_file
+        self.source_file = source_file
 
 
 def get_flowdata_in_time(
@@ -138,7 +138,7 @@ def load_flowdata_from_file(
                         FlowData(
                             timestamp=timestamps[idx],
                             flowrate=flowrates[idx],
-                            scr_file=flowdata_file,
+                            source_file=flowdata_file,
                         )
                     )
 

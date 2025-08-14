@@ -90,7 +90,7 @@ def clean_emat_sensor_data(
             timestamp=bscan.timestamp,
             scan_data=scan_data_cleaned,
             ascan_sampling_time=bscan.ascan_sampling_time,
-            scr_file=bscan.scr_file,
+            source_file=bscan.source_file,
             measurement_names=bscan.measurement_names,
         )
 

@@ -205,7 +205,7 @@ def preprocess_embeddings(
         Embedding: A new Embedding object with preprocessed data.
     """
     preprocessed_data = embedding.embedding_data[preprocessing_parameters.feature_indices[phase]]
-    return Embedding(timestamp=embedding.timestamp, embedding_data=preprocessed_data)
+    return Embedding(timestamp=embedding.timestamp, embedding_data=preprocessed_data, source_file=embedding.source_file)
 
 
 def get_corr(v1, v2):

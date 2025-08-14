@@ -11,6 +11,7 @@ from flowanalyzer.autocalibration.assets import (
     eval_data_aggregated,
     evaluation_results,
     flow_estimations,
+    flow_estimations_eval,
     normalization_train,
     training_data_aggregated,
 )
@@ -32,7 +33,8 @@ from flowanalyzer.preprocessing.assets import (
     load_emat_sensor_files,
     normalization_parameters,
 )
-from flowanalyzer.resources import input_storage, model_storage, output_storage, reference_storage
+from flowanalyzer.resources import (
+    input_storage, model_storage, output_storage, reference_storage, reference_output_storage)
 from flowanalyzer.utils.filenames import Jobnames
 
 job_preprocessing_train = define_asset_job(
@@ -114,6 +116,7 @@ def get_resources():
         "input_storage": input_storage,
         "output_storage": output_storage,
         "reference_storage": reference_storage,
+        "reference_output_storage": reference_output_storage,
         "model_storage": model_storage,
     }
 
@@ -141,6 +144,7 @@ def get_assets_list():
         normalization_train,
         autocalibration_model,
         flow_estimations,
+        flow_estimations_eval,
         evaluation_results,
         eval_data_aggregated,
         model_benchmark,
