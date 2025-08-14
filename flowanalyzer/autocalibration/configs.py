@@ -9,6 +9,7 @@ class AggregationConfig(Config):
     separator_sampling_time: float = 15 * 60  # in seconds
     interpolate_reference_data: bool = True
     combine_to_liquid: bool = True
+    aggregate_embeddings: bool = False
 
 
 class PreprocessingConfig(Config):

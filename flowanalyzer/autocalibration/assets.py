@@ -10,9 +10,9 @@ from flowanalyzer.autocalibration.configs import (
     PreprocessingConfig,
 )
 from flowanalyzer.autocalibration.ops.aggregation import (
-    aggregate_embeddings,
     aggregate_test_data,
     aggregate_training_data,
+    distribute_embeddings_to_phases,
 )
 from flowanalyzer.autocalibration.ops.autocalibration import (
     AutoCalibrationModel,
@@ -61,22 +61,21 @@ def training_data_aggregated(
 
 
 @asset(group_name="autocalibration")
-def embeddings_aggregated(
+def embeddings_per_phase(
     context: AssetExecutionContext, embeddings_loaded: list[Embedding], config: AggregationConfig
 ):
     """Asset to aggregate the embeddings in inference."""
-    embeddings_aggregated = aggregate_embeddings(
+    embeddings_per_phase = distribute_embeddings_to_phases(
         embeddings=embeddings_loaded,
-        separator_sampling_time=config.separator_sampling_time,
-        combine_to_liquid=config.combine_to_liquid,
+        config=config,
     )
 
     context.log.info(
         f"Aggregated {len(embeddings_loaded)} embeddings into "
-        f"{len(embeddings_aggregated.keys())} phases "
-        f"(f'{[key for key in embeddings_aggregated.keys()]}')."
+        f"{len(embeddings_per_phase.keys())} phases "
+        f"(f'{[key for key in embeddings_per_phase.keys()]}')."
     )
-    return embeddings_aggregated
+    return embeddings_per_phase
 
 
 @asset(required_resource_keys={"output_storage"}, group_name="autocalibration_train")
@@ -130,14 +129,14 @@ def embeddings_preprocessed_train(
 @asset(required_resource_keys={"output_storage"}, group_name="autocalibration")
 def embeddings_preprocessed(
     context: AssetExecutionContext,
-    embeddings_aggregated: dict[str, list[Embedding]],
+    embeddings_per_phase: dict[str, list[Embedding]],
     config: PreprocessingConfig,
 ):
     """Asset to preprocess embeddings."""
 
     if not config.apply_preprocessing:
         context.log.info("Preprocessing is disabled. Returning original embeddings.")
-        return embeddings_aggregated
+        return embeddings_per_phase
     else:
         preprocessing_parameters = PreprocessingParameters.load(
             data_storage=context.resources.output_storage,
@@ -146,7 +145,7 @@ def embeddings_preprocessed(
         )
 
         preprocessed_embeddings = {}
-        for phase, embeddings in embeddings_aggregated.items():
+        for phase, embeddings in embeddings_per_phase.items():
             # Apply preprocessing logic here
             preprocessed_embeddings[phase] = []
             for embedding in embeddings:

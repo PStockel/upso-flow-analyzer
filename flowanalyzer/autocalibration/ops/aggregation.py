@@ -253,10 +253,9 @@ def aggregate_test_data(
     return estimations, reference
 
 
-def aggregate_embeddings(
+def distribute_embeddings_to_phases(
     embeddings: list[Embedding],
-    separator_sampling_time: float,
-    combine_to_liquid: bool,
+    config: AggregationConfig,
 ) -> dict[str, Embedding]:
     """
     Interpolate the reference data.
@@ -273,40 +272,16 @@ def aggregate_embeddings(
     embedding_timestamps = np.array([embedding.timestamp for embedding in embeddings])
     embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
 
-    min_time = embedding_timestamps.min()
-    max_time = embedding_timestamps.max()
-    common_reference_time = np.arange(min_time, max_time, separator_sampling_time)
-
-    if combine_to_liquid:
+    embeddings = {}
+    if config.combine_to_liquid:
         phases = ["liquid", "gas"]
     else:
         phases = ["water", "oil", "gas"]
-    embeddings = {}
 
     for phase in phases:
-        # TODO: this does the same for all phases and does not use the phase information.
-        # If this is correct, process the data one time and apply to all phases.
-        # If not, use the phase information to select the correct data.
-        embeddings_aggregated = []
-        timestamps_aggregated = []
-
-        last_timestamp = common_reference_time[0] - separator_sampling_time
-        for timestamp in np.squeeze(common_reference_time):
-            embedding_section = embedding_array[
-                np.bitwise_and(
-                    embedding_timestamps > last_timestamp,
-                    embedding_timestamps <= timestamp,
-                )
-            ]
-            if embedding_section.shape[0] > 0:
-                embeddings_aggregated.append(np.mean(embedding_section, axis=0))
-                timestamps_aggregated.append(timestamp)
-
-            last_timestamp = timestamp
-
         embeddings[phase] = [
-            Embedding(timestamp=timestamps_aggregated[idx], embedding_data=embedding)
-            for idx, embedding in enumerate(embeddings_aggregated)
+            Embedding(timestamp=embedding_timestamps[idx], embedding_data=embedding)
+            for idx, embedding in enumerate(embedding_array)
         ]
 
     return embeddings
