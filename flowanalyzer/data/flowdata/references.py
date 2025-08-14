@@ -1,0 +1,289 @@
+"""This module contains functions to load reference data from files."""
+
+import io
+import logging
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from flowanalyzer.data.file import DataFile, collect_files
+from flowanalyzer.data.separator.flowdata import FlowData
+from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.preprocess_reference.configs import OutputFinalConfig, RawReferenceConfig
+from flowanalyzer.utils.filenames import Dirnames
+
+
+def load_cleaned_reference_from_file(  # noqa: PLR0913
+    data_storage: DataStorage,
+    file_pattern: str,
+    time_of_first_measurement: float,
+    time_of_last_measurement: float,
+    logger: logging.Logger,
+    sub_directory: str | Path = "",
+) -> dict[str, FlowData]:
+    """
+    Load the reference data from a files that were preprocessed by the reference pipeline.
+
+    Args:
+        data_storage (DataStorage): Data storage object to access the files.
+        sub_directory (str): Subdirectory where the reference files are stored.
+        file_pattern (str): Pattern to match the reference files.
+        time_of_first_measurement (float): Start time for filtering the data (unix).
+        time_of_last_measurement (float): End time for filtering the data (unix).
+        logger (logging.Logger): Logger for logging information.
+
+    Returns:
+        dict[str, FlowData]: Dictionary containing FlowData objects for each phase.
+            The keys are the phase names (e.g., "water", "gas").
+    """
+
+    reference_files = collect_files(
+        data_storage=data_storage,
+        sub_directory=sub_directory,
+        filter_str=file_pattern,
+        file_extension=".csv",
+        logger=logger,
+    )
+
+    separator_data = get_separator_data_in_timerange(
+        data_storage=data_storage,
+        reference_files=reference_files,
+        start_time=time_of_first_measurement,
+        stop_time=time_of_last_measurement,
+    )
+
+    return separator_data
+
+
+def get_separator_data_in_timerange(
+    data_storage: DataStorage, reference_files: list[DataFile], start_time: float, stop_time: float
+) -> dict[str, FlowData]:
+    """
+    Get the reference phase data in a specified time range.
+    This function reads the reference files and extracts the flow data for each phase
+    within the specified time range.
+    Args:
+        data_storage (DataStorage): Data storage object to access the files.
+        reference_files (List[DataFile]): List of reference files to read.
+        start_time (float): Start time for filtering the data (unix).
+        stop_time (float): End time for filtering the data (unix).
+
+    Returns:
+        dict[str, FlowData]: Dictionary containing FlowData objects for each phase.
+            The keys are the phase names (e.g., "water", "gas").
+    """
+    reference_timestamps = {}
+    references = {}
+    for reference_file in reference_files:
+        phase = reference_file.filename.split(".")[-2].split("_")[-1]
+        with data_storage.get(reference_file.filepath) as file:
+            separator_data = pd.read_csv(file)
+            reference_timestamps[phase] = (
+                separator_data["Timestamp unix [s]"].to_numpy().astype(float)
+            )
+
+            references[phase] = separator_data[phase + "_volume"].to_numpy()
+    separator_data = {}
+    for phase, phase_timestamps in reference_timestamps.items():
+        separator_data[phase] = FlowData(
+            phase_name=phase,
+            timestamps=np.array(phase_timestamps)[
+                (phase_timestamps >= start_time) & (phase_timestamps < stop_time)
+            ],
+            flowrates=np.array(references[phase])[
+                (phase_timestamps >= start_time) & (phase_timestamps < stop_time)
+            ],
+        )
+    return separator_data
+
+
+def load_reference_files(
+    reference_storage: DataStorage, logger: logging.Logger, input_params: RawReferenceConfig
+) -> dict[str, pd.DataFrame]:
+    """
+    Load raw data from a file path or blob storage to a pandas DataFrame dicti.
+    """
+
+    reference_files = collect_files(
+        data_storage=reference_storage,
+        sub_directory="",
+        filter_str=input_params.filter_str,
+        file_extension=input_params.file_extension,
+        logger=logger,
+    )
+
+    df_dict = get_separator_data(
+        data_storage=reference_storage, reference_files=reference_files, input_params=input_params
+    )
+    return df_dict
+
+
+def get_separator_data(
+    data_storage: DataStorage, reference_files: list[DataFile], input_params: RawReferenceConfig
+) -> dict[str, pd.DataFrame]:
+    """
+    Get the reference phase data from the provided files and parse them into DataFrames.
+    This function reads the reference files and extracts the flow data for each phase.
+    It supports both Excel and CSV files, handling multiple sheets in Excel files.
+    It also supports splitting DataFrames based on column groups defined in the input parameters.
+
+    Args:
+        data_storage: DataStorage object to access the files.
+        reference_files: List of DataFile objects representing the reference files to read.
+        input_params: RawReferenceConfig object containing parameters for parsing.
+
+    Returns:
+        Dict[str, pd.DataFrame]: The reference phase data
+    """
+
+    ref_data_dict = {}
+    for reference_file in reference_files:
+        with data_storage.get(reference_file.filepath) as file:
+            if reference_file.filepath.suffix.lower() == ".xlsx":
+                excel = pd.ExcelFile(file, engine="openpyxl")
+                sheet_names = excel.sheet_names
+                if len(sheet_names) == 1:
+                    df = parse_single_sheet(file, sheet_names[0], input_params.header)
+                    ref_data_dict[
+                        f"{reference_file.filepath.stem.lower()}_{input_params.well_type}"
+                    ] = df
+                elif len(sheet_names) > 1:
+                    ref_data_dict = {
+                        f"{sheet}_{input_params.well_type}": parse_single_sheet(
+                            file, sheet, input_params.header
+                        )
+                        for sheet in sheet_names
+                    }
+                else:
+                    raise ValueError("No sheets found in the Excel file.")
+            elif reference_file.filepath.suffix.lower() == ".csv":
+                df = pd.read_csv(file, header=input_params.header)
+
+                group_prefix = f"{reference_file.filepath.stem.lower()}_{input_params.well_type}"
+                ref_data_dict.update(
+                    split_dataframe(
+                        df=df,
+                        group_prefix=group_prefix,
+                        indices_per_group=input_params.column_groups,
+                    )
+                )
+            else:
+                raise ValueError(f"Unsupported file type: {reference_file.filepath}")
+    return ref_data_dict
+
+
+def parse_single_sheet(
+    bio: io.BytesIO,
+    sheet_name: str,
+    header: list[int],
+) -> pd.DataFrame:
+    """
+    Reads a specific sheet from an Excel file with header detection if header is not provided.
+    """
+    # Reset the buffer to the beginning for each read
+    bio.seek(0)
+
+    if header is not None:
+        df = pd.read_excel(bio, sheet_name=sheet_name, header=header, engine="openpyxl")
+    else:
+        raw_df = pd.read_excel(bio, sheet_name=sheet_name, header=None, engine="openpyxl")
+        detected = auto_detect_header_rows(raw_df)
+
+        if detected:
+            bio.seek(0)
+            df = pd.read_excel(bio, sheet_name=sheet_name, header=detected, engine="openpyxl")
+        else:
+            df = raw_df
+
+    # Flatten MultiIndex if present
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = [": ".join([str(c) for c in col if pd.notna(c)]) for col in df.columns.values]
+
+    return df
+
+
+def auto_detect_header_rows(
+    df: pd.DataFrame,
+    max_rows_to_check=5,
+    str_like_threshold: float = 0.7,
+    num_like_threshold: float = 0.3,
+) -> list[int]:
+    """
+    Detect likely header rows in a raw DataFrame by inspecting first N rows.
+    Returns the row indices (0-based) that likely make up the header.
+
+    NOTE: This is a preliminary approach and needs to be improved for better accuracy.
+    Suggest to use header parameter if known.
+    """
+    header_rows = []
+
+    for i in range(min(max_rows_to_check, len(df))):
+        row = df.iloc[i]
+
+        # Check 1: % of string-like cells
+        str_like_ratio = row.apply(lambda x: isinstance(x, str) or pd.isna(x)).mean()
+
+        # Check 2: % of numeric-like cells
+        num_like_ratio = row.apply(lambda x: isinstance(x, (int, float)) and not pd.isna(x)).mean()
+
+        if str_like_ratio > str_like_threshold and num_like_ratio < num_like_threshold:
+            header_rows.append(i)
+        else:
+            break  # stop at first data-like row
+
+    return header_rows
+
+
+def split_dataframe(
+    df: pd.DataFrame,
+    group_prefix: str,
+    indices_per_group: dict[str, list[int]],
+) -> dict[str, pd.DataFrame]:
+    """
+    Split a DataFrame into multiple DataFrames based on specified column groups.
+    """
+    data_per_group = {}
+
+    if indices_per_group:
+        for group_name, col_indices in indices_per_group.items():
+            valid_indices = [i for i in col_indices if i < len(df.columns)]
+
+            if not valid_indices:
+                continue
+
+            df_group = df.iloc[:, valid_indices].copy().dropna()
+            data_per_group[f"{group_prefix}_{group_name}"] = df_group
+    else:
+        data_per_group[group_prefix] = df.copy()
+
+    return data_per_group
+
+
+def save_reference_data(
+    data_storage: DataStorage,
+    reference_data_dict: dict[str, pd.DataFrame],
+    output_params: OutputFinalConfig,
+    logger: logging.Logger,
+    job_name: str = "",
+):
+    """
+    Store a DataFrame as a Parquet file in local or Azure Blob Storage.
+    Output naming convention: "{well_name}_{well_type}_{time[optional]}.{file_extension}"
+    """
+    for data_name, data in reference_data_dict.items():
+        if data.empty:
+            logger.warning(f"Skipping empty DataFrame for key: {data_name}")
+            continue
+        file_path = Path(
+            *[job_name, Dirnames.reference_cleaned, f"{data_name}{output_params.file_extension}"]
+        )
+
+        with io.BytesIO() as buffer:
+            if output_params.file_extension.lower() == "csv":
+                data.to_csv(index=False).encode("utf-8")
+            elif output_params.file_extension.lower() == "parquet":
+                data.to_parquet(buffer, index=False)
+            buffer.seek(0)
+            data_storage.put(data=buffer, path=file_path)
+        logger.info(f"Reference data saved to {file_path}")
