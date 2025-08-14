@@ -29,8 +29,9 @@ from flowanalyzer.autocalibration.ops.preprocessing import (
     PreprocessingParameters,
     preprocess_embeddings,
 )
-from flowanalyzer.data.flowdata.flowdata import FlowData
+from flowanalyzer.data.flowdata.flowdata import FlowData, save_flowdata_to_hdf5
 from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.data.sensordata.file import DataFile
 from flowanalyzer.utils.filenames import Jobnames
 
 
@@ -278,8 +279,8 @@ def references_normalized(
 @asset(required_resource_keys={"model_storage"}, group_name="autocalibration_train")
 def autocalibration_model(
     context: AssetExecutionContext,
-    embeddings_normalized_train,
-    references_normalized_train,
+    embeddings_normalized_train: dict[str, list[Embedding]],
+    references_normalized_train: dict[str, list[FlowData]],
     config: AutoCalibrationConfig,
 ):
     """Asset to train the autocalibration model."""
@@ -289,11 +290,11 @@ def autocalibration_model(
         model_id=config.model_id,
     )
 
-    for phase in references_normalized_train.keys():
+    for phase, phase_reference in references_normalized_train.items():
         autocalibration_model.fit(
             phase=phase,
             embeddings=embeddings_normalized_train[phase],
-            reference=references_normalized_train[phase],
+            reference=phase_reference,
             bayes_alpha_1=config.bayes_alpha_1,
             bayes_alpha_2=config.bayes_alpha_2,
             logger=context.log,
@@ -306,6 +307,7 @@ def autocalibration_model(
 @asset(required_resource_keys={"output_storage", "model_storage"}, group_name="autocalibration")
 def flow_estimations(
     context: AssetExecutionContext,
+    embedding_files: list[DataFile],
     embeddings_normalized: dict[str, list[Embedding]],
     config: FlowEstimationConfig,
 ) -> dict[str, FlowData]:
@@ -322,26 +324,36 @@ def flow_estimations(
 
     estimations = {}
     for phase, embeddings in embeddings_normalized.items():
-        timestamps = []
-        predicted_flow_rates = []
+        estimations[phase] = []
         for embedding in embeddings:
             estimation = autocalibration_model.predict_flow_rate(phase, embedding)
             estimation = denormalize_flows(phase, estimation, normalization_parameters)
-            predicted_flow_rates.append(estimation)
-            timestamps.append(embedding.timestamp)
+            estimations[phase].append(
+                FlowData(
+                    phase_name=phase,
+                    timestamp=embedding.timestamp,
+                    flowrate=estimation,
+                    scr_file=embedding.scr_file,
+                )
+            )
 
-        timestamps = np.array(timestamps)
-        predicted_flow_rates = np.array(predicted_flow_rates).squeeze()
-
-        estimations[phase] = FlowData(
-            phase_name=phase, timestamps=timestamps, flowrates=predicted_flow_rates
-        )
-
-        estimations[phase].save(
+    for embedding_file in embedding_files:
+        flowdata_in_file = {}
+        for phase, phase_estimations in estimations.items():
+            flowdata_in_file[phase] = [
+                flowdata
+                for flowdata in phase_estimations
+                if flowdata.scr_file.filename == embedding_file.filename
+            ]
+        save_flowdata_to_hdf5(
             data_storage=context.resources.output_storage,
-            subdir=context.job_name,
+            multiphase_flowdata=estimations,
+            filename=embedding_file.filename,
             logger=context.log,
+            run_id=context.run_id,
+            job_name=context.job_name,
         )
+
     return estimations
 
 
@@ -351,8 +363,8 @@ def flow_estimations(
 )
 def eval_data_aggregated(
     context: AssetExecutionContext,
-    flow_estimations: dict[str, FlowData],
-    references_loaded: dict[str, FlowData],
+    flow_estimations: dict[str, list[FlowData]],
+    references_loaded: dict[str, list[FlowData]],
     config: AggregationConfig,
 ):
     """Asset to aggregate the estimated flows to match with the reference data timestamps."""
@@ -375,8 +387,8 @@ def eval_data_aggregated(
 @asset(required_resource_keys={"output_storage"}, group_name="autocalibration_eval")
 def evaluation_results(
     context: AssetExecutionContext,
-    flow_estimations_aggregated: dict[str, FlowData],
-    references_aggregated: dict[str, FlowData],
+    flow_estimations_aggregated: dict[str, list[FlowData]],
+    references_aggregated: dict[str, list[FlowData]],
 ):
     """Asset to evaluate estimation results."""
 

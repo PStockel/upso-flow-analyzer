@@ -101,7 +101,7 @@ class AutoCalibrationModel:
         self,
         phase,
         embeddings: list[Embedding],
-        reference: FlowData,
+        reference: list[FlowData],
         bayes_alpha_1: float,
         bayes_alpha_2: float,
         logger: Optional[logging.Logger] = None,
@@ -119,7 +119,7 @@ class AutoCalibrationModel:
         """
 
         x = np.squeeze(np.array([embedding.embedding_data for embedding in embeddings]))
-        y = np.squeeze(reference.flowrates)
+        y = np.squeeze(np.array([flow_data.flowrate for flow_data in reference]))
 
         self.model[phase] = BayesianRidge(alpha_1=bayes_alpha_1, alpha_2=bayes_alpha_2)
         self.model[phase].fit(x, y)
@@ -129,7 +129,7 @@ class AutoCalibrationModel:
         logger.info(log_msg) if logger else print(log_msg)
         self.model[phase].fit(x, y)
 
-    def predict_flow_rate(self, phase: str, embedding: Embedding) -> float:
+    def predict_flowrate(self, phase: str, embedding: Embedding) -> float:
         """
         Predict the flow rate for a given phase and embedding using the autocalibration model.
 
@@ -150,8 +150,8 @@ class AutoCalibrationModel:
 
 
 def evaluate_estimations(
-    estimations: dict[str, FlowData],
-    references: dict[str, FlowData],
+    estimations: dict[str, list[FlowData]],
+    references: dict[str, list[FlowData]],
 ) -> dict[str, dict[str, float]]:
     """
     Evaluate the flow estimations against the reference data.
@@ -163,12 +163,14 @@ def evaluate_estimations(
     """
 
     estimation_results = {}
-    for phase, estimation in estimations.items():
+    for phase, phase_estimations in estimations.items():
+        estimated_flowrates = [flowdata.flowrate for flowdata in phase_estimations]
+        references_flowrates = [flowdata.flowrate for flowdata in references[phase]]
         rms = np.sqrt(
-            np.mean((np.squeeze(estimation.flowrates) - references[phase].flowrates) ** 2),
+            np.mean((np.squeeze(estimated_flowrates) - references_flowrates) ** 2),
         )
         estimation_results[phase] = {"rms": rms}
-        corr = pearsonr(np.squeeze(estimation.flowrates), np.squeeze(references[phase].flowrates))
+        corr = pearsonr(np.squeeze(estimated_flowrates), np.squeeze(references_flowrates))
         estimation_results[phase]["correlation"] = corr[0]
         estimation_results[phase]["p_value"] = corr[1]
 
