@@ -1,0 +1,59 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dagster-user-deployments-flowanalyzer-dagster-user-env
+  labels:
+    app: dagster-user-deployments
+data:
+  AZURE_STORAGE_ACCOUNT_NAME_IN: "stiotdatadevnortheu"
+  AZURE_STORAGE_ACCOUNT_NAME_OUT: "stflowanalyzerdevnortheu"
+  INPUT_DATA_LOCATION: "az://iothub"
+  OUTPUT_DATA_LOCATION: "az://results"
+  REFERENCE_DATA_LOCATION: "az://reference"
+  REFERENCE_OUTPUT_DATA_LOCATION: "az://results"
+  MODEL_LOCATION: "az://models"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dagster-k8s-container-config
+data:
+  config.json: |
+    {
+      "k8s": {
+        "env_config_maps": [
+          "dagster-user-deployments-flowanalyzer-dagster-user-env-dev"
+        ],
+        "image_pull_policy": "Always",
+        "namespace": "dagster",
+        "run_k8s_config": {
+          "pod_spec_config": {
+            "automount_service_account_token": true,
+            "nodeSelector": {
+              "sku": "Standard_D8as_v4"
+            },
+            "tolerations": [
+              {
+                "key": "sku",
+                "operator": "Equal",
+                "value": "Standard_D8as_v4",
+                "effect": "NoSchedule"
+              }
+            ]
+          },
+          "container_config": {
+            "resources": {
+              "requests": {
+                "memory": "8Gi",
+                "cpu": "4"
+              },
+              "limits": {
+                "memory": "30Gi",
+                "cpu": "8"
+              }
+            }
+          }
+        },
+        "service_account_name": "upso-flow-analyzer-sa"
+      }
+    }

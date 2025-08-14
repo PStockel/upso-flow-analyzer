@@ -1,15 +1,15 @@
-resources:
-  load_raw_params:
+ops:
+  reference_raw:
     config:
-      file_path: Foster CTB 06_26_25.csv
-      # well_type: "gaslift"
+      filter_str: Foster CTB 06_26_25
+      file_extension: .csv
+      well_type: "gaslift"
       # header: [0,]
-      # connection_string: ""
       column_groups:
         gas: [0, 2]
         oil: [0, 1]
-        water: [0, 3]  
-  standardize_params:
+        water: [0, 3]
+  reference_standardized:
     config:
       standardize_column_names: {
         replacements: {
@@ -19,21 +19,38 @@ resources:
           "FOSTER CTB W-01 METER - Volume Totalizer Waer": "water_volume",
         },
       }
-      standardize_timestamp: {}
-      # clean_redundant_columns: True
-      # clean_redundant_rows: True
-  filter_params:
+#      standardize_timestamp: {}
+      clean_redundant_columns: True
+      clean_redundant_rows: False
+#      convert_units: {}
+#      replace_characters: {}
+  reference_filtered:
     config:
       filter_by_time:
         time_col: Time_Raw
         start_time: "2025-04-01T00:00:00Z"
         end_time: "2025-07-31T23:59:59Z"
-  # interpolate_params: {}
-  # group_params:
-  #   config:
-  #     time_col: Time_Raw
-  #     time_group: year
-  save_processed_params:
+#      filter_by_attributes: {}
+#      filter_by_columns: {}
+  reference_interpolated:
     config:
-      output_path: 
-      file_format: csv
+      freq: ""
+      method: ""
+  reference_grouped:
+    config:
+      time_col: Time_Raw
+      time_group: year_month
+  reference_output:
+    config:
+      file_extension: .csv
+resources:
+  reference_storage:
+    config:
+      experiment_id: 03_Continental_ND
+      reference_base_path: ./data/reference
+      separator_id: default_separator
+  reference_output_storage:
+    config:
+      experiment_id: 03_Continental_ND
+      reference_out_base_path: ./data/results
+      separator_id: default_separator

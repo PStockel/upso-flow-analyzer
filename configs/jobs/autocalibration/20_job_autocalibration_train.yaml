@@ -5,10 +5,11 @@ ops:
       bayes_alpha_2: 0.01
   embeddings_loaded:
     config:
-      start_time: 2025-06-11 12:00:00
-      stop_time: 2025-06-11 18:30:00
-      config_type: single_state
+      config_type: short_config
+      filter_string: state_config
       file_extension: .hdf5
+      start_time: 2025-06-11 12:00:00
+      stop_time: 2025-06-11 13:30:00
       use_full_embeddings: true
   references_loaded:
     config:
@@ -19,6 +20,10 @@ ops:
     config:
       apply_preprocessing: true
       number_of_selected_features: 100
+  references_loaded:
+    config:
+      file_extension: .csv
+      reference_file_pattern: gaslift
   training_data_aggregated:
     config:
       combine_to_liquid: true
@@ -27,14 +32,9 @@ ops:
 resources:
   output_storage:
     config:
-      experiment_id: default_experiment
-      output_base_path: ./data/results
-      sensor_id: default_sensor
+      experiment_id: continental_single_state_config
+      sensor_id: rofm-emat-n01-0008
   reference_storage:
     config:
       experiment_id: default_experiment
-      reference_base_path: ./data/results
       separator_id: default_separator
-  model_storage:
-    config:
-      model_base_path: ./data/models

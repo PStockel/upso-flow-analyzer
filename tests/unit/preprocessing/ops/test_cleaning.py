@@ -2,7 +2,7 @@ import numpy as np
 from dagster import build_op_context
 
 from flowanalyzer.data.file import DataFile
-from flowanalyzer.data.sensordata.bscan import BScan
+from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.preprocessing.ops.cleaning import clean_emat_sensor_data
 
 

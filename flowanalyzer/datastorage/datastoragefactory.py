@@ -51,9 +51,9 @@ def create_data_storage(path: str) -> DataStorage:
     - All other paths will default to creating a LocalDataStorage instance with the given path as
         the base.
 
-    For Azure Blob Storage, authentication is attempted using either the
-    'AZURE_STORAGE_CONNECTION_STRING' or the 'AZURE_STORAGE_ACCOUNT_NAME'
-    environment variable (in which case DefaultAzureCredential is used).
+    For Azure Blob Storage, authentication is attempted using the
+    'AZURE_STORAGE_ACCOUNT_NAME' environment variable
+    (in which case DefaultAzureCredential is used).
 
     Args:
         path (str): The path or identifier for the storage location.
@@ -127,43 +127,45 @@ def _setup_azure_blob_storage(container_name: str, blob_path: str = "") -> Azure
         AzureBlobDataStorage: An instance of AzureBlobDataStorage configured with the provided
             container name and blob path.
     Raises:
-        ValueError: If neither AZURE_STORAGE_CONNECTION_STRING nor AZURE_STORAGE_ACCOUNT_NAME
+        ValueError: If AZURE_STORAGE_ACCOUNT_NAME is not set
             environment variables are set, or if the provided container name or blob path are
             invalid.
         ImportError: If the 'azure-storage-blob' or 'azure-identity' packages are not installed.
     """
-
-    account_name = os.environ.get("AZURE_STORAGE_ACCOUNT_NAME")
-    connection_string = os.environ.get("AZURE_STORAGE_CONNECTION_STRING")
-
-    if not account_name and not connection_string:
+    if container_name in ["iothub"]:
+        account_name = os.environ.get("AZURE_STORAGE_ACCOUNT_NAME_IN")
+        if not account_name:
+            raise ValueError(
+                "Environment variable AZURE_STORAGE_ACCOUNT_NAME_IN must be set for Azure Blob "
+                f"Storage access for container '{container_name}'."
+            )
+    elif container_name in ["results", "models", "reference"]:
+        account_name = os.environ.get("AZURE_STORAGE_ACCOUNT_NAME_OUT")
+        if not account_name:
+            raise ValueError(
+                f"Environment variable AZURE_STORAGE_ACCOUNT_NAME_OUT must be set for Azure Blob "
+                f"Storage access for container '{container_name}'."
+            )
+    else:
         raise ValueError(
-            "Environment variables AZURE_STORAGE_CONNECTION_STRING or "
-            "AZURE_STORAGE_ACCOUNT_NAME must be set for Azure Blob Storage access."
+            f"Invalid container name '{container_name}'. "
+            "Expected 'iothub', 'results', 'models', or 'reference'."
         )
 
     try:
-        if connection_string:
+        try:
             config = AzureBlobConfig(
                 container_name=container_name,
-                connection_string=connection_string,
+                credential=DefaultAzureCredential(),
+                account_url=f"https://{account_name}.blob.core.windows.net",
                 blob_path=blob_path,
             )
             return AzureBlobDataStorage(config=config)
-        elif account_name:
-            try:
-                config = AzureBlobConfig(
-                    container_name=container_name,
-                    credential=DefaultAzureCredential(),
-                    account_url=f"https://{account_name}.blob.core.windows.net",
-                    blob_path=blob_path,
-                )
-                return AzureBlobDataStorage(config=config)
-            except ImportError:
-                raise ImportError(
-                    "The 'azure-identity' package must be installed to use Azure AD "
-                    "authentication for Azure Blob Storage."
-                )
+        except ImportError:
+            raise ImportError(
+                "The 'azure-identity' package must be installed to use Azure AD "
+                "authentication for Azure Blob Storage."
+            )
     except ValueError as e:
         raise ValueError(
             f"Invalid Azure Blob Storage path format: az://{container_name}/{blob_path}. Expected "

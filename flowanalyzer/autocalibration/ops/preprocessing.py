@@ -11,7 +11,7 @@ import numpy as np
 from sklearn.preprocessing import StandardScaler
 
 from flowanalyzer.data.flowdata.flowdata import FlowData
-from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 
@@ -83,7 +83,6 @@ class PreprocessingParameters:
         with io.BytesIO() as buffer:
             np.save(buffer, self.as_dict(), allow_pickle=True)
             buffer.seek(0)
-            data_storage.mkdir(file_path.parent, exist_ok=True)
             data_storage.put(file_path, buffer)
         if logger:
             logger.info(f"Autocalibration preprocessing parameters saved to: {file_path}")
@@ -205,7 +204,11 @@ def preprocess_embeddings(
         Embedding: A new Embedding object with preprocessed data.
     """
     preprocessed_data = embedding.embedding_data[preprocessing_parameters.feature_indices[phase]]
-    return Embedding(timestamp=embedding.timestamp, embedding_data=preprocessed_data, source_file=embedding.source_file)
+    return Embedding(
+        timestamp=embedding.timestamp,
+        embedding_data=preprocessed_data,
+        source_file=embedding.source_file,
+    )
 
 
 def get_corr(v1, v2):

@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from flowanalyzer.data.sensordata.bscan import BScan
+from flowanalyzer.data.sensor.bscan import BScan
 
 
 def sample_emat_sensor_data(

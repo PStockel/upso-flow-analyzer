@@ -1,7 +1,7 @@
 import numpy as np
 
-from flowanalyzer.data.sensordata.bscan import BScan
-from flowanalyzer.data.sensordata.file import EmatSensorDataFile
+from flowanalyzer.data.sensor.bscan import BScan
+from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.preprocessing.configs import SampleEmatSensorDataConfig
 from flowanalyzer.preprocessing.ops.sampling import sample_emat_sensor_data
 

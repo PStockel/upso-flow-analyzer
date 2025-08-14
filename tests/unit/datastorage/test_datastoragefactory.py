@@ -24,54 +24,59 @@ def test_create_local_storage_on_os_path(tmp_path):
     assert str(storage.base_path) == str(Path(f"{tmp_path}/local_data").resolve())
 
 
-def test_create_azure_blob_storage_with_connection_string():
-    """Tests creating AzureBlobDataStorage using a connection string, with Azure SDK mocked."""
-
-    # Patch AzureBlobDataStorage so no real Azure calls are made
-    with patch(
-        "flowanalyzer.datastorage.datastoragefactory.AzureBlobDataStorage"
-    ) as mock_azureblobstorage:
-        mock_instance = MagicMock()
-        mock_azureblobstorage.return_value = mock_instance
-
-        storage = create_data_storage("az://test-container/test_blob")
-
-        # Check that the factory returns the mocked instance
-        assert storage is mock_instance
-        mock_azureblobstorage.assert_called_once()
-        # Optionally, check that the config was created with the correct container name
-        args, kwargs = mock_azureblobstorage.call_args
-        assert kwargs["config"].container_name == "test-container"
-
-
-def test_create_azure_blob_storage_with_account_name(monkeypatch):
+@pytest.mark.parametrize(
+    "path, expected_container",
+    [
+        ("az://iothub/test_blob", "iothub"),
+        ("az://results/test_blob", "results"),
+        ("az://models/test_blob", "models"),
+        ("az://reference/test_blob", "reference"),
+    ],
+)
+def test_create_azure_blob_storage_with_account_name(monkeypatch, path, expected_container):
     """Tests creating AzureBlobDataStorage using account name and DefaultAzureCredential."""
-    # remove connection string to force account name usage
-    monkeypatch.delenv("AZURE_STORAGE_CONNECTION_STRING", raising=False)
     with patch(
         "flowanalyzer.datastorage.datastoragefactory.AzureBlobDataStorage"
     ) as mock_azureblobstorage:
         mock_instance = MagicMock(spec=AzureBlobDataStorage)
         mock_azureblobstorage.return_value = mock_instance
 
-        storage = create_data_storage("az://test-container/test_blob")
+        storage = create_data_storage(path)
 
         assert storage is mock_instance
         mock_azureblobstorage.assert_called_once()
         args, kwargs = mock_azureblobstorage.call_args
-        assert kwargs["config"].container_name == "test-container"
+        assert kwargs["config"].container_name == expected_container
+
+
+def test_create_azure_blob_storage_invalid_container(monkeypatch):
+    """Tests that ValueError is raised if no Azure credentials are provided."""
+    monkeypatch.delenv("AZURE_STORAGE_ACCOUNT_NAME_IN", raising=False)
+    monkeypatch.delenv("AZURE_STORAGE_ACCOUNT_NAME_OUT", raising=False)
+    with pytest.raises(
+        ValueError,
+        match="Invalid container name 'test-container'. Expected 'iothub', 'results', 'models', "
+        "or 'reference'.",
+    ):
+        create_data_storage("az://test-container/test_blob")
 
 
 def test_create_azure_blob_storage_no_credentials(monkeypatch):
     """Tests that ValueError is raised if no Azure credentials are provided."""
-    monkeypatch.delenv("AZURE_STORAGE_CONNECTION_STRING", raising=False)
-    monkeypatch.delenv("AZURE_STORAGE_ACCOUNT_NAME", raising=False)
+    monkeypatch.delenv("AZURE_STORAGE_ACCOUNT_NAME_IN", raising=False)
+    monkeypatch.delenv("AZURE_STORAGE_ACCOUNT_NAME_OUT", raising=False)
     with pytest.raises(
         ValueError,
-        match="Environment variables AZURE_STORAGE_CONNECTION_STRING or "
-        "AZURE_STORAGE_ACCOUNT_NAME must be set for Azure Blob Storage access.",
+        match="Environment variable AZURE_STORAGE_ACCOUNT_NAME_IN must be set for Azure Blob "
+        "Storage access for container 'iothub'.",
     ):
-        create_data_storage("az://test-container/test_blob")
+        create_data_storage("az://iothub/test_blob")
+    with pytest.raises(
+        ValueError,
+        match="Environment variable AZURE_STORAGE_ACCOUNT_NAME_OUT must be set for Azure Blob "
+        "Storage access for container 'results'.",
+    ):
+        create_data_storage("az://results/test_blob")
 
 
 def test_create_azure_blob_storage_invalid_path():

@@ -81,7 +81,7 @@ def collect_files(
             logger = logging.getLogger(__name__)
         error = FileNotFoundError(
             f"No files found in {Path(*[data_storage.base_path, sub_directory])!s} with "
-            f"extension {file_extension} and filter '{filter_str}'."
+            f"extension '{file_extension}' and filter '{filter_str}'."
         )
         logger.warning(error)
         raise error

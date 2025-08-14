@@ -13,11 +13,10 @@ ______________________________________________________________________
 
 ## Environment Requirements
 
-For use with Azure, you are required to set the environment variable `AZURE_STORAGE_CONNECTION_STRING` or `AZURE_STORAGE_ACCOUNT_NAME`. To persist these variables, create a `.env` file with the following content:
+For use with Azure, you are required to set the environment variable `AZURE_STORAGE_ACCOUNT_NAME`. To persist this variable, create a `.env` file with the following content:
 
 ```
 AZURE_STORAGE_ACCOUNT_NAME="your_account_name"
-AZURE_STORAGE_CONNECTION_STRING="your_connection_string"
 ```
 
 ## Usage
@@ -71,7 +70,7 @@ data_storage = create_data_storage(
 ```
 
 > **Note:**\
-> For Azure access, set the environment variable `AZURE_STORAGE_CONNECTION_STRING` or `AZURE_STORAGE_ACCOUNT_NAME` before running your code.
+> For Azure access, set the environment variable `AZURE_STORAGE_ACCOUNT_NAME` before running your code.
 
 ______________________________________________________________________
 

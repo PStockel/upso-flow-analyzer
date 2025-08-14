@@ -8,7 +8,7 @@ from typing import Optional
 import numpy as np
 from sklearn.decomposition import PCA
 
-from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 
@@ -76,7 +76,6 @@ class PostprocessingParameters:
         with io.BytesIO() as buffer:
             np.save(buffer, self.as_dict(), allow_pickle=True)
             buffer.seek(0)
-            data_storage.mkdir(file_path.parent, exist_ok=True)
             data_storage.put(file_path, buffer)
         if logger:
             logger.info(f"Postprocessing parameters saved to: {file_path}")

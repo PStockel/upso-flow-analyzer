@@ -1,12 +1,11 @@
 """This module contains functions for aggregating flow data and embeddings."""
 
 import numpy as np
-from flask import config
 from scipy import interpolate
 
 from flowanalyzer.autocalibration.configs import AggregationConfig
 from flowanalyzer.data.flowdata.flowdata import FlowData
-from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.data.sensor.embedding import Embedding
 
 
 def interpolate_reference_data(
@@ -161,7 +160,7 @@ def aggregate_training_data(
 def aggregate_test_data(
     estimations: dict[str, list[FlowData]],
     reference: dict[str, list[FlowData]],
-    config: AggregationConfig
+    config: AggregationConfig,
 ) -> tuple[dict[str, list[FlowData]], dict[str, list[FlowData]]]:
     """
     Aggregate the test data by averaging the flowestimations based on the reference data timestamps
@@ -179,8 +178,7 @@ def aggregate_test_data(
 
     if interpolate_reference_data:
         reference = interpolate_reference_data(
-            reference_flowdata=reference,
-            separator_sampling_time=config.separator_sampling_time
+            reference_flowdata=reference, separator_sampling_time=config.separator_sampling_time
         )
 
         if config.combine_to_liquid:

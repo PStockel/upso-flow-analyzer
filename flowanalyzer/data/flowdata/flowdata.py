@@ -15,7 +15,7 @@ from flowanalyzer.utils.filenames import Dirnames
 
 class FlowData:
     """
-    Class to hold flow data for different phases.
+    Class to hold flow data of a phase.
     """
 
     phase: str

@@ -2,8 +2,8 @@
 
 from abc import ABC, abstractmethod
 
-from flowanalyzer.data.sensordata.bscan import BScan
-from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.data.sensor.bscan import BScan
+from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.model.baseencoder import BaseDecoderModel, BaseEncoderModel
 

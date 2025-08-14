@@ -31,8 +31,8 @@ from flowanalyzer.autocalibration.ops.preprocessing import (
     preprocess_embeddings,
 )
 from flowanalyzer.data.flowdata.flowdata import FlowData, save_flowdata_to_hdf5
-from flowanalyzer.data.sensordata.embedding import Embedding
-from flowanalyzer.data.sensordata.file import EmatSensorDataFile
+from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.utils.filenames import Jobnames
 
 
@@ -242,7 +242,11 @@ def embeddings_normalized(
         embedding_array = normalize_embeddings(phase, embedding_array, normalization_parameters)
 
         normalized_embeddings[phase] = [
-            Embedding(timestamp=embedding.timestamp, embedding_data=embedding_array[idx], source_file=embedding.source_file)
+            Embedding(
+                timestamp=embedding.timestamp,
+                embedding_data=embedding_array[idx],
+                source_file=embedding.source_file,
+            )
             for idx, embedding in enumerate(embeddings)
         ]
 
@@ -329,7 +333,6 @@ def flow_estimations(
         context.resources.output_storage, subdir=Jobnames.autocalibration_train, logger=context.log
     )
 
-
     estimations = {}
     for phase, embeddings in embeddings_normalized.items():
         estimations[phase] = []
@@ -370,7 +373,9 @@ def flow_estimations(
     return estimations
 
 
-@asset(required_resource_keys={"output_storage", "model_storage"}, group_name="autocalibration_eval")
+@asset(
+    required_resource_keys={"output_storage", "model_storage"}, group_name="autocalibration_eval"
+)
 def flow_estimations_eval(
     context: AssetExecutionContext,
     embeddings_normalized: dict[str, list[Embedding]],
@@ -394,11 +399,7 @@ def flow_estimations_eval(
             estimation = autocalibration_model.predict_flowrate(phase, embedding)
             estimation = denormalize_flows(phase, estimation, normalization_parameters)
             estimations[phase].append(
-                FlowData(
-                    phase_name=phase,
-                    timestamp=embedding.timestamp,
-                    flowrate=estimation
-                )
+                FlowData(phase_name=phase, timestamp=embedding.timestamp, flowrate=estimation)
             )
 
     return estimations

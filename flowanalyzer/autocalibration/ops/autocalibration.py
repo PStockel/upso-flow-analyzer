@@ -13,7 +13,7 @@ from sklearn.linear_model import BayesianRidge
 from sklearn.metrics import r2_score
 
 from flowanalyzer.data.flowdata.flowdata import FlowData
-from flowanalyzer.data.sensordata.embedding import Embedding
+from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.model.file import ModelFile
 from flowanalyzer.utils.filenames import Dirnames, Filenames
@@ -71,7 +71,6 @@ class AutoCalibrationModel:
         with io.BytesIO() as buffer:
             np.save(buffer, self.model, allow_pickle=True)
             buffer.seek(0)
-            self.file.model_storage.mkdir(file_path.parent, exist_ok=True)
             self.file.model_storage.put(file_path, buffer)
         if logger:
             logger.info(f"Autocalibration model saved to: {file_path}")
@@ -203,7 +202,6 @@ def save_evaluation_results(
                 for key, value in results.items():
                     grp.create_dataset(key, data=value)
             buffer.seek(0)
-            data_storage.mkdir(Path(filepath).parent, exist_ok=True)
             data_storage.put(filepath, buffer)
     if logger:
         logger.info(f"Flow evaluation results saved to: {filepath}")

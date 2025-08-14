@@ -16,11 +16,7 @@ ops:
       filter_string: single_state
       file_extension: .hdf5
       start_time: 2025-06-11 12:00:00
-      stop_time: 2025-06-11 18:30:00
-# test azure blob storage iothub default
-      # filter_string: mux_config_v12
-      # start_time: 2025-07-23 08:03:00
-      # stop_time: 2025-07-23 08:29:00
+      stop_time: 2025-06-11 13:30:00
       measurements_to_load:
         - 04F_04F_00
         - 04F_04F_01
@@ -46,19 +42,9 @@ ops:
 resources:
   input_storage:
     config:
-      experiment_id: default_experiment
-      input_base_path: ./data/iothub
-      sensor_id: default_sensor
-# test azure blob storage iothub default
-    #  experiment_id: LCU_Foster_2_28H
-    #  input_base_path: az://iothub
-    #  sensor_id: rofm-emat-n01-0006
+      experiment_id: continental_single_state_config
+      sensor_id: rofm-emat-n01-0008
   output_storage:
     config:
-      experiment_id: default_experiment
-      output_base_path: ./data/results
-      sensor_id: default_sensor
-# test azure blob storage iothub default
-    #  experiment_id: LCU_Foster_2_28H
-    #  output_base_path: ./data/results
-    #  sensor_id: rofm-emat-n01-0006
+      experiment_id: continental_single_state_config
+      sensor_id: rofm-emat-n01-0008
