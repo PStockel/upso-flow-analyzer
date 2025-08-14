@@ -48,7 +48,7 @@ data:
                 "cpu": "4"
               },
               "limits": {
-                "memory": "16Gi",
+                "memory": "30Gi",
                 "cpu": "8"
               }
             }

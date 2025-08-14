@@ -7,6 +7,8 @@ on:
       - flowanalyzer/**
       - poetry.lock
       - pyproject.toml
+      - Dockerfile
+      - .github/workflows/**
 env:
   IMAGE: ${{ vars.AZURE_ACR_NAME }}/${{ github.repository }}
   IMAGE_TAG: 'sha-${{ github.sha }}'
@@ -43,7 +45,7 @@ jobs:
 
       - name: ☁️ Login to ACR
         run: |
-              az acr login --name $(echo ${{ env.IMAGE }} | cut -d'.' -f1)
+          az acr login --name $(echo ${{ env.IMAGE }} | cut -d'.' -f1)
 
       - name: 🏗️ Build and push Docker image
         id: push
@@ -55,8 +57,9 @@ jobs:
           push: true
           tags: '${{ env.IMAGE }}:${{ env.IMAGE_TAG }}'
           provenance: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=registry,ref=${{ env.IMAGE }}-cache
+          cache-to: type=registry,ref=${{ env.IMAGE }}-cache,mode=max
+          platforms: linux/amd64
           secrets: |
             "POETRY_HTTP_BASIC_AZ_SLID_USERNAME=${{ secrets.POETRY_HTTP_BASIC_AZ_SLID_USERNAME }}"
             "POETRY_HTTP_BASIC_AZ_SLID_PASSWORD=${{ secrets.POETRY_HTTP_BASIC_AZ_SLID_PASSWORD }}"
@@ -64,7 +67,7 @@ jobs:
   update-deployment:
     name: 🔄 Update Kubernetes Deployment
     runs-on: ubuntu-latest
-    needs: [build-and-push-image]
+    needs: [ build-and-push-image ]
 
     permissions:
       contents: write
