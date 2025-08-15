@@ -32,6 +32,11 @@ from flowanalyzer.fingerprint.assets import (
     encoder_training,
     postprocessing_parameters,
 )
+from flowanalyzer.monitoring.sensors.jobhistory import (
+    run_canceled_sensor,
+    run_failure_sensor,
+    run_success_sensor,
+)
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
     reference_grouped,
@@ -73,7 +78,10 @@ job_encoder_train = define_asset_job(
 job_postprocessing_train = define_asset_job(
     name=Jobnames.postprocessing_train,
     selection=AssetSelection.groups(
-        "preprocessing", "normalization_inference", "encoder_inference", "postprocessing_train"
+        "preprocessing",
+        "normalization_inference",
+        "encoder_inference",
+        "postprocessing_train",
     ),
     description="Job to postprocess EMAT sensor data and reference data.",
 )
@@ -82,7 +90,11 @@ job_postprocessing_train = define_asset_job(
 job_inference = define_asset_job(
     name=Jobnames.inference,
     selection=AssetSelection.groups(
-        "preprocessing", "normalization_inference", "encoder_inference", "postprocessing_inference"
+        "job_history",
+        "preprocessing",
+        "normalization_inference",
+        "encoder_inference",
+        "postprocessing_inference",
     ),
     description="Job to preprocess EMAT sensor data and reference data.",
 )
@@ -96,7 +108,11 @@ job_autocalibration_train = define_asset_job(
 job_autocalibration_test = define_asset_job(
     name=Jobnames.autocalibration_test,
     selection=AssetSelection.groups(
-        "load_embeddings", "load_references", "autocalibration", "autocalibration_eval"
+        "job_history",
+        "load_embeddings",
+        "load_references",
+        "autocalibration",
+        "autocalibration_eval",
     ),
     description="Job to test autocalibration.",
 )
@@ -108,7 +124,8 @@ job_autocalibration_inference = define_asset_job(
 )
 
 job_benchmark_model = define_asset_job(
-    name=Jobnames.benchmark, selection=AssetSelection.groups("Benchmarking")
+    name=Jobnames.benchmark,
+    selection=AssetSelection.groups("Benchmarking"),
 )
 
 
@@ -189,8 +206,19 @@ def get_assets_list():
     ]
 
 
+def get_sensors_list():
+    """returns a list of all sensors"""
+
+    return [
+        run_canceled_sensor,
+        run_failure_sensor,
+        run_success_sensor,
+    ]
+
+
 defs = Definitions(
     assets=get_assets_list(),
     resources=get_resources(),
     jobs=get_job_list(),
+    sensors=get_sensors_list(),
 )
