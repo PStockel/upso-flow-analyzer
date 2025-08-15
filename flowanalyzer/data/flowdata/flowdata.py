@@ -40,33 +40,6 @@ class FlowData:
         self.source_file = source_file
 
 
-def get_flowdata_in_time(
-    flowdata_list: list[FlowData], start_time: int, end_time: int | None
-) -> list[FlowData]:
-    """
-    Get the Flowdata objects from a given time range. If end_time is None, it will return all
-    FlowData from the start_time to the end of the list.
-
-    Args:
-        flowdata (list[FlowData]): List of FlowData objects.
-        start_time (int): Start time in seconds.
-        end_time (int | None): End time in seconds.
-            If None, it will return all FlowData from start_time to the end.
-
-    Returns:
-        list[FlowData]: List of FlowData objects within the specified time range.
-    """
-    if end_time:
-        flowdata_in_file = [
-            flowdata for flowdata in flowdata_list if start_time <= flowdata.timestamp < end_time
-        ]
-    else:
-        flowdata_in_file = [
-            flowdata for flowdata in flowdata_list if start_time <= flowdata.timestamp
-        ]
-    return flowdata_in_file
-
-
 def save_flowdata_to_hdf5(
     data_storage: DataStorage,
     multiphase_flowdata: dict[str, list[FlowData]],
@@ -76,7 +49,7 @@ def save_flowdata_to_hdf5(
     job_name: str = "",
 ):
     """
-    Save list of Embedding objects to an HDF5 file.
+    Save list of flowdata objects to an HDF5 file.
 
     Args:
         data_storage: DataStorage instance to save the file.
@@ -87,7 +60,7 @@ def save_flowdata_to_hdf5(
         job_name (str): Name of the Dagster job to store the flow data in.
     """
 
-    filepath = Path(*[job_name, Dirnames.embedding, filename])
+    filepath = Path(*[job_name, Dirnames.autocalibration, filename])
 
     with io.BytesIO() as file:
         with h5py.File(file, "w") as h5file:
@@ -111,7 +84,7 @@ def save_flowdata_to_hdf5(
         data_storage.mkdir(Path(filepath).parent, exist_ok=True)
         data_storage.put(filepath, file)
 
-    logger.info(f"Saving {len(multiphase_flowdata)} Embedding objects to {filepath}")
+    logger.info(f"Saving {len(multiphase_flowdata)} Flowdata objects to {filepath}")
 
 
 def load_flowdata_from_file(
