@@ -71,7 +71,7 @@ def aggregate_training_data(
     embeddings: list[Embedding],
     reference_flowdata: dict[str, list[FlowData]],
     separator_sampling_time: float,
-    interpolate_reference_data: bool,
+    aligned_timestamps_between_phases: bool,
     combine_to_liquid: bool,
 ) -> tuple[dict[str, list[Embedding]], dict[str, list[FlowData]]]:
     """
@@ -91,7 +91,7 @@ def aggregate_training_data(
     embedding_timestamps = np.array([embedding.timestamp for embedding in embeddings])
     embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
 
-    if interpolate_reference_data:
+    if aligned_timestamps_between_phases:
         reference_flowdata = interpolate_reference_data(
             reference_flowdata=reference_flowdata,
             separator_sampling_time=separator_sampling_time,
@@ -164,7 +164,7 @@ def aggregate_test_data(
     estimations: dict[str, list[FlowData]],
     reference_flowdata: dict[str, list[FlowData]],
     separator_sampling_time: float,
-    interpolate_reference_data: bool,
+    aligned_timestamps_between_phases: bool,
     combine_to_liquid: bool,
 ) -> tuple[dict[str, list[FlowData]], dict[str, list[FlowData]]]:
     """
@@ -181,7 +181,7 @@ def aggregate_test_data(
             - reference (dict[str, list[FlowData]]): Aggregated reference data indexed by phase.
     """
 
-    if interpolate_reference_data:
+    if aligned_timestamps_between_phases:
         reference_flowdata = interpolate_reference_data(
             reference_flowdata=reference_flowdata,
             separator_sampling_time=separator_sampling_time,

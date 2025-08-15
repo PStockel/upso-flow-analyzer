@@ -7,7 +7,7 @@ class AggregationConfig(Config):
     """Configuration for aggregating fingerprints."""
 
     separator_sampling_time: float = 15 * 60  # in seconds
-    interpolate_reference_data: bool = True
+    aligned_timestamps_between_phases: bool = True
     combine_to_liquid: bool = True
 
 

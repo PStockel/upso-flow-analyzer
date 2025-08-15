@@ -5,10 +5,7 @@ from pathlib import Path
 import numpy as np
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 
-from flowanalyzer.benchmarking.configs import (
-    LoadEmbeddingsConfig,
-    LoadReferencesConfig,
-)
+from flowanalyzer.data.configs import LoadEmbeddingsConfig, LoadReferencesConfig
 from flowanalyzer.data.flowdata.flowdata import FlowData
 from flowanalyzer.data.flowdata.reference import load_cleaned_reference_from_file
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file

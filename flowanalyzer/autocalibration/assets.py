@@ -57,7 +57,7 @@ def training_data_aggregated(
         embeddings=embeddings_loaded,
         reference_flowdata=references_loaded,
         separator_sampling_time=config.separator_sampling_time,
-        interpolate_reference_data=config.interpolate_reference_data,
+        aligned_timestamps_between_phases=config.aligned_timestamps_between_phases,
         combine_to_liquid=config.combine_to_liquid,
     )
 
@@ -425,7 +425,7 @@ def eval_data_aggregated(
         estimations=flow_estimations_eval,
         reference=references_loaded,
         separator_sampling_time=config.separator_sampling_time,
-        interpolate_reference_data=config.interpolate_reference_data,
+        aligned_timestamps_between_phases=config.aligned_timestamps_between_phases,
         combine_to_liquid=config.combine_to_liquid,
     )
     context.log.info(
