@@ -100,7 +100,7 @@ class AutoCalibrationModel:
         self,
         phase,
         embeddings: list[Embedding],
-        reference: list[FlowData],
+        flowdata_reference: list[FlowData],
         bayes_alpha_1: float,
         bayes_alpha_2: float,
         logger: Optional[logging.Logger] = None,
@@ -110,15 +110,16 @@ class AutoCalibrationModel:
 
         Args:
             phase: The phase for which to fit the normalization parameters.
-            embeddings: List of Embedding objects containing the embedding data to use for fitting.
-            reference: FlowData object containing the reference flow rates to use for fitting.
+            embeddings: List of Embedding objects containing the embedding data used for fitting.
+            flowdata_reference: FlowData object containing the reference flow rates used for
+                model fitting.
             bayes_alpha_1: Hyperparameter for Bayesian Ridge regression.
             bayes_alpha_2: Hyperparameter for Bayesian Ridge regression.
             logger: A logger object to use for logging messages.
         """
 
         x = np.squeeze(np.array([embedding.embedding_data for embedding in embeddings]))
-        y = np.squeeze(np.array([flow_data.flowrate for flow_data in reference]))
+        y = np.squeeze(np.array([flowdata.flowrate for flowdata in flowdata_reference]))
 
         self.model[phase] = BayesianRidge(alpha_1=bayes_alpha_1, alpha_2=bayes_alpha_2)
         self.model[phase].fit(x, y)
@@ -143,14 +144,14 @@ class AutoCalibrationModel:
 
         if phase not in self.model:
             raise ValueError(f"No model found for phase '{phase}'")
-        prediction = self.model[phase].predict(embedding.embedding_data.reshape(1, -1))[0]
+        flowrate_prediction = self.model[phase].predict(embedding.embedding_data.reshape(1, -1))[0]
 
-        return prediction
+        return flowrate_prediction
 
 
 def evaluate_estimations(
-    estimations: dict[str, list[FlowData]],
-    references: dict[str, list[FlowData]],
+    flowrate_estimations: dict[str, list[FlowData]],
+    flowrate_references: dict[str, list[FlowData]],
 ) -> dict[str, dict[str, float]]:
     """
     Evaluate the flow estimations against the reference data.
@@ -162,9 +163,9 @@ def evaluate_estimations(
     """
 
     estimation_results = {}
-    for phase, phase_estimations in estimations.items():
-        estimated_flowrates = [flowdata.flowrate for flowdata in phase_estimations]
-        references_flowrates = [flowdata.flowrate for flowdata in references[phase]]
+    for phase, flowrate_estimations_per_phase in flowrate_estimations.items():
+        estimated_flowrates = [flowdata.flowrate for flowdata in flowrate_estimations_per_phase]
+        references_flowrates = [flowdata.flowrate for flowdata in flowrate_references[phase]]
         rms = np.sqrt(
             np.mean((np.squeeze(estimated_flowrates) - references_flowrates) ** 2),
         )

@@ -101,11 +101,6 @@ job_autocalibration_inference = define_asset_job(
     description="Job to estimate flows from fingerprints.",
 )
 
-job_model_benchmarking = define_asset_job(
-    name=Jobnames.model_benchmark,
-    selection=AssetSelection.groups("load_embeddings", "load_references", "model_benchmark"),
-)
-
 
 job_preprocess_reference = define_asset_job(
     name=Jobnames.preprocess_reference,
@@ -126,7 +121,6 @@ def get_job_list():
         job_autocalibration_train,
         job_autocalibration_inference,
         job_autocalibration_test,
-        job_model_benchmarking,
     ]
 
 

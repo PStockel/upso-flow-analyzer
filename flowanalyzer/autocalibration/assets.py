@@ -64,7 +64,7 @@ def training_data_aggregated(
 @asset(group_name="autocalibration")
 def embeddings_per_phase(
     context: AssetExecutionContext, embeddings_loaded: list[Embedding], config: AggregationConfig
-):
+) -> dict[str, list[Embedding]]:
     """Asset to aggregate the embeddings in inference."""
     embeddings_per_phase = distribute_embeddings_to_phases(
         embeddings=embeddings_loaded,
@@ -85,7 +85,7 @@ def embeddings_preprocessed_train(
     embeddings_aggregated_train: dict[str, list[Embedding]],
     references_aggregated_train: dict[str, list[FlowData]],
     config: PreprocessingConfig,
-):
+) -> dict[str, list[Embedding]]:
     """Asset to fit the preprocessing parameters."""
 
     if not config.apply_preprocessing:
@@ -132,7 +132,7 @@ def embeddings_preprocessed(
     context: AssetExecutionContext,
     embeddings_per_phase: dict[str, list[Embedding]],
     config: PreprocessingConfig,
-):
+) -> dict[str, list[Embedding]]:
     """Asset to preprocess embeddings."""
 
     if not config.apply_preprocessing:
@@ -293,7 +293,7 @@ def autocalibration_model(
     embeddings_normalized_train: dict[str, list[Embedding]],
     references_normalized_train: dict[str, list[FlowData]],
     config: AutoCalibrationConfig,
-):
+) -> AutoCalibrationModel:
     """Asset to train the autocalibration model."""
 
     autocalibration_model = AutoCalibrationModel(

@@ -70,7 +70,7 @@ def interpolate_reference_data(
 
 def aggregate_training_data(
     embeddings: list[Embedding],
-    reference: dict[str, list[FlowData]],
+    reference_flowdata: dict[str, list[FlowData]],
     config: AggregationConfig,
 ) -> tuple[dict[str, list[Embedding]], dict[str, list[FlowData]]]:
     """
@@ -91,25 +91,27 @@ def aggregate_training_data(
     embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
 
     if config.interpolate_reference_data:
-        reference = interpolate_reference_data(
-            reference_flowdata=reference, separator_sampling_time=config.separator_sampling_time
+        reference_flowdata = interpolate_reference_data(
+            reference_flowdata=reference_flowdata,
+            separator_sampling_time=config.separator_sampling_time,
         )
 
         if config.combine_to_liquid:
-            reference["liquid"] = [
+            reference_flowdata["liquid"] = [
                 FlowData(
                     phase_name="liquid",
-                    timestamp=reference["water"][idx].timestamp,
-                    flowrate=reference["water"][idx].flowrate + reference["oil"][idx].flowrate,
+                    timestamp=reference_flowdata["water"][idx].timestamp,
+                    flowrate=reference_flowdata["water"][idx].flowrate
+                    + reference_flowdata["oil"][idx].flowrate,
                 )
-                for idx in range(len(reference["water"]))
+                for idx in range(len(reference_flowdata["water"]))
             ]
-            del reference["water"]
-            del reference["oil"]
+            del reference_flowdata["water"]
+            del reference_flowdata["oil"]
 
     embeddings = {}
 
-    for phase, reference_item in reference.items():
+    for phase, reference_item in reference_flowdata.items():
         reference_time = np.array(
             [reference_item[idx].timestamp for idx in range(len(reference_item))]
         )
@@ -141,7 +143,7 @@ def aggregate_training_data(
 
             last_timestamp = timestamp
 
-        reference[phase] = [
+        reference_flowdata[phase] = [
             FlowData(
                 phase_name=phase,
                 timestamp=timestamps_aggregated[idx],
@@ -154,12 +156,12 @@ def aggregate_training_data(
             for idx, embedding in enumerate(embeddings_aggregated)
         ]
 
-    return embeddings, reference
+    return embeddings, reference_flowdata
 
 
 def aggregate_test_data(
     estimations: dict[str, list[FlowData]],
-    reference: dict[str, list[FlowData]],
+    reference_flowdata: dict[str, list[FlowData]],
     config: AggregationConfig,
 ) -> tuple[dict[str, list[FlowData]], dict[str, list[FlowData]]]:
     """
@@ -177,23 +179,25 @@ def aggregate_test_data(
     """
 
     if interpolate_reference_data:
-        reference = interpolate_reference_data(
-            reference_flowdata=reference, separator_sampling_time=config.separator_sampling_time
+        reference_flowdata = interpolate_reference_data(
+            reference_flowdata=reference_flowdata,
+            separator_sampling_time=config.separator_sampling_time,
         )
 
         if config.combine_to_liquid:
-            reference["liquid"] = [
+            reference_flowdata["liquid"] = [
                 FlowData(
                     phase_name="liquid",
-                    timestamp=reference["water"][idx].timestamp,
-                    flowrate=reference["water"][idx].flowrate + reference["oil"][idx].flowrate,
+                    timestamp=reference_flowdata["water"][idx].timestamp,
+                    flowrate=reference_flowdata["water"][idx].flowrate
+                    + reference_flowdata["oil"][idx].flowrate,
                 )
-                for idx in range(len(reference["water"]))
+                for idx in range(len(reference_flowdata["water"]))
             ]
-            del reference["water"]
-            del reference["oil"]
+            del reference_flowdata["water"]
+            del reference_flowdata["oil"]
 
-    for phase, reference_item in reference.items():
+    for phase, reference_item in reference_flowdata.items():
         reference_time = np.array(
             [reference_item[idx].timestamp for idx in range(len(reference_item))]
         )
@@ -229,7 +233,7 @@ def aggregate_test_data(
 
             last_timestamp = timestamp
 
-        reference[phase] = [
+        reference_flowdata[phase] = [
             FlowData(
                 phase_name=phase,
                 timestamp=timestamps_aggregated[idx],
@@ -246,7 +250,7 @@ def aggregate_test_data(
             for idx in range(len(timestamps_aggregated))
         ]
 
-    return estimations, reference
+    return estimations, reference_flowdata
 
 
 def distribute_embeddings_to_phases(

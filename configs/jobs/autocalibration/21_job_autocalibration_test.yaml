@@ -9,8 +9,6 @@ ops:
       use_full_embeddings: true
   references_loaded:
     config:
-      start_time: 2025-06-11 12:00:00
-      stop_time: 2025-06-11 18:30:00
       reference_file_pattern: gaslift
   embeddings_aggregated:
     config:

@@ -2,6 +2,7 @@
 
 import io
 import logging
+import os
 from pathlib import Path
 
 import h5py
@@ -30,8 +31,8 @@ class FlowData:
 
         Args:
             phase_name (str): Name of the phase (e.g., "gas", "water", "oil, "liquid").
-            timestamps (np.ndarray): Array of timestamps.
-            flowrates (np.ndarray): Array of flow rates.
+            timestamp (float): timestamp.
+            flowrate (float): flow rate.
         """
         self.phase = phase_name
         self.timestamp = timestamp
@@ -40,7 +41,7 @@ class FlowData:
 
 
 def get_flowdata_in_time(
-    embeddings: list[FlowData], start_time: int, end_time: int | None
+    flowdata_list: list[FlowData], start_time: int, end_time: int | None
 ) -> list[FlowData]:
     """
     Get the Flowdata objects from a given time range. If end_time is None, it will return all
@@ -57,10 +58,12 @@ def get_flowdata_in_time(
     """
     if end_time:
         flowdata_in_file = [
-            flowdata for flowdata in embeddings if start_time <= flowdata.timestamp < end_time
+            flowdata for flowdata in flowdata_list if start_time <= flowdata.timestamp < end_time
         ]
     else:
-        flowdata_in_file = [flowdata for flowdata in embeddings if start_time <= flowdata.timestamp]
+        flowdata_in_file = [
+            flowdata for flowdata in flowdata_list if start_time <= flowdata.timestamp
+        ]
     return flowdata_in_file
 
 
@@ -99,9 +102,10 @@ def save_flowdata_to_hdf5(
 
             config_grp = h5file.create_group("config")
 
-            commit_hash = Repo(".").head.commit.hexsha[:7]
-
-            config_grp.create_dataset("commit_hash", data=commit_hash)
+            image_name = os.getenv("DAGSTER_CURRENT_IMAGE", None)
+            config_grp.create_dataset(
+                "code_version", data=image_name if image_name else Repo(".").head.commit.hexsha[:7]
+            )
             config_grp.create_dataset("dagster_run_id", data=run_id)
         file.seek(0)
         data_storage.mkdir(Path(filepath).parent, exist_ok=True)
@@ -114,14 +118,14 @@ def load_flowdata_from_file(
     data_storage: DataStorage, flowdata_file: DataFile
 ) -> dict[str, list[FlowData]]:
     """
-    Load embeddings from a file.
+    Load flowdata from a file.
 
     Args:
         data_storage: DataStorage instance to read the file.
-        embedding_file: Path to the embedding file.
+        flowdata_file: Path to the flowdata file.
 
     Returns:
-        list[Embedding]: List of Embedding objects loaded from the file.
+        list[FlowData]: List of FlowData objects loaded from the file.
     """
 
     flowdata = dict()
