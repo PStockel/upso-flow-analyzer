@@ -1,7 +1,7 @@
 ops:
   embeddings_loaded:
     config:
-      config_type: single_state
+      filter_string: mux_config
       file_extension: .hdf5
       start_time: 2025-07-01 00:00:00
       stop_time: 2025-07-01 03:00:00

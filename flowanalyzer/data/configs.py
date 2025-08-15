@@ -10,8 +10,8 @@ class LoadEmbeddingsConfig(Config):
 
     start_time: str = "2025-06-11 12:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
     stop_time: str = "2025-06-11 18:30:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    config_type: str = "single_state"
     file_extension: str = ".hdf5"
+    filter_string: str = "mux_config"
     use_full_embeddings: bool = False
 
 

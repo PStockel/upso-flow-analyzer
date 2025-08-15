@@ -38,7 +38,7 @@ def test_reduce_embedding():
         current_embedding = Embedding(
             timestamp=np.random.rand(),
             embedding_data=mock_scan_data[embedding_idx],
-            scr_file=DataFile("./scr_short_config_20240506_121212_000.hdf5"),
+            source_file=DataFile("./source_short_config_20240506_121212_000.hdf5"),
         )
 
         embeddings.append(current_embedding)

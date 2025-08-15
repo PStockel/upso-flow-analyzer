@@ -40,7 +40,7 @@ def embeddings_loaded(
         sub_directory=sub_directory,
         start_time=config.start_time,
         stop_time=config.stop_time,
-        filter_str=config.config_type,
+        filter_str=config.filter_string,
         file_extension=config.file_extension,
         logger=context.log,
     )

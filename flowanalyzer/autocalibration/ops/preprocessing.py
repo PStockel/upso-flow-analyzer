@@ -131,7 +131,7 @@ class PreprocessingParameters:
         self,
         phase: str,
         embeddings: list[Embedding],
-        flow_data: list[FlowData],
+        flow_data_list: list[FlowData],
         number_of_selected_features: int,
     ):
         """
@@ -142,14 +142,14 @@ class PreprocessingParameters:
         Args:
             phase: Phase for which the preprocessing parameters are being fitted.
             embeddings: List of Embedding objects containing the embedding data to use for updating.
-            flow_data: FlowData object containing the flow data to use for updating.
+            flow_data_list: List of FlowData objects containing the flow data to use for updating.
             number_of_selected_features: Number of features to select based on correlation.
         """
 
         embeddings_array = np.squeeze(
             np.array([embedding.embedding_data for embedding in embeddings])
         )
-        reference_array = np.array([flow_data.flowrate for flow_data in flow_data])
+        reference_array = np.array([flow_data.flowrate for flow_data in flow_data_list])
 
         scaler = StandardScaler()  # make one scaler; reuse if you want *global* scaling
         embeddings_array = scaler.fit_transform(embeddings_array)  # .ravel()   # 1-D back again

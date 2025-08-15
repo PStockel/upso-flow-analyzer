@@ -70,7 +70,7 @@ def emat_sensor_embeddings(
             for embedding in embeddings
             if embedding.source_file.filename == sensor_file.filename
         ]
-        if context.job_name == "03_job_inference":
+        if context.job_name == Jobnames.inference:
             save_embeddings_to_hdf5(
                 logger=context.log,
                 data_storage=context.resources.output_storage,

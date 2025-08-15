@@ -115,7 +115,7 @@ def embeddings_preprocessed_train(
             preprocessing_parameters.update(
                 phase=phase,
                 embeddings=embeddings,
-                flow_data=references_aggregated_train[phase],
+                flow_data_list=references_aggregated_train[phase],
                 number_of_selected_features=config.number_of_selected_features,
             )
         preprocessing_parameters.save(
