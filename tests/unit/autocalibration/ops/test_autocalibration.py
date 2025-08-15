@@ -61,7 +61,7 @@ def mock_flowdata(n_flows_values):
     return np.random.rand(n_flows_values)
 
 
-def test_autocalibration(auto_calibration_model):
+def test_autocalibration(auto_calibration_model: AutoCalibrationModel):
     """
     Tests the auto-calibration module with mock data.
     """
@@ -73,21 +73,24 @@ def test_autocalibration(auto_calibration_model):
         for i in range(NUM_OF_FLOWS)
     ]
 
-    references = FlowData(
-        phase_name=PHASE,
-        timestamps=timestamps,
-        flowrates=flow_data_array,
-    )
+    references = [
+        FlowData(
+            phase_name=PHASE,
+            timestamp=timestamps[idx],
+            flowrate=flow_data_array[idx],
+        )
+        for idx in range(len(timestamps))
+    ]
 
     auto_calibration_model.fit(
         phase=PHASE,
         embeddings=embeddings,
-        reference=references,
+        flowdata_reference=references,
         bayes_alpha_1=AutoCalibrationConfig().bayes_alpha_1,
         bayes_alpha_2=AutoCalibrationConfig().bayes_alpha_2,
     )
 
-    estimate = auto_calibration_model.predict_flow_rate(
+    estimate = auto_calibration_model.predict_flowrate(
         phase=PHASE,
         embedding=embeddings[0],
     )

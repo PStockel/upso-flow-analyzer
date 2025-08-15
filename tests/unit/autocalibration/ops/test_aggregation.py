@@ -1,6 +1,5 @@
 import numpy as np
 
-from flowanalyzer.autocalibration.configs import AggregationConfig
 from flowanalyzer.autocalibration.ops.aggregation import (
     aggregate_training_data,
 )
@@ -41,7 +40,7 @@ def mock_flowdata(n_flows_values, sampling_time=15 * 60):
             - np.ndarray: Mock timestamps
     """
 
-    mock_timestamps = (
+    mock_timestamps = np.squeeze(
         np.arange(0, n_flows_values * sampling_time, sampling_time)
         + np.random.rand(n_flows_values) * sampling_time / 0.1
     )
@@ -104,25 +103,38 @@ def test_aggregation():
     ]
 
     references = {
-        "water": FlowData(
-            phase_name="water",
-            timestamps=mock_flow_timestamps,
-            flowrates=mock_flow_data,
-        ),
-        "oil": FlowData(
-            phase_name="oil",
-            timestamps=mock_flow_timestamps,
-            flowrates=mock_flow_data,
-        ),
-        "gas": FlowData(
-            phase_name="gas",
-            timestamps=mock_flow_timestamps,
-            flowrates=mock_flow_data,
-        ),
+        "water": [
+            FlowData(
+                phase_name="water",
+                timestamp=mock_flow_timestamps[idx],
+                flowrate=mock_flow_data[idx],
+            )
+            for idx in range(len(mock_flow_timestamps))
+        ],
+        "oil": [
+            FlowData(
+                phase_name="oil",
+                timestamp=mock_flow_timestamps[idx],
+                flowrate=mock_flow_data[idx],
+            )
+            for idx in range(len(mock_flow_timestamps))
+        ],
+        "gas": [
+            FlowData(
+                phase_name="gas",
+                timestamp=mock_flow_timestamps[idx],
+                flowrate=mock_flow_data[idx],
+            )
+            for idx in range(len(mock_flow_timestamps))
+        ],
     }
 
     embeddings_aggregated, reference_aggregated = aggregate_training_data(
-        embeddings=embeddings, reference=references, config=AggregationConfig()
+        embeddings=embeddings,
+        reference_flowdata=references,
+        separator_sampling_time=900,
+        aligned_timestamps_between_phases=True,
+        combine_to_liquid=True,
     )
 
     embedding_timestamps_aggregated = np.array(
@@ -132,8 +144,12 @@ def test_aggregation():
         [embedding.embedding_data for embedding in embeddings_aggregated["gas"]]
     )
 
-    flow_data_aggregated = reference_aggregated["gas"].flowrates
-    flow_timestamps_aggregated = reference_aggregated["gas"].timestamps
+    flow_data_aggregated = np.array(
+        [reference.flowrate for reference in reference_aggregated["gas"]]
+    )
+    flow_timestamps_aggregated = np.array(
+        [reference.timestamp for reference in reference_aggregated["gas"]]
+    )
 
     assert np.all(embedding_timestamps_aggregated == flow_timestamps_aggregated), (
         "Timestamps of embeddings and flow data do not match."
