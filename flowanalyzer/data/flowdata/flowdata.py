@@ -84,7 +84,7 @@ def save_flowdata_to_hdf5(
         data_storage.mkdir(Path(filepath).parent, exist_ok=True)
         data_storage.put(filepath, file)
 
-    logger.info(f"Saving {len(multiphase_flowdata)} Flowdata objects to {filepath}")
+    logger.info(f"Saving Flowdata objects to {filepath}")
 
 
 def load_flowdata_from_file(

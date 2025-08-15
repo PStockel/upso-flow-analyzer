@@ -12,7 +12,7 @@ class LoadEmbeddingsConfig(Config):
     stop_time: str = "2025-06-11 18:30:00"  # Format: "%Y-%m-%d %H:%M:%S"
     config_type: str = "single_state"
     file_extension: str = ".hdf5"
-    use_full_embeddings: bool = True
+    use_full_embeddings: bool = False
 
 
 class LoadReferencesConfig(Config):

@@ -88,9 +88,9 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
     """
 
     if postprocessed:
-        filepath = Path(*[job_name, Dirnames.embedding, filename])
-    else:
         filepath = Path(*[job_name, Dirnames.embedding_postprocessed, filename])
+    else:
+        filepath = Path(*[job_name, Dirnames.embedding, filename])
 
     with io.BytesIO() as file:
         with h5py.File(file, "w") as h5file:
