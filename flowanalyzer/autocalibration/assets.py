@@ -427,7 +427,7 @@ def eval_data_aggregated(
 
     flow_estimations_aggregated, references_aggregated = aggregate_test_data(
         estimations=flow_estimations_eval,
-        reference=references_loaded,
+        reference_flowdata=references_loaded,
         separator_sampling_time=config.separator_sampling_time,
         aligned_timestamps_between_phases=config.aligned_timestamps_between_phases,
         combine_to_liquid=config.combine_to_liquid,
@@ -450,7 +450,7 @@ def evaluation_results(
     """Asset to evaluate estimation results."""
 
     evaluated_estimations = evaluate_estimations(
-        estimations=flow_estimations_aggregated, references=references_aggregated
+        flowdata_estimations=flow_estimations_aggregated, flowdata_references=references_aggregated
     )
     save_evaluation_results(
         evaluation_results=evaluated_estimations,

@@ -5,8 +5,8 @@ ops:
       filter_string: state_config
       file_extension: .hdf5
       start_time: 2025-06-11 12:00:00
-      stop_time: 2025-06-11 13:30:00
-      use_full_embeddings: true
+      stop_time: 2025-06-11 23:30:00
+      use_full_embeddings: false
   embeddings_aggregated:
     config:
       combine_to_liquid: true
@@ -19,5 +19,5 @@ ops:
 resources:
   output_storage:
     config:
-      experiment_id: continental_single_state_config
-      sensor_id: rofm-emat-n01-0008
+      experiment_id: default_experiment
+      separator_id: default_sensor

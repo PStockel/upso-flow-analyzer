@@ -150,8 +150,8 @@ class AutoCalibrationModel:
 
 
 def evaluate_estimations(
-    flowrate_estimations: dict[str, list[FlowData]],
-    flowrate_references: dict[str, list[FlowData]],
+    flowdata_estimations: dict[str, list[FlowData]],
+    flowdata_references: dict[str, list[FlowData]],
 ) -> dict[str, dict[str, float]]:
     """
     Evaluate the flow estimations against the reference data.
@@ -163,9 +163,9 @@ def evaluate_estimations(
     """
 
     estimation_results = {}
-    for phase, flowrate_estimations_per_phase in flowrate_estimations.items():
-        estimated_flowrates = [flowdata.flowrate for flowdata in flowrate_estimations_per_phase]
-        references_flowrates = [flowdata.flowrate for flowdata in flowrate_references[phase]]
+    for phase, flowdata_estimations_per_phase in flowdata_estimations.items():
+        estimated_flowrates = [flowdata.flowrate for flowdata in flowdata_estimations_per_phase]
+        references_flowrates = [flowdata.flowrate for flowdata in flowdata_references[phase]]
         rms = np.sqrt(
             np.mean((np.squeeze(estimated_flowrates) - references_flowrates) ** 2),
         )
