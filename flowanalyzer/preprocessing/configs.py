@@ -1,19 +1,17 @@
 """Configurations for the preprocessing pipeline."""
 
-from typing import ClassVar
-
 from dagster import Config
 
 
 class LoadEmatSensorDataConfig(Config):
     """Configuration for loading EMAT sensor data files."""
 
-    start_time: str = "2025-06-11 12:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    stop_time: str = "2025-06-11 17:30:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    config_type: str = "single_state"
-    filter_string: str = ""
+    start_time: str = "2025-07-01 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    stop_time: str = "2025-07-01 03:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    config_type: str = "short_config"
+    filter_string: str = "mux_config"
     file_extension: str = ".hdf5"
-    measurements_to_load: list[str] = [
+    measurements_to_load: list[str] = [  # noqa: RUF012
         "04F_04F_00",
         "04F_04F_01",
         "04F_04F_02",

@@ -10,10 +10,10 @@ class FilesConfig(Config):
     """Configuration for finding input files."""
 
     use_full_embeddings: bool = True
-    filter_string: str = "state_config"
-    start_time: str = "2025-06-11 12:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    stop_time: str = "2025-06-11 18:30:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    config_type: str = "single_state"
+    filter_string: str = "mux_config"
+    start_time: str = "2025-07-01 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    stop_time: str = "2025-07-01 03:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    config_type: str = "short_config"
     file_extension: str = ".hdf5"
 
 

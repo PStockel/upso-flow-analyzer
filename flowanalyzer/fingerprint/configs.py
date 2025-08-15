@@ -2,8 +2,7 @@
 
 from typing import Any
 
-from dagster import Config, Permissive
-from pydantic import Field
+from dagster import Config
 
 
 class ModelConfig(Config):
@@ -11,11 +10,7 @@ class ModelConfig(Config):
 
     model_id: str = "resnet_encoder_v1"
     model_type: str = "resnet"
-    model_params: dict[str, Any] = Field(
-        config_type=Permissive(),
-        default_value={},
-        description="Parameters for the model, configurable as a dictionary.",
-    )  # For ResNetAutoEncoder
+    model_params: dict[str, Any] = {"default": "default"}  # For ResNetAutoEncoder  # noqa: RUF012
     # model_params: ClassVar[dict] = {  # For CustomAutoEncoder
     #    "input_dim": 1141652,
     #    "hidden_dim": 128,
