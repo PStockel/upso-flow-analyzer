@@ -73,6 +73,7 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
     logger: logging.Logger,
     run_id: str = "",
     job_name: str = "",
+    postprocessed: bool = True,
 ):
     """
     Save list of Embedding objects to an HDF5 file.
@@ -86,7 +87,10 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
         job_name (str): Name of the Dagster job to store the embeddings in.
     """
 
-    filepath = Path(*[job_name, Dirnames.embedding, filename])
+    if postprocessed:
+        filepath = Path(*[job_name, Dirnames.embedding, filename])
+    else:
+        filepath = Path(*[job_name, Dirnames.embedding_postprocessed, filename])
 
     with io.BytesIO() as file:
         with h5py.File(file, "w") as h5file:

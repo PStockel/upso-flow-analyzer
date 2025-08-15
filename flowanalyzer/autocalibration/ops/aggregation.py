@@ -88,6 +88,7 @@ def aggregate_training_data(
             - embeddings (dict[str, list[Embedding]]): Aggregated embeddings indexed by phase.
             - reference (dict[str, list[FlowData]]): Aggregated reference data indexed by phase.
     """
+
     embedding_timestamps = np.array([embedding.timestamp for embedding in embeddings])
     embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
 

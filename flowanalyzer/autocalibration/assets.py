@@ -80,6 +80,10 @@ def embeddings_per_phase(
         f"{len(embeddings_per_phase.keys())} phases "
         f"(f'{[key for key in embeddings_per_phase.keys()]}')."
     )
+    context.log.info(f"embedding shape: {embeddings_loaded[0].embedding_data.shape}")
+    context.log.info(
+        f"Distributed embedding shape: {embeddings_per_phase['gas'][0].embedding_data.shape}"
+    )
     return embeddings_per_phase
 
 
@@ -309,7 +313,7 @@ def autocalibration_model(
         autocalibration_model.fit(
             phase=phase,
             embeddings=embeddings_normalized_train[phase],
-            reference=phase_reference,
+            flowdata_reference=phase_reference,
             bayes_alpha_1=config.bayes_alpha_1,
             bayes_alpha_2=config.bayes_alpha_2,
             logger=context.log,

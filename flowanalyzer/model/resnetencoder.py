@@ -124,7 +124,7 @@ class ResNetAutoEncoder(BaseAutoEncoder):
             timestamp=bscan.timestamp,
             scan_data=current_scan_data,
             ascan_sampling_time=bscan.ascan_sampling_time,
-            scr_file=bscan.scr_file,
+            source_file=bscan.source_file,
             measurement_names=bscan.measurement_names,
         )
 
@@ -148,5 +148,5 @@ class ResNetAutoEncoder(BaseAutoEncoder):
         embedding_data = embedding_data.squeeze(-1).squeeze(-1).detach().cpu().numpy()
 
         return Embedding(
-            timestamp=bscan.timestamp, embedding_data=embedding_data, scr_file=bscan.scr_file
+            timestamp=bscan.timestamp, embedding_data=embedding_data, source_file=bscan.source_file
         )
