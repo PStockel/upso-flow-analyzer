@@ -54,7 +54,11 @@ def training_data_aggregated(
     )
 
     embeddings_aggregated_train, references_aggregated_train = aggregate_training_data(
-        embeddings_loaded, references_loaded, config
+        embeddings=embeddings_loaded,
+        reference_flowdata=references_loaded,
+        separator_sampling_time=config.separator_sampling_time,
+        interpolate_reference_data=config.interpolate_reference_data,
+        combine_to_liquid=config.combine_to_liquid,
     )
 
     yield Output(embeddings_aggregated_train, output_name="embeddings_aggregated_train")
@@ -68,7 +72,7 @@ def embeddings_per_phase(
     """Asset to aggregate the embeddings in inference."""
     embeddings_per_phase = distribute_embeddings_to_phases(
         embeddings=embeddings_loaded,
-        config=config,
+        combine_to_liquid=config.combine_to_liquid,
     )
 
     context.log.info(
@@ -420,7 +424,9 @@ def eval_data_aggregated(
     flow_estimations_aggregated, references_aggregated = aggregate_test_data(
         estimations=flow_estimations_eval,
         reference=references_loaded,
-        config=config,
+        separator_sampling_time=config.separator_sampling_time,
+        interpolate_reference_data=config.interpolate_reference_data,
+        combine_to_liquid=config.combine_to_liquid,
     )
     context.log.info(
         f"Aggregated {len(flow_estimations_eval)} flow estimations and "

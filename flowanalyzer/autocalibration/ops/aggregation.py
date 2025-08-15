@@ -3,7 +3,6 @@
 import numpy as np
 from scipy import interpolate
 
-from flowanalyzer.autocalibration.configs import AggregationConfig
 from flowanalyzer.data.flowdata.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 
@@ -71,7 +70,9 @@ def interpolate_reference_data(
 def aggregate_training_data(
     embeddings: list[Embedding],
     reference_flowdata: dict[str, list[FlowData]],
-    config: AggregationConfig,
+    separator_sampling_time: float,
+    interpolate_reference_data: bool,
+    combine_to_liquid: bool,
 ) -> tuple[dict[str, list[Embedding]], dict[str, list[FlowData]]]:
     """
     Aggregate the training data by averaging embeddings and reference data
@@ -90,13 +91,13 @@ def aggregate_training_data(
     embedding_timestamps = np.array([embedding.timestamp for embedding in embeddings])
     embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
 
-    if config.interpolate_reference_data:
+    if interpolate_reference_data:
         reference_flowdata = interpolate_reference_data(
             reference_flowdata=reference_flowdata,
-            separator_sampling_time=config.separator_sampling_time,
+            separator_sampling_time=separator_sampling_time,
         )
 
-        if config.combine_to_liquid:
+        if combine_to_liquid:
             reference_flowdata["liquid"] = [
                 FlowData(
                     phase_name="liquid",
@@ -123,12 +124,12 @@ def aggregate_training_data(
         timestamps_aggregated = []
         reference_aggregated = []
 
-        last_timestamp = reference_time[0] - config.separator_sampling_time
+        last_timestamp = reference_time[0] - separator_sampling_time
         for reference_idx, timestamp in enumerate(np.squeeze(reference_time)):
             if (
-                config.separator_sampling_time * 0.5
+                separator_sampling_time * 0.5
                 < timestamp - last_timestamp
-                < config.separator_sampling_time * 1.5
+                < separator_sampling_time * 1.5
             ):
                 embedding_section = embedding_array[
                     np.bitwise_and(
@@ -162,7 +163,9 @@ def aggregate_training_data(
 def aggregate_test_data(
     estimations: dict[str, list[FlowData]],
     reference_flowdata: dict[str, list[FlowData]],
-    config: AggregationConfig,
+    separator_sampling_time: float,
+    interpolate_reference_data: bool,
+    combine_to_liquid: bool,
 ) -> tuple[dict[str, list[FlowData]], dict[str, list[FlowData]]]:
     """
     Aggregate the test data by averaging the flowestimations based on the reference data timestamps
@@ -181,10 +184,10 @@ def aggregate_test_data(
     if interpolate_reference_data:
         reference_flowdata = interpolate_reference_data(
             reference_flowdata=reference_flowdata,
-            separator_sampling_time=config.separator_sampling_time,
+            separator_sampling_time=separator_sampling_time,
         )
 
-        if config.combine_to_liquid:
+        if combine_to_liquid:
             reference_flowdata["liquid"] = [
                 FlowData(
                     phase_name="liquid",
@@ -216,12 +219,12 @@ def aggregate_test_data(
         timestamps_aggregated = []
         reference_aggregated = []
 
-        last_timestamp = reference_time[0] - config.separator_sampling_time
+        last_timestamp = reference_time[0] - separator_sampling_time
         for reference_idx, timestamp in enumerate(np.squeeze(reference_time)):
             if (
-                config.separator_sampling_time * 0.5
+                separator_sampling_time * 0.5
                 < timestamp - last_timestamp
-                < config.separator_sampling_time * 1.5
+                < separator_sampling_time * 1.5
             ):
                 estimation_section = estimation_array[
                     np.bitwise_and(estimation_time > last_timestamp, estimation_time <= timestamp)
@@ -255,7 +258,7 @@ def aggregate_test_data(
 
 def distribute_embeddings_to_phases(
     embeddings: list[Embedding],
-    config: AggregationConfig,
+    combine_to_liquid: bool,
 ) -> dict[str, Embedding]:
     """
     Distribute embeddings to their phases defined in the configuration.
@@ -267,7 +270,7 @@ def distribute_embeddings_to_phases(
         dict: A dictionary containing embeddings for each phase.
     """
 
-    if config.combine_to_liquid:
+    if combine_to_liquid:
         phases = ["liquid", "gas"]
     else:
         phases = ["water", "oil", "gas"]
