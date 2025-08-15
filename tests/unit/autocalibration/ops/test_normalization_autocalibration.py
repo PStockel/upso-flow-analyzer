@@ -5,8 +5,8 @@ from flowanalyzer.autocalibration.ops.normalization import (
     normalize_embeddings,
     normalize_flows,
 )
+from flowanalyzer.data.flowdata.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
-from flowanalyzer.data.separator.flowdata import FlowData
 
 
 def mock_data(shape):
@@ -47,10 +47,16 @@ def test_normalization():
             )
         )
 
-    references = FlowData(
-        phase_name=phase,
-        timestamps=np.random.rand(),
-        flowrates=mock_data(num_of_embeddings),
+    mock_flow_data = mock_data(num_of_embeddings)
+    references = np.array(
+        [
+            FlowData(
+                phase_name=phase,
+                timestamp=np.random.rand(),
+                flowrate=mock_flow_data[idx],
+            )
+            for idx in range(num_of_embeddings)
+        ]
     )
 
     normalization_parameters = NormalizationParameters(
@@ -66,7 +72,7 @@ def test_normalization():
         embedding_data=embeddings_array,
         normalization_parameters=normalization_parameters,
     )
-    flow_data_array = references.flowrates
+    flow_data_array = np.array([reference.flowrate for reference in references])
     reference_normalized = normalize_flows(
         phase=phase, flow_data=flow_data_array, normalization_parameters=normalization_parameters
     )

@@ -203,7 +203,7 @@ def reduce_embeddings(
         embedding_reduced = Embedding(
             timestamp=embedding.timestamp,
             embedding_data=current_embedding_data,
-            scr_file=embedding.scr_file,
+            source_file=embedding.source_file,
         )
 
         embeddings_reduced.append(embedding_reduced)

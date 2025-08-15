@@ -27,13 +27,8 @@ class ModelTrainConfig(ModelConfig):
     learning_rate: float = 1e-3
 
 
-class ReductionConfig(Config):
-    """Configuration class for reduction."""
-
-    dims_to_keep: int = 100
-
-
-class PostprocessingParametersConfig(Config):
+class PostprocessingConfig(Config):
     """Configuration class for post-processing."""
 
     reset_parameters: bool = True
+    dims_to_keep: int = 100

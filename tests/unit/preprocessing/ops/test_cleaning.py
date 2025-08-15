@@ -45,7 +45,7 @@ def test_clean_emat_sensor_data():
             timestamp=np.random.rand(),
             scan_data=mock_scan_data,
             ascan_sampling_time=1.0,
-            scr_file=DataFile("./scr_short_config_20240506_121212_000.hdf5"),
+            source_file=DataFile("./source_short_config_20240506_121212_000.hdf5"),
             measurement_names=[],
         )
 

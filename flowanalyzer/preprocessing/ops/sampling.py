@@ -52,7 +52,7 @@ def sample_emat_sensor_data(
                 timestamp=bscan.timestamp + current_scan_data_idx * time_delta,
                 scan_data=current_scan_data,
                 ascan_sampling_time=bscan.ascan_sampling_time,
-                scr_file=bscan.scr_file,
+                source_file=bscan.source_file,
                 measurement_names=bscan.measurement_names,
             )
             for current_scan_data_idx, current_scan_data in enumerate(current_scan_data_list)

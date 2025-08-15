@@ -1,16 +1,15 @@
 ops:
-  embedding_files:
+  embeddings_loaded:
     config:
-      config_type: short_state
       filter_string: mux_config
       file_extension: .hdf5
       start_time: 2025-07-01 00:00:00
       stop_time: 2025-07-01 03:00:00
-      use_full_embeddings: true
+      use_full_embeddings: false
   embeddings_aggregated:
     config:
       combine_to_liquid: true
-      interpolate_reference_data: true
+      aligned_timestamps_between_phases: true
       separator_sampling_time: 900
   embeddings_preprocessed:
     config:
@@ -19,12 +18,8 @@ ops:
   eval_data_aggregated:
     config:
       combine_to_liquid: true
-      interpolate_reference_data: true
+      aligned_timestamps_between_phases: true
       separator_sampling_time: 900
-  references_loaded:
-    config:
-      file_extension: .csv
-      reference_file_pattern: gaslift
 resources:
   output_storage:
     config:

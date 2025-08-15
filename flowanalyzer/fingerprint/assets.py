@@ -6,8 +6,7 @@ from flowanalyzer.data.sensor.embedding import Embedding, save_embeddings_to_hdf
 from flowanalyzer.fingerprint.configs import (
     ModelConfig,
     ModelTrainConfig,
-    PostprocessingParametersConfig,
-    ReductionConfig,
+    PostprocessingConfig,
 )
 from flowanalyzer.fingerprint.ops.postprocessing import (
     PostprocessingParameters,
@@ -69,16 +68,19 @@ def emat_sensor_embeddings(
         embeddings_in_file = [
             embedding
             for embedding in embeddings
-            if embedding.scr_file.filename == sensor_file.filename
+            if embedding.source_file.filename == sensor_file.filename
         ]
-        save_embeddings_to_hdf5(
-            logger=context.log,
-            data_storage=context.resources.output_storage,
-            file_embeddings=embeddings_in_file,
-            filename=sensor_file.filename,
-            run_id=context.run_id,
-            job_name=context.job_name,
-        )
+        if context.job_name == Jobnames.inference:
+            save_embeddings_to_hdf5(
+                logger=context.log,
+                data_storage=context.resources.output_storage,
+                file_embeddings=embeddings_in_file,
+                filename=sensor_file.filename,
+                run_id=context.run_id,
+                job_name=context.job_name,
+                postprocessed=False,
+            )
+
     return embeddings
 
 
@@ -87,7 +89,7 @@ def emat_sensor_embeddings_postprocessed(
     context: AssetExecutionContext,
     emat_sensor_embeddings,
     emat_sensor_files,
-    config: ReductionConfig,
+    config: PostprocessingConfig,
 ) -> list[Embedding]:
     """Asset to postprocess embeddings from EMAT sensor data."""
     output_storage = context.resources.output_storage
@@ -120,7 +122,7 @@ def emat_sensor_embeddings_postprocessed(
         embeddings_in_file = [
             embedding
             for embedding in embeddings_postprocessed
-            if embedding.scr_file.filename == sensor_file.filename
+            if embedding.source_file.filename == sensor_file.filename
         ]
 
         save_embeddings_to_hdf5(
@@ -139,7 +141,7 @@ def emat_sensor_embeddings_postprocessed(
 def postprocessing_parameters(
     context: AssetExecutionContext,
     emat_sensor_embeddings,
-    config: PostprocessingParametersConfig,
+    config: PostprocessingConfig,
 ):
     """Asset to postprocess embeddings from EMAT sensor data."""
     output_storage = context.resources.output_storage

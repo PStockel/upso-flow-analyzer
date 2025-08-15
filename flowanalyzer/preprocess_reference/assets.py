@@ -20,7 +20,7 @@ from pathlib import Path
 import pandas as pd
 from dagster import AssetExecutionContext, asset
 
-from flowanalyzer.data.separator.reference import load_reference_files, save_reference_data
+from flowanalyzer.data.flowdata.reference import load_reference_files, save_reference_data
 from flowanalyzer.preprocess_reference.configs import (
     FilterConfig,
     GroupConfig,

@@ -2,33 +2,12 @@
 
 from dagster import Config
 
-# Assuming Dirnames is a simple Enum or class with string attributes,
-# and doesn't require complex path operations here.
-
-
-class FilesConfig(Config):
-    """Configuration for finding input files."""
-
-    use_full_embeddings: bool = True
-    filter_string: str = "mux_config"
-    start_time: str = "2025-07-01 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    stop_time: str = "2025-07-01 03:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    config_type: str = "short_config"
-    file_extension: str = ".hdf5"
-
-
-class ReferenceFilesConfig(Config):
-    """Configuration for loading reference files."""
-
-    reference_file_pattern: str = "gaslift"
-    file_extension: str = ".csv"
-
 
 class AggregationConfig(Config):
     """Configuration for aggregating fingerprints."""
 
     separator_sampling_time: float = 15 * 60  # in seconds
-    interpolate_reference_data: bool = True
+    aligned_timestamps_between_phases: bool = True
     combine_to_liquid: bool = True
 
 

@@ -10,8 +10,8 @@ from typing import Optional
 import numpy as np
 from sklearn.preprocessing import StandardScaler
 
+from flowanalyzer.data.flowdata.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
-from flowanalyzer.data.separator.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 
@@ -131,7 +131,7 @@ class PreprocessingParameters:
         self,
         phase: str,
         embeddings: list[Embedding],
-        flow_data: FlowData,
+        flow_data_list: list[FlowData],
         number_of_selected_features: int,
     ):
         """
@@ -142,14 +142,14 @@ class PreprocessingParameters:
         Args:
             phase: Phase for which the preprocessing parameters are being fitted.
             embeddings: List of Embedding objects containing the embedding data to use for updating.
-            flow_data: FlowData object containing the flow data to use for updating.
+            flow_data_list: List of FlowData objects containing the flow data to use for updating.
             number_of_selected_features: Number of features to select based on correlation.
         """
 
         embeddings_array = np.squeeze(
             np.array([embedding.embedding_data for embedding in embeddings])
         )
-        reference_array = np.squeeze(np.array([flow_data.flowrates]))
+        reference_array = np.array([flow_data.flowrate for flow_data in flow_data_list])
 
         scaler = StandardScaler()  # make one scaler; reuse if you want *global* scaling
         embeddings_array = scaler.fit_transform(embeddings_array)  # .ravel()   # 1-D back again
@@ -204,7 +204,11 @@ def preprocess_embeddings(
         Embedding: A new Embedding object with preprocessed data.
     """
     preprocessed_data = embedding.embedding_data[preprocessing_parameters.feature_indices[phase]]
-    return Embedding(timestamp=embedding.timestamp, embedding_data=preprocessed_data)
+    return Embedding(
+        timestamp=embedding.timestamp,
+        embedding_data=preprocessed_data,
+        source_file=embedding.source_file,
+    )
 
 
 def get_corr(v1, v2):

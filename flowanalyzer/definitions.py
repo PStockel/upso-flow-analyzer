@@ -4,27 +4,20 @@ from dagster import AssetSelection, Definitions, define_asset_job
 
 from flowanalyzer.autocalibration.assets import (
     autocalibration_model,
-    embedding_files,
-    embeddings_aggregated,
     embeddings_normalized,
+    embeddings_per_phase,
     embeddings_preprocessed,
     embeddings_preprocessed_train,
     eval_data_aggregated,
     evaluation_results,
     flow_estimations,
+    flow_estimations_eval,
     normalization_train,
-    references_loaded,
     training_data_aggregated,
 )
-from flowanalyzer.benchmarking.assets import (
-    benchmarking_plots,
-    benchmarking_results,
-    descriptive_statistics_gt,
-    descriptive_statistics_pred,
-    ground_truths,
-    input_data_metadata,
-    predictions,
-    unit_grid_assets,
+from flowanalyzer.data.assets import (
+    embeddings_loaded,
+    references_loaded,
 )
 from flowanalyzer.fingerprint.assets import (
     emat_sensor_embeddings,
@@ -99,6 +92,7 @@ job_inference = define_asset_job(
     description="Job to preprocess EMAT sensor data and reference data.",
 )
 
+
 job_autocalibration_train = define_asset_job(
     name=Jobnames.autocalibration_train,
     selection=AssetSelection.groups("load_embeddings", "load_references", "autocalibration_train"),
@@ -123,11 +117,6 @@ job_autocalibration_inference = define_asset_job(
     description="Job to estimate flows from fingerprints.",
 )
 
-job_benchmark_model = define_asset_job(
-    name=Jobnames.benchmark,
-    selection=AssetSelection.groups("Benchmarking"),
-)
-
 
 job_preprocess_reference = define_asset_job(
     name=Jobnames.preprocess_reference,
@@ -144,7 +133,6 @@ def get_job_list():
         job_encoder_train,
         job_postprocessing_train,
         job_inference,
-        job_benchmark_model,
         job_preprocess_reference,
         job_autocalibration_train,
         job_autocalibration_inference,
@@ -177,24 +165,17 @@ def get_assets_list():
         emat_sensor_embeddings,
         emat_sensor_embeddings_postprocessed,
         postprocessing_parameters,
-        predictions,
-        ground_truths,
-        benchmarking_results,
-        input_data_metadata,
-        unit_grid_assets,
-        descriptive_statistics_pred,
-        descriptive_statistics_gt,
-        benchmarking_plots,
-        embedding_files,
+        embeddings_loaded,
         references_loaded,
         training_data_aggregated,
-        embeddings_aggregated,
+        embeddings_per_phase,
         embeddings_preprocessed,
         embeddings_preprocessed_train,
         embeddings_normalized,
         normalization_train,
         autocalibration_model,
         flow_estimations,
+        flow_estimations_eval,
         evaluation_results,
         eval_data_aggregated,
         reference_raw,

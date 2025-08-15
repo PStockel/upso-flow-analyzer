@@ -12,8 +12,8 @@ from scipy.stats import pearsonr
 from sklearn.linear_model import BayesianRidge
 from sklearn.metrics import r2_score
 
+from flowanalyzer.data.flowdata.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
-from flowanalyzer.data.separator.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.model.file import ModelFile
 from flowanalyzer.utils.filenames import Dirnames, Filenames
@@ -100,7 +100,7 @@ class AutoCalibrationModel:
         self,
         phase,
         embeddings: list[Embedding],
-        reference: FlowData,
+        flowdata_reference: list[FlowData],
         bayes_alpha_1: float,
         bayes_alpha_2: float,
         logger: Optional[logging.Logger] = None,
@@ -110,15 +110,16 @@ class AutoCalibrationModel:
 
         Args:
             phase: The phase for which to fit the normalization parameters.
-            embeddings: List of Embedding objects containing the embedding data to use for fitting.
-            reference: FlowData object containing the reference flow rates to use for fitting.
+            embeddings: List of Embedding objects containing the embedding data used for fitting.
+            flowdata_reference: FlowData object containing the reference flow rates used for
+                model fitting.
             bayes_alpha_1: Hyperparameter for Bayesian Ridge regression.
             bayes_alpha_2: Hyperparameter for Bayesian Ridge regression.
             logger: A logger object to use for logging messages.
         """
 
         x = np.squeeze(np.array([embedding.embedding_data for embedding in embeddings]))
-        y = np.squeeze(reference.flowrates)
+        y = np.squeeze(np.array([flowdata.flowrate for flowdata in flowdata_reference]))
 
         self.model[phase] = BayesianRidge(alpha_1=bayes_alpha_1, alpha_2=bayes_alpha_2)
         self.model[phase].fit(x, y)
@@ -128,7 +129,7 @@ class AutoCalibrationModel:
         logger.info(log_msg) if logger else print(log_msg)
         self.model[phase].fit(x, y)
 
-    def predict_flow_rate(self, phase: str, embedding: Embedding) -> float:
+    def predict_flowrate(self, phase: str, embedding: Embedding) -> float:
         """
         Predict the flow rate for a given phase and embedding using the autocalibration model.
 
@@ -143,14 +144,14 @@ class AutoCalibrationModel:
 
         if phase not in self.model:
             raise ValueError(f"No model found for phase '{phase}'")
-        prediction = self.model[phase].predict(embedding.embedding_data.reshape(1, -1))[0]
+        flowrate_prediction = self.model[phase].predict(embedding.embedding_data.reshape(1, -1))[0]
 
-        return prediction
+        return flowrate_prediction
 
 
 def evaluate_estimations(
-    estimations: dict[str, FlowData],
-    references: dict[str, FlowData],
+    flowdata_estimations: dict[str, list[FlowData]],
+    flowdata_references: dict[str, list[FlowData]],
 ) -> dict[str, dict[str, float]]:
     """
     Evaluate the flow estimations against the reference data.
@@ -162,12 +163,14 @@ def evaluate_estimations(
     """
 
     estimation_results = {}
-    for phase, estimation in estimations.items():
+    for phase, flowdata_estimations_per_phase in flowdata_estimations.items():
+        estimated_flowrates = [flowdata.flowrate for flowdata in flowdata_estimations_per_phase]
+        references_flowrates = [flowdata.flowrate for flowdata in flowdata_references[phase]]
         rms = np.sqrt(
-            np.mean((np.squeeze(estimation.flowrates) - references[phase].flowrates) ** 2),
+            np.mean((np.squeeze(estimated_flowrates) - references_flowrates) ** 2),
         )
         estimation_results[phase] = {"rms": rms}
-        corr = pearsonr(np.squeeze(estimation.flowrates), np.squeeze(references[phase].flowrates))
+        corr = pearsonr(np.squeeze(estimated_flowrates), np.squeeze(references_flowrates))
         estimation_results[phase]["correlation"] = corr[0]
         estimation_results[phase]["p_value"] = corr[1]
 

@@ -209,12 +209,12 @@ def normalize_emat_sensor_data(
                 timestamp=bscan.timestamp,
                 scan_data=current_scan_data,
                 ascan_sampling_time=bscan.ascan_sampling_time,
-                scr_file=bscan.scr_file,
+                source_file=bscan.source_file,
                 measurement_names=bscan.measurement_names,
             )
         except Exception as error:
             error_msg = (
-                f"Error normalizing BScan index {idx} from {bscan.scr_file} at "
+                f"Error normalizing BScan index {idx} from {bscan.source_file} at "
                 f"{bscan.timestamp}: {error}"
             )
             if logger:

@@ -23,7 +23,7 @@ class BScan(ABC):
     timestamp: float
     ascan_sampling_time: float
     scan_data: np.ndarray
-    scr_file: EmatSensorDataFile
+    source_file: EmatSensorDataFile
     measurement_names: list[str]
 
     def __init__(
@@ -31,7 +31,7 @@ class BScan(ABC):
         timestamp: float,
         scan_data: np.ndarray,
         ascan_sampling_time: float,
-        scr_file: EmatSensorDataFile,
+        source_file: EmatSensorDataFile,
         measurement_names: list[str] = [],
     ):
         """
@@ -41,14 +41,14 @@ class BScan(ABC):
             timestamp: Timestamp of the BScan in seconds
             scan_data: Scan data of the BScan
             ascan_sampling_time: Sampling time of the ascans in seconds
-            scr_file: DataFile object of data source
+            source_file: DataFile object of data source
             measurement_names: List of measurement names
         """
 
         self.timestamp = timestamp
         self.scan_data = scan_data
         self.ascan_sampling_time = ascan_sampling_time
-        self.scr_file = scr_file
+        self.source_file = source_file
         self.measurement_names = measurement_names
 
     def __len__(self):
@@ -109,7 +109,7 @@ def save_bscans_to_hdf5(
 
     for sensor_file_idx, sensor_file in enumerate(sensor_files):
         bscans_in_file = [
-            bscan for bscan in bscans if bscan.scr_file.filename == sensor_file.filename
+            bscan for bscan in bscans if bscan.source_file.filename == sensor_file.filename
         ]
 
         filepath = Path(subdir, Dirnames.iq_cleaned, sensor_file.filename)
@@ -254,7 +254,7 @@ def load_bscans_from_hdf5(
                     timestamp=current_timestamp,
                     scan_data=current_scan_data,
                     ascan_sampling_time=ascan_sampling_time,
-                    scr_file=sensor_file,
+                    source_file=sensor_file,
                     measurement_names=measurements_to_load,
                 )
 

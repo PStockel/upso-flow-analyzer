@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from flowanalyzer.data.file import DataFile, collect_files
-from flowanalyzer.data.separator.flowdata import FlowData
+from flowanalyzer.data.flowdata.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.preprocess_reference.configs import OutputFinalConfig, RawReferenceConfig
 from flowanalyzer.utils.filenames import Dirnames
@@ -58,7 +58,7 @@ def load_cleaned_reference_from_file(  # noqa: PLR0913
 
 def get_separator_data_in_timerange(
     data_storage: DataStorage, reference_files: list[DataFile], start_time: float, stop_time: float
-) -> dict[str, FlowData]:
+) -> dict[str, list[FlowData]]:
     """
     Get the reference phase data in a specified time range.
     This function reads the reference files and extracts the flow data for each phase
@@ -70,7 +70,7 @@ def get_separator_data_in_timerange(
         stop_time (float): End time for filtering the data (unix).
 
     Returns:
-        dict[str, FlowData]: Dictionary containing FlowData objects for each phase.
+        dict[str, list[FlowData]]: Dictionary containing a list FlowData objects for each phase.
             The keys are the phase names (e.g., "water", "gas").
     """
     reference_timestamps = {}
@@ -86,15 +86,21 @@ def get_separator_data_in_timerange(
             references[phase] = separator_data[phase + "_volume"].to_numpy()
     separator_data = {}
     for phase, phase_timestamps in reference_timestamps.items():
-        separator_data[phase] = FlowData(
-            phase_name=phase,
-            timestamps=np.array(phase_timestamps)[
-                (phase_timestamps >= start_time) & (phase_timestamps < stop_time)
-            ],
-            flowrates=np.array(references[phase])[
-                (phase_timestamps >= start_time) & (phase_timestamps < stop_time)
-            ],
-        )
+        timestamps = np.array(phase_timestamps)[
+            (phase_timestamps >= start_time) & (phase_timestamps < stop_time)
+        ]
+        flowrates = np.array(references[phase])[
+            (phase_timestamps >= start_time) & (phase_timestamps < stop_time)
+        ]
+        separator_data[phase] = []
+        for idx in range(len(timestamps)):
+            separator_data[phase].append(
+                FlowData(
+                    phase_name=phase,
+                    timestamp=timestamps[idx],
+                    flowrate=flowrates[idx],
+                )
+            )
     return separator_data
 
 
