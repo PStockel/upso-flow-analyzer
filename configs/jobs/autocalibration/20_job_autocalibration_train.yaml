@@ -6,13 +6,11 @@ ops:
   embeddings_loaded:
     config:
       config_type: single_state
+      filter_string: mux_config
       file_extension: .hdf5
-      start_time: 2025-06-11 12:00:00
-      stop_time: 2025-06-11 14:30:00
-      use_full_embeddings: false
-  references_loaded:
-    config:
-      reference_file_pattern: gaslift
+      start_time: 2025-07-01 00:00:00
+      stop_time: 2025-07-01 03:00:00
+      use_full_embeddings: true
   embeddings_preprocessed_train:
     config:
       apply_preprocessing: true
@@ -25,8 +23,8 @@ ops:
 resources:
   output_storage:
     config:
-      experiment_id: default_experiment
-      sensor_id: default_sensor
+      experiment_id: LCU_Foster_Separator_801
+      sensor_id: rofm-emat-n01-0008
   reference_storage:
     config:
       experiment_id: default_experiment

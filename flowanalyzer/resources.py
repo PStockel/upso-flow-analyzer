@@ -21,23 +21,23 @@ class StorageConfig(Config):
 class InputStorageConfig(StorageConfig):
     """Configuration for input data storage."""
 
-    input_base_path: str = os.getenv("INPUT_DATA_LOCATION", "./data/iothub")
-    sensor_id: str = "default_sensor"
-    experiment_id: str = "default_experiment"
+    input_base_path: str = os.getenv("INPUT_DATA_LOCATION")
+    sensor_id: str = "rofm-emat-n01-0008"
+    experiment_id: str = "LCU_Foster_Separator_801"
 
 
 class OutputStorageConfig(StorageConfig):
     """Configuration for output data storage."""
 
-    output_base_path: str = os.getenv("OUTPUT_DATA_LOCATION", "./data/results")
-    sensor_id: str = "default_sensor"
-    experiment_id: str = "default_experiment"
+    output_base_path: str = os.getenv("OUTPUT_DATA_LOCATION")
+    sensor_id: str = "rofm-emat-n01-0008"
+    experiment_id: str = "LCU_Foster_Separator_801"
 
 
 class ReferenceStorageConfig(StorageConfig):
     """Configuration for reference data storage."""
 
-    reference_base_path: str = os.getenv("REFERENCE_DATA_LOCATION", "./data/reference")
+    reference_base_path: str = os.getenv("REFERENCE_DATA_LOCATION")
     separator_id: str = "default_separator"
     experiment_id: str = "default_experiment"
 
@@ -45,7 +45,7 @@ class ReferenceStorageConfig(StorageConfig):
 class ReferenceOutputStorageConfig(StorageConfig):
     """Configuration for reference data storage."""
 
-    reference_out_base_path: str = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION", "./data/results")
+    reference_out_base_path: str = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
     separator_id: str = "default_separator"
     experiment_id: str = "default_experiment"
 
@@ -53,7 +53,7 @@ class ReferenceOutputStorageConfig(StorageConfig):
 class ModelStorageConfig(StorageConfig):
     """Configuration for model data storage."""
 
-    model_base_path: str = os.getenv("MODEL_LOCATION", "./data/models")
+    model_base_path: str = os.getenv("MODEL_LOCATION")
 
 
 @resource(config_schema=InputStorageConfig.to_config_schema())

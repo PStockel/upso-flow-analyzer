@@ -20,6 +20,7 @@ class Dirnames:
     A class to manage directory names for FlowAnalyzer.
     """
 
+    job_history: str = "_job_history"
     iq_cleaned: str = "cleaned_iq"
     reference_cleaned: str = "cleaned_reference"
     parameters: str = "embedding_parameters"
