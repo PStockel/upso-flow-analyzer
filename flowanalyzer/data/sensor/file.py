@@ -58,9 +58,8 @@ def collect_sensor_files(  # noqa: PLR0913
     start_time: str,
     stop_time: str,
     sub_directory: Optional[str | Path] = "",
-    filter_str: Optional[str] = None,
+    filter_str: Optional[str] = "",
     file_extension: str = ".hdf5",
-    config_type: str = "short_config",
     logger: Optional[logging.Logger] = None,
 ) -> list[EmatSensorDataFile]:
     """
@@ -74,7 +73,6 @@ def collect_sensor_files(  # noqa: PLR0913
             files.
         filter_str (str): Optional string to filter files by name.
         file_extension (str): The file extension to look for.
-        config_type (str): Type of configuration used for the data.
         logger (Logger): Logger for logging warnings.
 
     Returns:
@@ -105,7 +103,7 @@ def collect_sensor_files(  # noqa: PLR0913
     else:
         sensor_file_list = []
         for file in file_list:
-            sensor_file = EmatSensorDataFile(filepath=file, config_type=config_type)
+            sensor_file = EmatSensorDataFile(filepath=file, config_type=filter_str)
 
             if start_time.timestamp() <= sensor_file.unix_timestamp < stop_time.timestamp():
                 sensor_file_list.append(sensor_file)
