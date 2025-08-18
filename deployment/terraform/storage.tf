@@ -83,3 +83,14 @@ resource "azurerm_role_assignment" "result_data" {
   scope                = module.data_storage_account.resource_id
   role_definition_name = "Storage Blob Data Contributor"
 }
+
+data "azurerm_user_assigned_identity" "mlflow_identity" {
+  resource_group_name = "rg-mlflow-dev-northeu"
+  name                = "umi-mlflow"
+}
+
+resource "azurerm_role_assignment" "mlflow_identity_models" {
+  principal_id         = data.azurerm_user_assigned_identity.mlflow_identity.principal_id
+  scope                = module.data_storage_account.containers["models"].id
+  role_definition_name = "Storage Blob Data Contributor"
+}
