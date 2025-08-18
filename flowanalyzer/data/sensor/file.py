@@ -58,7 +58,7 @@ def collect_sensor_files(  # noqa: PLR0913
     start_time: str,
     stop_time: str,
     sub_directory: Optional[str | Path] = "",
-    filter_str: Optional[str] = "mux_config",
+    filter_str: Optional[str] = "",
     file_extension: str = ".hdf5",
     logger: Optional[logging.Logger] = None,
 ) -> list[EmatSensorDataFile]:
