@@ -42,7 +42,6 @@ def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSenso
         data_storage=input_storage,
         start_time=config.start_time,
         stop_time=config.stop_time,
-        config_type=config.config_type,
         filter_str=config.filter_string,
         file_extension=config.file_extension,
         logger=context.log,
