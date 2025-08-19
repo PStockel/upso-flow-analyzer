@@ -5,7 +5,7 @@ from flowanalyzer.autocalibration.ops.normalization import (
     normalize_embeddings,
     normalize_flows,
 )
-from flowanalyzer.data.flowdata.flowdata import FlowData
+from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 
 

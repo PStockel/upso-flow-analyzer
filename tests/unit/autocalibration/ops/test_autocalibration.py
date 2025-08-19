@@ -5,7 +5,7 @@ from pytest import fixture
 
 from flowanalyzer.autocalibration.configs import AutoCalibrationConfig
 from flowanalyzer.autocalibration.ops.autocalibration import AutoCalibrationModel
-from flowanalyzer.data.flowdata.flowdata import FlowData
+from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 

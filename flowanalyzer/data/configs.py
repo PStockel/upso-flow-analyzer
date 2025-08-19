@@ -5,7 +5,7 @@ from dagster import Config
 
 class LoadEmbeddingsConfig(Config):
     """
-    Configuration for the model benchmarking asset.
+    Configuration for the embedding loading.
     """
 
     start_time: str = "2025-06-11 12:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
@@ -17,7 +17,7 @@ class LoadEmbeddingsConfig(Config):
 
 class LoadReferencesConfig(Config):
     """
-    Configuration for the model benchmarking asset.
+    Configuration for the reference loading.
     """
 
     reference_file_pattern: str = "gaslift"

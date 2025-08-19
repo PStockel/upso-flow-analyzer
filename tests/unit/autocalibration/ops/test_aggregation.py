@@ -3,7 +3,7 @@ import numpy as np
 from flowanalyzer.autocalibration.ops.aggregation import (
     aggregate_training_data,
 )
-from flowanalyzer.data.flowdata.flowdata import FlowData
+from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 
 

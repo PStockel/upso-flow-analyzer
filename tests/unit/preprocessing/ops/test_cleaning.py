@@ -3,7 +3,7 @@ from dagster import build_op_context
 
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensor.bscan import BScan
-from flowanalyzer.preprocessing.ops.cleaning import clean_emat_sensor_data
+from flowanalyzer.preprocess_emat.ops.cleaning import clean_emat_sensor_data
 
 
 def mock_data(num_of_measurements=16, num_of_ascans=64, num_of_points=64):

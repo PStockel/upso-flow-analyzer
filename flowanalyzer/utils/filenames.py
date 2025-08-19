@@ -13,6 +13,8 @@ class Filenames:
     encoder_weights: str = "encoder.pth"
     decoder_weights: str = "decoder.pth"
     autocalibration_model: str = "autocalibration_model.npy"
+    evaluation_results: str = "evaluation_results.hdf5"
+    benchmark_results: str = "benchmark_results.hdf5"
 
 
 class Dirnames:
@@ -31,6 +33,7 @@ class Dirnames:
     autocalibration: str = "autocalibration"
     autocalibration_model: str = "autocalibration_model"
     reference_raw: str = "raw_reference"
+    benchmark: str = "model_benchmark"
 
 
 class Jobnames:
@@ -46,4 +49,4 @@ class Jobnames:
     autocalibration_train: str = "20_job_autocalibration_train"
     autocalibration_test: str = "21_job_autocalibration_test"
     autocalibration_inference: str = "22_job_autocalibration_inference"
-    benchmark: str = "30_job_benchmark"
+    model_benchmark: str = "40_job_model_benchmarking"

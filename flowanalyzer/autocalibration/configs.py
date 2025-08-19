@@ -15,14 +15,14 @@ class PreprocessingConfig(Config):
     """Configuration for preprocessing fingerprints."""
 
     apply_preprocessing: bool = True
-    reset_parameters: bool = False
+    reset_parameters: bool = True
     number_of_selected_features: int = 100
 
 
 class NormalizationConfig(Config):
     """Configuration for normalizing fingerprints and reference data."""
 
-    reset_parameters: bool = False
+    reset_parameters: bool = True
 
 
 class AutoCalibrationConfig(Config):

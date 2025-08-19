@@ -1,16 +1,11 @@
 ops:
   embeddings_loaded:
     config:
-      filter_string: mux_config
+      filter_string: single_state
       file_extension: .hdf5
-      start_time: 2025-07-01 00:00:00
-      stop_time: 2025-07-01 03:00:00
+      start_time: 2025-06-11 12:00:00
+      stop_time: 2025-06-11 17:00:00
       use_full_embeddings: true
-  embeddings_aggregated:
-    config:
-      combine_to_liquid: true
-      aligned_timestamps_between_phases: true
-      separator_sampling_time: 900
   embeddings_preprocessed:
     config:
       apply_preprocessing: true

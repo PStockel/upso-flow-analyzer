@@ -12,7 +12,7 @@ from scipy.stats import pearsonr
 from sklearn.linear_model import BayesianRidge
 from sklearn.metrics import r2_score
 
-from flowanalyzer.data.flowdata.flowdata import FlowData
+from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.model.file import ModelFile
@@ -180,7 +180,7 @@ def evaluate_estimations(
 def save_evaluation_results(
     evaluation_results: dict[str, dict[str, float]],
     data_storage: DataStorage,
-    subdir: Optional[str | Path] = "",
+    jobname: Optional[str | Path] = "",
     logger: Optional[logging.Logger] = None,
 ):
     """
@@ -194,15 +194,17 @@ def save_evaluation_results(
         logger: A logger object to use for logging messages.
     """
 
-    filepath = Path(*[subdir, Dirnames.autocalibration, "evaluation_results.hdf5"])
+    filepath = Path(*[jobname, Filenames.evaluation_results])
 
     with io.BytesIO() as buffer:
         with h5py.File(buffer, "w") as file:
             for phase, results in evaluation_results.items():
                 grp = file.create_group(phase)
                 for key, value in results.items():
+                    logger.info(f"Flow evaluation result for phase {phase}, key {key}: {value}")
                     grp.create_dataset(key, data=value)
-            buffer.seek(0)
-            data_storage.put(filepath, buffer)
+        buffer.seek(0)
+        data_storage.put(filepath, buffer)
+
     if logger:
         logger.info(f"Flow evaluation results saved to: {filepath}")

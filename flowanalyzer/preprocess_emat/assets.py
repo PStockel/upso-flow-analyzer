@@ -9,18 +9,18 @@ from flowanalyzer.data.sensor.bscan import (
 )
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.preprocessing.configs import (
+from flowanalyzer.preprocess_emat.configs import (
     CleanEmatSensorDataConfig,
     LoadEmatSensorDataConfig,
     NormalizationParametersConfig,
     SampleEmatSensorDataConfig,
 )
-from flowanalyzer.preprocessing.ops.cleaning import clean_emat_sensor_data
-from flowanalyzer.preprocessing.ops.normalization import (
+from flowanalyzer.preprocess_emat.ops.cleaning import clean_emat_sensor_data
+from flowanalyzer.preprocess_emat.ops.normalization import (
     NormalizationParameters,
     normalize_emat_sensor_data,
 )
-from flowanalyzer.preprocessing.ops.sampling import sample_emat_sensor_data
+from flowanalyzer.preprocess_emat.ops.sampling import sample_emat_sensor_data
 from flowanalyzer.utils.filenames import Jobnames
 
 

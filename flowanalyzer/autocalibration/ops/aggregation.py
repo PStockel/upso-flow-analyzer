@@ -3,7 +3,7 @@
 import numpy as np
 from scipy import interpolate
 
-from flowanalyzer.data.flowdata.flowdata import FlowData
+from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 
 

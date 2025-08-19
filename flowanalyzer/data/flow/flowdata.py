@@ -11,7 +11,6 @@ from git import Repo
 
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.utils.filenames import Dirnames
 
 
 class FlowData:
@@ -40,7 +39,7 @@ class FlowData:
         self.source_file = source_file
 
 
-def save_flowdata_to_hdf5(
+def save_flowdata_to_hdf5(  # noqa: PLR0913
     data_storage: DataStorage,
     multiphase_flowdata: dict[str, list[FlowData]],
     filename: str,
@@ -60,7 +59,7 @@ def save_flowdata_to_hdf5(
         job_name (str): Name of the Dagster job to store the flow data in.
     """
 
-    filepath = Path(*[job_name, Dirnames.autocalibration, filename])
+    filepath = Path(*[job_name, filename])
 
     with io.BytesIO() as file:
         with h5py.File(file, "w") as h5file:
@@ -81,7 +80,6 @@ def save_flowdata_to_hdf5(
             )
             config_grp.create_dataset("dagster_run_id", data=run_id)
         file.seek(0)
-        data_storage.mkdir(Path(filepath).parent, exist_ok=True)
         data_storage.put(filepath, file)
 
     logger.info(f"Saving Flowdata objects to {filepath}")

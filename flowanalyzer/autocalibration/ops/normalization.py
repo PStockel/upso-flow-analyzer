@@ -274,4 +274,4 @@ def normalize_embeddings(
         normalization_parameters.embedding_min[phase],
         normalization_parameters.embedding_max[phase],
     )
-    return normalized_embedding
+    return np.nan_to_num(normalized_embedding, nan=0.0)

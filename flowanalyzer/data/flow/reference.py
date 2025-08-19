@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from flowanalyzer.data.file import DataFile, collect_files
-from flowanalyzer.data.flowdata.flowdata import FlowData
+from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.preprocess_reference.configs import OutputFinalConfig, RawReferenceConfig
 from flowanalyzer.utils.filenames import Dirnames

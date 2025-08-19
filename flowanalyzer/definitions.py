@@ -11,7 +11,6 @@ from flowanalyzer.autocalibration.assets import (
     eval_data_aggregated,
     evaluation_results,
     flow_estimations,
-    flow_estimations_eval,
     normalization_train,
     training_data_aggregated,
 )
@@ -30,6 +29,13 @@ from flowanalyzer.monitoring.sensors.jobhistory import (
     run_failure_sensor,
     run_success_sensor,
 )
+from flowanalyzer.preprocess_emat.assets import (
+    emat_sensor_data_cleaned,
+    emat_sensor_data_normalized,
+    emat_sensor_data_sampled,
+    load_emat_sensor_files,
+    normalization_parameters,
+)
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
     reference_grouped,
@@ -37,13 +43,6 @@ from flowanalyzer.preprocess_reference.assets import (
     reference_output,
     reference_raw,
     reference_standardized,
-)
-from flowanalyzer.preprocessing.assets import (
-    emat_sensor_data_cleaned,
-    emat_sensor_data_normalized,
-    emat_sensor_data_sampled,
-    load_emat_sensor_files,
-    normalization_parameters,
 )
 from flowanalyzer.resources import (
     input_storage,
@@ -99,6 +98,7 @@ job_autocalibration_train = define_asset_job(
     description="Job to train autocalibration.",
 )
 
+
 job_autocalibration_test = define_asset_job(
     name=Jobnames.autocalibration_test,
     selection=AssetSelection.groups(
@@ -110,6 +110,7 @@ job_autocalibration_test = define_asset_job(
     ),
     description="Job to test autocalibration.",
 )
+
 
 job_autocalibration_inference = define_asset_job(
     name=Jobnames.autocalibration_inference,
@@ -175,7 +176,6 @@ def get_assets_list():
         normalization_train,
         autocalibration_model,
         flow_estimations,
-        flow_estimations_eval,
         evaluation_results,
         eval_data_aggregated,
         reference_raw,
