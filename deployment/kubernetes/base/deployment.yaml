@@ -120,6 +120,7 @@ spec:
   template:
     metadata:
       labels:
+        azure.workload.identity/use: "true"
         app.kubernetes.io/name: dagster-user-deployments
         app.kubernetes.io/instance: dagster-user-deployments
         component: user-deployments
