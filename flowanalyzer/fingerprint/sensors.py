@@ -135,7 +135,7 @@ def inference_sensor(context: SensorEvaluationContext):
 
 @sensor(
     name="postprocessing_train_sensor",
-    job_name=Jobnames.inference,
+    job_name=Jobnames.postprocessing_train,
     minimum_interval_seconds=120,
     required_resource_keys={"input_storage", "output_storage", "sensor_configuration_storage"},
 )

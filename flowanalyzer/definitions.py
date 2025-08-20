@@ -25,7 +25,7 @@ from flowanalyzer.fingerprint.assets import (
     encoder_training,
     postprocessing_parameters,
 )
-from flowanalyzer.fingerprint.sensors import inference_sensor
+from flowanalyzer.fingerprint.sensors import inference_sensor, postprocessing_train_sensor
 from flowanalyzer.monitoring.assets import (
     saved_sensor_configuration,
 )
@@ -82,6 +82,7 @@ job_encoder_train = define_asset_job(
 job_postprocessing_train = define_asset_job(
     name=Jobnames.postprocessing_train,
     selection=AssetSelection.groups(
+        "scheduling",
         "load_emat_data",
         "preprocessing",
         "normalization_inference",
@@ -215,6 +216,7 @@ def get_sensors_list():
         run_success_sensor,
         inference_sensor,
         preprocessing_train_sensor,
+        postprocessing_train_sensor,
     ]
 
 
