@@ -29,6 +29,7 @@ def saved_sensor_configuration(context: AssetExecutionContext) -> bool:
 
         config = context.run_config
         config["resources"]["set_configuration"]["config"]["set_config"] = False
+        config["resources"]["empty_processed"]["config"]["empty_processed"] = False
         store_in_yaml(
             output_storage=output_store,
             file_path=file_path,
