@@ -1,0 +1,36 @@
+"""
+Dagster sensor for preprocessing_train job. Checks input_storage hourly for new files and triggers
+the pipeline for new 1h windows.
+Implements run queueing: only one run at a time, new windows are queued.
+"""
+
+from dagster import (
+    SensorEvaluationContext,
+    SensorResult,
+    sensor,
+)
+
+from flowanalyzer.automation.fingerprint import fingerprint_job_sensor
+from flowanalyzer.utils.filenames import Jobnames
+
+
+@sensor(
+    name="preprocessing_train_sensor",
+    job_name=Jobnames.preprocessing_train,
+    minimum_interval_seconds=120,
+    required_resource_keys={"input_storage", "output_storage"},
+)
+def preprocessing_train_sensor(context: SensorEvaluationContext):
+    """
+    Sensor checks input_storage for new files every hour. If new 1h windows are found, triggers
+    preprocess_train job for each window.
+    Only one run is triggered at a time (queueing).
+    """
+    input_store = context.resources.input_storage
+    output_store = context.resources.output_storage
+    job_name = Jobnames.preprocessing_train
+
+    run_requests = fingerprint_job_sensor(
+        context, job_name=job_name, input_store=input_store, output_store=output_store
+    )
+    return SensorResult(run_requests=run_requests, cursor=context.cursor)

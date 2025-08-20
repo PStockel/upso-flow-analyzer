@@ -6,14 +6,58 @@ import numpy as np
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 
 from flowanalyzer.data.configs import (
+    LoadEmatSensorDataConfig,
     LoadEmbeddingsConfig,
     LoadReferencesConfig,
 )
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
+from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file
 from flowanalyzer.data.sensor.file import collect_sensor_files
+from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
+
+
+@multi_asset(
+    required_resource_keys={"input_storage", "set_configuration"},
+    group_name="load_emat_data",
+    outs={
+        "emat_sensor_files": AssetOut(),
+        "emat_sensor_data_loaded": AssetOut(),
+    },
+)
+def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSensorDataConfig):
+    """Asset to collect and load EMAT sensor files."""
+
+    if context.resources.set_configuration:
+        stop_time = config.start_time
+    else:
+        stop_time = config.stop_time
+
+    input_storage: DataStorage = context.resources.input_storage
+
+    context.log.info(f"Loading EMAT sensor data from {input_storage.base_path} ")
+    emat_sensor_files = collect_sensor_files(
+        data_storage=input_storage,
+        start_time=config.start_time,
+        stop_time=stop_time,
+        filter_str=config.filter_string,
+        file_extension=config.file_extension,
+        logger=context.log,
+    )
+
+    bscans_loaded = load_bscans_from_file_list(
+        sensor_files=emat_sensor_files,
+        data_storage=input_storage,
+        measurements_to_load=config.measurements_to_load,
+    )
+    context.log.info(
+        f"Loaded {len(bscans_loaded)} BScans from {len(emat_sensor_files)} files in "
+        f"{input_storage.base_path} "
+    )
+    yield Output(emat_sensor_files, output_name="emat_sensor_files")
+    yield Output(bscans_loaded, output_name="emat_sensor_data_loaded")
 
 
 @multi_asset(
