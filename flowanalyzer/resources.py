@@ -30,13 +30,6 @@ class EmptyProcessedConfig(ResourceConfig):
     empty_processed: bool = False
 
 
-class SensorConfigurationStorageConfig(ResourceConfig):
-    """Configuration for setting the job configuration."""
-
-    sensor_config_base_path: str = os.getenv("OUTPUT_DATA_LOCATION")
-    output_folder: str = "sensor_configurations"
-
-
 class InputStorageConfig(ResourceConfig):
     """Configuration for input data storage."""
 
@@ -87,15 +80,6 @@ def empty_processed(context: AssetExecutionContext) -> bool:
     """Asset to create a data storage instance pointing to the input data path."""
     config = EmptyProcessedConfig.from_context(context)
     return config.empty_processed
-
-
-@resource(config_schema=SensorConfigurationStorageConfig.to_config_schema())
-def sensor_configuration_storage(context: AssetExecutionContext) -> DataStorage:
-    """Asset to create a data storage instance pointing to the sensor configuration data path."""
-    config = SensorConfigurationStorageConfig.from_context(context)
-    data_path = get_joined_path(config.sensor_config_base_path, [config.output_folder])
-    storage = create_data_storage(data_path)
-    return storage
 
 
 @resource(config_schema=InputStorageConfig.to_config_schema())

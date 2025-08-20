@@ -17,15 +17,15 @@ from dagster import (
 
 from flowanalyzer.data.configs import LoadEmatSensorDataConfig
 from flowanalyzer.data.sensor.file import collect_sensor_files
-from flowanalyzer.utils.filenames import Filenames, Jobnames
-from flowanalyzer.utils.storeutils import load_from_json, load_from_yaml, store_in_json
+from flowanalyzer.utils.filenames import Dirnames, Filenames, Jobnames
+from flowanalyzer.utils.storeutils import load_from_json, load_from_yaml
 
 
 @sensor(
     name="inference_sensor",
     job_name=Jobnames.inference,
     minimum_interval_seconds=120,
-    required_resource_keys={"input_storage", "output_storage", "sensor_configuration_storage"},
+    required_resource_keys={"input_storage", "output_storage"},
 )
 def inference_sensor(context: SensorEvaluationContext):
     """
@@ -35,13 +35,12 @@ def inference_sensor(context: SensorEvaluationContext):
     """
     input_store = context.resources.input_storage
     output_store = context.resources.output_storage
-    configuration_store = context.resources.sensor_configuration_storage
     job_name = Jobnames.inference
 
     # List all files in input_storage
-    config_file_path = f"{job_name}.yaml"
-    if configuration_store.exists(config_file_path):
-        configuration_dict = load_from_yaml(configuration_store, config_file_path)
+    config_file_path = f"{Dirnames.sensor_configurations}/{job_name}.yaml"
+    if output_store.exists(config_file_path):
+        configuration_dict = load_from_yaml(output_store, config_file_path)
     else:
         context.log.warning(f"Configuration file not found: {config_file_path}")
 
@@ -49,16 +48,13 @@ def inference_sensor(context: SensorEvaluationContext):
         **configuration_dict["ops"]["load_emat_sensor_files"]["config"]
     )
 
-    # Load processed windows
+    # Load processed files
     processed_file_path = f"{job_name}/{Filenames.processed_files_json}"
     if output_store.exists(processed_file_path):
-        processed_windows = load_from_json(output_store, processed_file_path)
+        processed_files = load_from_json(output_store, processed_file_path)
     else:
         context.log.warning(f"Processed windows file not found: {processed_file_path}")
-        processed_windows = []
-
-    # Only use start times for comparison
-    processed_start_times = set(w["start_time"] for w in processed_windows)
+        processed_files = []
 
     all_files = collect_sensor_files(
         data_storage=input_store,
@@ -70,15 +66,22 @@ def inference_sensor(context: SensorEvaluationContext):
     )
 
     # Map files to hourly windows
-    window_files = {}
+    available_files = []
     for file in all_files:
-        dt = file.dt_timestamp.replace(minute=0, second=0, microsecond=0)
-        window_key = dt.strftime("%Y-%m-%d %H:00:00")
-        window_files.setdefault(window_key, []).append(file.filepath)
+        available_files.append(file.dt_timestamp.strftime("%Y-%m-%d %H:%M:%S"))
 
     # Find new windows
-    new_windows = [w for w in window_files if w not in processed_start_times]
-    new_windows.sort()  # oldest first
+    new_files = [w for w in available_files if w not in processed_files]
+    new_files.sort()  # oldest first
+
+    context.log.info(f"New files for {job_name}: {new_files}")
+
+    new_windows = []
+    for file_timestamp in new_files:
+        dt = datetime.strptime(file_timestamp, "%Y-%m-%d %H:%M:%S")
+        dt = dt.replace(minute=0, second=0, microsecond=0)
+        new_windows.append(dt.strftime("%Y-%m-%d %H:00:00"))
+    new_windows = list(dict.fromkeys(new_windows))
 
     # Check for active runs (queueing)
     active_runs = [
@@ -115,12 +118,6 @@ def inference_sensor(context: SensorEvaluationContext):
             f"{sensor_config.start_time} and {sensor_config.stop_time}"
         )
 
-        window_dict = {
-            "start_time": start_time,
-            "stop_time": stop_time,
-        }
-        processed_windows.append(window_dict)
-        store_in_json(output_store, processed_file_path, processed_windows)
         return SensorResult(
             run_requests=[RunRequest(run_key=window, run_config=run_config)],
             cursor=context.cursor,
@@ -137,7 +134,7 @@ def inference_sensor(context: SensorEvaluationContext):
     name="postprocessing_train_sensor",
     job_name=Jobnames.postprocessing_train,
     minimum_interval_seconds=120,
-    required_resource_keys={"input_storage", "output_storage", "sensor_configuration_storage"},
+    required_resource_keys={"input_storage", "output_storage"},
 )
 def postprocessing_train_sensor(context: SensorEvaluationContext):
     """
@@ -147,30 +144,25 @@ def postprocessing_train_sensor(context: SensorEvaluationContext):
     """
     input_store = context.resources.input_storage
     output_store = context.resources.output_storage
-    configuration_store = context.resources.sensor_configuration_storage
     job_name = Jobnames.postprocessing_train
 
     # List all files in input_storage
-    config_file_path = f"{job_name}.yaml"
-    if configuration_store.exists(config_file_path):
-        configuration_dict = load_from_yaml(configuration_store, config_file_path)
+    config_file_path = f"{Dirnames.sensor_configurations}/{job_name}.yaml"
+    if output_store.exists(config_file_path):
+        configuration_dict = load_from_yaml(output_store, config_file_path)
     else:
         context.log.warning(f"Configuration file not found: {config_file_path}")
 
     sensor_config = LoadEmatSensorDataConfig(
         **configuration_dict["ops"]["load_emat_sensor_files"]["config"]
     )
-
-    # Load processed windows
+    # Load processed files
     processed_file_path = f"{job_name}/{Filenames.processed_files_json}"
     if output_store.exists(processed_file_path):
-        processed_windows = load_from_json(output_store, processed_file_path)
+        processed_files = load_from_json(output_store, processed_file_path)
     else:
         context.log.warning(f"Processed windows file not found: {processed_file_path}")
-        processed_windows = []
-
-    # Only use start times for comparison
-    processed_start_times = set(w["start_time"] for w in processed_windows)
+        processed_files = []
 
     all_files = collect_sensor_files(
         data_storage=input_store,
@@ -182,15 +174,22 @@ def postprocessing_train_sensor(context: SensorEvaluationContext):
     )
 
     # Map files to hourly windows
-    window_files = {}
+    available_files = []
     for file in all_files:
-        dt = file.dt_timestamp.replace(minute=0, second=0, microsecond=0)
-        window_key = dt.strftime("%Y-%m-%d %H:00:00")
-        window_files.setdefault(window_key, []).append(file.filepath)
+        available_files.append(file.dt_timestamp.strftime("%Y-%m-%d %H:%M:%S"))
 
     # Find new windows
-    new_windows = [w for w in window_files if w not in processed_start_times]
-    new_windows.sort()  # oldest first
+    new_files = [w for w in available_files if w not in processed_files]
+    new_files.sort()  # oldest first
+
+    context.log.info(f"New files for {job_name}: {new_files}")
+
+    new_windows = []
+    for file_timestamp in new_files:
+        dt = datetime.strptime(file_timestamp, "%Y-%m-%d %H:%M:%S")
+        dt = dt.replace(minute=0, second=0, microsecond=0)
+        new_windows.append(dt.strftime("%Y-%m-%d %H:00:00"))
+    new_windows = list(dict.fromkeys(new_windows))
 
     # Check for active runs (queueing)
     active_runs = [
@@ -227,12 +226,6 @@ def postprocessing_train_sensor(context: SensorEvaluationContext):
             f"{sensor_config.start_time} and {sensor_config.stop_time}"
         )
 
-        window_dict = {
-            "start_time": start_time,
-            "stop_time": stop_time,
-        }
-        processed_windows.append(window_dict)
-        store_in_json(output_store, processed_file_path, processed_windows)
         return SensorResult(
             run_requests=[RunRequest(run_key=window, run_config=run_config)],
             cursor=context.cursor,

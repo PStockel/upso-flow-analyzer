@@ -31,7 +31,7 @@ class Dirnames:
     embedding_postprocessed: str = "postprocessed_embeddings"
     full_embedding: str = "full_embeddings"
     autocalibration_parameters: str = "autocalibration_parameters"
-    autocalibration: str = "autocalibration"
+    sensor_configurations: str = "sensor_configurations"
     autocalibration_model: str = "autocalibration_model"
     reference_raw: str = "raw_reference"
     benchmark: str = "model_benchmark"

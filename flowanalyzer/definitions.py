@@ -26,9 +26,7 @@ from flowanalyzer.fingerprint.assets import (
     postprocessing_parameters,
 )
 from flowanalyzer.fingerprint.sensors import inference_sensor, postprocessing_train_sensor
-from flowanalyzer.monitoring.assets import (
-    saved_sensor_configuration,
-)
+from flowanalyzer.monitoring.assets import processed_files_list, saved_sensor_configuration
 from flowanalyzer.monitoring.sensors.jobhistory import (
     run_canceled_sensor,
     run_failure_sensor,
@@ -56,7 +54,6 @@ from flowanalyzer.resources import (
     output_storage,
     reference_output_storage,
     reference_storage,
-    sensor_configuration_storage,
     set_configuration,
 )
 from flowanalyzer.utils.filenames import Jobnames
@@ -165,7 +162,6 @@ def get_resources():
         "reference_storage": reference_storage,
         "reference_output_storage": reference_output_storage,
         "model_storage": model_storage,
-        "sensor_configuration_storage": sensor_configuration_storage,
         "set_configuration": set_configuration,
         "empty_processed": empty_processed,
         # "mlflow_resource": MyMlflowResource(),
@@ -177,6 +173,7 @@ def get_assets_list():
 
     return [
         saved_sensor_configuration,
+        processed_files_list,
         load_emat_sensor_files,
         emat_sensor_data_cleaned,
         emat_sensor_data_sampled,
