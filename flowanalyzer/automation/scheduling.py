@@ -27,6 +27,10 @@ def trigger_pipeline_for_window(
     Returns:
         RunRequest: The run request for the triggered pipeline.
     """
+
+    global_start_time = configuration_dict["ops"]["load_emat_sensor_files"]["config"]["start_time"]
+    global_stop_time = configuration_dict["ops"]["load_emat_sensor_files"]["config"]["stop_time"]
+
     start_time = window
     stop_time = (datetime.strptime(window, "%Y-%m-%d %H:00:00") + timedelta(hours=1)).strftime(
         "%Y-%m-%d %H:%M:%S"
@@ -35,8 +39,6 @@ def trigger_pipeline_for_window(
     run_config["ops"]["load_emat_sensor_files"]["config"]["start_time"] = start_time
     run_config["ops"]["load_emat_sensor_files"]["config"]["stop_time"] = stop_time
 
-    global_start_time = configuration_dict["ops"]["load_emat_sensor_files"]["config"]["start_time"]
-    global_stop_time = configuration_dict["ops"]["load_emat_sensor_files"]["config"]["stop_time"]
     context.log.info(
         f"Triggering {job_name} for window {window} between "
         f"{global_start_time} and {global_stop_time}"
@@ -102,14 +104,19 @@ def collect_unprocessed_files(
         logger=context.log,
     )
 
-    # Map files to hourly windows
+    # Map files to hourly files
     available_files = []
     for file in all_files:
         available_files.append(file.dt_timestamp.strftime("%Y-%m-%d %H:%M:%S"))
 
-    # Find new windows
-    new_files = [w for w in available_files if w not in processed_files]
+    # Find new files
+    new_files = [
+        datetime.strptime(w, "%Y-%m-%d %H:%M:%S")
+        for w in available_files
+        if w not in processed_files
+    ]
     new_files.sort()  # oldest first
+    new_files = [dt.strftime("%Y-%m-%d %H:%M:%S") for dt in new_files]
 
     return new_files
 
