@@ -2,10 +2,8 @@
 
 import getpass
 from datetime import datetime
-from io import BytesIO, TextIOWrapper
 from pathlib import Path
 
-import yaml
 from dagster import (
     DagsterEventType,
     DagsterRun,
@@ -20,6 +18,7 @@ from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
 from flowanalyzer.utils.coderversion import get_code_version
 from flowanalyzer.utils.filenames import Dirnames
+from flowanalyzer.utils.storeutils import store_in_yaml
 
 
 def get_history_path(run: DagsterRun, start_time: str) -> Path:
@@ -50,23 +49,6 @@ def rebuild_storage_resources(run_config) -> dict[str, DataStorage]:
         storages[key] = create_data_storage(data_path)
 
     return storages
-
-
-def store_in_yaml(output_storage: DataStorage, file_path: str, data: dict):
-    """
-    Saves a dictionary to a YAML file in the specified output storage.
-
-    Args:
-        output_storage (DataStorage): The output storage to save the YAML file.
-        file_path (str): The file path for the YAML file.
-        data (dict): The data to save in the YAML file.
-    """
-    with BytesIO() as buffer:
-        with TextIOWrapper(buffer, encoding="utf-8", write_through=True) as f:
-            yaml.dump(data, f)
-            f.flush()
-            buffer.seek(0)
-            output_storage.put(file_path, buffer)
 
 
 def get_run_record(context: RunStatusSensorContext, run: DagsterRun) -> RunRecord:

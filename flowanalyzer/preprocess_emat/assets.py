@@ -1,17 +1,14 @@
 """Assets for preprocessing EMAT sensor data and reference data."""
 
-from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
+from dagster import AssetExecutionContext, asset
 
 from flowanalyzer.data.sensor.bscan import (
     BScan,
-    load_bscans_from_file_list,
     save_bscans_to_hdf5,
 )
-from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
-from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.preprocess_emat.configs import (
     CleanEmatSensorDataConfig,
-    LoadEmatSensorDataConfig,
     NormalizationParametersConfig,
     SampleEmatSensorDataConfig,
 )
@@ -22,42 +19,6 @@ from flowanalyzer.preprocess_emat.ops.normalization import (
 )
 from flowanalyzer.preprocess_emat.ops.sampling import sample_emat_sensor_data
 from flowanalyzer.utils.filenames import Jobnames
-
-
-@multi_asset(
-    required_resource_keys={"input_storage"},
-    group_name="preprocessing",
-    outs={
-        "emat_sensor_files": AssetOut(),
-        "emat_sensor_data_loaded": AssetOut(),
-    },
-)
-def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSensorDataConfig):
-    """Asset to collect and load EMAT sensor files."""
-
-    input_storage: DataStorage = context.resources.input_storage
-
-    context.log.info(f"Loading EMAT sensor data from {input_storage.base_path} ")
-    emat_sensor_files = collect_sensor_files(
-        data_storage=input_storage,
-        start_time=config.start_time,
-        stop_time=config.stop_time,
-        filter_str=config.filter_string,
-        file_extension=config.file_extension,
-        logger=context.log,
-    )
-
-    bscans_loaded = load_bscans_from_file_list(
-        sensor_files=emat_sensor_files,
-        data_storage=input_storage,
-        measurements_to_load=config.measurements_to_load,
-    )
-    context.log.info(
-        f"Loaded {len(bscans_loaded)} BScans from {len(emat_sensor_files)} files in "
-        f"{input_storage.base_path} "
-    )
-    yield Output(emat_sensor_files, output_name="emat_sensor_files")
-    yield Output(bscans_loaded, output_name="emat_sensor_data_loaded")
 
 
 @asset(group_name="preprocessing")

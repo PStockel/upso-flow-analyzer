@@ -8,8 +8,8 @@ from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
 
 
-class StorageConfig(Config):
-    """Base class for storage configurations."""
+class ResourceConfig(Config):
+    """Base class for resource configurations."""
 
     @classmethod
     def from_context(cls, context: AssetExecutionContext):
@@ -18,7 +18,26 @@ class StorageConfig(Config):
         return cls(**config_dict)
 
 
-class InputStorageConfig(StorageConfig):
+class SetJobConfigurationConfig(ResourceConfig):
+    """Configuration for setting the job configuration."""
+
+    set_config: bool = False
+
+
+class EmptyProcessedConfig(ResourceConfig):
+    """Configuration for emptying the processed files list."""
+
+    empty_processed: bool = False
+
+
+class SensorConfigurationStorageConfig(ResourceConfig):
+    """Configuration for setting the job configuration."""
+
+    sensor_config_base_path: str = os.getenv("OUTPUT_DATA_LOCATION")
+    output_folder: str = "sensor_configurations"
+
+
+class InputStorageConfig(ResourceConfig):
     """Configuration for input data storage."""
 
     input_base_path: str = os.getenv("INPUT_DATA_LOCATION")
@@ -26,7 +45,7 @@ class InputStorageConfig(StorageConfig):
     experiment_id: str = "LCU_Foster_Separator_801"
 
 
-class OutputStorageConfig(StorageConfig):
+class OutputStorageConfig(ResourceConfig):
     """Configuration for output data storage."""
 
     output_base_path: str = os.getenv("OUTPUT_DATA_LOCATION")
@@ -34,7 +53,7 @@ class OutputStorageConfig(StorageConfig):
     experiment_id: str = "LCU_Foster_Separator_801"
 
 
-class ReferenceStorageConfig(StorageConfig):
+class ReferenceStorageConfig(ResourceConfig):
     """Configuration for reference data storage."""
 
     reference_base_path: str = os.getenv("REFERENCE_DATA_LOCATION")
@@ -42,7 +61,7 @@ class ReferenceStorageConfig(StorageConfig):
     experiment_id: str = "default_experiment"
 
 
-class ReferenceOutputStorageConfig(StorageConfig):
+class ReferenceOutputStorageConfig(ResourceConfig):
     """Configuration for reference data storage."""
 
     reference_out_base_path: str = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
@@ -50,10 +69,33 @@ class ReferenceOutputStorageConfig(StorageConfig):
     experiment_id: str = "default_experiment"
 
 
-class ModelStorageConfig(StorageConfig):
+class ModelStorageConfig(ResourceConfig):
     """Configuration for model data storage."""
 
     model_base_path: str = os.getenv("MODEL_LOCATION")
+
+
+@resource(config_schema=SetJobConfigurationConfig.to_config_schema())
+def set_configuration(context: AssetExecutionContext) -> bool:
+    """Asset to create a data storage instance pointing to the input data path."""
+    config = SetJobConfigurationConfig.from_context(context)
+    return config.set_config
+
+
+@resource(config_schema=EmptyProcessedConfig.to_config_schema())
+def empty_processed(context: AssetExecutionContext) -> bool:
+    """Asset to create a data storage instance pointing to the input data path."""
+    config = EmptyProcessedConfig.from_context(context)
+    return config.empty_processed
+
+
+@resource(config_schema=SensorConfigurationStorageConfig.to_config_schema())
+def sensor_configuration_storage(context: AssetExecutionContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the sensor configuration data path."""
+    config = SensorConfigurationStorageConfig.from_context(context)
+    data_path = get_joined_path(config.sensor_config_base_path, [config.output_folder])
+    storage = create_data_storage(data_path)
+    return storage
 
 
 @resource(config_schema=InputStorageConfig.to_config_schema())
