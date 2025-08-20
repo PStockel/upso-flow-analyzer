@@ -123,8 +123,11 @@ def store_job_history(context: RunStatusSensorContext):
     Args:
         context (RunStatusSensorContext): The context for the run status sensor.
     """
+
     run = context.dagster_run
     run_config = run.run_config or {}
+    context.log.info(f"Storing job history for job name {run.job_name} with config: {run_config}")
+
     storages = rebuild_storage_resources(run_config)
     output_storage = get_output_storage(storages)
 
