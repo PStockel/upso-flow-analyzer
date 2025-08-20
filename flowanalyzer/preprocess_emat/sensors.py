@@ -4,21 +4,22 @@ the pipeline for new 1h windows.
 Implements run queueing: only one run at a time, new windows are queued.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from dagster import (
-    DagsterRunStatus,
-    RunRequest,
-    RunsFilter,
     SensorEvaluationContext,
     SensorResult,
     sensor,
 )
 
+from flowanalyzer.automation.scheduling import (
+    check_for_active_runs,
+    collect_unprocessed_files,
+    get_pipeline_configuration,
+    trigger_pipeline_for_window,
+)
 from flowanalyzer.data.configs import LoadEmatSensorDataConfig
-from flowanalyzer.data.sensor.file import collect_sensor_files
-from flowanalyzer.utils.filenames import Dirnames, Filenames, Jobnames
-from flowanalyzer.utils.storeutils import load_from_json, load_from_yaml
+from flowanalyzer.utils.filenames import Jobnames
 
 
 @sensor(
@@ -37,44 +38,15 @@ def preprocessing_train_sensor(context: SensorEvaluationContext):
     output_store = context.resources.output_storage
     job_name = Jobnames.preprocessing_train
 
-    # List all files in input_storage
-    config_file_path = f"{Dirnames.sensor_configurations}/{job_name}.yaml"
-    if output_store.exists(config_file_path):
-        configuration_dict = load_from_yaml(output_store, config_file_path)
-    else:
-        context.log.warning(f"Configuration file not found: {config_file_path}")
+    configuration_dict = get_pipeline_configuration(context, output_store, job_name)
 
     sensor_config = LoadEmatSensorDataConfig(
         **configuration_dict["ops"]["load_emat_sensor_files"]["config"]
     )
 
-    # Load processed files
-    processed_file_path = f"{job_name}/{Filenames.processed_files_json}"
-    if output_store.exists(processed_file_path):
-        processed_files = load_from_json(output_store, processed_file_path)
-    else:
-        context.log.warning(f"Processed windows file not found: {processed_file_path}")
-        processed_files = []
-
-    all_files = collect_sensor_files(
-        data_storage=input_store,
-        start_time=sensor_config.start_time,  # earliest possible
-        stop_time=sensor_config.stop_time,  # latest possible
-        filter_str=sensor_config.filter_string,
-        file_extension=sensor_config.file_extension,
-        logger=context.log,
+    new_files = collect_unprocessed_files(
+        context, input_store, output_store, sensor_config, job_name
     )
-
-    # Map files to hourly windows
-    available_files = []
-    for file in all_files:
-        available_files.append(file.dt_timestamp.strftime("%Y-%m-%d %H:%M:%S"))
-
-    # Find new windows
-    new_files = [w for w in available_files if w not in processed_files]
-    new_files.sort()  # oldest first
-
-    context.log.info(f"New files for {job_name}: {new_files}")
 
     new_windows = []
     for file_timestamp in new_files:
@@ -83,43 +55,18 @@ def preprocessing_train_sensor(context: SensorEvaluationContext):
         new_windows.append(dt.strftime("%Y-%m-%d %H:00:00"))
     new_windows = list(dict.fromkeys(new_windows))
 
-    # Check for active runs (queueing)
-    active_runs = [
-        r
-        for r in context.instance.get_runs(
-            filters=RunsFilter(
-                job_name=job_name,
-                statuses=[
-                    DagsterRunStatus.STARTED,
-                    DagsterRunStatus.STARTING,
-                    DagsterRunStatus.QUEUED,
-                    DagsterRunStatus.CANCELING,
-                ],
-            )
-        )
-    ]
-
+    active_runs = check_for_active_runs(context, job_name)
     if active_runs:
         context.log.info(f"Active runs for {job_name}: {active_runs}")
         return SensorResult(run_requests=[], cursor=context.cursor)
 
     # Trigger only the oldest new window
     if new_windows:
-        window = new_windows[0]
-        start_time = window
-        stop_time = (datetime.strptime(window, "%Y-%m-%d %H:00:00") + timedelta(hours=1)).strftime(
-            "%Y-%m-%d %H:%M:%S"
+        run_request = trigger_pipeline_for_window(
+            context, job_name, new_windows[0], configuration_dict
         )
-        run_config = configuration_dict
-        run_config["ops"]["load_emat_sensor_files"]["config"]["start_time"] = start_time
-        run_config["ops"]["load_emat_sensor_files"]["config"]["stop_time"] = stop_time
-        context.log.info(
-            f"Triggering {job_name} for window {window} between "
-            f"{sensor_config.start_time} and {sensor_config.stop_time}"
-        )
-
         return SensorResult(
-            run_requests=[RunRequest(run_key=window, run_config=run_config)],
+            run_requests=[run_request],
             cursor=context.cursor,
         )
     else:
