@@ -30,13 +30,18 @@ from flowanalyzer.utils.filenames import Dirnames, Jobnames
 def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSensorDataConfig):
     """Asset to collect and load EMAT sensor files."""
 
+    if context.resources.set_configuration:
+        stop_time = config.start_time
+    else:
+        stop_time = config.stop_time
+
     input_storage: DataStorage = context.resources.input_storage
 
     context.log.info(f"Loading EMAT sensor data from {input_storage.base_path} ")
     emat_sensor_files = collect_sensor_files(
         data_storage=input_storage,
         start_time=config.start_time,
-        stop_time=config.stop_time,
+        stop_time=stop_time,
         filter_str=config.filter_string,
         file_extension=config.file_extension,
         logger=context.log,

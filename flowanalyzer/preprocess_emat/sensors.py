@@ -24,7 +24,7 @@ from flowanalyzer.utils.storeutils import load_from_json, load_from_yaml, store_
 @sensor(
     name="preprocessing_train_sensor",
     job_name=Jobnames.preprocessing_train,
-    minimum_interval_seconds=300,
+    minimum_interval_seconds=120,
     required_resource_keys={"input_storage", "output_storage", "sensor_configuration_storage"},
 )
 def preprocessing_train_sensor(context: SensorEvaluationContext):
@@ -42,15 +42,12 @@ def preprocessing_train_sensor(context: SensorEvaluationContext):
     config_file_path = f"{job_name}.yaml"
     if configuration_store.exists(config_file_path):
         configuration_dict = load_from_yaml(configuration_store, config_file_path)
-        context.log.info(f"Loaded configuration for {job_name}: {configuration_dict}")
     else:
         context.log.warning(f"Configuration file not found: {config_file_path}")
 
     sensor_config = LoadEmatSensorDataConfig(
         **configuration_dict["ops"]["load_emat_sensor_files"]["config"]
     )
-
-    context.log.info(f"Sensor configuration: {sensor_config}")
 
     # Load processed windows
     processed_file_path = f"{job_name}/{Filenames.processed_files_json}"
@@ -69,7 +66,6 @@ def preprocessing_train_sensor(context: SensorEvaluationContext):
         stop_time=sensor_config.stop_time,  # latest possible
         filter_str=sensor_config.filter_string,
         file_extension=sensor_config.file_extension,
-        config_type=sensor_config.config_type,
         logger=context.log,
     )
 
@@ -99,8 +95,9 @@ def preprocessing_train_sensor(context: SensorEvaluationContext):
             )
         )
     ]
-    context.log.info(f"Active runs for {job_name}: {active_runs}")
+
     if active_runs:
+        context.log.info(f"Active runs for {job_name}: {active_runs}")
         return SensorResult(run_requests=[], cursor=context.cursor)
 
     # Trigger only the oldest new window
@@ -113,7 +110,10 @@ def preprocessing_train_sensor(context: SensorEvaluationContext):
         run_config = configuration_dict
         run_config["ops"]["load_emat_sensor_files"]["config"]["start_time"] = start_time
         run_config["ops"]["load_emat_sensor_files"]["config"]["stop_time"] = stop_time
-        context.log.info(f"Triggering {job_name} for window {window} with config: {run_config}")
+        context.log.info(
+            f"Triggering {job_name} for window {window} between "
+            f"{sensor_config.start_time} and {sensor_config.stop_time}"
+        )
 
         window_dict = {
             "start_time": start_time,
@@ -125,4 +125,9 @@ def preprocessing_train_sensor(context: SensorEvaluationContext):
             run_requests=[RunRequest(run_key=window, run_config=run_config)],
             cursor=context.cursor,
         )
-    return SensorResult(run_requests=[], cursor=context.cursor)
+    else:
+        context.log.info(
+            f"No new windows to process for {job_name} between "
+            f"{sensor_config.start_time} and {sensor_config.stop_time}"
+        )
+        return SensorResult(run_requests=[], cursor=context.cursor)
