@@ -163,14 +163,3 @@ def postprocessing_parameters(
         embeddings=emat_sensor_embeddings,
         logger=context.log,
     )
-
-    dims_to_keep = config.dims_to_keep
-    max_dims = len(postprocessing_parameters.embedding_list)
-
-    if dims_to_keep > max_dims:
-        raise Exception(
-            f"Numbers of requested PCA dimensions greater than training samples. "
-            f"Got dims_to_keep: {dims_to_keep} and n_samples: {max_dims}. "
-            f"Try executing job 'postprocessing_train' with more than {dims_to_keep} "
-            f"training samples.",
-        )
