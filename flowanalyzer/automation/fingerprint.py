@@ -70,3 +70,56 @@ def fingerprint_job_sensor(
             f"{sensor_config.start_time} and {sensor_config.stop_time}"
         )
         return []
+
+
+def fingerprint_job_update_sensor(
+    context: SensorEvaluationContext,
+    job_name: str,
+    input_store: DataStorage,
+    output_store: DataStorage,
+) -> list[RunRequest]:
+    """
+    Triggering of fingerprint pipelines/jobs from a sensor (train and inference)
+    Args:
+        context (SensorEvaluationContext): The sensor evaluation context.
+        job_name (str): The name of the job to trigger.
+        input_store (DataStorage): The input data storage.
+        output_store (DataStorage): The output data storage.
+
+    Returns:
+        list[RunRequest]: A list of run requests to trigger the fingerprint job.
+    """
+
+    configuration_dict = get_pipeline_configuration(context, output_store, job_name)
+
+    sensor_config = LoadEmatSensorDataConfig(
+        **configuration_dict["ops"]["load_emat_sensor_files"]["config"]
+    )
+    sensor_config.stop_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    new_files = collect_unprocessed_files(
+        context, input_store, output_store, sensor_config, job_name
+    )
+
+    new_windows = []
+    for file_timestamp in new_files:
+        dt = datetime.strptime(file_timestamp, "%Y-%m-%d %H:%M:%S")
+        dt = dt.replace(minute=0, second=0, microsecond=0)
+        new_windows.append(dt.strftime("%Y-%m-%d %H:00:00"))
+
+    new_windows = list(dict.fromkeys(new_windows))
+
+    active_runs = check_for_active_runs(context, job_name)
+    if active_runs:
+        context.log.info(f"Active runs for {job_name}: {active_runs}")
+        return []
+
+    # Trigger only the oldest new window
+    if new_windows:
+        run_request = trigger_pipeline_for_window(
+            context, job_name, new_windows[0], configuration_dict
+        )
+        return [run_request]
+    else:
+        context.log.info(f"No new windows to process for {job_name}")
+        return []

@@ -22,8 +22,10 @@ from flowanalyzer.utils.filenames import Jobnames
 )
 def preprocessing_train_sensor(context: SensorEvaluationContext):
     """
-    Sensor checks input_storage for new files every hour. If new 1h windows are found, triggers
-    preprocess_train job for each window.
+    Sensor checks input_storage for files between a start and stop time defined in the configuration
+    file of the correpsoding job
+    (OUTPUT_STORAGE/sensor_configuration/00_job_preprocessing_train.yaml).
+    If new 1h windows are found, triggers preprocessing job for each window.
     Only one run is triggered at a time (queueing).
     """
     input_store = context.resources.input_storage
