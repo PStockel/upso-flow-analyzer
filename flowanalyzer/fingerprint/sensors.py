@@ -17,7 +17,7 @@ from flowanalyzer.utils.filenames import Jobnames
 @sensor(
     name="inference_sensor",
     job_name=Jobnames.inference,
-    minimum_interval_seconds=120,
+    minimum_interval_seconds=150,
     required_resource_keys={"input_storage", "output_storage"},
 )
 def inference_sensor(context: SensorEvaluationContext):
@@ -39,7 +39,7 @@ def inference_sensor(context: SensorEvaluationContext):
 @sensor(
     name="postprocessing_train_sensor",
     job_name=Jobnames.postprocessing_train,
-    minimum_interval_seconds=120,
+    minimum_interval_seconds=150,
     required_resource_keys={"input_storage", "output_storage"},
 )
 def postprocessing_train_sensor(context: SensorEvaluationContext):

@@ -6,8 +6,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy import interpolate
 
-from flowanalyzer.data.file import DataFile, collect_files
+from flowanalyzer.data.file.file import DataFile, collect_files
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.preprocess_reference.configs import OutputFinalConfig, RawReferenceConfig
@@ -293,3 +294,63 @@ def save_reference_data(
             buffer.seek(0)
             data_storage.put(data=buffer, path=file_path)
         logger.info(f"Reference data saved to {file_path}")
+
+
+def interpolate_reference_data(
+    reference_flowdata: dict[str, list[FlowData]],
+    separator_sampling_time: float,
+) -> dict[str, FlowData]:
+    """
+    Interpolate the reference data to a common time base.
+
+    Args:
+        reference (dict[str, list[FlowData]]): Dictionary of FlowData objects indexed by their keys.
+        separator_sampling_time (float): The time interval for interpolation in seconds.
+
+    Returns:
+        dict[str, list[FlowData]]: Dictionary of FlowData objects with interpolated timestamps and
+            flowrates indexed with phase.
+    """
+
+    min_time = -1
+    max_time = np.inf
+    for flowdata_list in reference_flowdata.values():
+        timestamps = [flowdata.timestamp for flowdata in flowdata_list]
+        min_time = max(min_time, np.min(timestamps))
+        max_time = min(max_time, np.max(timestamps))
+    common_reference_time = np.arange(min_time, max_time, separator_sampling_time)
+
+    # remove sections from common_reference_time that are not covered by all references
+    for timestamp in common_reference_time:
+        check_valid = True
+        for flowdata_list in reference_flowdata.values():
+            flowdata_timestamps = [flowdata.timestamp for flowdata in flowdata_list]
+            check_valid = check_valid and np.any(
+                abs(flowdata_timestamps - timestamp) < 1.5 * separator_sampling_time,
+            )
+        if not check_valid:
+            common_reference_time = np.delete(
+                common_reference_time,
+                np.where(common_reference_time == timestamp),
+            )
+
+    # interpolate reference data to common time base
+    for phase, flowdata_list in reference_flowdata.items():
+        reference_time = [flowdata.timestamp for flowdata in flowdata_list]
+        reference_array = np.array([flowdata.flowrate for flowdata in flowdata_list])
+
+        f = interpolate.interp1d(
+            np.squeeze(reference_time),
+            np.squeeze(reference_array),
+            fill_value="extrapolate",
+        )
+
+        reference_time = common_reference_time
+        reference_array = f(common_reference_time)
+
+        reference_flowdata[phase] = [
+            FlowData(phase_name=phase, timestamp=reference_time[idx], flowrate=reference_array[idx])
+            for idx in range(len(reference_time))
+        ]
+
+    return reference_flowdata

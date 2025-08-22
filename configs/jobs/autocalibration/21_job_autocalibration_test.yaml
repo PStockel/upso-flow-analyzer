@@ -1,16 +1,16 @@
 ops:
   embeddings_loaded:
     config:
-      filter_string: mux_config
+      filter_string: single_state
       file_extension: .hdf5
-      start_time: 2025-07-01 00:00:00
-      stop_time: 2025-07-01 03:00:00
+      start_time: 2025-06-11 12:00:00
+      stop_time: 2025-06-11 17:00:00
       use_full_embeddings: true
   embeddings_preprocessed:
     config:
       apply_preprocessing: true
       number_of_selected_features: 100
-  eval_data_aggregated:
+  data_aggregated_without_reference:
     config:
       combine_to_liquid: true
       aligned_timestamps_between_phases: true
@@ -18,8 +18,8 @@ ops:
 resources:
   output_storage:
     config:
-      experiment_id: LCU_Foster_Separator_801
-      sensor_id: rofm-emat-n01-0008
+      experiment_id: default_experiment
+      sensor_id: default_sensor
   reference_storage:
     config:
       experiment_id: default_experiment

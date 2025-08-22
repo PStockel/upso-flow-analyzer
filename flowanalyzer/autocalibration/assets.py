@@ -10,11 +10,6 @@ from flowanalyzer.autocalibration.configs import (
     NormalizationConfig,
     PreprocessingConfig,
 )
-from flowanalyzer.autocalibration.ops.aggregation import (
-    aggregate_test_data,
-    aggregate_training_data,
-    distribute_embeddings_to_phases,
-)
 from flowanalyzer.autocalibration.ops.autocalibration import (
     AutoCalibrationModel,
     evaluate_estimations,
@@ -31,38 +26,10 @@ from flowanalyzer.autocalibration.ops.preprocessing import (
     preprocess_embeddings,
 )
 from flowanalyzer.data.flow.flowdata import FlowData, save_flowdata_to_hdf5
+from flowanalyzer.data.ops.aggregation import distribute_embeddings_to_phases
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.utils.filenames import Jobnames
-
-
-@multi_asset(
-    group_name="autocalibration_train",
-    outs={"embeddings_aggregated_train": AssetOut(), "references_aggregated_train": AssetOut()},
-)
-def training_data_aggregated(
-    context: AssetExecutionContext,
-    embeddings_loaded: list[Embedding],
-    references_loaded: dict[str, list[FlowData]],
-    config: AggregationConfig,
-):
-    """Asset to aggregate the embeddings and according to the reference data timestamps."""
-
-    context.log.info(
-        f"Aggregating {len(embeddings_loaded)} embeddings and "
-        f" {len(references_loaded)} reference data items."
-    )
-
-    embeddings_aggregated_train, references_aggregated_train = aggregate_training_data(
-        embeddings=embeddings_loaded,
-        reference_flowdata=references_loaded,
-        separator_sampling_time=config.separator_sampling_time,
-        aligned_timestamps_between_phases=config.aligned_timestamps_between_phases,
-        combine_to_liquid=config.combine_to_liquid,
-    )
-
-    yield Output(embeddings_aggregated_train, output_name="embeddings_aggregated_train")
-    yield Output(references_aggregated_train, output_name="references_aggregated_train")
 
 
 @asset(group_name="autocalibration")
@@ -90,15 +57,15 @@ def embeddings_per_phase(
 @asset(required_resource_keys={"output_storage"}, group_name="autocalibration_train")
 def embeddings_preprocessed_train(
     context: AssetExecutionContext,
-    embeddings_aggregated_train: dict[str, list[Embedding]],
-    references_aggregated_train: dict[str, list[FlowData]],
+    embeddings_aggregated_with_reference: dict[str, list[Embedding]],
+    references_aggregated_with_reference: dict[str, list[FlowData]],
     config: PreprocessingConfig,
 ) -> dict[str, list[Embedding]]:
     """Asset to fit the preprocessing parameters."""
 
     if not config.apply_preprocessing:
         context.log.info("Preprocessing is disabled. Returning original embeddings.")
-        return embeddings_aggregated_train
+        return embeddings_aggregated_with_reference
     else:
         preprocessing_parameters = PreprocessingParameters.load(
             data_storage=context.resources.output_storage,
@@ -111,11 +78,11 @@ def embeddings_preprocessed_train(
                 subdir=context.job_name,
                 logger=context.log,
             )
-        for phase, embeddings in embeddings_aggregated_train.items():
+        for phase, embeddings in embeddings_aggregated_with_reference.items():
             preprocessing_parameters.update(
                 phase=phase,
                 embeddings=embeddings,
-                flow_data_list=references_aggregated_train[phase],
+                flow_data_list=references_aggregated_with_reference[phase],
                 number_of_selected_features=config.number_of_selected_features,
             )
         preprocessing_parameters.save(
@@ -125,7 +92,7 @@ def embeddings_preprocessed_train(
         )
 
         preprocessed_embeddings = {}
-        for phase, embeddings in embeddings_aggregated_train.items():
+        for phase, embeddings in embeddings_aggregated_with_reference.items():
             # Apply preprocessing logic here
             preprocessed_embeddings[phase] = []
             for embedding in embeddings:
@@ -172,7 +139,7 @@ def embeddings_preprocessed(
 def normalization_train(
     context: AssetExecutionContext,
     embeddings_preprocessed_train: dict[str, list[Embedding]],
-    references_aggregated_train: dict[str, list[FlowData]],
+    references_aggregated_with_reference: dict[str, list[FlowData]],
     config: NormalizationConfig,
 ):
     """Asset to fit normalization parameters for reference daat and embeddings."""
@@ -193,7 +160,7 @@ def normalization_train(
     for phase, embeddings in embeddings_preprocessed_train.items():
         embeddings_array = np.array([embedding.embedding_data for embedding in embeddings])
         reference_array = np.array(
-            [flow_data.flowrate for flow_data in references_aggregated_train[phase]]
+            [flow_data.flowrate for flow_data in references_aggregated_with_reference[phase]]
         )
         normalization_parameters.update(phase, embeddings_array, reference_array)
     normalization_parameters.save(
@@ -207,7 +174,7 @@ def normalization_train(
         embedding_array = normalize_embeddings(phase, embedding_array, normalization_parameters)
 
         reference_array = np.array(
-            [flow_data.flowrate for flow_data in references_aggregated_train[phase]]
+            [flow_data.flowrate for flow_data in references_aggregated_with_reference[phase]]
         )
         reference_array = normalize_flows(phase, reference_array, normalization_parameters)
 
@@ -219,7 +186,7 @@ def normalization_train(
         references_normalized_train[phase] = [
             FlowData(
                 phase_name=phase,
-                timestamp=references_aggregated_train[phase][idx].timestamp,
+                timestamp=references_aggregated_with_reference[phase][idx].timestamp,
                 flowrate=reference_array[idx],
             )
             for idx in range(len(reference_array))
@@ -376,34 +343,6 @@ def flow_estimations(
             )
 
     return estimations
-
-
-@multi_asset(
-    group_name="autocalibration_eval",
-    outs={"flow_estimations_aggregated": AssetOut(), "references_aggregated": AssetOut()},
-)
-def eval_data_aggregated(
-    context: AssetExecutionContext,
-    flow_estimations: dict[str, list[FlowData]],
-    references_loaded: dict[str, list[FlowData]],
-    config: AggregationConfig,
-):
-    """Asset to aggregate the estimated flows to match with the reference data timestamps."""
-
-    flow_estimations_aggregated, references_aggregated = aggregate_test_data(
-        estimations=flow_estimations,
-        reference_flowdata=references_loaded,
-        separator_sampling_time=config.separator_sampling_time,
-        aligned_timestamps_between_phases=config.aligned_timestamps_between_phases,
-        combine_to_liquid=config.combine_to_liquid,
-    )
-    context.log.info(
-        f"Aggregated {len(flow_estimations)} flow estimations and "
-        f"{len(references_loaded)} reference data items."
-    )
-
-    yield Output(flow_estimations_aggregated, output_name="flow_estimations_aggregated")
-    yield Output(references_aggregated, output_name="references_aggregated")
 
 
 @asset(required_resource_keys={"output_storage"}, group_name="autocalibration_eval")

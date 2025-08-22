@@ -22,7 +22,14 @@ def run_success_sensor(context: RunStatusSensorContext):
     Args:
         context (RunStatusSensorContext): The context for the run status sensor.
     """
-    store_job_history(context)
+
+    if context.dagster_run.run_config:
+        store_job_history(context)
+    else:
+        context.log.warning(
+            f"Run config for {context.dagster_run.job_name} is not defined, "
+            f"skipping job history storage."
+        )
 
 
 @run_status_sensor(
@@ -37,8 +44,15 @@ def run_failure_sensor(context: RunStatusSensorContext):
     Args:
         context (RunStatusSensorContext): The context for the run status sensor.
     """
-    store_job_history(context)
-    store_error_message(context)
+
+    if context.dagster_run.run_config:
+        store_job_history(context)
+        store_error_message(context)
+    else:
+        context.log.warning(
+            f"Run config for {context.dagster_run.job_name} is not defined, "
+            f"skipping job history storage."
+        )
 
 
 @run_status_sensor(
@@ -53,4 +67,10 @@ def run_canceled_sensor(context: RunStatusSensorContext):
     Args:
         context (RunStatusSensorContext): The context for the run status sensor.
     """
-    store_job_history(context)
+    if context.dagster_run.run_config:
+        store_job_history(context)
+    else:
+        context.log.warning(
+            f"Run config for {context.dagster_run.job_name} is not defined, "
+            f"skipping job history storage."
+        )

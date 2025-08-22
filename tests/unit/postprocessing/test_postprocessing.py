@@ -1,7 +1,7 @@
 import numpy as np
 from sklearn.decomposition import PCA
 
-from flowanalyzer.data.file import DataFile
+from flowanalyzer.data.file.file import DataFile
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.fingerprint.ops.postprocessing import reduce_embeddings
 

@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 
+from flowanalyzer.autocalibration.configs import AggregationConfig
 from flowanalyzer.data.configs import (
     LoadEmatSensorDataConfig,
     LoadEmbeddingsConfig,
@@ -12,6 +13,10 @@ from flowanalyzer.data.configs import (
 )
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
+from flowanalyzer.data.ops.aggregation import (
+    aggregate_fingerprint_to_reference,
+    aggregate_flowdata_to_reference,
+)
 from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file
 from flowanalyzer.data.sensor.file import collect_sensor_files
@@ -136,3 +141,69 @@ def references_loaded(
         f"with file pattern {config.reference_file_pattern}."
     )
     return phase_reference
+
+
+@multi_asset(
+    group_name="aggregation_with_reference",
+    outs={
+        "embeddings_aggregated_with_reference": AssetOut(),
+        "references_aggregated_with_reference": AssetOut(),
+    },
+)
+def data_aggregated_with_reference(
+    context: AssetExecutionContext,
+    embeddings_loaded: list[Embedding],
+    references_loaded: dict[str, list[FlowData]],
+    config: AggregationConfig,
+):
+    """Asset to aggregate the embeddings and according to the reference data timestamps."""
+
+    context.log.info(
+        f"Aggregating {len(embeddings_loaded)} embeddings and "
+        f" {len(references_loaded)} reference data items."
+    )
+
+    embeddings_aggregated_with_reference, references_aggregated_with_reference = (
+        aggregate_fingerprint_to_reference(
+            embeddings=embeddings_loaded,
+            reference_flowdata=references_loaded,
+            separator_sampling_time=config.separator_sampling_time,
+            aligned_timestamps_between_phases=config.aligned_timestamps_between_phases,
+            combine_to_liquid=config.combine_to_liquid,
+        )
+    )
+
+    yield Output(
+        embeddings_aggregated_with_reference, output_name="embeddings_aggregated_with_reference"
+    )
+    yield Output(
+        references_aggregated_with_reference, output_name="references_aggregated_with_reference"
+    )
+
+
+@multi_asset(
+    group_name="autocalibration_eval",
+    outs={"flow_estimations_aggregated": AssetOut(), "references_aggregated": AssetOut()},
+)
+def data_aggregated_without_reference(
+    context: AssetExecutionContext,
+    flow_estimations: dict[str, list[FlowData]],
+    references_loaded: dict[str, list[FlowData]],
+    config: AggregationConfig,
+):
+    """Asset to aggregate the estimated flows to match with the reference data timestamps."""
+
+    flow_estimations_aggregated, references_aggregated = aggregate_flowdata_to_reference(
+        estimations=flow_estimations,
+        reference_flowdata=references_loaded,
+        separator_sampling_time=config.separator_sampling_time,
+        aligned_timestamps_between_phases=config.aligned_timestamps_between_phases,
+        combine_to_liquid=config.combine_to_liquid,
+    )
+    context.log.info(
+        f"Aggregated {len(flow_estimations)} flow estimations and "
+        f"{len(references_loaded)} reference data items."
+    )
+
+    yield Output(flow_estimations_aggregated, output_name="flow_estimations_aggregated")
+    yield Output(references_aggregated, output_name="references_aggregated")

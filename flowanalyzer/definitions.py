@@ -8,13 +8,13 @@ from flowanalyzer.autocalibration.assets import (
     embeddings_per_phase,
     embeddings_preprocessed,
     embeddings_preprocessed_train,
-    eval_data_aggregated,
     evaluation_results,
     flow_estimations,
     normalization_train,
-    training_data_aggregated,
 )
 from flowanalyzer.data.assets import (
+    data_aggregated_with_reference,
+    data_aggregated_without_reference,
     embeddings_loaded,
     load_emat_sensor_files,
     references_loaded,
@@ -107,7 +107,9 @@ job_inference = define_asset_job(
 
 job_autocalibration_train = define_asset_job(
     name=Jobnames.autocalibration_train,
-    selection=AssetSelection.groups("load_embeddings", "load_references", "autocalibration_train"),
+    selection=AssetSelection.groups(
+        "load_embeddings", "load_references", "aggregation_with_reference", "autocalibration_train"
+    ),
     description="Job to train autocalibration.",
 )
 
@@ -185,7 +187,8 @@ def get_assets_list():
         postprocessing_parameters,
         embeddings_loaded,
         references_loaded,
-        training_data_aggregated,
+        data_aggregated_with_reference,
+        data_aggregated_without_reference,
         embeddings_per_phase,
         embeddings_preprocessed,
         embeddings_preprocessed_train,
@@ -194,7 +197,6 @@ def get_assets_list():
         autocalibration_model,
         flow_estimations,
         evaluation_results,
-        eval_data_aggregated,
         reference_raw,
         reference_standardized,
         reference_filtered,

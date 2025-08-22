@@ -15,6 +15,7 @@ class Filenames:
     autocalibration_model: str = "autocalibration_model.npy"
     evaluation_results: str = "evaluation_results.hdf5"
     benchmark_results: str = "benchmark_results.hdf5"
+    benchmark_plots: str = "benchmark_plots.png"
     processed_files_json: str = "processed_files.json"
 
 

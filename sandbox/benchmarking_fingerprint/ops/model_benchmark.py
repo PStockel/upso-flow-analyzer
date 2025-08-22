@@ -89,20 +89,22 @@ def get_cluster_score(
     references: dict[str, FlowData],
     k_min: int = 2,
     k_max_total: int = 10,
-) -> dict[int, int, int, int]:
+) -> tuple[dict[int, int, int, int], np.ndarray, dict[str, np.ndarray]]:
     """
     Uses k-means clustering and silhouette score to find the probable number of
     of clusters in embedding and reference data.
 
     Args:
         embeddings: List of embedding objects containing the embedding data.
-        references: Dictionary of containing the flow data.
+        references: Dictionary containing the flow data.
         k_min: Minimum number of clusters
         k_max_total: Maximum number of clusters (less if less data is avaialble)
 
     Returns:
         scores (dict[int, int, int, int]): Number of clusters of embedding (index 0)
         and reference data (water: index 0, oil: index 1, and gas: index 2)
+        embedding_labels (np.ndarray): Labels of embedding clusters
+        reference_labels (dict[str, np.ndarray]): Labels of reference clusters
     """
 
     os.environ["LOKY_MAX_CPU_COUNT"] = "1"
@@ -116,37 +118,45 @@ def get_cluster_score(
 
     k_values = range(k_min, k_max)
 
+    embedding_labels = []
     num_clusters_dict = {}
     silhouette_scores = []
 
     # Loop through possible k values, fit KMeans, and calculate silhouette score
     for k in k_values:
         kmeans = MiniBatchKMeans(n_clusters=k, random_state=42)
-        labels = kmeans.fit_predict(full_embeddings)
-        silhouette_scores.append(silhouette_score(full_embeddings, labels))
+        klabels = kmeans.fit_predict(full_embeddings)
+        embedding_labels.append(klabels)
+        silhouette_scores.append(silhouette_score(full_embeddings, klabels))
 
     # Number of clusters as k with maximum silhouette score
     num_clusters_dict["embedding"] = k_values[np.argmax(silhouette_scores)]
+    embedding_labels = embedding_labels[np.argmax(silhouette_scores)]
 
+    reference_labels = {}
     for key, flowdata_list in references.items():
         silhouette_scores = []
+        key_labels = []
         flowrates = np.array([flowdata.flowrate for flowdata in flowdata_list])
 
         # Loop through possible k values, fit KMeans, and calculate silhouette score
         for k in k_values:
             kmeans = MiniBatchKMeans(n_clusters=k, random_state=42)
-            labels = kmeans.fit_predict(flowrates.reshape(-1, 1))
-            silhouette_scores.append(silhouette_score(flowrates.reshape(-1, 1), labels))
+            klabels = kmeans.fit_predict(flowrates.reshape(-1, 1))
+            key_labels.append(klabels)
+            silhouette_scores.append(silhouette_score(flowrates.reshape(-1, 1), klabels))
 
         # Number of clusters as k with maximum silhouette score
         num_clusters_dict[key] = k_values[np.argmax(silhouette_scores)]
+        reference_labels[key] = key_labels[np.argmax(silhouette_scores)]
 
-    return num_clusters_dict
+    return num_clusters_dict, embedding_labels, reference_labels
 
 
 def get_info_centroid_score(
-    embeddings: list[Embedding], standardize: bool = False
-) -> tuple[float, float]:
+    embeddings: list[Embedding],
+    standardize: bool = False,
+) -> tuple[np.ndarray, np.ndarray, float]:
     """
     Uses a PCA to find the number of meaningfull principal components by
     calculating the "center of mass" of the _explained_variance_ratio. The
@@ -154,9 +164,12 @@ def get_info_centroid_score(
     into a few axes.
 
     Args:
-        embeddings: List of embedding objects containing the embedding data.
+        embeddings: List of embedding objects containing the embedding data
+        standardize: Flat whether data is standardized
 
     Returns:
+        transformed_embeddings (np.ndarray): PCA-transformed embeddings
+        explained_var_ratio (np.ndarray): Explained variance ratio of PCA
         score (float): Weighted center of _explained_variance_ratio
     """
 
@@ -166,21 +179,21 @@ def get_info_centroid_score(
         full_embedding = StandardScaler().fit_transform(full_embedding)
 
     pca = PCA()
-    pca.fit(full_embedding)
-    explained_var = pca.explained_variance_ratio_
+    transformed_embeddings = pca.fit_transform(full_embedding)
+    explained_var_ratio = pca.explained_variance_ratio_
 
     weighted_sum = np.sum(
-        explained_var * np.linspace(1, explained_var.size + 1, explained_var.size)
-    ) / np.sum(explained_var)
+        explained_var_ratio * np.linspace(1, explained_var_ratio.size, explained_var_ratio.size)
+    ) / np.sum(explained_var_ratio)
 
-    return weighted_sum
+    return transformed_embeddings, explained_var_ratio, weighted_sum
 
 
 def correlation_benchmark(
     logger: Optional[logging.Logger],
     embeddings_aggregated: list[Embedding],
     references_aggregated: list[FlowData],
-) -> tuple[float, float]:
+) -> dict[str, float]:
     """
     Correlates the aggregated embeddings and references per phase (water, oil,
     liquid, and gas depending on configuration). A dictionary with the corresponding
@@ -191,7 +204,7 @@ def correlation_benchmark(
         references_aggregated: List of aggregated reference objects.
 
     Returns:
-        correlations_dict (dict[key, float]): Dictionary of correlations
+        correlations_dict (dict[str, float]): Dictionary of correlations
     """
 
     correlations_dict = {}
@@ -224,7 +237,9 @@ def correlation_benchmark(
     return correlations_dict
 
 
-def flatten_dict(d: dict[str, dict | float], parent_key: str = "", sep: str = "."):
+def flatten_dict(
+    d: dict[str, dict | float], parent_key: str = "", sep: str = "."
+) -> dict[str, float]:
     """
     Flattens the input dictionary by a recursive approach.
 
@@ -282,45 +297,36 @@ def save_benchmark_results(
 def load_evaluation_results(
     data_storage: DataStorage,
     logger: Optional[logging.Logger] = None,
-):
+) -> dict[str, float]:
     """
-    Save the benchmark results results to a file.
+    Load the evaluation results results to a file.
 
     Args:
-        benchmark_results (dict[str, dict[str, float]]): Dictionary containing the benchmark
-            results to save.
         data_storage (DataStorage): DataStorage object to handle the saving of the results.
-        subdir (Optional[str | Path]): Subdirectory where the results should be saved.
-              E.G. Job_name of dagster run. Optional defaults to empty string.
         logger: A logger object to use for logging messages.
+
+    Returns:
+        evaluation_results (dict[str, Union[str, float]]): Dictionary with autocalubration results
     """
-
-    from pathlib import Path
-
-    import h5py
 
     file_path = Path(
         *[
-            Jobnames.autocalibration_inference,
-            Dirnames.autocalibration,
+            Jobnames.autocalibration_test,
             Filenames.evaluation_results,
         ]
     )
 
     try:
         with data_storage.get(file_path) as data:
-            file_bytes = data.read()
+            evaluation_results = {}
 
-            # Wrap it in a BytesIO object
-            file_like = io.BytesIO(file_bytes)
+            with h5py.File(data, "r") as f:
 
-            # Open with h5py
-            with h5py.File(file_like, "r") as f:
-                # Do something with the file
+                def collect(name, obj):
+                    if isinstance(obj, h5py.Dataset):
+                        evaluation_results[name.replace("/", ".")] = obj[()]  # Read the dataset
 
-                evaluation_results = {}
-                for key, value in f.items():  # Add here the dict from file as f
-                    evaluation_results[key] = value
+                f.visititems(collect)
 
         log_msg = f"File {Filenames.evaluation_results} loaded from: {file_path}"
         logger.info(log_msg)
@@ -334,4 +340,4 @@ def load_evaluation_results(
         )
         logger.warning(error_msg)
 
-        return {"Evaluation results:", "instance not found"}
+        return {"Evaluation results": "Instance not found"}

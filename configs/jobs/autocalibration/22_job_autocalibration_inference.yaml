@@ -13,5 +13,5 @@ ops:
 resources:
   output_storage:
     config:
-      experiment_id: LCU_Foster_Separator_801
-      sensor_id: rofm-emat-n01-0008
+      experiment_id: default_experiment
+      sensor_id: default_sensor

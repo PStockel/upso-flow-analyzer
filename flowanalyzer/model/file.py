@@ -4,7 +4,7 @@ Module for model file classes used in the BaseModel class.
 
 from pathlib import Path
 
-from flowanalyzer.data.file import DataFile
+from flowanalyzer.data.file.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 
 

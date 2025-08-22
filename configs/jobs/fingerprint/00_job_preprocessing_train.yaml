@@ -12,10 +12,10 @@ ops:
       save: false
   load_emat_sensor_files:
     config:
-      filter_string: mux_config
+      filter_string: single_state
       file_extension: .hdf5
-      start_time: 2025-07-01 00:00:00
-      stop_time: 2025-07-01 03:00:00
+      start_time: 2025-06-11 12:00:00
+      stop_time: 2025-06-11 17:00:00
       measurements_to_load:
         - 04F_04F_00
         - 03F_03F_00
@@ -40,9 +40,9 @@ ops:
 resources:
   input_storage:
     config:
-      experiment_id: LCU_Foster_Separator_801
-      sensor_id: rofm-emat-n01-0008
+      experiment_id: default_experiment
+      sensor_id: default_sensor
   output_storage:
     config:
-      experiment_id: LCU_Foster_Separator_801
-      sensor_id: rofm-emat-n01-0008
+      experiment_id: default_experiment
+      sensor_id: default_sensor

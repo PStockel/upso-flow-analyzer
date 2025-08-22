@@ -11,9 +11,3 @@ class ModelBenchmarkingConfig(Config):
     # Allowed time difference in seconds
     allowed_delta: float = 1000
     standardize_pca: bool = False
-
-
-class AggregateEmbeddingsConfig(Config):
-    """
-    Configuration for the embedding aggregation.
-    """

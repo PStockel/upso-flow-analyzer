@@ -8,14 +8,15 @@ from flowanalyzer.autocalibration.assets import (
     embeddings_per_phase,
     embeddings_preprocessed,
     embeddings_preprocessed_train,
-    eval_data_aggregated,
     evaluation_results,
     flow_estimations,
     normalization_train,
-    training_data_aggregated,
 )
 from flowanalyzer.data.assets import (
+    data_aggregated_with_reference,
+    data_aggregated_without_reference,
     embeddings_loaded,
+    load_emat_sensor_files,
     references_loaded,
 )
 from flowanalyzer.fingerprint.assets import (
@@ -33,7 +34,6 @@ from flowanalyzer.preprocess_emat.assets import (
     emat_sensor_data_cleaned,
     emat_sensor_data_normalized,
     emat_sensor_data_sampled,
-    load_emat_sensor_files,
     normalization_parameters,
 )
 from flowanalyzer.preprocess_reference.assets import (
@@ -45,92 +45,25 @@ from flowanalyzer.preprocess_reference.assets import (
     reference_standardized,
 )
 from flowanalyzer.resources import (
+    empty_processed,
     input_storage,
     model_storage,
     output_storage,
     reference_output_storage,
     reference_storage,
+    set_configuration,
 )
 from flowanalyzer.utils.filenames import Jobnames
 from sandbox.benchmarking_fingerprint.assets import model_benchmark
-
-job_preprocessing_train = define_asset_job(
-    name=Jobnames.preprocessing_train,
-    selection=AssetSelection.groups("preprocessing", "normalization_train"),
-    description="Job to train the EMAT sensor data normalization.",
-)
-
-
-job_encoder_train = define_asset_job(
-    name=Jobnames.encoder_train,
-    selection=AssetSelection.groups("preprocessing", "normalization_inference", "encoder_train"),
-    description="Job to train EMAT sensor data autoencoder.",
-)
-
-
-job_postprocessing_train = define_asset_job(
-    name=Jobnames.postprocessing_train,
-    selection=AssetSelection.groups(
-        "preprocessing",
-        "normalization_inference",
-        "encoder_inference",
-        "postprocessing_train",
-    ),
-    description="Job to postprocess EMAT sensor data and reference data.",
-)
-
-
-job_inference = define_asset_job(
-    name=Jobnames.inference,
-    selection=AssetSelection.groups(
-        "job_history",
-        "preprocessing",
-        "normalization_inference",
-        "encoder_inference",
-        "postprocessing_inference",
-    ),
-    description="Job to preprocess EMAT sensor data and reference data.",
-)
-
-
-job_autocalibration_train = define_asset_job(
-    name=Jobnames.autocalibration_train,
-    selection=AssetSelection.groups("load_embeddings", "load_references", "autocalibration_train"),
-    description="Job to train autocalibration.",
-)
-
-job_autocalibration_test = define_asset_job(
-    name=Jobnames.autocalibration_test,
-    selection=AssetSelection.groups(
-        "job_history",
-        "load_embeddings",
-        "load_references",
-        "autocalibration",
-        "autocalibration_eval",
-    ),
-    description="Job to test autocalibration.",
-)
-
-job_autocalibration_inference = define_asset_job(
-    name=Jobnames.autocalibration_inference,
-    selection=AssetSelection.groups("load_embeddings", "autocalibration"),
-    description="Job to estimate flows from fingerprints.",
-)
 
 job_model_benchmarking = define_asset_job(
     name=Jobnames.model_benchmark,
     selection=AssetSelection.groups(
         "load_embeddings",
         "load_references",
-        "autocalibration_train",
+        "aggregation_with_reference",
         "model_benchmark",
     ),
-)
-
-job_preprocess_reference = define_asset_job(
-    name=Jobnames.preprocess_reference,
-    selection=AssetSelection.groups("Preprocessing_Reference"),
-    description="Job to preprocess reference data.",
 )
 
 
@@ -138,14 +71,6 @@ def get_job_list():
     """returns a list of all jobs"""
 
     return [
-        job_preprocessing_train,
-        job_encoder_train,
-        job_postprocessing_train,
-        job_inference,
-        job_preprocess_reference,
-        job_autocalibration_train,
-        job_autocalibration_inference,
-        job_autocalibration_test,
         job_model_benchmarking,
     ]
 
@@ -158,6 +83,8 @@ def get_resources():
         "reference_storage": reference_storage,
         "reference_output_storage": reference_output_storage,
         "model_storage": model_storage,
+        "set_configuration": set_configuration,
+        "empty_processed": empty_processed,
         # "mlflow_resource": MyMlflowResource(),
     }
 
@@ -177,7 +104,8 @@ def get_assets_list():
         postprocessing_parameters,
         embeddings_loaded,
         references_loaded,
-        training_data_aggregated,
+        data_aggregated_with_reference,
+        data_aggregated_without_reference,
         embeddings_per_phase,
         embeddings_preprocessed,
         embeddings_preprocessed_train,
@@ -186,7 +114,6 @@ def get_assets_list():
         autocalibration_model,
         flow_estimations,
         evaluation_results,
-        eval_data_aggregated,
         reference_raw,
         reference_standardized,
         reference_filtered,
