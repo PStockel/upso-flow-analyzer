@@ -16,7 +16,6 @@ from flowanalyzer.automation.scheduling import (
 from flowanalyzer.data.configs import LoadEmatSensorDataConfig
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
-from flowanalyzer.resources import input_storage, output_storage
 
 
 def fingerprint_job_sensor(
@@ -109,8 +108,20 @@ def fingerprint_job_update_sensor(
     sensor_config = LoadEmatSensorDataConfig(
         **configuration_dict["ops"]["load_emat_sensor_files"]["config"]
     )
-    input_store = input_storage(**configuration_dict["resources"]["input_storage"]["config"])
-    output_store = output_storage(**configuration_dict["resources"]["output_storage"]["config"])
+
+    resource_config = configuration_dict["resources"]["input_storage"]["config"]
+    data_path = get_joined_path(
+        resource_config["input_base_path"],
+        [resource_config["sensor_id"], resource_config["experiment_id"]],
+    )
+    input_store = create_data_storage(data_path)
+
+    resource_config = configuration_dict["resources"]["output_storage"]["config"]
+    data_path = get_joined_path(
+        resource_config["output_base_path"],
+        [resource_config["sensor_id"], resource_config["experiment_id"]],
+    )
+    output_store = create_data_storage(data_path)
 
     new_files = collect_unprocessed_files(
         context, input_store, output_store, sensor_config, job_name
