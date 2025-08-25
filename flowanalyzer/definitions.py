@@ -52,6 +52,7 @@ from flowanalyzer.preprocess_reference.assets import (
     reference_standardized,
 )
 from flowanalyzer.resources import (
+    configuration_storage,
     empty_processed,
     input_storage,
     model_storage,
@@ -170,6 +171,7 @@ def get_resources():
         "model_storage": model_storage,
         "set_configuration": set_configuration,
         "empty_processed": empty_processed,
+        "configuration_storage": configuration_storage,
         # "mlflow_resource": MyMlflowResource(),
     }
 

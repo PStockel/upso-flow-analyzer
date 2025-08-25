@@ -15,13 +15,12 @@ from flowanalyzer.automation.scheduling import (
 )
 from flowanalyzer.data.configs import LoadEmatSensorDataConfig
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
+from flowanalyzer.resources import input_storage, output_storage
 
 
 def fingerprint_job_sensor(
-    context: SensorEvaluationContext,
-    job_name: str,
-    input_store: DataStorage,
-    output_store: DataStorage,
+    context: SensorEvaluationContext, job_name: str, config_store: DataStorage
 ) -> list[RunRequest]:
     """
     Triggering of fingerprint pipelines/jobs from a sensor (train and inference)
@@ -30,16 +29,31 @@ def fingerprint_job_sensor(
         job_name (str): The name of the job to trigger.
         input_store (DataStorage): The input data storage.
         output_store (DataStorage): The output data storage.
+        config_store (DataStorage): The configuration data storage.
 
     Returns:
         list[RunRequest]: A list of run requests to trigger the fingerprint job.
     """
 
-    configuration_dict = get_pipeline_configuration(context, output_store, job_name)
+    configuration_dict = get_pipeline_configuration(context, config_store, job_name)
 
     sensor_config = LoadEmatSensorDataConfig(
         **configuration_dict["ops"]["load_emat_sensor_files"]["config"]
     )
+
+    resource_config = configuration_dict["resources"]["input_storage"]["config"]
+    data_path = get_joined_path(
+        resource_config["input_base_path"],
+        [resource_config["sensor_id"], resource_config["experiment_id"]],
+    )
+    input_store = create_data_storage(data_path)
+
+    resource_config = configuration_dict["resources"]["output_storage"]["config"]
+    data_path = get_joined_path(
+        resource_config["output_base_path"],
+        [resource_config["sensor_id"], resource_config["experiment_id"]],
+    )
+    output_store = create_data_storage(data_path)
 
     new_files = collect_unprocessed_files(
         context, input_store, output_store, sensor_config, job_name
@@ -73,10 +87,7 @@ def fingerprint_job_sensor(
 
 
 def fingerprint_job_update_sensor(
-    context: SensorEvaluationContext,
-    job_name: str,
-    input_store: DataStorage,
-    output_store: DataStorage,
+    context: SensorEvaluationContext, job_name: str, config_store: DataStorage
 ) -> list[RunRequest]:
     """
     Triggering of fingerprint pipelines/jobs from a sensor (train and inference)
@@ -85,17 +96,21 @@ def fingerprint_job_update_sensor(
         job_name (str): The name of the job to trigger.
         input_store (DataStorage): The input data storage.
         output_store (DataStorage): The output data storage.
+        config_store (DataStorage): The configuration data storage.
 
     Returns:
         list[RunRequest]: A list of run requests to trigger the fingerprint job.
     """
 
-    configuration_dict = get_pipeline_configuration(context, output_store, job_name)
+    configuration_dict = get_pipeline_configuration(context, config_store, job_name)
 
+    stop_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    configuration_dict["ops"]["load_emat_sensor_files"]["config"]["stop_time"] = stop_time
     sensor_config = LoadEmatSensorDataConfig(
         **configuration_dict["ops"]["load_emat_sensor_files"]["config"]
     )
-    sensor_config.stop_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    input_store = input_storage(**configuration_dict["resources"]["input_storage"]["config"])
+    output_store = output_storage(**configuration_dict["resources"]["output_storage"]["config"])
 
     new_files = collect_unprocessed_files(
         context, input_store, output_store, sensor_config, job_name

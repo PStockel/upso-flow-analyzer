@@ -18,7 +18,7 @@ from flowanalyzer.utils.filenames import Jobnames
     name="preprocessing_train_sensor",
     job_name=Jobnames.preprocessing_train,
     minimum_interval_seconds=120,
-    required_resource_keys={"input_storage", "output_storage"},
+    required_resource_keys={"input_storage", "output_storage", "configuration_storage"},
 )
 def preprocessing_train_sensor(context: SensorEvaluationContext):
     """
@@ -30,9 +30,14 @@ def preprocessing_train_sensor(context: SensorEvaluationContext):
     """
     input_store = context.resources.input_storage
     output_store = context.resources.output_storage
+    config_store = context.resources.configuration_storage
     job_name = Jobnames.preprocessing_train
 
     run_requests = fingerprint_job_sensor(
-        context, job_name=job_name, input_store=input_store, output_store=output_store
+        context,
+        job_name=job_name,
+        config_store=config_store,
+        input_store=input_store,
+        output_store=output_store,
     )
     return SensorResult(run_requests=run_requests, cursor=context.cursor)
