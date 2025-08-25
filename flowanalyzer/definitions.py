@@ -25,7 +25,11 @@ from flowanalyzer.fingerprint.assets import (
     encoder_training,
     postprocessing_parameters,
 )
-from flowanalyzer.fingerprint.sensors import inference_sensor, postprocessing_train_sensor
+from flowanalyzer.fingerprint.sensors import (
+    inference_sensor,
+    inference_update_sensor,
+    postprocessing_train_sensor,
+)
 from flowanalyzer.monitoring.assets import processed_files_list, saved_sensor_configuration
 from flowanalyzer.monitoring.sensors.jobhistory import (
     run_canceled_sensor,
@@ -48,6 +52,7 @@ from flowanalyzer.preprocess_reference.assets import (
     reference_standardized,
 )
 from flowanalyzer.resources import (
+    configuration_storage,
     empty_processed,
     input_storage,
     model_storage,
@@ -166,6 +171,7 @@ def get_resources():
         "model_storage": model_storage,
         "set_configuration": set_configuration,
         "empty_processed": empty_processed,
+        "configuration_storage": configuration_storage,
         # "mlflow_resource": MyMlflowResource(),
     }
 
@@ -214,6 +220,7 @@ def get_sensors_list():
         run_failure_sensor,
         run_success_sensor,
         inference_sensor,
+        inference_update_sensor,
         preprocessing_train_sensor,
         postprocessing_train_sensor,
     ]

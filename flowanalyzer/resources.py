@@ -6,6 +6,7 @@ from dagster import AssetExecutionContext, Config, resource
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
+from flowanalyzer.utils.filenames import Dirnames
 
 
 class ResourceConfig(Config):
@@ -16,6 +17,12 @@ class ResourceConfig(Config):
         """Extracts configuration from the context."""
         config_dict = context.resource_config or {}
         return cls(**config_dict)
+
+
+class ConfigurationStorageConfig(ResourceConfig):
+    """Configuration for setting the job configuration."""
+
+    input_base_path: str = os.getenv("OUTPUT_DATA_LOCATION")
 
 
 class SetJobConfigurationConfig(ResourceConfig):
@@ -80,6 +87,15 @@ def empty_processed(context: AssetExecutionContext) -> bool:
     """Asset to create a data storage instance pointing to the input data path."""
     config = EmptyProcessedConfig.from_context(context)
     return config.empty_processed
+
+
+@resource(config_schema=ConfigurationStorageConfig.to_config_schema())
+def configuration_storage(context: AssetExecutionContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the configuration data path."""
+    config = ConfigurationStorageConfig.from_context(context)
+    data_path = get_joined_path(config.input_base_path, [Dirnames.sensor_configurations])
+    storage = create_data_storage(data_path)
+    return storage
 
 
 @resource(config_schema=InputStorageConfig.to_config_schema())
