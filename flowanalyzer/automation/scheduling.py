@@ -9,7 +9,7 @@ from dagster import DagsterRunStatus, RunRequest, RunsFilter, SensorEvaluationCo
 from flowanalyzer.data.configs import LoadEmatSensorDataConfig
 from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.utils.filenames import Dirnames, Filenames
+from flowanalyzer.utils.filenames import Filenames
 from flowanalyzer.utils.storeutils import load_from_json, load_from_yaml
 
 
@@ -60,12 +60,13 @@ def get_pipeline_configuration(
         configuration_dict (dict): The pipeline configuration dictionary from the loaded yaml file.
     """
     # List all files in input_storage
-    config_file_path = f"{Dirnames.sensor_configurations}/{job_name}.yaml"
+    config_file_path = f"{job_name}.yaml"
     if output_store.exists(config_file_path):
         configuration_dict = load_from_yaml(output_store, config_file_path)
+        return configuration_dict
     else:
         context.log.warning(f"Configuration file not found: {config_file_path}")
-    return configuration_dict
+        return {}
 
 
 def collect_unprocessed_files(

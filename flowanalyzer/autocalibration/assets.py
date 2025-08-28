@@ -84,6 +84,7 @@ def embeddings_preprocessed_train(
                 embeddings=embeddings,
                 flow_data_list=references_aggregated_with_reference[phase],
                 number_of_selected_features=config.number_of_selected_features,
+                logger=context.log,
             )
         preprocessing_parameters.save(
             data_storage=context.resources.output_storage,
@@ -335,7 +336,7 @@ def flow_estimations(
                 ]
             save_flowdata_to_hdf5(
                 data_storage=context.resources.output_storage,
-                multiphase_flowdata=estimations,
+                multiphase_flowdata=flowdata_in_file,
                 filename=embedding_file.filename,
                 logger=context.log,
                 run_id=context.run_id,
@@ -357,6 +358,8 @@ def evaluation_results(
         flowdata_estimations=flow_estimations_aggregated, flowdata_references=references_aggregated
     )
     save_evaluation_results(
+        flowdata_estimations=flow_estimations_aggregated,
+        flowdata_references=references_aggregated,
         evaluation_results=evaluated_estimations,
         data_storage=context.resources.output_storage,
         jobname=context.job_name,

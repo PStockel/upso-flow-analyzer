@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from git import Optional
 from scipy import interpolate
 
 from flowanalyzer.data.file.file import DataFile, collect_files
@@ -20,8 +21,8 @@ def load_cleaned_reference_from_file(  # noqa: PLR0913
     file_pattern: str,
     time_of_first_measurement: float,
     time_of_last_measurement: float,
-    logger: logging.Logger,
     sub_directory: str | Path = "",
+    logger: Optional[logging.Logger] = None,
 ) -> dict[str, FlowData]:
     """
     Load the reference data from a files that were preprocessed by the reference pipeline.
@@ -47,18 +48,28 @@ def load_cleaned_reference_from_file(  # noqa: PLR0913
         logger=logger,
     )
 
-    separator_data = get_separator_data_in_timerange(
-        data_storage=data_storage,
-        reference_files=reference_files,
-        start_time=time_of_first_measurement,
-        stop_time=time_of_last_measurement,
-    )
+    phase_list = ["water", "oil", "gas"]
+    separator_data = {}
+    for phase in phase_list:
+        phase_file_list = [file for file in reference_files if phase in file.filename]
+        if phase_file_list:
+            separator_data[phase] = get_separator_data_in_timerange(
+                phase,
+                data_storage=data_storage,
+                reference_files=phase_file_list,
+                start_time=time_of_first_measurement,
+                stop_time=time_of_last_measurement,
+            )
 
     return separator_data
 
 
 def get_separator_data_in_timerange(
-    data_storage: DataStorage, reference_files: list[DataFile], start_time: float, stop_time: float
+    phase: str,
+    data_storage: DataStorage,
+    reference_files: list[DataFile],
+    start_time: float,
+    stop_time: float,
 ) -> dict[str, list[FlowData]]:
     """
     Get the reference phase data in a specified time range.
@@ -74,34 +85,26 @@ def get_separator_data_in_timerange(
         dict[str, list[FlowData]]: Dictionary containing a list FlowData objects for each phase.
             The keys are the phase names (e.g., "water", "gas").
     """
-    reference_timestamps = {}
-    references = {}
+    references = []
+    timestamps = []
     for reference_file in reference_files:
-        phase = reference_file.filename.split(".")[-2].split("_")[-1]
         with data_storage.get(reference_file.filepath) as file:
             separator_data = pd.read_csv(file)
-            reference_timestamps[phase] = (
-                separator_data["Timestamp unix [s]"].to_numpy().astype(float)
-            )
+            timestamps.extend(separator_data["unix_timestamp"].to_numpy().astype(float).tolist())
 
-            references[phase] = separator_data[phase + "_volume"].to_numpy()
-    separator_data = {}
-    for phase, phase_timestamps in reference_timestamps.items():
-        timestamps = np.array(phase_timestamps)[
-            (phase_timestamps >= start_time) & (phase_timestamps < stop_time)
-        ]
-        flowrates = np.array(references[phase])[
-            (phase_timestamps >= start_time) & (phase_timestamps < stop_time)
-        ]
-        separator_data[phase] = []
-        for idx in range(len(timestamps)):
-            separator_data[phase].append(
-                FlowData(
-                    phase_name=phase,
-                    timestamp=timestamps[idx],
-                    flowrate=flowrates[idx],
-                )
+            references.extend(separator_data["flowrate"].to_numpy().astype(float).tolist())
+
+    flowrates = np.array(references)[(timestamps >= start_time) & (timestamps < stop_time)]
+    timestamps = np.array(timestamps)[(timestamps >= start_time) & (timestamps < stop_time)]
+    separator_data = []
+    for idx in range(len(timestamps)):
+        separator_data.append(
+            FlowData(
+                phase_name=phase,
+                timestamp=timestamps[idx],
+                flowrate=flowrates[idx],
             )
+        )
     return separator_data
 
 

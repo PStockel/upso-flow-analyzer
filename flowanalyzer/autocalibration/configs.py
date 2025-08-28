@@ -7,14 +7,14 @@ class AggregationConfig(Config):
     """Configuration for aggregating fingerprints."""
 
     separator_sampling_time: float = 15 * 60  # in seconds
-    aligned_timestamps_between_phases: bool = True
-    combine_to_liquid: bool = True
+    aligned_timestamps_between_phases: bool = False
+    combine_to_liquid: bool = False
 
 
 class PreprocessingConfig(Config):
     """Configuration for preprocessing fingerprints."""
 
-    apply_preprocessing: bool = True
+    apply_preprocessing: bool = False
     reset_parameters: bool = True
     number_of_selected_features: int = 100
 

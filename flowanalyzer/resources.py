@@ -57,7 +57,7 @@ class ReferenceStorageConfig(ResourceConfig):
     """Configuration for reference data storage."""
 
     reference_base_path: str = os.getenv("REFERENCE_DATA_LOCATION")
-    separator_id: str = "default_separator"
+    separator_id: str = "LCU_Foster_Separator_801"
     experiment_id: str = "default_experiment"
 
 
@@ -65,8 +65,8 @@ class ReferenceOutputStorageConfig(ResourceConfig):
     """Configuration for reference data storage."""
 
     reference_out_base_path: str = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
-    separator_id: str = "default_separator"
-    experiment_id: str = "default_experiment"
+    separator_id: str = "LCU_Foster_Separator_801"
+    experiment_id: str = "pipeline_results"
 
 
 class ModelStorageConfig(ResourceConfig):

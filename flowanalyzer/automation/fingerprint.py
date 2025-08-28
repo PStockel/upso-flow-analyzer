@@ -100,7 +100,6 @@ def fingerprint_job_update_sensor(
     Returns:
         list[RunRequest]: A list of run requests to trigger the fingerprint job.
     """
-
     configuration_dict = get_pipeline_configuration(context, config_store, job_name)
 
     stop_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")

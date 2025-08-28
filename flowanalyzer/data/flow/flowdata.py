@@ -111,6 +111,7 @@ def load_flowdata_from_file(
                 for idx in range(len(timestamps)):
                     flowdata[phase].append(
                         FlowData(
+                            phase_name=phase,
                             timestamp=timestamps[idx],
                             flowrate=flowrates[idx],
                             source_file=flowdata_file,

@@ -11,7 +11,7 @@ from sandbox.benchmarking_fingerprint.ops.model_benchmark import (
     get_cluster_score,
     get_info_centroid_score,
     get_stepsize_score,
-    load_evaluation_results,
+    load_evaluation_metrics,
     save_benchmark_results,
 )
 from sandbox.benchmarking_fingerprint.ops.visualize import visualize_benchmark_results
@@ -76,7 +76,7 @@ def model_benchmark(  # noqa: PLR0913
     )
     context.log.info(f"Correlation between embeddings and references: {correlation_dict}.")
 
-    evaluation_results = load_evaluation_results(
+    evaluation_results = load_evaluation_metrics(
         data_storage=context.resources.output_storage,
         logger=context.log,
     )

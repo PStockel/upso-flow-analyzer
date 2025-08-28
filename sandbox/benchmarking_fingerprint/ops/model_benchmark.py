@@ -294,7 +294,7 @@ def save_benchmark_results(
         logger.info(f"Benchmark results saved to: {filepath}")
 
 
-def load_evaluation_results(
+def load_evaluation_metrics(
     data_storage: DataStorage,
     logger: Optional[logging.Logger] = None,
 ) -> dict[str, float]:
@@ -312,7 +312,7 @@ def load_evaluation_results(
     file_path = Path(
         *[
             Jobnames.autocalibration_test,
-            Filenames.evaluation_results,
+            Filenames.evaluation_metrics,
         ]
     )
 
@@ -328,16 +328,16 @@ def load_evaluation_results(
 
                 f.visititems(collect)
 
-        log_msg = f"File {Filenames.evaluation_results} loaded from: {file_path}"
+        log_msg = f"File {Filenames.evaluation_metrics} loaded from: {file_path}"
         logger.info(log_msg)
 
         return evaluation_results
 
     except FileNotFoundError:
         error_msg = (
-            f"Report {Filenames.evaluation_results} not found at {file_path}. "
+            f"Report {Filenames.evaluation_metrics} not found at {file_path}. "
             f"Returning default instance."
         )
         logger.warning(error_msg)
 
-        return {"Evaluation results": "Instance not found"}
+        return {"Evaluation metrics": "Instance not found"}

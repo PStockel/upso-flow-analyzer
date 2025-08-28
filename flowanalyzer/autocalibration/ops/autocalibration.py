@@ -16,7 +16,7 @@ from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.model.file import ModelFile
-from flowanalyzer.utils.filenames import Dirnames, Filenames
+from flowanalyzer.utils.filenames import Dirnames, Filenames, Jobnames
 
 
 class AutoCalibrationModel:
@@ -177,7 +177,9 @@ def evaluate_estimations(
     return estimation_results
 
 
-def save_evaluation_results(
+def save_evaluation_results(  # noqa PLR0913
+    flowdata_estimations: dict[str, list[FlowData]],
+    flowdata_references: dict[str, list[FlowData]],
     evaluation_results: dict[str, dict[str, float]],
     data_storage: DataStorage,
     jobname: Optional[str | Path] = "",
@@ -194,8 +196,24 @@ def save_evaluation_results(
         logger: A logger object to use for logging messages.
     """
 
-    filepath = Path(*[jobname, Filenames.evaluation_results])
+    filepath = Path(*[jobname, Filenames.flow_estimations])
 
+    with io.BytesIO() as buffer:
+        with h5py.File(buffer, "w") as file:
+            for phase, phase_flowdata in flowdata_estimations.items():
+                timestamps = np.array([flowdata.timestamp for flowdata in phase_flowdata])
+                flow_estimations = np.array([flowdata.flowrate for flowdata in phase_flowdata])
+                flow_references = np.array(
+                    [flowdata.flowrate for flowdata in flowdata_references[phase]]
+                )
+                grp = file.create_group(phase)
+                grp.create_dataset("timestamps", data=timestamps)
+                grp.create_dataset("flow_estimations", data=flow_estimations)
+                grp.create_dataset("flow_references", data=flow_references)
+        buffer.seek(0)
+        data_storage.put(filepath, buffer)
+
+    filepath = Path(*[jobname, Filenames.evaluation_metrics])
     with io.BytesIO() as buffer:
         with h5py.File(buffer, "w") as file:
             for phase, results in evaluation_results.items():
@@ -208,3 +226,46 @@ def save_evaluation_results(
 
     if logger:
         logger.info(f"Flow evaluation results saved to: {filepath}")
+
+
+def load_evaluation_results(
+    data_storage: DataStorage,
+    logger: Optional[logging.Logger] = None,
+):
+    """
+    Save the flow evaluation results to a file.
+
+    Args:
+        evaluation_results (dict): Dictionary containing the evaluation results to save.
+        data_storage (DataStorage): DataStorage object to handle the saving of the results.
+        subdir (Optional[str | Path]): Subdirectory where the results should be saved.
+              E.G. Job_name of dagster run. Optional defaults to empty string.
+        logger: A logger object to use for logging messages.
+    """
+
+    filepath = Path(*[Jobnames.autocalibration_test, Filenames.flow_estimations])
+
+    timestamps = {}
+    flow_estimations = {}
+    flow_references = {}
+    with data_storage.get(filepath) as file:
+        with h5py.File(file, "r") as hdf5_file:
+            for phase, phase_grp in hdf5_file.items():
+                timestamps[phase] = phase_grp["timestamps"][:]
+                flow_estimations[phase] = phase_grp["flow_estimations"][:]
+                flow_references[phase] = phase_grp["flow_references"][:]
+
+    filepath = Path(*[Jobnames.autocalibration_test, Filenames.evaluation_metrics])
+
+    evaluation_results = {}
+    with data_storage.get(filepath) as file:
+        with h5py.File(file, "r") as hdf5_file:
+            for phase, phase_grp in hdf5_file.items():
+                evaluation_results[phase] = {}
+                for metric, metric_grp in phase_grp.items():
+                    evaluation_results[phase][metric] = metric_grp[()]
+
+    if logger:
+        logger.info(f"Flow evaluation results loaded from: {filepath}")
+
+    return timestamps, flow_estimations, flow_references, evaluation_results

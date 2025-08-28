@@ -124,7 +124,7 @@ def references_loaded(
     start_time = embeddings_loaded[0].timestamp
     stop_time = embeddings_loaded[-1].timestamp
 
-    sub_directory = Path(*[Jobnames.preprocess_reference, Dirnames.reference_cleaned])
+    sub_directory = Path(*[Jobnames.preprocess_reference])
 
     phase_reference = load_cleaned_reference_from_file(
         data_storage=context.resources.reference_output_storage,

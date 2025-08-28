@@ -133,6 +133,7 @@ class PreprocessingParameters:
         embeddings: list[Embedding],
         flow_data_list: list[FlowData],
         number_of_selected_features: int,
+        logger: Optional[logging.Logger] = None,
     ):
         """
         Fit the preprocessing parameters for the considered phase based on the provided embeddings.
