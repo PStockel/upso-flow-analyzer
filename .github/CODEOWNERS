@@ -5,7 +5,7 @@
 *                       @flowmeter-nxt/upso
 
 # protect CODEOWNERS file
-/.github/CODEOWNERS     @flowmeter-nxt/upso-repo-admins
+/.github/CODEOWNERS     @flowmeter-nxt/upso-repo-admin
 
 
 # directories with addtional owners
