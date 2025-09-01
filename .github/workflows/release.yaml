@@ -17,14 +17,17 @@ jobs:
     steps:
       - name: ⬇️ Checkout repository
         uses: actions/checkout@v4
-      - name: 🐍Setup Python
-        uses: actions/setup-python@v4
+
+      # install poetry before running setup-python:
+      # https://github.com/actions/setup-python/blob/main/docs/advanced-usage.md#caching-packages
+      - name: Install poetry
+        run: pipx install poetry
+
+      - uses: actions/setup-python@v5
         with:
           python-version: 3.11
-      - name: 🔨 Setup poetry
-        uses: abatilo/actions-poetry@v2.0.0
-        with:
-          poetry-version: "2.1.2"
+          cache: poetry
+
       - name: 🔨Install dependencies
         env:
           POETRY_HTTP_BASIC_AZ_SLID_USERNAME: ${{ secrets.POETRY_HTTP_BASIC_AZ_SLID_USERNAME }}
@@ -33,6 +36,7 @@ jobs:
           poetry config virtualenvs.create false
           poetry install --no-interaction --no-ansi --with dev
           pip install commitizen
+
       - name: 🚀 Bump version and update changelog
         run: |
           cz bump --changelog
