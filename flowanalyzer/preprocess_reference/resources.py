@@ -37,6 +37,7 @@ class ReferencePipelineResource(ConfigurableResource):
     def _convert_config(self) -> tuple[dict, dict]:
         """Get column groups and unit conversions for loading reference data."""
         standard_volume_unit = "m3"
+        # custom_volume_units = ["bbl", "mcf"]
 
         column_groups: dict[str, list[int]] = {}
         unit_map: dict[str, dict[str, str]] = {}
@@ -61,14 +62,14 @@ class ReferencePipelineResource(ConfigurableResource):
             if unit == base_unit:
                 # Volume
                 data_type = "volume"
-                column_name = f"{group_name} {data_type}"
+                column_name = f"{data_type}_m3"
                 unit_map[column_name] = {unit_raw: standard_volume_unit}
                 volume_columns.append(column_name)
             elif unit.startswith(base_unit + "/"):
                 # Rate
                 data_type = "rate"
                 time_period = unit.split("/", 1)[1]  # preserve original trailing part
-                column_name = f"{group_name} {data_type}"
+                column_name = f"{data_type}_m3/s"
                 unit_map[column_name] = {unit_raw: f"{standard_volume_unit}/{time_period}"}
             else:
                 # Unknown/unsupported unit for this group → leave the group, skip mapping

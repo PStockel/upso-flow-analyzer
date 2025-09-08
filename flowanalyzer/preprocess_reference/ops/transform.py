@@ -55,8 +55,7 @@ def calculate_flow_rate(
         if volume_col in df.columns:
             volume_diff = df[volume_col].astype(float).diff()
             time_diff = df[time_col].astype(float).diff()
-            phase_name = volume_col.split(" ")[0]
-            df[f"{phase_name} rate"] = volume_diff / time_diff
+            df["flowrate_m3/s"] = volume_diff / time_diff
 
     return df
 

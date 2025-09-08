@@ -103,11 +103,11 @@ def _standardize_column_name(
     cleaned = _clean_raw_column_name(col)
 
     if _is_time_column(cleaned):
-        return "Time"
+        return "time"
 
     cleaned = _standardize_data_column(cleaned)
 
-    if cleaned != "Time":
+    if cleaned != "time":
         cleaned = _apply_replacements(cleaned, replacements)
 
     return cleaned
@@ -163,7 +163,7 @@ def standardize_timestamp(df: pd.DataFrame, params: StandardizeTimestampConfig) 
             .dt.tz_convert(params.timezone)
         )
 
-    df["Timestamp unix [s]"] = df[params.time_col].astype("int64") // 10**9
+    df["unix_timestamp_s"] = df[params.time_col].astype("int64") // 10**9
 
     return df
 

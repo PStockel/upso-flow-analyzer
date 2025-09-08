@@ -23,7 +23,7 @@ class StandardizeColumnNamesConfig(Config):
 class StandardizeTimestampConfig(Config):
     """Configuration for adding the Unix timestamp columns in a DataFrame."""
 
-    time_col: str | None = "Time"
+    time_col: str | None = "time"
     timezone: str | None = "UTC"  # NOTE: DST conversion issue exists
 
 
