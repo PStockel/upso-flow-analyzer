@@ -4,33 +4,12 @@ from dagster import Config
 from pydantic import Field
 
 
-class RawReferenceConfig(Config):
-    """
-    Parameters for loading a file from a local path or blob storage.
-    Args:
-        filter_str (str | None): Optional filter string to apply to the data.
-        file_extension (str): File extension to filter files, e.g., ".csv", ".xlsx".
-        well_type (str): Type of well, e.g., "gaslift", "waterflood", etc.
-        header (list[int]): Row indices to use as column headers.
-        column_groups (dict[str, list[int]] | None): Mapping of column groups.
-    """
-
-    filter_str: str | None = None
-    file_extension: str = ".csv"
-    well_type: str | None = "gaslift"
-    header: list[int] | None = Field(default_factory=lambda: [0])
-    column_groups: dict[str, list[int]] | None = None
-
-
 class StandardizeColumnNamesConfig(Config):
     """Configuration for standardizing column names in a DataFrame."""
 
+    index_mappings: dict[int, str] | None = None
     replacements: dict[str, str] = Field(
         default_factory=lambda: {
-            " ": "_",
-            "-": "_",
-            ".": "_",
-            "/": "_",
             "(": "",
             ")": "",
             "[": "",
@@ -44,7 +23,7 @@ class StandardizeColumnNamesConfig(Config):
 class StandardizeTimestampConfig(Config):
     """Configuration for adding the Unix timestamp columns in a DataFrame."""
 
-    time_col: str | None = "Time_Raw"
+    time_col: str | None = "Time"
     timezone: str | None = "UTC"  # NOTE: DST conversion issue exists
 
 
@@ -102,11 +81,27 @@ class FilterConfig(Config):
     filter_by_attributes: FilterByAttributesConfig | None = None
 
 
+class CalculateFlowRateConfig(Config):
+    """Configuration for calculating flow rate per second based on volume and time."""
+
+    volume_columns: list[str]
+    time_col: str | None = "Timestamp unix [s]"
+
+
 class InterpolateConfig(Config):
     """Configuration for interpolating missing values in a DataFrame."""
 
     freq: str | None = None
     method: str | None = None
+
+
+class TransformConfig(Config):
+    """Configuration for transforming a DataFrame,
+    currently supporting flow rate calculations and interpolations (planned).
+    """
+
+    calculate_flow_rate: CalculateFlowRateConfig | None = None
+    interpolate: InterpolateConfig | None = None
 
 
 class GroupConfig(Config):
@@ -120,7 +115,7 @@ class GroupConfig(Config):
     time_group: str | None = None
 
 
-class OutputFinalConfig(Config):
+class CleanedReferenceOutputConfig(Config):
     """
     Parameters for saving output data to a specified path in a file format.
 
@@ -128,4 +123,4 @@ class OutputFinalConfig(Config):
         file_extension: The format of the output file (e.g., 'parquet').
     """
 
-    file_extension: str = ".parq"
+    file_extension: str = ".parquet"

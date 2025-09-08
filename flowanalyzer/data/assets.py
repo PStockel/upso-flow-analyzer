@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 
 from flowanalyzer.autocalibration.configs import AggregationConfig
@@ -12,7 +13,10 @@ from flowanalyzer.data.configs import (
     LoadReferencesConfig,
 )
 from flowanalyzer.data.flow.flowdata import FlowData
-from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
+from flowanalyzer.data.flow.reference import (
+    load_cleaned_reference_from_file,
+    load_raw_reference_files,
+)
 from flowanalyzer.data.ops.aggregation import (
     aggregate_fingerprint_to_reference,
     aggregate_flowdata_to_reference,
@@ -115,9 +119,38 @@ def embeddings_loaded(
     yield Output(embeddings, output_name="embeddings_loaded")
 
 
-@asset(required_resource_keys={"reference_output_storage"}, group_name="load_references")
+@asset(
+    group_name="Preprocessing_Reference",
+    required_resource_keys={"reference_storage", "reference_pipeline"},
+)
+def reference_raw(
+    context: AssetExecutionContext,
+) -> dict[str, pd.DataFrame]:
+    """
+    Load reference data from file (CSV, Excel, etc.) into a dictionary of DataFrames.
+    """
+    config = context.resources.reference_pipeline.get_load_raw_references_config()
+    reference_data = load_raw_reference_files(
+        reference_storage=context.resources.reference_storage,
+        logger=context.log,
+        config=config,
+    )
+    context.log.info(
+        f"Loaded {len(reference_data)} reference data from "
+        f"{Path(*[context.resources.reference_storage.base_path])!s} "
+        f"with filter string {config.filter_str}."
+    )
+    return reference_data
+
+
+@asset(
+    required_resource_keys={"reference_output_storage"},
+    group_name="load_references",
+)
 def references_loaded(
-    context: AssetExecutionContext, embeddings_loaded: list[Embedding], config: LoadReferencesConfig
+    context: AssetExecutionContext,
+    embeddings_loaded: list[Embedding],
+    config: LoadReferencesConfig,
 ) -> dict[str, list[FlowData]]:
     """Asset to load reference data for training the autocalibration."""
 
@@ -129,7 +162,7 @@ def references_loaded(
     phase_reference = load_cleaned_reference_from_file(
         data_storage=context.resources.reference_output_storage,
         sub_directory=sub_directory,
-        file_pattern=config.reference_file_pattern,
+        file_pattern=config.filter_str,
         time_of_first_measurement=start_time,
         time_of_last_measurement=stop_time,
         logger=context.log,

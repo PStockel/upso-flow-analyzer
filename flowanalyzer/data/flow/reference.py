@@ -9,10 +9,12 @@ import pandas as pd
 from git import Optional
 from scipy import interpolate
 
+from flowanalyzer.data.configs import LoadRawReferencesConfig
 from flowanalyzer.data.file.file import DataFile, collect_files
+from flowanalyzer.data.flow.file import collect_raw_reference_files
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.preprocess_reference.configs import OutputFinalConfig, RawReferenceConfig
+from flowanalyzer.preprocess_reference.configs import CleanedReferenceOutputConfig
 from flowanalyzer.utils.filenames import Dirnames
 
 
@@ -108,29 +110,31 @@ def get_separator_data_in_timerange(
     return separator_data
 
 
-def load_reference_files(
-    reference_storage: DataStorage, logger: logging.Logger, input_params: RawReferenceConfig
+def load_raw_reference_files(
+    reference_storage: DataStorage, logger: logging.Logger, config: LoadRawReferencesConfig
 ) -> dict[str, pd.DataFrame]:
     """
     Load raw data from a file path or blob storage to a pandas DataFrame dicti.
     """
 
-    reference_files = collect_files(
+    reference_files = collect_raw_reference_files(
         data_storage=reference_storage,
         sub_directory="",
-        filter_str=input_params.filter_str,
-        file_extension=input_params.file_extension,
+        filter_str=config.filter_str,
+        file_extension=config.file_extension,
         logger=logger,
     )
 
-    df_dict = get_separator_data(
-        data_storage=reference_storage, reference_files=reference_files, input_params=input_params
+    df_dict = read_raw_reference_files(
+        data_storage=reference_storage,
+        reference_files=reference_files,
+        config=config,
     )
     return df_dict
 
 
-def get_separator_data(
-    data_storage: DataStorage, reference_files: list[DataFile], input_params: RawReferenceConfig
+def read_raw_reference_files(
+    data_storage: DataStorage, reference_files: list[DataFile], config: LoadRawReferencesConfig
 ) -> dict[str, pd.DataFrame]:
     """
     Get the reference phase data from the provided files and parse them into DataFrames.
@@ -141,7 +145,7 @@ def get_separator_data(
     Args:
         data_storage: DataStorage object to access the files.
         reference_files: List of DataFile objects representing the reference files to read.
-        input_params: RawReferenceConfig object containing parameters for parsing.
+        config: RawReferenceConfig object containing parameters for parsing.
 
     Returns:
         Dict[str, pd.DataFrame]: The reference phase data
@@ -154,28 +158,27 @@ def get_separator_data(
                 excel = pd.ExcelFile(file, engine="openpyxl")
                 sheet_names = excel.sheet_names
                 if len(sheet_names) == 1:
-                    df = parse_single_sheet(file, sheet_names[0], input_params.header)
-                    ref_data_dict[
-                        f"{reference_file.filepath.stem.lower()}_{input_params.well_type}"
-                    ] = df
+                    df = parse_single_sheet(file, sheet_names[0], config.header)
+                    ref_data_dict[f"{reference_file.filepath.stem.lower()}"] = df
                 elif len(sheet_names) > 1:
                     ref_data_dict = {
-                        f"{sheet}_{input_params.well_type}": parse_single_sheet(
-                            file, sheet, input_params.header
+                        f"{reference_file.filepath.stem.lower()}_{sheet}": parse_single_sheet(
+                            file, sheet, config.header
                         )
                         for sheet in sheet_names
                     }
                 else:
                     raise ValueError("No sheets found in the Excel file.")
             elif reference_file.filepath.suffix.lower() == ".csv":
-                df = pd.read_csv(file, header=input_params.header)
+                df = pd.read_csv(file, header=config.header)
 
-                group_prefix = f"{reference_file.filepath.stem.lower()}_{input_params.well_type}"
+                group_prefix = f"{reference_file.filepath.stem.lower()}"
                 ref_data_dict.update(
                     split_dataframe(
                         df=df,
                         group_prefix=group_prefix,
-                        indices_per_group=input_params.column_groups,
+                        indices_per_group=config.column_groups,
+                        extract_misc=config.extract_misc,
                     )
                 )
             else:
@@ -246,9 +249,7 @@ def auto_detect_header_rows(
 
 
 def split_dataframe(
-    df: pd.DataFrame,
-    group_prefix: str,
-    indices_per_group: dict[str, list[int]],
+    df: pd.DataFrame, group_prefix: str, indices_per_group: dict[str, list[int]], extract_misc: bool
 ) -> dict[str, pd.DataFrame]:
     """
     Split a DataFrame into multiple DataFrames based on specified column groups.
@@ -256,43 +257,81 @@ def split_dataframe(
     data_per_group = {}
 
     if indices_per_group:
+        used_indices = set()
+
         for group_name, col_indices in indices_per_group.items():
             valid_indices = [i for i in col_indices if i < len(df.columns)]
 
             if not valid_indices:
                 continue
 
+            used_indices.update(valid_indices)
+
             df_group = df.iloc[:, valid_indices].copy().dropna()
             data_per_group[f"{group_prefix}_{group_name}"] = df_group
+
+        # misc group = time column + all other columns
+        all_indices = set(range(len(df.columns)))
+        misc_indices = [0, *sorted(all_indices - used_indices)]
+        if extract_misc and misc_indices:
+            df_misc = df.iloc[:, misc_indices].copy()
+            df_misc_clean = df_misc.dropna(how="all", subset=df_misc.columns[1:])
+            data_per_group[f"{group_prefix}_misc"] = df_misc_clean
     else:
         data_per_group[group_prefix] = df.copy()
 
     return data_per_group
 
 
+def get_time_range_tag(time_col: pd.Series) -> str:
+    """
+    Get the time range of a DataFrame from its time column.
+    """
+    time_col = pd.to_datetime(time_col, errors="coerce").dropna()
+
+    if not time_col.empty:
+        first_ts = time_col.iloc[0]
+        last_ts = time_col.iloc[-1]
+
+        first_str = first_ts.strftime("%Y-%m-%dT%H%M")
+        last_str = last_ts.strftime("%Y-%m-%dT%H%M")
+
+        time_range_tag = f"{first_str}-{last_str}"
+    else:
+        time_range_tag = "no_valid_timestamps"
+    return time_range_tag
+
+
 def save_reference_data(
     data_storage: DataStorage,
     reference_data_dict: dict[str, pd.DataFrame],
-    output_params: OutputFinalConfig,
+    config: CleanedReferenceOutputConfig,
     logger: logging.Logger,
     job_name: str = "",
 ):
     """
     Store a DataFrame as a Parquet file in local or Azure Blob Storage.
-    Output naming convention: "{well_name}_{well_type}_{time[optional]}.{file_extension}"
+    Output naming convention: "{well_name}_{time[optional]}.{file_extension}"
     """
     for data_name, data in reference_data_dict.items():
         if data.empty:
             logger.warning(f"Skipping empty DataFrame for key: {data_name}")
             continue
+
+        time_range_tag = get_time_range_tag(data.iloc[:, 0])
         file_path = Path(
-            *[job_name, Dirnames.reference_cleaned, f"{data_name}{output_params.file_extension}"]
+            *[
+                job_name,
+                Dirnames.reference_cleaned,
+                f"{data_name}_{time_range_tag}.{config.file_extension}",
+            ]
         )
 
         with io.BytesIO() as buffer:
-            if output_params.file_extension.lower() == "csv":
-                data.to_csv(index=False).encode("utf-8")
-            elif output_params.file_extension.lower() == "parquet":
+            ext = config.file_extension.lower().lstrip(".")
+            if ext == "csv":
+                data.to_csv(buffer, index=False)
+            elif ext == "parquet":
                 data.to_parquet(buffer, index=False)
             buffer.seek(0)
             data_storage.put(data=buffer, path=file_path)

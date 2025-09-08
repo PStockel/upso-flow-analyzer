@@ -66,7 +66,6 @@ class ReferenceOutputStorageConfig(ResourceConfig):
 
     reference_out_base_path: str = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
     separator_id: str = "LCU_Foster_Separator_801"
-    experiment_id: str = "pipeline_results"
 
 
 class ModelStorageConfig(ResourceConfig):
@@ -131,9 +130,7 @@ def reference_storage(context: AssetExecutionContext) -> DataStorage:
 def reference_output_storage(context: AssetExecutionContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the reference output data path."""
     config = ReferenceOutputStorageConfig.from_context(context)
-    data_path = get_joined_path(
-        config.reference_out_base_path, [config.separator_id, config.experiment_id]
-    )
+    data_path = get_joined_path(config.reference_out_base_path, [config.separator_id])
     storage = create_data_storage(data_path)
     return storage
 

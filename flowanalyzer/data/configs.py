@@ -1,6 +1,7 @@
 """Configurations for the benchmark model assets and operations."""
 
 from dagster import Config
+from pydantic import Field
 
 
 class LoadEmatSensorDataConfig(Config):
@@ -42,9 +43,22 @@ class LoadEmbeddingsConfig(Config):
     use_full_embeddings: bool = True
 
 
+class LoadRawReferencesConfig(Config):
+    """
+    Configuration for the reference loading.
+    """
+
+    filter_str: str | None = None
+    file_extension: str = ".csv"
+    header: list[int] | None = Field(default_factory=lambda: [0])
+    column_groups: dict[str, list[int]] | None = None
+    extract_misc: bool = False
+
+
 class LoadReferencesConfig(Config):
     """
     Configuration for the reference loading.
     """
 
-    reference_file_pattern: str = "Foster"
+    filter_str: str | None = None
+    file_extension: str = ".csv"

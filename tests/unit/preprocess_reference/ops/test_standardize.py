@@ -26,6 +26,7 @@ class DummyStandardizeConfig:
 class DummyColumnNamesConfig:
     def __init__(self):
         self.replacements = {}
+        self.index_mappings = None
 
 
 def test_standardize_reference_df():
@@ -52,17 +53,15 @@ def test_clean_redundant_columns():
 
 
 def test_clean_redundant_rows():
-    # DataFrame must have 'Timestamp unix [s]' and 'Time_Raw' columns for dedup
-    df = pd.DataFrame({"Timestamp unix [s]": [1, 1], "Time_Raw": ["a", "b"], "A": [1, 1]})
+    # DataFrame must have 'Timestamp unix [s]' and 'Time' columns for dedup
+    df = pd.DataFrame({"Timestamp unix [s]": [1, 1], "Time": ["a", "b"], "A": [1, 1]})
     result = standardize_ops.clean_redundant_rows(df)
     assert isinstance(result, pd.DataFrame)
 
 
 def test_dedup_by_unix_time():
-    # DataFrame must have 'Timestamp unix [s]' and 'Time_Raw' columns for dedup
-    df = pd.DataFrame(
-        {"Timestamp unix [s]": [1, 1, 2], "Time_Raw": ["a", "b", "c"], "A": [1, 2, 3]}
-    )
+    # DataFrame must have 'Timestamp unix [s]' and 'Time' columns for dedup
+    df = pd.DataFrame({"Timestamp unix [s]": [1, 1, 2], "Time": ["a", "b", "c"], "A": [1, 2, 3]})
     result = standardize_ops.dedup_by_unix_time(df)
     assert isinstance(result, pd.DataFrame)
 

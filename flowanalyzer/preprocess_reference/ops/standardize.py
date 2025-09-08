@@ -70,29 +70,78 @@ def standardize_column_names(
 ) -> pd.DataFrame:
     """
     Standardize column names by cleaning and renaming them based on specified rules.
-    Default operations include:
-        - Removing some suffixes
-        - Lowercasing all names
-        - Renaming time related columns to "Time_Raw"
+
+    Priority order:
+        1. Explicit index mappings
+        2. Time column name standardization
+        3. Data column (oil/gas/water volume/rate) name standardization
+        4. Default replacements
 
     Args:
         df: The DataFrame with non-standard column names.
-        params: Configuration parameters for standardizing column names.
-            - replacements: Dictionary of old to new column name mappings.
+        params: Configuration parameters.
+            - replacements: Dict of character replacements.
+            - index_mappings: Dict[int, str] mapping column index → explicit new column name.
     """
     df = df.copy()
-    for col in df.columns:
-        cleaned = re.sub(r":?\s*Unnamed: \d+_level_\d+", "", col).strip().lower()
-
-        if any(keyword in cleaned for keyword in ["t_stamp", "date", "time"]):
-            cleaned = "Time_Raw"
-
-        replacement_dict = params.replacements
-        if replacement_dict:
-            for old, new in replacement_dict.items():
-                cleaned = cleaned.replace(old.lower(), new)
-        df = df.rename(columns={col: cleaned})
+    df.columns = [
+        _standardize_column_name(idx, col, params.index_mappings, params.replacements)
+        for idx, col in enumerate(df.columns)
+    ]
     return df
+
+
+def _standardize_column_name(
+    idx: int, col: str, index_mappings: dict[int, str], replacements: dict[str, str]
+) -> str:
+    """
+    Standardize a single column name using the configured rules.
+    """
+    if index_mappings and idx in index_mappings:
+        return index_mappings[idx]
+
+    cleaned = _clean_raw_column_name(col)
+
+    if _is_time_column(cleaned):
+        return "Time"
+
+    cleaned = _standardize_data_column(cleaned)
+
+    if cleaned != "Time":
+        cleaned = _apply_replacements(cleaned, replacements)
+
+    return cleaned
+
+
+def _clean_raw_column_name(col: str) -> str:
+    return re.sub(r":?\s*Unnamed: \d+_level_\d+", "", col).strip().lower()
+
+
+def _is_time_column(name: str) -> bool:
+    return any(keyword in name for keyword in ["t_stamp", "date", "time", "datetime"])
+
+
+def _standardize_data_column(name: str) -> str:
+    rules = [
+        (["oil", "crude"], "volume", "oil volume"),
+        (["oil", "crude"], "rate", "oil rate"),
+        (["water", "h2o"], "volume", "water volume"),
+        (["water", "h2o"], "rate", "water rate"),
+        (["gas"], "volume", "gas volume"),
+        (["gas"], "rate", "gas rate"),
+    ]
+
+    for keywords, suffix, result in rules:
+        if any(k in name for k in keywords) and suffix in name:
+            return result
+
+    return name
+
+
+def _apply_replacements(name: str, replacements: dict[str, str]) -> str:
+    for old, new in replacements.items():
+        name = name.replace(old.lower(), new)
+    return name
 
 
 def standardize_timestamp(df: pd.DataFrame, params: StandardizeTimestampConfig) -> pd.DataFrame:
@@ -102,7 +151,6 @@ def standardize_timestamp(df: pd.DataFrame, params: StandardizeTimestampConfig) 
         params: Configuration parameters for standardizing timestamps.
     """
     df = df.copy()
-
     if not pd.api.types.is_datetime64_any_dtype(df[params.time_col]):
         df[params.time_col] = pd.to_datetime(df[params.time_col])
 
@@ -145,12 +193,12 @@ def dedup_by_unix_time(df: pd.DataFrame, time_col: str = "Timestamp unix [s]") -
     Given two rows A and B where Timestamp unix [s](A) == Timestamp unix [s](B):
         1. If row B has the same missing values as A → remove A (keep later row).
         2. If row B has fewer missing values, and all non-NaN values matching
-           (except for Time_Raw) → remove A.
+           (except for 'Time') → remove A.
     """
     # TODO: this does not work if the time_col is not in the DataFrame, which is the case
     # at this point in the pipeline.
     df = df.copy()
-    df.sort_values(by=[time_col, "Time_Raw"], inplace=True)  # sort to keep later row
+    df.sort_values(by=[time_col, "Time"], inplace=True)  # sort to keep later row
     grouped = df.groupby(time_col)
 
     rows_to_keep = []
@@ -176,7 +224,7 @@ def dedup_by_unix_time(df: pd.DataFrame, time_col: str = "Timestamp unix [s]") -
 
                 # If B has fewer NaNs
                 if nan_mask_b.sum() < nan_mask_a.sum():
-                    compare_cols = [col for col in df.columns if col not in [time_col, "Time_Raw"]]
+                    compare_cols = [col for col in df.columns if col not in [time_col, "Time"]]
                     if all(pd.isna(row_a[col]) or row_a[col] == row_b[col] for col in compare_cols):
                         redundant = True
                         break
@@ -211,6 +259,10 @@ def convert_units(df: pd.DataFrame, param: ConvertUnitsConfig) -> pd.DataFrame:
                     df[col] = df[col].astype(float) * 6.89476  # PSI to KPa
                 elif old_unit == "F" and new_unit == "C":
                     df[col] = (df[col].astype(float) - 32) * 5 / 9  # Fahrenheit to Celsius
+                elif "bbl" in old_unit and "m3" in new_unit:
+                    df[col] = df[col].astype(float) * 0.158987  # Barrels to Cubic Meters
+                elif "mcf" in old_unit and "m3" in new_unit:
+                    df[col] = df[col].astype(float) * 0.0283168 * 1000  # Mcf to Cubic Meters
                 # Add more conversions as needed
                 else:
                     logging.warning(

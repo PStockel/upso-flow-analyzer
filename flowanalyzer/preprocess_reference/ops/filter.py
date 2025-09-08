@@ -29,7 +29,6 @@ def filter_reference_data(
             - filter_by_attributes: Configuration for filtering by attributes.
         logger: Logger for logging information during the filtering process.
     """
-
     result_df = reference_data.copy()
 
     if filter_config.filter_by_columns:
