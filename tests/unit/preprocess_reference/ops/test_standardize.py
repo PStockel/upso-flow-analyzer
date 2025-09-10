@@ -2,6 +2,7 @@ from unittest.mock import MagicMock
 
 import pandas as pd
 
+from flowanalyzer.data.configs import ReferenceColumnGroup
 from flowanalyzer.preprocess_reference.ops import standardize as standardize_ops
 
 
@@ -32,17 +33,21 @@ class DummyColumnNamesConfig:
 def test_standardize_reference_df():
     context = MagicMock()
     df = pd.DataFrame({"A": [1, 2]})
+    unit = "m3"
     params = DummyStandardizeConfig()
     result = standardize_ops.standardize_reference_data(
-        reference_data=df, standardize_config=params, logger=context.logger
+        reference_group=ReferenceColumnGroup(data=df, unit=unit),
+        standardize_config=params,
+        logger=context.logger,
     )
-    assert isinstance(result, pd.DataFrame)
+    assert isinstance(result, ReferenceColumnGroup)
 
 
 def test_standardize_column_names():
     df = pd.DataFrame({"A ": [1], "B": [2]})
+    unit = "m3"
     params = DummyColumnNamesConfig()
-    result = standardize_ops.standardize_column_names(df=df, params=params)
+    result = standardize_ops.standardize_column_names(df=df, unit=unit, params=params)
     assert isinstance(result, pd.DataFrame)
 
 
@@ -80,10 +85,11 @@ class DummyReplaceCharactersConfig:
 
 def test_convert_units():
     df = pd.DataFrame({"pressure": [1, 2], "temperature": [32, 212]})
+    unit = "m3"
     param = DummyConvertUnitsConfig(
         unit_map={"pressure": {"psi": "kPa"}, "temperature": {"F": "C"}}
     )
-    result = standardize_ops.convert_units(df, param)
+    result = standardize_ops.convert_units(df, unit, param)
     assert abs(result["pressure"][0] - 6.89476) < 1e-5
     assert abs(result["temperature"][0] - 0) < 1e-5
     assert abs(result["temperature"][1] - 100) < 1e-5
