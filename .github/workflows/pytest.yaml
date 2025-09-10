@@ -4,6 +4,10 @@ on:
   pull_request:
     types: [opened, reopened, synchronize]
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   test:
     strategy:
@@ -17,7 +21,7 @@ jobs:
 
     steps:
       - name: ⬇️ Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # install poetry before running setup-python:
       # https://github.com/actions/setup-python/blob/main/docs/advanced-usage.md#caching-packages
