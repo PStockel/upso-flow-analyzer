@@ -4,28 +4,32 @@ import logging
 
 import pandas as pd
 
+from flowanalyzer.data.configs import ReferenceColumnGroup
 from flowanalyzer.preprocess_reference.configs import (
     CalculateFlowRateConfig,
     InterpolateConfig,
     TransformConfig,
 )
+from flowanalyzer.preprocess_reference.constants import VOLUME_UNITS
 
 
 def transform_reference_data(
-    reference_data: pd.DataFrame, transform_config: TransformConfig, logger: logging.Logger
+    reference_group: ReferenceColumnGroup, transform_config: TransformConfig, logger: logging.Logger
 ) -> pd.DataFrame:
     """
     Transform the reference DataFrame by calculating flow rates and interpolating missing values,
     according to the specified configuration parameters.
     """
-
+    reference_data = reference_group.data
+    unit = reference_group.unit
     transformed_data = reference_data.copy()
 
-    if transform_config.calculate_flow_rate:
-        logger.info("Calculating flow rate")
-        transformed_data = calculate_flow_rate(
-            transformed_data, transform_config.calculate_flow_rate
-        )
+    if unit in VOLUME_UNITS:
+        logger.info("Calculating flow rate based on volume data")
+        if transform_config.calculate_flow_rate:
+            transformed_data = calculate_flow_rate(
+                transformed_data, transform_config.calculate_flow_rate
+            )
     if transform_config.interpolate:
         logger.info("Applying interpolation")
         transformed_data = interpolate(logger, transformed_data, transform_config.interpolate)
@@ -43,7 +47,7 @@ def calculate_flow_rate(
     df: pd.DataFrame, flow_rate_params: CalculateFlowRateConfig
 ) -> pd.DataFrame:
     """
-    Calculate flow rate based on the specified volume and 'Time' columns.
+    Calculate flow rate based on the specified volume and time columns.
     """
     volume_cols = flow_rate_params.volume_columns
     time_col = flow_rate_params.time_col

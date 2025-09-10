@@ -30,7 +30,7 @@ class StandardizeTimestampConfig(Config):
 class ConvertUnitsConfig(Config):
     """Configuration for converting units in a DataFrame."""
 
-    unit_map: dict[str, dict[str, str]]
+    unit_map: dict[str, dict[str, str]] | None = None
 
 
 class ReplaceCharactersConfig(Config):
@@ -84,8 +84,8 @@ class FilterConfig(Config):
 class CalculateFlowRateConfig(Config):
     """Configuration for calculating flow rate per second based on volume and time."""
 
-    volume_columns: list[str]
-    time_col: str | None = "Timestamp unix [s]"
+    volume_columns: list[str] | None = Field(default_factory=lambda: ["volume_m3"])
+    time_col: str | None = "unix_timestamp_s"
 
 
 class InterpolateConfig(Config):

@@ -11,8 +11,8 @@ resources:
       oil_unit: m3
       water_data_column: 3
       water_time_column: 0
-      water_unit: m3
-      start_time: 2025-06-25 00:00:00
+      water_unit: m3/month
+      start_time: 2025-04-01 00:00:00
       stop_time: 2025-06-27 03:00:00
   reference_storage:
     config:
@@ -21,6 +21,6 @@ resources:
       separator_id: default_separator
   reference_output_storage:
     config:
-      experiment_id: 03_Continental_ND
+      # experiment_id: 03_Continental_ND
       reference_out_base_path: ./data/results
       separator_id: default_separator

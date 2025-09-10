@@ -18,6 +18,7 @@ Assets:
 import pandas as pd
 from dagster import AssetExecutionContext, asset
 
+from flowanalyzer.data.configs import ReferenceColumnGroup
 from flowanalyzer.data.flow.reference import save_reference_data
 from flowanalyzer.preprocess_reference.ops.filter import filter_reference_data
 from flowanalyzer.preprocess_reference.ops.group import group_reference_data
@@ -28,8 +29,8 @@ from flowanalyzer.preprocess_reference.ops.transform import transform_reference_
 @asset(group_name="Preprocessing_Reference", required_resource_keys={"reference_pipeline"})
 def reference_standardized(
     context: AssetExecutionContext,
-    reference_raw: dict[str, pd.DataFrame],
-) -> dict[str, pd.DataFrame]:
+    reference_raw: dict[str, ReferenceColumnGroup],
+) -> dict[str, ReferenceColumnGroup]:
     """
     Standardize reference data (optional).
     If no operations are provided, return raw data unchanged.
@@ -38,9 +39,9 @@ def reference_standardized(
     context.log.info(f"Standardizing reference data with parameters: {config}")
     reference_standardized_data = {
         name: standardize_reference_data(
-            reference_data=df, standardize_config=config, logger=context.log
+            reference_group=group, standardize_config=config, logger=context.log
         )
-        for name, df in reference_raw.items()
+        for name, group in reference_raw.items()
     }
     return reference_standardized_data
 
@@ -48,8 +49,8 @@ def reference_standardized(
 @asset(group_name="Preprocessing_Reference", required_resource_keys={"reference_pipeline"})
 def reference_filtered(
     context: AssetExecutionContext,
-    reference_standardized: dict[str, pd.DataFrame],
-) -> dict[str, pd.DataFrame]:
+    reference_standardized: dict[str, ReferenceColumnGroup],
+) -> dict[str, ReferenceColumnGroup]:
     """
     Filter standardized reference data (optional).
     If no operations are provided, return standardized data unchanged.
@@ -57,8 +58,8 @@ def reference_filtered(
     config = context.resources.reference_pipeline.get_filter_config()
     context.log.info(f"Filtering reference data with parameters: {config}")
     reference_filtered_data = {
-        name: filter_reference_data(reference_data=df, filter_config=config, logger=context.log)
-        for name, df in reference_standardized.items()
+        name: filter_reference_data(reference_group=group, filter_config=config, logger=context.log)
+        for name, group in reference_standardized.items()
     }
     return reference_filtered_data
 
@@ -66,7 +67,7 @@ def reference_filtered(
 @asset(group_name="Preprocessing_Reference", required_resource_keys={"reference_pipeline"})
 def reference_transformed(
     context: AssetExecutionContext,
-    reference_filtered: dict[str, pd.DataFrame],
+    reference_filtered: dict[str, ReferenceColumnGroup],
 ) -> dict[str, pd.DataFrame]:
     """
     Transform filtered reference data by calculating flow rates and interpolating missing values.
@@ -76,9 +77,9 @@ def reference_transformed(
     context.log.info(f"Transforming reference data with parameters: {config}")
     reference_transformed_data = {
         name: transform_reference_data(
-            reference_data=df, transform_config=config, logger=context.log
+            reference_group=group, transform_config=config, logger=context.log
         )
-        for name, df in reference_filtered.items()
+        for name, group in reference_filtered.items()
     }
     return reference_transformed_data
 

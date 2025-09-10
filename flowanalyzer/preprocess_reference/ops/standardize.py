@@ -2,9 +2,11 @@
 
 import logging
 import re
+from typing import Callable
 
 import pandas as pd
 
+from flowanalyzer.data.configs import ReferenceColumnGroup
 from flowanalyzer.preprocess_reference.configs import (
     ConvertUnitsConfig,
     ReplaceCharactersConfig,
@@ -12,11 +14,14 @@ from flowanalyzer.preprocess_reference.configs import (
     StandardizeConfig,
     StandardizeTimestampConfig,
 )
+from flowanalyzer.preprocess_reference.constants import STANDARD_VOLUME_COLUMN, STANDARD_VOLUME_UNIT
 
 
 def standardize_reference_data(
-    reference_data: pd.DataFrame, standardize_config: StandardizeConfig, logger: logging.Logger
-) -> pd.DataFrame:
+    reference_group: ReferenceColumnGroup,
+    standardize_config: StandardizeConfig,
+    logger: logging.Logger,
+) -> ReferenceColumnGroup:
     """
     Standardize the reference DataFrame, such as renaming columns, converting timestamps and units,
     and cleaning data, according to the specified configuration parameters.
@@ -33,13 +38,14 @@ def standardize_reference_data(
         logger: Logger for logging information during the standardization process.
 
     """
-
+    reference_data = reference_group.data
+    unit = reference_group.unit
     standardized_data = reference_data.copy()
 
     if standardize_config.standardize_column_names:
         logger.info("Applying standardize_column_names")
         standardized_data = standardize_column_names(
-            standardized_data, standardize_config.standardize_column_names
+            standardized_data, unit, standardize_config.standardize_column_names
         )
     if standardize_config.standardize_timestamp:
         logger.info("Applying standardize_timestamp")
@@ -54,19 +60,19 @@ def standardize_reference_data(
         standardized_data = clean_redundant_rows(standardized_data)
     if standardize_config.convert_units:
         logger.info("Applying convert_units")
-        standardized_data = convert_units(standardized_data, standardize_config.convert_units)
+        standardized_data = convert_units(standardized_data, unit, standardize_config.convert_units)
     if standardize_config.replace_characters:
         logger.info("Applying replace_characters")
         standardized_data = replace_characters(
             standardized_data, standardize_config.replace_characters
         )
 
-    return standardized_data
+    return ReferenceColumnGroup(data=standardized_data, unit=unit)
 
 
 ### Utility functions for standardization operations ###
 def standardize_column_names(
-    df: pd.DataFrame, params: StandardizeColumnNamesConfig
+    df: pd.DataFrame, unit: str, params: StandardizeColumnNamesConfig
 ) -> pd.DataFrame:
     """
     Standardize column names by cleaning and renaming them based on specified rules.
@@ -84,8 +90,22 @@ def standardize_column_names(
             - index_mappings: Dict[int, str] mapping column index → explicit new column name.
     """
     df = df.copy()
+
+    if unit:
+        if "/" in unit:
+            # Rate
+            time_period = unit.split("/")[1]
+            standard_data_col = f"flowrate_{STANDARD_VOLUME_UNIT}/{time_period}"
+        else:
+            # Volume
+            standard_data_col = STANDARD_VOLUME_COLUMN
+
+    index_mappings = params.index_mappings or {}
+    if standard_data_col:
+        index_mappings[1] = standard_data_col
+
     df.columns = [
-        _standardize_column_name(idx, col, params.index_mappings, params.replacements)
+        _standardize_column_name(idx, col, index_mappings, params.replacements)
         for idx, col in enumerate(df.columns)
     ]
     return df
@@ -105,8 +125,6 @@ def _standardize_column_name(
     if _is_time_column(cleaned):
         return "time"
 
-    cleaned = _standardize_data_column(cleaned)
-
     if cleaned != "time":
         cleaned = _apply_replacements(cleaned, replacements)
 
@@ -119,23 +137,6 @@ def _clean_raw_column_name(col: str) -> str:
 
 def _is_time_column(name: str) -> bool:
     return any(keyword in name for keyword in ["t_stamp", "date", "time", "datetime"])
-
-
-def _standardize_data_column(name: str) -> str:
-    rules = [
-        (["oil", "crude"], "volume", "oil volume"),
-        (["oil", "crude"], "rate", "oil rate"),
-        (["water", "h2o"], "volume", "water volume"),
-        (["water", "h2o"], "rate", "water rate"),
-        (["gas"], "volume", "gas volume"),
-        (["gas"], "rate", "gas rate"),
-    ]
-
-    for keywords, suffix, result in rules:
-        if any(k in name for k in keywords) and suffix in name:
-            return result
-
-    return name
 
 
 def _apply_replacements(name: str, replacements: dict[str, str]) -> str:
@@ -182,13 +183,13 @@ def clean_redundant_rows(df: pd.DataFrame) -> pd.DataFrame:
     Currently, it merges the rows with the same Unix timestamp.
     """
     df = df.loc[~df.duplicated()]
-    df = dedup_by_unix_time(df)
+    df = _dedup_by_unix_time(df)
     # NOTE: Further deduplication logic can be added here if needed
     # df = post_dedup_cleanup(df)
     return df
 
 
-def dedup_by_unix_time(df: pd.DataFrame, time_col: str = "Timestamp unix [s]") -> pd.DataFrame:
+def _dedup_by_unix_time(df: pd.DataFrame, time_col: str = "Timestamp unix [s]") -> pd.DataFrame:
     """
     Given two rows A and B where Timestamp unix [s](A) == Timestamp unix [s](B):
         1. If row B has the same missing values as A → remove A (keep later row).
@@ -237,39 +238,101 @@ def dedup_by_unix_time(df: pd.DataFrame, time_col: str = "Timestamp unix [s]") -
     return df.loc[rows_to_keep].sort_index().reset_index(drop=True)
 
 
-def convert_units(df: pd.DataFrame, param: ConvertUnitsConfig) -> pd.DataFrame:
-    """Convert the unit of the specified columns based on the provided mapping.
+def convert_units(df: pd.DataFrame, unit: str, params: ConvertUnitsConfig) -> pd.DataFrame:
+    """
+    Convert the unit of the specified columns based on the provided mapping.
+
     Args:
-        df: The DataFrame with columns to convert.
-        param: Configuration parameters for unit conversion.
+        df: DataFrame to convert (copied inside).
+        unit: The detected unit of the *data* column (e.g., 'bbl', 'bbl/day', 'mcf').
+        params: Config with optional unit_map:
             - unit_map: dict[str, dict[str, str]]
-                A mapping of column names to their unit conversion mappings.
-                Example: {"pressure": {"psi": "kPa"}, "temperature": {"F": "C"}}
+              Example: {"pressure": {"psi": "kPa"}, "temperature": {"F": "C"}}
     """
     df = df.copy()
 
-    if not param.unit_map:
+    # Build a working map
+    unit_map: dict[str, dict[str, str]] = dict(params.unit_map or {})
+
+    # If `unit` is provided, add the standard target for the data column
+    if unit:
+        target_col, mapping = _standard_target_from_unit(unit)
+        # merge: if the target_col already exists, extend its mapping
+        unit_map[target_col] = {**unit_map.get(target_col, {}), **mapping}
+
+    if not unit_map:
         return df
 
-    # Example unit conversion logic (to be customized as needed)
-    for col, conversions in param.unit_map.items():
-        if col in df.columns:
-            for old_unit, new_unit in conversions.items():
-                if old_unit == "psi" and new_unit == "kPa":
-                    df[col] = df[col].astype(float) * 6.89476  # PSI to KPa
-                elif old_unit == "F" and new_unit == "C":
-                    df[col] = (df[col].astype(float) - 32) * 5 / 9  # Fahrenheit to Celsius
-                elif "bbl" in old_unit and "m3" in new_unit:
-                    df[col] = df[col].astype(float) * 0.158987  # Barrels to Cubic Meters
-                elif "mcf" in old_unit and "m3" in new_unit:
-                    df[col] = df[col].astype(float) * 0.0283168 * 1000  # Mcf to Cubic Meters
-                # Add more conversions as needed
-                else:
-                    logging.warning(
-                        f"Conversion from {old_unit} to {new_unit} not implemented for column {col}"
-                    )
+    # Apply conversions
+    for col, conversions in unit_map.items():
+        if col not in df.columns:
+            continue
+        for old_unit, new_unit in conversions.items():
+            df[col] = _convert_series(df[col], old_unit, new_unit)
 
     return df
+
+
+def _split_unit(u: str) -> tuple[str, str | None]:
+    """Return (base_unit, time_period) from a unit like 'bbl/day' or 'mcf'."""
+    u = (u or "").strip().lower()
+    if "/" in u:
+        base, period = u.split("/", 1)
+        return base, period
+    return u, None
+
+
+def _standard_target_from_unit(unit: str) -> tuple[str, dict[str, str]]:
+    """
+    From a provided unit (e.g., 'bbl/day' or 'mcf'), return:
+    - target column name to convert (e.g., 'rate_m3/day' or 'volume_m3')
+    - a mapping {old_unit: new_unit} to be merged into unit_map
+    """
+    base, period = _split_unit(unit)
+    if period:  # rate
+        target_col = f"rate_{STANDARD_VOLUME_UNIT}/{period}"
+        return target_col, {unit.lower(): f"{STANDARD_VOLUME_UNIT}/{period}"}
+    else:  # volume
+        return STANDARD_VOLUME_COLUMN, {unit.lower(): STANDARD_VOLUME_UNIT}
+
+
+# Primitive conversion factors (scalars); extend as needed
+_SCALAR_FACTORS: dict[tuple[str, str], float] = {
+    ("psi", "kpa"): 6.89476,
+    ("f", "c"): None,  # not scalar; handled via function
+    ("bbl", "m3"): 0.158987,
+    ("mcf", "m3"): 28.3168,  # 1 mcf = 28.3168 m³
+}
+
+# Non-linear or custom converters
+_CONVERTERS: dict[tuple[str, str], Callable[[pd.Series], pd.Series]] = {
+    ("f", "c"): lambda s: (s.astype(float) - 32) * 5.0 / 9.0,
+}
+
+
+def _convert_series(series: pd.Series, old_unit: str, new_unit: str) -> pd.Series:
+    """Apply a conversion to a numeric series, using scalar or custom converters."""
+    ou, nu = old_unit.lower(), new_unit.lower()
+    key = (ou, nu)
+    if key in _CONVERTERS:
+        return _CONVERTERS[key](series)
+
+    factor = _SCALAR_FACTORS.get(key)
+    if factor is not None:
+        return series.astype(float) * factor
+
+    # Handle simple rate conversions like 'bbl/day' -> 'm3/day' by splitting volume part
+    if "/" in ou and "/" in nu:
+        vol_old, per_old = ou.split("/", 1)
+        vol_new, per_new = nu.split("/", 1)
+        if per_old == per_new:
+            # same period; convert only the volume part if we have a factor
+            f = _SCALAR_FACTORS.get((vol_old, vol_new))
+            if f is not None:
+                return series.astype(float) * f
+
+    logging.warning(f"Conversion from {old_unit} to {new_unit} not implemented")
+    return series
 
 
 def replace_characters(df: pd.DataFrame, param: ReplaceCharactersConfig) -> pd.DataFrame:

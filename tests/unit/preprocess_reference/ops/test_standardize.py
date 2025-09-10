@@ -62,7 +62,7 @@ def test_clean_redundant_rows():
 def test_dedup_by_unix_time():
     # DataFrame must have 'Timestamp unix [s]' and 'Time' columns for dedup
     df = pd.DataFrame({"Timestamp unix [s]": [1, 1, 2], "Time": ["a", "b", "c"], "A": [1, 2, 3]})
-    result = standardize_ops.dedup_by_unix_time(df)
+    result = standardize_ops._dedup_by_unix_time(df)
     assert isinstance(result, pd.DataFrame)
 
 
