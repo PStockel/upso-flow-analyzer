@@ -31,10 +31,10 @@ Here are the key configuration options:
   - `filter_string` (str): Filters file names using the provided string.
   - `gas_data_column` (int): Column number of gas data.
   - `gas_time_column` (int): Column number of timestamp.
-  - `gas_unit` (str): Unit of gas data (eg. mcf, m3).
+  - `gas_unit` (str): Unit of gas data (eg. "mcf" [1000 * cubic feet], "m3" [cubic meter]).
   - `oil_data_column` (int): Column number of oil data.
   - `oil_time_column` (int): Column number of timestamp.
-  - `oil_unit` (str): Unit of oil data (eg. bbl, m3).
+  - `oil_unit` (str): Unit of oil data (eg. "bbl" [barrel of oil ~ 0.159m3], "m3").
   - `water_data_column` (int): Column number of water data.
   - `water_time_column` (int): Column number of timestamp.
   - `water_unit` (str): Unit of water data (eg. bbl, m3).
