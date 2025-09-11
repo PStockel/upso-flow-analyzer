@@ -37,7 +37,7 @@ Here are the key configuration options:
   - `oil_unit` (str): Unit of oil data (eg. "bbl" [barrel of oil ~ 0.159m3], "m3").
   - `water_data_column` (int): Column number of water data.
   - `water_time_column` (int): Column number of timestamp.
-  - `water_unit` (str): Unit of water data (eg. bbl, m3).
+  - `water_unit` (str): Unit of water data (eg. "m3").
   - `start_time` (str): Starting timestamp used to filter data.
   - `stop_time` (str): End timestamp used to filter data.
 
