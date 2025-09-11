@@ -1,10 +1,13 @@
 """Module for utility functions for dagster ops, assets, and jobs."""
 
+import getpass
 import os
 from datetime import datetime, timezone
 from typing import Optional
 
 from dagster import AssetExecutionContext
+
+from flowanalyzer.utils.coderversion import get_code_version
 
 
 def get_output_experiment_dir(
@@ -46,8 +49,8 @@ def get_output_experiment_dir(
 
     if not sub_folder_name:
         try:
-            sub_folder_name = list(context.assets_def.group_names_by_key.values())[0]
-        except IndexError:
+            sub_folder_name = next(iter(context.assets_def.group_names_by_key.values()))
+        except StopIteration:
             raise ValueError(
                 "No subfolder_name given and no group name found in the assets definition. "
                 "Please provide a valid sub_folder_name."
@@ -85,3 +88,34 @@ def get_output_experiment_dir(
     run_output_dir = os.path.join(base_experiment_path, run_output_dirname)
     os.makedirs(run_output_dir, exist_ok=True)
     return run_output_dir
+
+
+def get_tags(context: AssetExecutionContext) -> dict:
+    """
+    Extracts tags from the Dagster execution context.
+
+    Args:
+        context (AssetExecutionContext): The Dagster execution context.
+
+    Returns:
+        dict: A dictionary of tags.
+    """
+    run = context.dagster_run
+    # get all dagster tags
+    tags = run.tags if run else {}
+    # remove all obsolete tags starting with a .
+    tags = {key: value for key, value in tags.items() if not key.startswith(".")}
+    # add a user tag if not present
+    if "user" not in tags and "User" not in tags:
+        tags["user"] = getpass.getuser()
+
+    tags["code_version"] = get_code_version()
+    tags["dagster_run_id"] = run.run_id
+    tags["dagster_job_name"] = run.job_name
+
+    run_config = run.run_config or {}
+
+    tags["sensor_id"] = run_config["resources"]["input_storage"]["config"]["sensor_id"]
+    tags["experiment_id"] = run_config["resources"]["input_storage"]["config"]["experiment_id"]
+
+    return tags

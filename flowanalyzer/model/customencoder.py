@@ -1,12 +1,12 @@
 """Encoder for ResNet models."""
 
+import mlflow
 import numpy as np
 import torch
 from torch import nn, optim
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
-from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.model.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.baseencoder import BaseDecoderModel, BaseEncoderModel
 
@@ -17,33 +17,9 @@ class CustomEncoder(BaseEncoderModel):
     Encoders are used to convert data into a format suitable for training models.
     """
 
-    def __init__(
-        self,
-        model_storage: DataStorage,
-        model_id: str,
-        input_dim: int,
-        hidden_dim: int,
-        encoding_dim: int,
-        **kwargs,
-    ):
-        """
-        Initializes the CustomEncoder model.
-
-        Args:
-            model_storage (DataStorage): Storage instance for the model.
-            input_dim (int): Dimensions of encoder input.
-            hidden_dim (int): Dimensions of hidden layer.
-            encoding_dim (int): Dimensions of encoding.
-        """
-
-        super().__init__(
-            model_storage=model_storage,
-            model_id=model_id,
-            input_dim=input_dim,
-            hidden_dim=hidden_dim,
-            encoding_dim=encoding_dim,
-            **kwargs,
-        )
+    input_dim: int
+    hidden_dim: int
+    encoding_dim: int
 
     def _initialize_model(self, **kwargs):
         """
@@ -55,13 +31,13 @@ class CustomEncoder(BaseEncoderModel):
             hidden_dim (int): Dimensions of hidden layer.
             encoding_dim (int): Dimensions of encoding.
         """
-        input_dim = kwargs.get("input_dim")
-        hidden_dim = kwargs.get("hidden_dim")
-        encoding_dim = kwargs.get("encoding_dim")
+        self.input_dim = int(kwargs.get("input_dim"))
+        self.hidden_dim = int(kwargs.get("hidden_dim"))
+        self.encoding_dim = int(kwargs.get("encoding_dim"))
         self.model = nn.Sequential(
-            nn.Linear(input_dim, hidden_dim),
+            nn.Linear(self.input_dim, self.hidden_dim),
             nn.ReLU(),
-            nn.Linear(hidden_dim, encoding_dim),
+            nn.Linear(self.hidden_dim, self.encoding_dim),
         )
 
     def forward(self, x: torch.tensor) -> torch.tensor:
@@ -84,31 +60,9 @@ class CustomDecoder(BaseDecoderModel):
     Decoders are used to convert data into a format suitable for training models.
     """
 
-    def __init__(
-        self,
-        model_storage: DataStorage,
-        encoding_dim: int,
-        hidden_dim: int,
-        output_dim: int,
-        **kwargs,
-    ):
-        """
-        Initializes the CustomEncoder model.
-
-        Args:
-            model_storage (DataStorage): Storage instance for the model.
-            encoding_dim (int): Dimensions of encoding.
-            hidden_dim (int): Dimensions of hidden layer.
-            output_dim (int): Dimensions of decoder output.
-        """
-
-        super().__init__(
-            model_storage=model_storage,
-            encoding_dim=encoding_dim,
-            hidden_dim=hidden_dim,
-            output_dim=output_dim,
-            **kwargs,
-        )
+    encoding_dim: int
+    hidden_dim: int
+    output_dim: int
 
     def _initialize_model(self, **kwargs):
         """
@@ -120,13 +74,13 @@ class CustomDecoder(BaseDecoderModel):
             hidden_dim (int): Dimensions of hidden layer.
             output_dim (int): Dimensions of decoder output.
         """
-        output_dim = kwargs.get("output_dim")
-        hidden_dim = kwargs.get("hidden_dim")
-        encoding_dim = kwargs.get("encoding_dim")
+        self.output_dim = int(kwargs.get("output_dim"))
+        self.hidden_dim = int(kwargs.get("hidden_dim"))
+        self.encoding_dim = int(kwargs.get("encoding_dim"))
         self.model = nn.Sequential(
-            nn.Linear(encoding_dim, hidden_dim),
+            nn.Linear(self.encoding_dim, self.hidden_dim),
             nn.ReLU(),
-            nn.Linear(hidden_dim, output_dim),
+            nn.Linear(self.hidden_dim, self.output_dim),
             nn.Tanh(),
         )
 
@@ -152,70 +106,44 @@ class CustomAutoEncoder(BaseAutoEncoder):
     encoding_dim: int
     output_dim: int
 
-    def __init__(  # noqa: PLR0913
-        self,
-        model_id: str,
-        model_type: str,
-        model_storage: DataStorage,
-        input_dim: int,
-        hidden_dim: int,
-        encoding_dim: int,
-        output_dim: int,
-    ):
-        """
-        Initializes the CustomAutoEncoder with a fully-connected model.
-
-        Args:
-            model_id: Unique identifier for the model.
-            model_type: Type of the model, should be "custom".
-            model_storage: Storage instance for the model.
-            input_dim: Dimensions of encoder input
-            hidden_dim: Dimensions of hidden layer
-            encoding_dim: Dimensions of encoding
-            output_dim: Dimensions of decoder output
-        """
-
-        if model_type.lower() != "custom":
-            raise ValueError(
-                f"Model type {model_type} is not supported for CustomAutoEncoder. Only for "
-                f"'Custom'."
-            )
-
-        super().__init__(
-            model_id=model_id,
-            model_type=model_type,
-            model_storage=model_storage,
-            input_dim=input_dim,
-            hidden_dim=hidden_dim,
-            encoding_dim=encoding_dim,
-            output_dim=output_dim,
-        )
+    encoder_cls = CustomEncoder
+    decoder_cls = CustomDecoder
+    encoder: CustomEncoder
+    decoder: CustomDecoder
 
     def _initialize_model(self, **kwargs):
         """
-        Initialize the model. This method is called in the initialization.
+        Initialize the model. This method is called in the initialization of the super class.
         """
-        input_dim = kwargs.get("input_dim")
-        output_dim = kwargs.get("output_dim")
-        hidden_dim = kwargs.get("hidden_dim")
-        encoding_dim = kwargs.get("encoding_dim")
+        self.input_dim = int(kwargs.get("input_dim"))
+        self.output_dim = int(kwargs.get("output_dim"))
+        self.hidden_dim = int(kwargs.get("hidden_dim"))
+        self.encoding_dim = int(kwargs.get("encoding_dim"))
 
         self.encoder = CustomEncoder(
-            model_storage=self.model_storage,
             model_id=self.model_id,
-            input_dim=input_dim,
-            hidden_dim=hidden_dim,
-            encoding_dim=encoding_dim,
+            input_dim=self.input_dim,
+            hidden_dim=self.hidden_dim,
+            encoding_dim=self.encoding_dim,
+            version=self.version,
         )
         self.decoder = CustomDecoder(
-            model_storage=self.model_storage,
             model_id=self.model_id,
-            encoding_dim=encoding_dim,
-            hidden_dim=hidden_dim,
-            output_dim=output_dim,
+            encoding_dim=self.encoding_dim,
+            hidden_dim=self.hidden_dim,
+            output_dim=self.output_dim,
+            version=self.version,
         )
 
-    def train(self, bscans: list[BScan], epochs: int, batch_size: int, learning_rate: float = 1e-3):
+    def train(  # noqa: PLR0913
+        self,
+        bscans: list[BScan],
+        epochs: int,
+        batch_size: int,
+        learning_rate: float,
+        mlflow_resource: mlflow,
+        tags: dict[str, str],
+    ):
         """
         Train the encoder weights by Adam method (default) and MSELoss (default) and saves all
         trained parameters to model path.
@@ -225,37 +153,49 @@ class CustomAutoEncoder(BaseAutoEncoder):
             epochs: Number of epochs for training
             batch_size: Size of each training batch
             learning_rate: Learning rate of optimizer
+            mlflow_resource: MLflow client instance
+            tags: Tags to associate with the training run
         """
 
-        self.encoder.train()
-        self.decoder.train()
+        params = self._to_params_dict()
+        params["epochs"] = epochs
+        params["batch_size"] = batch_size
+        params["learning_rate"] = learning_rate
 
-        criterion = nn.MSELoss()
-        params = list(self.encoder.parameters()) + list(self.decoder.parameters())
-        optimizer = optim.Adam(params, lr=learning_rate)
+        with self.log_training(mlflow_resource, params, tags):
+            self.log_input_bscans(bscans, mlflow_resource, name="bscans")
 
-        num_of_batches = int(np.ceil(len(bscans) / batch_size))
+            self.encoder.train()
+            self.decoder.train()
+            criterion = nn.MSELoss()
+            params = list(self.encoder.parameters()) + list(self.decoder.parameters())
+            optimizer = optim.Adam(params, lr=learning_rate)
 
-        for _ in range(epochs):
-            for batch_idx in range(num_of_batches):
-                bscan_batched = bscans[batch_idx * batch_size : (batch_idx + 1) * batch_size]
+            num_of_batches = int(np.ceil(len(bscans) / batch_size))
 
-                input = torch.tensor(
-                    np.array([bscan.scan_data for bscan in bscan_batched]),
-                    dtype=torch.float,
-                    device=self.encoder.device,
-                )
+            for _ in range(epochs):
+                for batch_idx in range(num_of_batches):
+                    bscan_batched = bscans[batch_idx * batch_size : (batch_idx + 1) * batch_size]
 
-                output = self.decoder(self.encoder(input))
+                    input = torch.tensor(
+                        np.array([bscan.scan_data for bscan in bscan_batched]),
+                        dtype=torch.float,
+                        device=self.encoder.device,
+                    )
 
-                loss = criterion(input, output)
+                    output = self.decoder(self.encoder(input))
 
-                optimizer.zero_grad()
-                loss.backward()
-                optimizer.step()
+                    loss = criterion(input, output)
+                    mlflow_resource.log_metric("loss", loss.item(), step=batch_idx)
+                    optimizer.zero_grad()
+                    loss.backward()
+                    optimizer.step()
 
-        self.encoder.save_weights()
-        self.decoder.save_weights()
+            self.log_model(mlflow_resource=mlflow_resource, input=input, artifact_path=self.name)
+
+    def log_model(self, mlflow_resource, input, artifact_path):
+        """Logs the model to MLflow."""
+        super().log_model(mlflow_resource=mlflow_resource, input=input, artifact_path=artifact_path)
 
     def get_bscan_embedding(self, bscan: BScan) -> Embedding:
         """

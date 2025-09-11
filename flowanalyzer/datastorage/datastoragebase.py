@@ -6,7 +6,9 @@ providing a consistent interface across various storage solutions like local fil
 systems and cloud-based object storage.
 """
 
+import io
 from abc import ABC, abstractmethod
+from contextlib import contextmanager
 from pathlib import Path
 from typing import BinaryIO, Union
 
@@ -169,3 +171,25 @@ class DataStorage(ABC):
                 the same storage).
         """
         pass
+
+    @abstractmethod
+    def _resolve_path(self, path: str | Path) -> str | Path:
+        """Resolves a given path relative to the base path.
+
+        Args:
+            path (str | Path): The path which should be resolved
+                in the context of the used DataStorage.
+
+        Returns:
+            str | Path: Path resolved to be useable by the DataStorage
+        """
+        pass
+
+    @contextmanager
+    def open_write_stream(self, path: str | Path):
+        """Open a write stream to a file which can be used within a context manager."""
+        path = self._resolve_path(path)
+        with io.BytesIO() as buffer:
+            yield buffer
+            buffer.seek(0)
+            self.put(path, buffer)

@@ -1,47 +1,28 @@
 """Base class for autoencoder models."""
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
+from typing import Optional
+
+import mlflow
+import torch
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
-from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.model.abstractmodelbase import AbstractModelBase
 from flowanalyzer.model.baseencoder import BaseDecoderModel, BaseEncoderModel
 
 
-class BaseAutoEncoder(ABC):
+class BaseAutoEncoder(AbstractModelBase):
     """
     Base class for autoencoder models.
     AutoEncoders use an encoder and a decoder to convert data into a
     format suitable for training models.
     """
 
-    model_id: str
-    model_type: str
-    model_storage: DataStorage
+    encoder_cls = BaseEncoderModel
+    decoder_cls = BaseDecoderModel
     encoder: BaseEncoderModel
     decoder: BaseDecoderModel
-
-    def __init__(
-        self,
-        model_id: str,
-        model_type: str,
-        model_storage: DataStorage,
-        **kwargs,
-    ):
-        """
-        Initializes the base model with an ID, type, and directory.
-
-        Args:
-            model_id (str): Unique identifier for the model.
-            model_type (str): Type of the model.
-            model_storage (DataStorage): Storage instance for the model.
-            **kwargs: Additional parameters for the model
-        """
-        self.model_id = model_id
-        self.model_type = model_type
-        self.model_storage = model_storage
-
-        self._initialize_model(**kwargs)
 
     @abstractmethod
     def _initialize_model(self, **kwargs):
@@ -54,14 +35,30 @@ class BaseAutoEncoder(ABC):
         """
 
         self.encoder = BaseEncoderModel(
-            model_storage=self.model_storage, model_id=self.model_id, **kwargs
-        )
-        self.decoder = BaseDecoderModel(
-            model_storage=self.model_storage, model_id=self.model_id, **kwargs
+            model_id=self.model_id,
+            version=self.version,
+            **kwargs,
         )
 
+        self.decoder = BaseDecoderModel(
+            model_id=self.model_id,
+            version=self.version,
+            **kwargs,
+        )
+
+        self.encoder.eval()
+        self.decoder.eval()
+
     @abstractmethod
-    def train(self, bscans: list[BScan], epochs: int, batch_size: int, learning_rate: float):
+    def train(  # noqa
+        self,
+        bscans: list[BScan],
+        epochs: int,
+        batch_size: int,
+        learning_rate: float,
+        mlflow_resource: mlflow,
+        tags: dict[str, str],
+    ):
         """
         Train the encoder and decoder weights.
 
@@ -70,6 +67,8 @@ class BaseAutoEncoder(ABC):
             epochs: Number of epochs for training
             batch_size: Size of each training batch
             learning_rate: Learning rate of optimizer
+            mlflow_resource: MLflow client instance
+            tags: Tags to associate with the training run
         """
 
     @abstractmethod
@@ -101,6 +100,21 @@ class BaseAutoEncoder(ABC):
             bscan_channeled = self.get_channeled_bscan(bscan=bscan)
             bscans_channeled.append(bscan_channeled)
         return bscans_channeled
+
+    def forward(self, x: torch.tensor) -> torch.tensor:
+        """
+        Forward method of AutoEncoder.
+
+        Args:
+            x: Input tensor
+
+        Returns:
+            x (torch.tensor): Output tensor
+        """
+
+        encoded = self.encoder(x)
+        decoded = self.decoder(encoded)
+        return decoded
 
     @abstractmethod
     def get_bscan_embedding(self, bscan: BScan) -> Embedding:
@@ -137,3 +151,84 @@ class BaseAutoEncoder(ABC):
             embeddings.append(embedding)
 
         return embeddings
+
+    def log_model(
+        self, mlflow_resource: mlflow, input: torch.tensor, artifact_path: Optional[str] = None
+    ):
+        """Logs the model to MLflow.
+
+        Args:
+         mlflow_resource: MLflow client instance.
+         input: Input tensor to log.
+         artifact_path: Optional path to the model file within the MLflow artifact store.
+
+        """
+        if artifact_path is None:
+            artifact_path = self.name
+
+        signature = mlflow_resource.models.infer_signature(
+            model_input=input.detach().cpu().numpy().astype("float64"),
+            model_output=self.forward(input).detach().cpu().numpy().astype("float64"),
+        )
+
+        mlflow.pyfunc.log_model(artifact_path=artifact_path, python_model=self, signature=signature)
+
+        # additionally log the submodule
+        self.encoder.log_model(
+            mlflow_resource, input, f"{artifact_path}/submodule/{self.encoder_cls.__name__}"
+        )
+        if hasattr(self, "decoder") and self.decoder is not None:
+            self.decoder.log_model(
+                mlflow_resource,
+                self.encoder(input),
+                f"{artifact_path}/submodule/{self.decoder_cls.__name__}",
+            )
+
+    @classmethod
+    def get_model(
+        cls,
+        mlflow_resource: mlflow,
+        run_id: Optional[str] = None,
+        registered_name: Optional[str] = None,
+        version: Optional[int] = 0,
+    ):
+        """Retrieves a logged or registered model from MLflow. Requires either the
+        run_id the trained model was trained in (equals its model_id) or the name the model
+        was registered with and the version.
+
+        Args:
+            mlflow_resource (mlflow): MLflow client instance.
+            run_id (Optional[str]): ID of the MLflow run.
+            registered_name (Optional[str]): Name of the registered model.
+            version (Optional[int]): Version of the model.
+
+        """
+        params = cls.get_model_params(
+            mlflow_resource=mlflow_resource,
+            run_id=run_id,
+            model_name=registered_name,
+            version=version,
+        )
+
+        instance = cls(**params)
+
+        loaded_encoder = cls.encoder_cls.get_model(
+            mlflow_resource=mlflow_resource,
+            run_id=instance.model_id,
+            artifact_path=f"{instance.name}/submodule/{cls.encoder_cls.__name__}",
+        )
+
+        loaded_encoder.model_id = instance.model_id
+        instance.encoder = loaded_encoder
+
+        # Only load decoder if the class has a decoder_cls attribute and it's not None
+        if hasattr(cls, "decoder_cls") and cls.decoder_cls is not None:
+            loaded_decoder = cls.decoder_cls.get_model(
+                mlflow_resource=mlflow_resource,
+                run_id=instance.model_id,
+                artifact_path=f"{instance.name}/submodule/{cls.decoder_cls.__name__}",
+            )
+            loaded_decoder.model_id = instance.model_id
+            instance.decoder = loaded_decoder
+
+        return instance

@@ -1,8 +1,9 @@
 import numpy as np
 from dagster import build_op_context
 
-from flowanalyzer.data.file.file import DataFile
+from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensor.bscan import BScan
+from flowanalyzer.datastorage.datastoragefactory import create_data_storage
 from flowanalyzer.preprocess_emat.ops.cleaning import clean_emat_sensor_data
 
 
@@ -45,7 +46,9 @@ def test_clean_emat_sensor_data():
             timestamp=np.random.rand(),
             scan_data=mock_scan_data,
             ascan_sampling_time=1.0,
-            source_file=DataFile("./source_short_config_20240506_121212_000.hdf5"),
+            source_file=DataFile(
+                "./source_short_config_20240506_121212_000.hdf5", storage=create_data_storage(".")
+            ),
             measurement_names=[],
         )
 

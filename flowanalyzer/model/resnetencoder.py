@@ -1,12 +1,12 @@
 """Encoder for ResNet models."""
 
+import mlflow
 import numpy as np
 import torch
 import torchvision as tv
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
-from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.model.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.baseencoder import BaseEncoderModel
 
@@ -21,8 +21,13 @@ class ResNetEncoder(BaseEncoderModel):
         """
         Initialize the model. This method is called in the initialization.
         """
+        resnet_type = kwargs.get(
+            "resnet_type", "resnet18"
+        )  # e.g., "resnet18", "resnet34", "resnet50"
+        weights = kwargs.get("weights", "DEFAULT")  # e.g., "DEFAULT" or None
 
-        resnet = tv.models.resnet18(weights="DEFAULT")
+        resnet_class = getattr(tv.models, resnet_type)
+        resnet = resnet_class(weights=weights)
         self.model = torch.nn.Sequential(*(list(resnet.children())[:-1]))
 
     def forward(self, x: torch.tensor) -> torch.tensor:
@@ -42,37 +47,22 @@ class ResNetEncoder(BaseEncoderModel):
 class ResNetAutoEncoder(BaseAutoEncoder):
     """Encoder for ResNet Encoder models."""
 
-    def __init__(
-        self,
-        model_id: str,
-        model_type: str,
-        model_storage: DataStorage,
-        **kwargs,
-    ):
-        """
-        Initializes the ResNetEncoder with a ResNet model.
-        ResNet is a pretrained model, so no training is required.
-        Only encoders are used, no decoders.
+    encoder: ResNetEncoder
+    encoder_cls = ResNetEncoder
+    decoder_cls = None
 
-        Args:
-            model_storage (DataStorage): Storage instance for the model.
-            model_id (str): Unique identifier for the model.
-            model_type (str): Type of the model, should be "ResNet".
-        Raises:
-            ValueError: If the model_type is not "ResNet".
-        """
+    """
+    Initializes the ResNetEncoder with a ResNet model.
+    ResNet is a pretrained model, so no training is required.
+    Only encoders are used, no decoders.
 
-        if model_type.lower() != "resnet":
-            raise ValueError(
-                f"Model type {model_type} is not supported for ResNetEncoder. Only for 'ResNet'."
-            )
-
-        super().__init__(
-            model_id=model_id,
-            model_type=model_type,
-            model_storage=model_storage,
-            **kwargs,
-        )
+    Args:
+        storage (DataStorage): Storage instance for the model.
+        model_id (str): Unique identifier for the model.
+        model_type (str): Type of the model, should be "ResNet".
+    Raises:
+        ValueError: If the model_type is not "ResNet".
+    """
 
     def _initialize_model(self, **kwargs):
         """
@@ -81,7 +71,9 @@ class ResNetAutoEncoder(BaseAutoEncoder):
         """
 
         self.encoder = ResNetEncoder(
-            model_storage=self.model_storage, model_id=self.model_id, **kwargs
+            version=self.version,
+            model_id=self.model_id,
+            **kwargs,
         )
 
         # Get normalization config from kwargs if present
@@ -91,7 +83,15 @@ class ResNetAutoEncoder(BaseAutoEncoder):
 
         self.transform = tv.transforms.Normalize(mean=mean, std=std)
 
-    def train(self, bscans: list[BScan], epochs: int, batch_size: int, learning_rate: float):
+    def train(  # noqa: PLR0913
+        self,
+        bscans: list[BScan],
+        epochs: int,
+        batch_size: int,
+        learning_rate: float,
+        mlflow_resource: mlflow,
+        tags: dict[str, str],
+    ):
         """
         In case of pretrained ResNet, no training is required and the downloaded weights are saved.
 
@@ -100,6 +100,8 @@ class ResNetAutoEncoder(BaseAutoEncoder):
             epochs: Number of epochs for training
             batch_size: Size of each training batch
             learning_rate: Learning rate of optimizer
+            mlflow_resource: MLflow client instance
+            tags: Tags to associate with the training run
         """
 
         raise Exception("Training of ResNet not implemented; use different model for training.")
@@ -144,9 +146,23 @@ class ResNetAutoEncoder(BaseAutoEncoder):
 
         bscan_transformed = self.transform(bscan_transformed)
 
-        embedding_data = self.encoder(bscan_transformed)
+        embedding_data = self.forward(bscan_transformed)
         embedding_data = embedding_data.squeeze(-1).squeeze(-1).detach().cpu().numpy()
 
         return Embedding(
             timestamp=bscan.timestamp, embedding_data=embedding_data, source_file=bscan.source_file
         )
+
+    def forward(self, x: torch.tensor) -> torch.tensor:
+        """
+        Forward method of AutoEncoder.
+
+        Args:
+            x: Input tensor
+
+        Returns:
+            x (torch.tensor): Output tensor
+        """
+
+        encoded = self.encoder(x)
+        return encoded

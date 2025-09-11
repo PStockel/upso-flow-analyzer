@@ -1,13 +1,25 @@
 """Model utility functions."""
 
-from flowanalyzer.datastorage.datastoragebase import DataStorage
+from typing import Optional
+
 from flowanalyzer.model.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.customencoder import CustomAutoEncoder
 from flowanalyzer.model.resnetencoder import ResNetAutoEncoder
 
+ENCODER_CLASSES = {
+    "customautoencoder": CustomAutoEncoder,
+    "resnetautoencoder": ResNetAutoEncoder,
+    # Add more types as needed
+}
+
 
 def get_encoder_from_type(
-    encoder_id: str, encoder_type: str, model_storage: DataStorage, **kwargs
+    mlflow_resource,
+    model_class: str,
+    model_name: Optional[str] = None,
+    model_id: Optional[str] = "",
+    version: Optional[int] = 0,
+    **kwargs,
 ) -> BaseAutoEncoder:
     """
     Factory function to get an encoder based on the model type.
@@ -26,23 +38,23 @@ def get_encoder_from_type(
         Encoder instance corresponding to the model type.
     """
 
-    if encoder_type.lower() == "resnet":
-        return ResNetAutoEncoder(
-            model_id=encoder_id,
-            model_type=encoder_type,
-            model_storage=model_storage,
-        )
+    cls = ENCODER_CLASSES.get(model_class.lower())
+    if cls is None:
+        raise ValueError(f"Unknown model class: {model_class}")
 
-    if encoder_type.lower() == "custom":
-        return CustomAutoEncoder(
-            model_id=encoder_id,
-            model_type=encoder_type,
-            model_storage=model_storage,
-            input_dim=kwargs["input_dim"],
-            hidden_dim=kwargs["hidden_dim"],
-            encoding_dim=kwargs["encoding_dim"],
-            output_dim=kwargs["output_dim"],
+    if version > 0:
+        return cls.get_model(
+            mlflow_resource=mlflow_resource,
+            registered_name=model_name,
+            version=version,
         )
-
+    elif model_id:
+        return cls.get_model(
+            mlflow_resource=mlflow_resource,
+            run_id=model_id,
+        )
     else:
-        raise ValueError(f"Unknown encoder type: {encoder_type}")
+        return cls(
+            name=model_name,
+            **kwargs,
+        )

@@ -2,6 +2,7 @@
 
 import os
 
+import mlflow
 from dagster import AssetExecutionContext, Config, resource
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
@@ -97,6 +98,15 @@ def configuration_storage(context: AssetExecutionContext) -> DataStorage:
     return storage
 
 
+class MLflowConfig(ResourceConfig):
+    """Configuration for MLflow tracking."""
+
+    tracking_uri: str = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
+    artifact_location: str = os.getenv("MLFLOW_ARTIFACT_LOCATION", "./data/models")
+    experiment_name: str = "Default"
+    system_metric_logging: str = os.getenv("MLFLOW_ENABLE_SYSTEM_METRICS_LOGGING", "false")
+
+
 @resource(config_schema=InputStorageConfig.to_config_schema())
 def input_storage(context: AssetExecutionContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the input data path."""
@@ -141,3 +151,20 @@ def model_storage(context: AssetExecutionContext) -> DataStorage:
     config = ModelStorageConfig.from_context(context)
     storage = create_data_storage(config.model_base_path)
     return storage
+
+
+@resource(config_schema=MLflowConfig.to_config_schema())
+def mlflow_resource(context: AssetExecutionContext) -> mlflow:
+    """Asset to create an MLflow client instance."""
+    config = MLflowConfig.from_context(context)
+    mlflow.set_tracking_uri(config.tracking_uri)
+    if mlflow.get_experiment_by_name(config.experiment_name) is None:
+        mlflow.create_experiment(
+            config.experiment_name,
+            artifact_location=config.artifact_location,
+        )
+    else:
+        mlflow.set_experiment(config.experiment_name)
+    os.environ["MLFLOW_ENABLE_SYSTEM_METRICS_LOGGING"] = config.system_metric_logging
+    mlflow.set_experiment(config.experiment_name)
+    return mlflow

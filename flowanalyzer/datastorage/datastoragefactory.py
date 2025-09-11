@@ -67,16 +67,35 @@ def create_data_storage(path: str) -> DataStorage:
             environment variables for Azure Blob Storage.
         ImportError: Propagated from helper functions if required Azure packages are not installed.
     """
-    if path.startswith("az://") or path.startswith("azureml://"):
+    if path.startswith(("az://", "azureml://", "wasbs://")):
         container_name, blob_path = _handle_azure_path(path)
         return _setup_azure_blob_storage(container_name, blob_path)
     elif path.startswith("/mnt/azureml/"):
         logging.info(f"Mount point of new data storage: {path}")
         return LocalDataStorage(base_path=path)
+    elif path.startswith(("file:", "file://")):
+        path = _handle_file_uri(path)
+        return LocalDataStorage(base_path=path)
     else:
         # Fallback if no other conditions are met
         logging.info(f"Using local data storage for path: {path}")
         return LocalDataStorage(base_path=path)
+
+
+def _handle_file_uri(uri_path: str) -> str:
+    """Handles file URI paths by converting them to local file paths.
+
+    Args:
+        uri_path (str): The file URI path to convert.
+
+    Returns:
+        str: The local file path.
+    """
+    if uri_path.startswith("file:"):
+        local_path = uri_path[5:]  # Remove "file:" prefix
+    elif uri_path.startswith("file://"):
+        local_path = uri_path[7:]  # Remove "file://" prefix
+    return local_path
 
 
 def _handle_azure_path(path: str) -> tuple[str, str]:
@@ -92,11 +111,11 @@ def _handle_azure_path(path: str) -> tuple[str, str]:
     container_name = ""
     blob_path = ""
 
-    if not path.startswith(("az://", "azureml://")):
+    if not path.startswith(("az://", "azureml://", "wasbs://")):
         raise ValueError(
             f"Invalid Azure Blob Storage path format: {path}."
             "Path must start with 'az://' for Azure Blob Storage"
-            + "or 'azureml://' for Azure ML paths."
+            + ",'azureml://' or 'wasbs://' for Azure ML paths."
         )
     if "\\" in path:
         raise ValueError(
@@ -106,13 +125,21 @@ def _handle_azure_path(path: str) -> tuple[str, str]:
 
     if path.startswith("az://"):
         container_name, blob_path = path[5:].split("/", 1) if "/" in path[5:] else (path[5:], "")
-    else:
+    elif path.startswith("azureml://"):
         # azureml:// urls have the form ....datastores/<datastorage>/paths/<blob_path>
         # typically datastorage name is equal to the container name except "_"
         # is replaced by "-"
         path_split = path[10:].split("paths", 1)
         container_name = path_split[0].strip("/").split("/")[-1].replace("_", "-")
         blob_path = path_split[-1].strip("/") if path_split[-1] else ""
+    elif path.startswith("wasbs://"):
+        # wasbs:// urls have the form wasbs://<container_name>@<account-name>.blob.core.windows.net/<blob-path>
+        path_split = path[8:].split("@", 1)
+        container_name = path_split[0]
+        blob_path = path_split[1].split("/", 1)
+        blob_path = blob_path[1].strip("/") if len(blob_path) > 1 else ""
+    else:
+        raise ValueError(f"Invalid azure path format: {path}.")
 
     return container_name, blob_path
 

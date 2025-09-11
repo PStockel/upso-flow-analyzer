@@ -27,6 +27,7 @@ def find_overlapping_timebase(dt: float, base_time: np.ndarray, timestamps_list:
     Find the overlapping timebase between the base time and a list of timestamp arrays.
 
     Args:
+        dt (float): The maximum allowed time difference for overlaps.
         base_time (np.ndarray): The base time array.
         timestamps_list (list[np.ndarray]): A list of timestamp arrays to find overlaps with.
 

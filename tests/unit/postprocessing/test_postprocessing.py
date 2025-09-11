@@ -1,8 +1,9 @@
 import numpy as np
 from sklearn.decomposition import PCA
 
-from flowanalyzer.data.file.file import DataFile
+from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.datastorage.datastoragefactory import create_data_storage
 from flowanalyzer.fingerprint.ops.postprocessing import reduce_embeddings
 
 
@@ -38,7 +39,9 @@ def test_reduce_embedding():
         current_embedding = Embedding(
             timestamp=np.random.rand(),
             embedding_data=mock_scan_data[embedding_idx],
-            source_file=DataFile("./source_short_config_20240506_121212_000.hdf5"),
+            source_file=DataFile(
+                "./source_short_config_20240506_121212_000.hdf5", storage=create_data_storage(".")
+            ),
         )
 
         embeddings.append(current_embedding)

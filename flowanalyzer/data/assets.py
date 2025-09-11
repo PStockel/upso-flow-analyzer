@@ -58,7 +58,6 @@ def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSenso
 
     bscans_loaded = load_bscans_from_file_list(
         sensor_files=emat_sensor_files,
-        data_storage=input_storage,
         measurements_to_load=config.measurements_to_load,
     )
     context.log.info(

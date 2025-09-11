@@ -6,7 +6,6 @@ from flowanalyzer.data.sensor.bscan import (
     BScan,
     save_bscans_to_hdf5,
 )
-from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.preprocess_emat.configs import (
     CleanEmatSensorDataConfig,
     NormalizationParametersConfig,
@@ -43,7 +42,6 @@ def emat_sensor_data_cleaned(
 def emat_sensor_data_sampled(
     context: AssetExecutionContext,
     emat_sensor_data_cleaned: list[BScan],
-    emat_sensor_files: list[EmatSensorDataFile],
     config: SampleEmatSensorDataConfig,
 ) -> list[BScan]:
     """Asset to sample EMAT sensor data."""
@@ -60,7 +58,6 @@ def emat_sensor_data_sampled(
             data_storage=context.resources.output_storage,
             logger=context.log,
             bscans=bscans_sampled,
-            sensor_files=emat_sensor_files,
             subdir=context.job_name,
         )
 

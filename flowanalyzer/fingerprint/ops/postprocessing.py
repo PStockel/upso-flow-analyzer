@@ -1,6 +1,5 @@
 """Postprocessing functions for EMAT sensor data."""
 
-import io
 import logging
 from pathlib import Path
 from typing import Optional
@@ -73,10 +72,8 @@ class PostprocessingParameters:
         """
 
         file_path = self._get_file_path(subdir)
-        with io.BytesIO() as buffer:
-            np.save(buffer, self.as_dict(), allow_pickle=True)
-            buffer.seek(0)
-            data_storage.put(file_path, buffer)
+        with data_storage.open_write_stream(file_path) as file:
+            np.save(file, self.as_dict(), allow_pickle=True)
         if logger:
             logger.info(f"Postprocessing parameters saved to: {file_path}")
 

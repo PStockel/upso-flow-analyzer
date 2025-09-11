@@ -12,6 +12,7 @@ data:
   REFERENCE_DATA_LOCATION: "az://reference"
   REFERENCE_OUTPUT_DATA_LOCATION: "az://results"
   MODEL_LOCATION: "az://models"
+  MLFLOW_TRACKING_URI: "https://mlflow.dev.flow.rosen-nxt.com/"
 ---
 apiVersion: v1
 kind: ConfigMap

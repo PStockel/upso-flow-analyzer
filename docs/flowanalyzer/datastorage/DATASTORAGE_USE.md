@@ -31,12 +31,14 @@ from flowanalyzer.datastorage.datastoragefactory import create_data_storage
 
 By using the `create_data_storage` method, the correct DataStorage is created based on the prefix used in the given path. Currently supported paths are:
 
-| Prefix       | Backend            | Example Usage                                   |
-| ------------ | ------------------ | ----------------------------------------------- |
-| `file://`    | Local filesystem   | `file:///data/myfile.hdf5`                      |
-| (no prefix)  | Local filesystem   | `./data/myfile.hdf5`                            |
-| `az://`      | Azure Blob Storage | `az://container/path/to/blob`                   |
-| `azureml://` | AzureML Datastore  | `azureml://.../datastores/container/paths/blob` |
+| Prefix       | Backend            | Example Usage                                                               |
+| ------------ | ------------------ | --------------------------------------------------------------------------- |
+| `file:`      | Local filesystem   | `file:C:/data/myfile.hdf5`                                                  |
+| `file://`    | Local filesystem   | `file:///data/myfile.hdf5`                                                  |
+| (no prefix)  | Local filesystem   | `./data/myfile.hdf5`                                                        |
+| `az://`      | Azure Blob Storage | `az://container/path/to/blob`                                               |
+| `azureml://` | AzureML Datastore  | `azureml://.../datastores/container/paths/blob`                             |
+| `wasbs://`   | AzureML Datastore  | `wasbs://<container_name>@<account-name>.blob.core.windows.net/<blob-path>` |
 
 ______________________________________________________________________
 
@@ -98,7 +100,20 @@ with data_storage.get("myfile.hdf5") as binary_file:
 
 ______________________________________________________________________
 
-### 5. Example for Low-Level HDF5 Access (Direct Operation on the HDF5 File)
+### 5. Put file to storage
+
+```python
+import h5py
+
+with data_storage.open_write_stream('myfile') as binary_file:
+    with h5py.File(binary_file, 'r') as h5file:
+        # Your file operations
+
+```
+
+______________________________________________________________________
+
+### 6. Example for Low-Level HDF5 Access (Direct Operation on the HDF5 File)
 
 #### Example: Local File
 
@@ -133,7 +148,7 @@ with data_storage.get(azure_log_files[0]) as binary_file:
 
 ______________________________________________________________________
 
-### 6. Using `Hdf5FileDataRecord` for High-Level Log-File Access
+### 7. Using `Hdf5FileDataRecord` for High-Level Log-File Access
 
 The `Hdf5FileDataRecord` class (from `datalogging_v2.hdf5_multi_file_record`) provides a high-level interface for reading and iterating over state data in HDF5 log files from the flowmeter.\
 You can use it directly with file-like objects returned by the storage factory.

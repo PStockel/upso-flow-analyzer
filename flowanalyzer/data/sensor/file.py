@@ -1,11 +1,14 @@
 """Module for File representation for EMAT sensor data."""
 
 import logging
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from flowanalyzer.data.file.file import DataFile
+import h5py
+
+from flowanalyzer.data.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 
 
@@ -27,6 +30,7 @@ class EmatSensorDataFile(DataFile):
     def __init__(
         self,
         filepath: str | Path,
+        storage: DataStorage,
         config_type: str,
     ):
         """
@@ -34,14 +38,26 @@ class EmatSensorDataFile(DataFile):
 
         Args:
             filepath: path to the data file.
+            data_storage: DataStorage instance the file belongs to.
         """
-        super().__init__(filepath)
+        super().__init__(filepath, storage)
         self.config_type = config_type
         date_str, time_str = self.filename.rsplit("_", 3)[-3:-1]
         self.dt_timestamp = datetime.strptime(f"{date_str}_{time_str}", "%Y%m%d_%H%M%S").replace(
             tzinfo=timezone.utc
         )
         self.unix_timestamp = int(self.dt_timestamp.timestamp())
+
+    @contextmanager
+    def open_hdf5(self):
+        """
+        Open the HDF5 file for reading.
+        """
+        file_obj = self.get()
+        if file_obj is None:
+            raise FileNotFoundError(f"File not found: {self.filepath}")
+        with h5py.File(file_obj, "r") as hdf5_file:
+            yield hdf5_file
 
 
 class UnknownStateError(Exception):
@@ -103,7 +119,9 @@ def collect_sensor_files(  # noqa: PLR0913
     else:
         sensor_file_list = []
         for file in file_list:
-            sensor_file = EmatSensorDataFile(filepath=file, config_type=filter_str)
+            sensor_file = EmatSensorDataFile(
+                filepath=file, storage=data_storage, config_type=filter_str
+            )
 
             if start_time.timestamp() <= sensor_file.unix_timestamp < stop_time.timestamp():
                 sensor_file_list.append(sensor_file)

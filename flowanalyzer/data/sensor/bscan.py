@@ -1,8 +1,8 @@
 """Module for BScan for EMAT sensor data and its utility functions."""
 
-import io
 import json
 from abc import ABC
+from collections import defaultdict
 from logging import Logger
 from pathlib import Path
 from typing import Optional
@@ -55,6 +55,17 @@ class BScan(ABC):
         """Get the number of ascans in the BScan."""
         return self.scan_data.shape[1]
 
+    def to_dict(self) -> dict:
+        """Convert the BScan instance to a dictionary."""
+        return {
+            "timestamp": self.timestamp,
+            "ascan_sampling_time": self.ascan_sampling_time,
+            "filepath": str(self.source_file.filepath),
+            "storage_base_path": str(self.source_file.storage.base_path),
+            "filename": self.source_file.filename,
+            "measurement_names": self.measurement_names,
+        }
+
 
 def get_bscan_tensor(sensor_data: list[BScan]) -> torch.Tensor:
     """
@@ -91,31 +102,35 @@ def get_bscans_in_time(bscans: list[BScan], start_time: int, end_time: int | Non
     return bscans_in_file
 
 
+# TODO: I think here is a proper load method of the BScan list missing. This has to be
+# improved if reloading of stored BScan lists gets more important
 def save_bscans_to_hdf5(
     data_storage: DataStorage,
     logger: Logger,
     bscans: list[BScan],
-    sensor_files: list[EmatSensorDataFile],
     subdir: Optional[str | Path] = "",
 ):
     """
-    Save list of BScan objects to an HDF5 file.
+    Save groupings of BScan objects from the same EmatSensorFile source to a new HDF5
+    file having the same name at a different subpath.
 
     Args:
-        logger: Logger instance for warnings and infos
-        bscans: List of BScan objects to save
-        sensor_files: List of the HDF5 files to save the BScans to
+        data_storage: DataStorage the BScans are saved to.
+        logger: Logger instance for warnings and infos.
+        bscans: List of BScan objects to save.
+        subdir: Optional subdirectory or Path to save the file in.
     """
+    # group bscans for each filename of source file
+    bscans_by_file = defaultdict(list)
+    for bscan in bscans:
+        bscans_by_file[bscan.source_file.filename].append(bscan)
 
-    for sensor_file_idx, sensor_file in enumerate(sensor_files):
-        bscans_in_file = [
-            bscan for bscan in bscans if bscan.source_file.filename == sensor_file.filename
-        ]
+    for filename, bscans_in_file in bscans_by_file.items():
+        filepath = Path(subdir, Dirnames.iq_cleaned, filename)
 
-        filepath = Path(subdir, Dirnames.iq_cleaned, sensor_file.filename)
-        with io.BytesIO() as buffer:
-            with h5py.File(buffer, "w") as file:
-                data_group_in_hdf5 = file.create_group("data")
+        with data_storage.open_write_stream(filepath) as file:
+            with h5py.File(file, "w") as h5_file:
+                data_group_in_hdf5 = h5_file.create_group("data")
 
                 for i, bscan in enumerate(bscans_in_file):
                     group_name = f"bscan_{i:03d}"
@@ -126,23 +141,19 @@ def save_bscans_to_hdf5(
                     group.create_dataset(
                         "measurement_names", data=np.array(bscan.measurement_names, dtype="S")
                     )
-            buffer.seek(0)
-            data_storage.put(filepath, buffer)
 
         logger.info(f"Saving {len(bscans_in_file)} BScan objects to {filepath}")
 
 
 def load_bscans_from_file_list(
     sensor_files: list[EmatSensorDataFile],
-    data_storage: DataStorage,
     measurements_to_load: list[str],
 ) -> list[BScan]:
     """
     Load bscans from the sensor HDF5 file.
 
     Args:
-        sensor_files: List of files to be loaded
-        data_storage: DataStorage object to access the files
+        sensor_files: List of EmatSensorDataFile to be loaded into a list of BScans
         measurements_to_load: List of measurement indices that are loaded
 
     Returns:
@@ -152,9 +163,8 @@ def load_bscans_from_file_list(
     bscans_loaded = []
 
     for sensor_file in sensor_files:
-        loaded_bscans = load_bscans_from_hdf5(
+        loaded_bscans = load_bscans(
             sensor_file=sensor_file,
-            data_storage=data_storage,
             measurements_to_load=measurements_to_load,
         )
 
@@ -204,18 +214,16 @@ def get_sampling_time(sensor_file: h5py._hl.files.File) -> float:
     return sampling_time
 
 
-def load_bscans_from_hdf5(
+def load_bscans(
     sensor_file: EmatSensorDataFile,
-    data_storage: DataStorage,
     measurements_to_load: list[str],
 ) -> list[BScan]:
     """
-    Load bscans from sensor_file (hdf5). Multiple bscan per sensor_file are possible.
+    Load bscans from sensor_file (hdf5). Multiple bscans per sensor_file are possible.
 
     Args:
-        sensor_file: EmatSensorDataFile object containing the file path to the HDF5 file.
-        data_storage: DataStorage object to access the files.
-        measurements_to_load: List of measurement names to beloaded
+        sensor_file: EmatSensorDataFile object containing storage and file information.
+        measurements_to_load: List of measurement names to be loaded.
 
     Returns:
         list[BScan]: List of BScan objects.
@@ -228,36 +236,35 @@ def load_bscans_from_hdf5(
 
     indices_to_load = Measurements().get_index_from_names(measurements_to_load)
 
-    with data_storage.get(sensor_file.filepath) as file:
-        with h5py.File(file, "r") as iq_file:
-            state_data = iq_file["state_data"]
+    with sensor_file.open_hdf5() as h5_file:
+        state_data = h5_file["state_data"]
 
-            if len(iq_file["meta"]["states"]) > 1:
-                raise UnknownStateError(state_cnt=len(iq_file["meta"]["states"]))
+        if len(h5_file["meta"]["states"]) > 1:
+            raise UnknownStateError(state_cnt=len(h5_file["meta"]["states"]))
 
-            bscans: list[BScan] = []
+        bscans: list[BScan] = []
 
-            ascan_sampling_time = get_sampling_time(sensor_file=iq_file)
+        ascan_sampling_time = get_sampling_time(sensor_file=h5_file)
 
-            for state_idx, state_name in enumerate(state_data.keys()):
-                current_state_data = state_data[state_name]
+        for state_idx, state_name in enumerate(state_data.keys()):
+            current_state_data = state_data[state_name]
 
-                current_scan_data = (
-                    current_state_data[()].view(dtype=">i2").astype(dtype=float).view(dtype=complex)
-                )
+            current_scan_data = (
+                current_state_data[()].view(dtype=">i2").astype(dtype=float).view(dtype=complex)
+            )
 
-                current_scan_data = current_scan_data[indices_to_load]
+            current_scan_data = current_scan_data[indices_to_load]
 
-                current_timestamp = current_state_data.attrs["timestamp"]
+            current_timestamp = current_state_data.attrs["timestamp"]
 
-                current_bscan = BScan(
-                    timestamp=current_timestamp,
-                    scan_data=current_scan_data,
-                    ascan_sampling_time=ascan_sampling_time,
-                    source_file=sensor_file,
-                    measurement_names=measurements_to_load,
-                )
+            current_bscan = BScan(
+                timestamp=current_timestamp,
+                scan_data=current_scan_data,
+                ascan_sampling_time=ascan_sampling_time,
+                source_file=sensor_file,
+                measurement_names=measurements_to_load,
+            )
 
-                bscans.append(current_bscan)
+            bscans.append(current_bscan)
 
     return bscans

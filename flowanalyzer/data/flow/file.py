@@ -4,7 +4,7 @@ import logging
 from pathlib import Path
 from typing import Optional
 
-from flowanalyzer.data.file.file import DataFile
+from flowanalyzer.data.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 
 

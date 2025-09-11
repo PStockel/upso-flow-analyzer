@@ -3,7 +3,7 @@
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import BinaryIO, Optional
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 
@@ -14,15 +14,14 @@ class DataFile:
     Attributes:
         filepath (Path): Path to the data file.
         filename (str): Name of the data file.
+        storage (DataStorage): Data storage instance the file belongs to.
     """
 
     filepath: Path
     filename: str
+    storage: DataStorage
 
-    def __init__(
-        self,
-        filepath: str | Path,
-    ):
+    def __init__(self, filepath: str | Path, storage: DataStorage):
         """
         Initialize an DataFile instance.
 
@@ -31,11 +30,21 @@ class DataFile:
         """
         self.filepath = Path(filepath) if not isinstance(filepath, Path) else filepath
         self.filename = Path(filepath).name
+        self.storage = storage
 
     @property
     def parent(self) -> Path:
         """Returns the parent directory of the file."""
         return self.filepath.parent
+
+    @property
+    def name(self) -> str:
+        """Returns the name of the file.
+
+        Returns:
+            str: Name of the file.
+        """
+        return self.filepath.name
 
     def get_unix_timestamp(self) -> float:
         """
@@ -46,6 +55,30 @@ class DataFile:
             tzinfo=timezone.utc
         )
         return int(dt_timestamp.timestamp())
+
+    def get(self) -> BinaryIO:
+        """
+        Returns the file object associated with the data file.
+
+        Returns:
+            BinaryIO | None: The file object or None if not found.
+
+        Raises:
+            FileNotFoundError: If the file is not found.
+        """
+        return self.storage.get(self.filepath)
+
+    def get_metadata(self) -> dict | None:
+        """
+        Returns the metadata associated with the data file.
+
+        Returns:
+            dict | None: The metadata dictionary or None if not found.
+
+        Raises:
+            FileNotFoundError: If the file is not found.
+        """
+        return self.storage.get_metadata(self.filepath)
 
 
 def collect_files(
@@ -86,6 +119,6 @@ def collect_files(
         logger.warning(error)
         raise error
 
-    collected_files = [DataFile(filepath=file) for file in file_list]
+    collected_files = [DataFile(filepath=file, storage=data_storage) for file in file_list]
 
     return collected_files
