@@ -2,7 +2,7 @@ from unittest.mock import MagicMock
 
 import pandas as pd
 
-from flowanalyzer.data.configs import ReferenceColumnGroup
+from flowanalyzer.data.configs import ReferenceDataGroup
 from flowanalyzer.preprocess_reference.ops import standardize as standardize_ops
 
 
@@ -36,11 +36,11 @@ def test_standardize_reference_df():
     unit = "m3"
     params = DummyStandardizeConfig()
     result = standardize_ops.standardize_reference_data(
-        reference_group=ReferenceColumnGroup(data=df, unit=unit),
+        reference_group=ReferenceDataGroup(data=df, unit=unit),
         standardize_config=params,
         logger=context.logger,
     )
-    assert isinstance(result, ReferenceColumnGroup)
+    assert isinstance(result, ReferenceDataGroup)
 
 
 def test_standardize_column_names():

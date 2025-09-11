@@ -1,5 +1,7 @@
 """Configurations for the benchmark model assets and operations."""
 
+from dataclasses import dataclass
+
 import pandas as pd
 from dagster import Config
 from pydantic import Field
@@ -44,14 +46,13 @@ class LoadEmbeddingsConfig(Config):
     use_full_embeddings: bool = True
 
 
-class ReferenceColumnGroup(Config):
+class RawReferenceGroupConfig(Config):
     """
     Configuration for reference data column groups.
     """
 
     column_indices: set[int] | None = None
     unit: str | None = None
-    data: pd.DataFrame | None = None
 
 
 class LoadRawReferencesConfig(Config):
@@ -62,8 +63,18 @@ class LoadRawReferencesConfig(Config):
     filter_str: str | None = None
     file_extension: str = ".csv"
     header: list[int] | None = Field(default_factory=lambda: [0])
-    column_groups: dict[str, ReferenceColumnGroup] | None = None
+    column_groups: dict[str, RawReferenceGroupConfig] | None = None
     extract_misc: bool = False
+
+
+@dataclass
+class ReferenceDataGroup:
+    """
+    Configuration for a group of reference data.
+    """
+
+    data: pd.DataFrame
+    unit: str | None = None
 
 
 class LoadReferencesConfig(Config):

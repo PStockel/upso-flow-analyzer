@@ -2,19 +2,20 @@
 
 import logging
 
+import numpy as np
 import pandas as pd
 
-from flowanalyzer.data.configs import ReferenceColumnGroup
+from flowanalyzer.data.configs import ReferenceDataGroup
 from flowanalyzer.preprocess_reference.configs import (
     CalculateFlowRateConfig,
     InterpolateConfig,
     TransformConfig,
 )
-from flowanalyzer.preprocess_reference.constants import VOLUME_UNITS
+from flowanalyzer.preprocess_reference.constants import OUTPUT_COLUMN_ORDER, VOLUME_UNITS
 
 
 def transform_reference_data(
-    reference_group: ReferenceColumnGroup, transform_config: TransformConfig, logger: logging.Logger
+    reference_group: ReferenceDataGroup, transform_config: TransformConfig, logger: logging.Logger
 ) -> pd.DataFrame:
     """
     Transform the reference DataFrame by calculating flow rates and interpolating missing values,
@@ -33,11 +34,18 @@ def transform_reference_data(
     if transform_config.interpolate:
         logger.info("Applying interpolation")
         transformed_data = interpolate(logger, transformed_data, transform_config.interpolate)
+
+    # Reorder columns
+    order = [col for col in OUTPUT_COLUMN_ORDER if col in transformed_data.columns]
+    transformed_data = transformed_data[order]
+
     if all(
         getattr(transform_config, field) is None
         for field in transform_config.__class__.model_fields
     ):
-        logger.info("All transform parameters are None, returning original DataFrame")
+        logger.info(
+            "All transform parameters are None, returning original DataFrame with sorted columns"
+        )
 
     return transformed_data
 
@@ -49,18 +57,15 @@ def calculate_flow_rate(
     """
     Calculate flow rate based on the specified volume and time columns.
     """
-    volume_cols = flow_rate_params.volume_columns
+    volume_col = flow_rate_params.volume_column
     time_col = flow_rate_params.time_col
 
     if time_col not in df.columns:
         raise ValueError("DataFrame must contain specified time columns.")
 
-    for volume_col in volume_cols:
-        if volume_col in df.columns:
-            volume_diff = df[volume_col].astype(float).diff()
-            time_diff = df[time_col].astype(float).diff()
-            df["flowrate_m3/s"] = volume_diff / time_diff
-
+    df["flowrate"] = (
+        np.gradient(df[volume_col].values, df[time_col].values) * 3600
+    )  # Convert to per hour
     return df
 
 

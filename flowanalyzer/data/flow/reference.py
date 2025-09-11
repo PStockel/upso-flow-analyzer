@@ -9,7 +9,11 @@ import pandas as pd
 from git import Optional
 from scipy import interpolate
 
-from flowanalyzer.data.configs import LoadRawReferencesConfig, ReferenceColumnGroup
+from flowanalyzer.data.configs import (
+    LoadRawReferencesConfig,
+    RawReferenceGroupConfig,
+    ReferenceDataGroup,
+)
 from flowanalyzer.data.file.file import DataFile, collect_files
 from flowanalyzer.data.flow.file import collect_raw_reference_files
 from flowanalyzer.data.flow.flowdata import FlowData
@@ -112,7 +116,7 @@ def get_separator_data_in_timerange(
 
 def load_raw_reference_files(
     reference_storage: DataStorage, logger: logging.Logger, config: LoadRawReferencesConfig
-) -> dict[str, ReferenceColumnGroup]:
+) -> dict[str, ReferenceDataGroup]:
     """
     Load raw data from a file path or blob storage to a pandas DataFrame dicti.
     """
@@ -135,7 +139,7 @@ def load_raw_reference_files(
 
 def read_raw_reference_files(
     data_storage: DataStorage, reference_files: list[DataFile], config: LoadRawReferencesConfig
-) -> dict[str, ReferenceColumnGroup]:
+) -> dict[str, ReferenceDataGroup]:
     """
     Get the reference phase data from the provided files and parse them into DataFrames.
     This function reads the reference files and extracts the flow data for each phase.
@@ -148,28 +152,30 @@ def read_raw_reference_files(
         config: RawReferenceConfig object containing parameters for parsing.
 
     Returns:
-        Dict[str, RawReferenceColumnGroup]: The reference phase data
+        Dict[str, ReferenceDataGroup]: The reference phase data and associated unit.
     """
 
     ref_data_dict = {}
     for reference_file in reference_files:
         with data_storage.get(reference_file.filepath) as file:
             if reference_file.filepath.suffix.lower() == ".xlsx":
-                # excel = pd.ExcelFile(file, engine="openpyxl")
-                # sheet_names = excel.sheet_names
-                # if len(sheet_names) == 1:
-                #     df = parse_single_sheet(file, sheet_names[0], config.header)
-                #     ref_data_dict[f"{reference_file.filepath.stem.lower()}"] = df
-                # elif len(sheet_names) > 1:
-                #     ref_data_dict = {
-                #         f"{reference_file.filepath.stem.lower()}_{sheet}": parse_single_sheet(
-                #             file, sheet, config.header
-                #         )
-                #         for sheet in sheet_names
-                #     }
-                # else:
-                #     raise ValueError("No sheets found in the Excel file.")
-                pass
+                excel = pd.ExcelFile(file, engine="openpyxl")
+                sheet_names = excel.sheet_names
+                if len(sheet_names) == 1:
+                    df = parse_single_sheet(file, sheet_names[0], config.header)
+                    ref_data_dict[f"{reference_file.filepath.stem.lower()}"] = ReferenceDataGroup(
+                        data=df, unit=config.unit
+                    )
+                elif len(sheet_names) > 1:
+                    ref_data_dict = {
+                        f"{reference_file.filepath.stem.lower()}_{sheet}": ReferenceDataGroup(
+                            data=parse_single_sheet(file, sheet, config.header), unit=config.unit
+                        )
+                        for sheet in sheet_names
+                    }
+                else:
+                    raise ValueError("No sheets found in the Excel file.")
+
             elif reference_file.filepath.suffix.lower() == ".csv":
                 df = pd.read_csv(file, header=config.header)
 
@@ -252,9 +258,9 @@ def auto_detect_header_rows(
 def split_dataframe(
     df: pd.DataFrame,
     group_prefix: str,
-    column_groups: dict[str, ReferenceColumnGroup],
+    column_groups: dict[str, RawReferenceGroupConfig],
     extract_misc: bool,
-) -> dict[str, ReferenceColumnGroup]:
+) -> dict[str, ReferenceDataGroup]:
     """
     Split a DataFrame into multiple DataFrames based on specified column groups.
     """
@@ -273,7 +279,7 @@ def split_dataframe(
             used_indices.update(valid_indices)
 
             df_group = df.iloc[:, valid_indices].copy().dropna()
-            data_per_group[f"{group_prefix}_{group_name}"] = ReferenceColumnGroup(
+            data_per_group[f"{group_prefix}_{group_name}"] = ReferenceDataGroup(
                 data=df_group,
                 unit=group_vals.unit,
             )
@@ -284,11 +290,11 @@ def split_dataframe(
         if extract_misc and misc_indices:
             df_misc = df.iloc[:, misc_indices].copy()
             df_misc_clean = df_misc.dropna(how="all", subset=df_misc.columns[1:])
-            data_per_group[f"{group_prefix}_misc"] = ReferenceColumnGroup(
+            data_per_group[f"{group_prefix}_misc"] = ReferenceDataGroup(
                 data=df_misc_clean,
             )
     else:
-        data_per_group[group_prefix] = ReferenceColumnGroup(
+        data_per_group[group_prefix] = ReferenceDataGroup(
             data=df,
         )
 
@@ -330,7 +336,7 @@ def save_reference_data(
             logger.warning(f"Skipping empty DataFrame for key: {data_name}")
             continue
 
-        time_range_tag = get_time_range_tag(data.iloc[:, 0])
+        time_range_tag = get_time_range_tag(data["time"])
         file_path = Path(
             *[
                 job_name,

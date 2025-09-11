@@ -18,7 +18,7 @@ Assets:
 import pandas as pd
 from dagster import AssetExecutionContext, asset
 
-from flowanalyzer.data.configs import ReferenceColumnGroup
+from flowanalyzer.data.configs import ReferenceDataGroup
 from flowanalyzer.data.flow.reference import save_reference_data
 from flowanalyzer.preprocess_reference.ops.filter import filter_reference_data
 from flowanalyzer.preprocess_reference.ops.group import group_reference_data
@@ -29,8 +29,8 @@ from flowanalyzer.preprocess_reference.ops.transform import transform_reference_
 @asset(group_name="Preprocessing_Reference", required_resource_keys={"reference_pipeline"})
 def reference_standardized(
     context: AssetExecutionContext,
-    reference_raw: dict[str, ReferenceColumnGroup],
-) -> dict[str, ReferenceColumnGroup]:
+    reference_raw: dict[str, ReferenceDataGroup],
+) -> dict[str, ReferenceDataGroup]:
     """
     Standardize reference data (optional).
     If no operations are provided, return raw data unchanged.
@@ -49,8 +49,8 @@ def reference_standardized(
 @asset(group_name="Preprocessing_Reference", required_resource_keys={"reference_pipeline"})
 def reference_filtered(
     context: AssetExecutionContext,
-    reference_standardized: dict[str, ReferenceColumnGroup],
-) -> dict[str, ReferenceColumnGroup]:
+    reference_standardized: dict[str, ReferenceDataGroup],
+) -> dict[str, ReferenceDataGroup]:
     """
     Filter standardized reference data (optional).
     If no operations are provided, return standardized data unchanged.
@@ -67,7 +67,7 @@ def reference_filtered(
 @asset(group_name="Preprocessing_Reference", required_resource_keys={"reference_pipeline"})
 def reference_transformed(
     context: AssetExecutionContext,
-    reference_filtered: dict[str, ReferenceColumnGroup],
+    reference_filtered: dict[str, ReferenceDataGroup],
 ) -> dict[str, pd.DataFrame]:
     """
     Transform filtered reference data by calculating flow rates and interpolating missing values.

@@ -8,17 +8,17 @@ from typing import Any
 
 import pandas as pd
 
-from flowanalyzer.data.configs import ReferenceColumnGroup
+from flowanalyzer.data.configs import ReferenceDataGroup
 from flowanalyzer.preprocess_reference.configs import (
     FilterConfig,
 )
 
 
 def filter_reference_data(
-    reference_group: ReferenceColumnGroup,
+    reference_group: ReferenceDataGroup,
     filter_config: FilterConfig,
     logger: logging.Logger,
-) -> ReferenceColumnGroup:
+) -> ReferenceDataGroup:
     """
     Filters the reference DataFrame based on the provided parameters.
 
@@ -57,7 +57,7 @@ def filter_reference_data(
     if all(getattr(filter_config, field) is None for field in filter_config.__class__.model_fields):
         logger.info("All filter parameters are None, returning original DataFrame")
 
-    return ReferenceColumnGroup(data=result_df, unit=reference_group.unit)
+    return ReferenceDataGroup(data=result_df, unit=reference_group.unit)
 
 
 ### Utility functions for filter operations ###

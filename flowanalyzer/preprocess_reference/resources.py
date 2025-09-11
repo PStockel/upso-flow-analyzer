@@ -2,7 +2,7 @@
 
 from dagster import ConfigurableResource
 
-from flowanalyzer.data.configs import LoadRawReferencesConfig, ReferenceColumnGroup
+from flowanalyzer.data.configs import LoadRawReferencesConfig, RawReferenceGroupConfig
 from flowanalyzer.preprocess_reference.configs import (
     CalculateFlowRateConfig,
     CleanedReferenceOutputConfig,
@@ -37,7 +37,7 @@ class ReferencePipelineResource(ConfigurableResource):
     def _convert_config(self) -> tuple[dict, dict]:
         """Get column groups and unit conversions for loading reference data."""
 
-        column_groups: dict[str, ReferenceColumnGroup] = {}  # For data splitting
+        column_groups: dict[str, RawReferenceGroupConfig] = {}  # For data splitting
 
         specs = {
             "water": (self.water_unit.lower(), self.water_time_column, self.water_data_column),
@@ -48,7 +48,7 @@ class ReferencePipelineResource(ConfigurableResource):
         for group_name, (unit_raw, t_col, d_col) in specs.items():
             unit = (unit_raw or "").lower()
 
-            column_groups[group_name] = ReferenceColumnGroup(
+            column_groups[group_name] = RawReferenceGroupConfig(
                 column_indices=(t_col, d_col),
                 unit=unit,
             )

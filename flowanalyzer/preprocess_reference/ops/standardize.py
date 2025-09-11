@@ -6,7 +6,7 @@ from typing import Callable
 
 import pandas as pd
 
-from flowanalyzer.data.configs import ReferenceColumnGroup
+from flowanalyzer.data.configs import ReferenceDataGroup
 from flowanalyzer.preprocess_reference.configs import (
     ConvertUnitsConfig,
     ReplaceCharactersConfig,
@@ -14,14 +14,18 @@ from flowanalyzer.preprocess_reference.configs import (
     StandardizeConfig,
     StandardizeTimestampConfig,
 )
-from flowanalyzer.preprocess_reference.constants import STANDARD_VOLUME_COLUMN, STANDARD_VOLUME_UNIT
+from flowanalyzer.preprocess_reference.constants import (
+    STANDARD_RATE_COLUMN,
+    STANDARD_VOLUME_COLUMN,
+    STANDARD_VOLUME_UNIT,
+)
 
 
 def standardize_reference_data(
-    reference_group: ReferenceColumnGroup,
+    reference_group: ReferenceDataGroup,
     standardize_config: StandardizeConfig,
     logger: logging.Logger,
-) -> ReferenceColumnGroup:
+) -> ReferenceDataGroup:
     """
     Standardize the reference DataFrame, such as renaming columns, converting timestamps and units,
     and cleaning data, according to the specified configuration parameters.
@@ -67,7 +71,7 @@ def standardize_reference_data(
             standardized_data, standardize_config.replace_characters
         )
 
-    return ReferenceColumnGroup(data=standardized_data, unit=unit)
+    return ReferenceDataGroup(data=standardized_data, unit=unit)
 
 
 ### Utility functions for standardization operations ###
@@ -94,8 +98,7 @@ def standardize_column_names(
     if unit:
         if "/" in unit:
             # Rate
-            time_period = unit.split("/")[1]
-            standard_data_col = f"flowrate_{STANDARD_VOLUME_UNIT}/{time_period}"
+            standard_data_col = STANDARD_RATE_COLUMN
         else:
             # Volume
             standard_data_col = STANDARD_VOLUME_COLUMN
@@ -164,7 +167,7 @@ def standardize_timestamp(df: pd.DataFrame, params: StandardizeTimestampConfig) 
             .dt.tz_convert(params.timezone)
         )
 
-    df["unix_timestamp_s"] = df[params.time_col].astype("int64") // 10**9
+    df["unix_timestamp"] = df[params.time_col].astype("int64") // 10**9
 
     return df
 
@@ -285,13 +288,12 @@ def _split_unit(u: str) -> tuple[str, str | None]:
 def _standard_target_from_unit(unit: str) -> tuple[str, dict[str, str]]:
     """
     From a provided unit (e.g., 'bbl/day' or 'mcf'), return:
-    - target column name to convert (e.g., 'rate_m3/day' or 'volume_m3')
+    - target column name to convert (e.g., 'flowrate' or 'volume')
     - a mapping {old_unit: new_unit} to be merged into unit_map
     """
     base, period = _split_unit(unit)
     if period:  # rate
-        target_col = f"rate_{STANDARD_VOLUME_UNIT}/{period}"
-        return target_col, {unit.lower(): f"{STANDARD_VOLUME_UNIT}/{period}"}
+        return STANDARD_RATE_COLUMN, {unit.lower(): f"{STANDARD_VOLUME_UNIT}/{period}"}
     else:  # volume
         return STANDARD_VOLUME_COLUMN, {unit.lower(): STANDARD_VOLUME_UNIT}
 

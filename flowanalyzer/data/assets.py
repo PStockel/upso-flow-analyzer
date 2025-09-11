@@ -10,7 +10,7 @@ from flowanalyzer.data.configs import (
     LoadEmatSensorDataConfig,
     LoadEmbeddingsConfig,
     LoadReferencesConfig,
-    ReferenceColumnGroup,
+    ReferenceDataGroup,
 )
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.flow.reference import (
@@ -125,7 +125,7 @@ def embeddings_loaded(
 )
 def reference_raw(
     context: AssetExecutionContext,
-) -> dict[str, ReferenceColumnGroup]:
+) -> dict[str, ReferenceDataGroup]:
     """
     Load reference data from file (CSV, Excel, etc.) into a dictionary of DataFrames.
     """

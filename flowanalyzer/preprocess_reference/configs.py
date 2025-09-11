@@ -84,8 +84,8 @@ class FilterConfig(Config):
 class CalculateFlowRateConfig(Config):
     """Configuration for calculating flow rate per second based on volume and time."""
 
-    volume_columns: list[str] | None = Field(default_factory=lambda: ["volume_m3"])
-    time_col: str | None = "unix_timestamp_s"
+    volume_column: str | None = "volume"
+    time_col: str | None = "unix_timestamp"
 
 
 class InterpolateConfig(Config):
