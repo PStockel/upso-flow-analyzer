@@ -25,6 +25,9 @@ data:
         "env_config_maps": [
           "dagster-user-deployments-flowanalyzer-dagster-user-env-dev"
         ],
+        "env_secrets": [
+          "upso-flow-analyzer-secrets"
+        ],
         "image_pull_policy": "Always",
         "namespace": "dagster",
         "run_k8s_config": {
