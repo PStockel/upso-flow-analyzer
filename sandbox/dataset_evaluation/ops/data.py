@@ -11,7 +11,7 @@ from flowanalyzer.data.configs import (
     LoadEmbeddingsConfig,
     LoadReferencesConfig,
 )
-from flowanalyzer.data.file.file import collect_files
+from flowanalyzer.data.file import collect_files
 from flowanalyzer.data.flow.flowdata import FlowData, load_flowdata_from_file
 from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file

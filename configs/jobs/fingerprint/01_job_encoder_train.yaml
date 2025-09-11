@@ -11,32 +11,24 @@ ops:
       num_of_partitions: 2
       save: false
   encoder_training:
-   config:
-     batch_size: 5
-     epochs: 10
-     model_id: resnet_encoder_v1
-     learning_rate: 0.001
-     model_type: resnet
-     model_params:
-      default: default
-#  encoder_training:
-#   config:
-#     batch_size: 5
-#     epochs: 10
-#     model_id: custom_encoder_v1
-#     learning_rate: 0.001
-#     model_type: custom
-#     model_params:
+    config:
+      batch_size: 5
+      epochs: 10
+      learning_rate: 0.001
+      model_class: ResNetAutoEncoder
+      model_id: resnet_encoder_v1
+      model_name: ResNet
+      model_params:
+        default: default
 #       input_dim: 1141652
 #       hidden_dim: 128
 #       output_dim: 1141652
 #       encoding_dim: 15
+      version: 0
   load_emat_sensor_files:
     config:
-      filter_string: single_state
       file_extension: .hdf5
-      start_time: 2025-06-11 12:00:00
-      stop_time: 2025-06-11 17:00:00
+      filter_string: mux_config
       measurements_to_load:
         - 04F_04F_00
         - 03F_03F_00
@@ -54,12 +46,21 @@ ops:
         - 14B_02F_00
         - 06F_10B_00
         - 10B_02F_00
+      start_time: 2025-07-01 00:00:00
+      stop_time: 2025-07-01 03:00:00
 resources:
   input_storage:
     config:
-      experiment_id: default_experiment
-      sensor_id: default_sensor
+      experiment_id: LCU_Foster_Separator_801
+      sensor_id: rofm-emat-n01-0008
+  mlflow_resource:
+    config:
+      experiment_name: Default
+      system_metric_logging: true
   output_storage:
     config:
-      experiment_id: default_experiment
-      sensor_id: default_sensor
+      experiment_id: LCU_Foster_Separator_801
+      sensor_id: rofm-emat-n01-0008
+  set_configuration:
+    config:
+      set_config: false

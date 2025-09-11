@@ -44,7 +44,7 @@ def trigger_pipeline_for_window(
         f"{global_start_time} and {global_stop_time}"
     )
 
-    return RunRequest(run_key=window, run_config=run_config)
+    return RunRequest(run_config=run_config)
 
 
 def get_pipeline_configuration(

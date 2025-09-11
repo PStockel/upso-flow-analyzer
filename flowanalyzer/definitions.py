@@ -56,6 +56,7 @@ from flowanalyzer.resources import (
     configuration_storage,
     empty_processed,
     input_storage,
+    mlflow_resource,
     model_storage,
     output_storage,
     reference_output_storage,
@@ -174,6 +175,7 @@ def get_resources():
         "empty_processed": empty_processed,
         "configuration_storage": configuration_storage,
         "reference_pipeline": ReferencePipelineResource(),
+        "mlflow_resource": mlflow_resource,
     }
 
 

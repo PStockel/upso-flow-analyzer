@@ -9,7 +9,7 @@ import h5py
 import numpy as np
 from git import Repo
 
-from flowanalyzer.data.file.file import DataFile
+from flowanalyzer.data.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames
 

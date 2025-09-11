@@ -8,8 +8,9 @@ from dagster import Config
 class ModelConfig(Config):
     """Configuration class for the encoder."""
 
+    model_class: str = "ResNetAutoEncoder"
     model_id: str = "resnet_encoder_v1"
-    model_type: str = "resnet"
+    model_name: str = "ResNet"
     model_params: dict[str, Any] = {"default": "default"}  # For ResNetAutoEncoder  # noqa: RUF012
     # model_params: ClassVar[dict] = {  # For CustomAutoEncoder
     #    "input_dim": 1141652,
@@ -17,6 +18,7 @@ class ModelConfig(Config):
     #    "encoding_dim": 15,
     #    "output_dim": 1141652,
     # }
+    version: int = 0
 
 
 class ModelTrainConfig(ModelConfig):

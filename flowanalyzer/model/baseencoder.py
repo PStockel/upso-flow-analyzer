@@ -1,48 +1,60 @@
 """Base encoder model class and functionalities"""
 
-import io
 from abc import ABC, abstractmethod
 from pathlib import Path
+from typing import Optional
 
 import torch
 
-from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.model.file import ModelFile
-from flowanalyzer.utils.filenames import Filenames
+from flowanalyzer.utils.filenames import Dirnames, Filenames
+from flowanalyzer.versioning.pytorchmodule import VersionedPytorchModule
 
 
-class BaseConverterModel(torch.nn.Module, ABC):
+class BaseConverterModel(torch.nn.Module, VersionedPytorchModule):
     """
     Base class for encoder models.
     Encoders are used to convert data into a format suitable for training models.
     """
 
-    id: str
-    file: ModelFile
+    name: str
+    model_id: str
+    version: int
     device: torch.device
     model: torch.nn.Module
 
-    def __init__(self, model_storage: DataStorage, model_id: str, **kwargs):
+    def __init__(
+        self,
+        name: Optional[str] = None,
+        model_id: Optional[str] = None,
+        version: Optional[int] = 0,
+        **kwargs,
+    ):
         """
         Initializes the base model with a weight path.
 
         Args:
-            model_storage (DataStorage): Storage instance for the model.
-            model_id (str): Unique identifier for the model.
+            model_id (str): Unique identifier for the model given by mlflow.
+            model_name (str): Name of the model the model will be logged under
+            version (int): Version of the model defaults to 0 for a newly intialised model
             **kwargs: Additional keyword arguments for model initialization.
         """
-        self.id = model_id
-        self.file = ModelFile(model_storage=model_storage, filepath=self.get_path())
+        self.model_id = model_id
+        self._set_name(name)
+        self.version = int(version)
+        self.model_class = self.type
         super().__init__()
         self._initialize_model(**kwargs)
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-        if self.file.model_storage.exists(self.get_path()):
-            self.load_weights()
-        else:
-            self.save_weights()
         self.model.eval()
         self.model.to(self.device)
+
+    @property
+    def type(self) -> str:
+        """
+        Returns the type of the model.
+        """
+        return self.__class__.__name__
 
     @abstractmethod
     def _initialize_model(self, **kwargs):
@@ -50,16 +62,6 @@ class BaseConverterModel(torch.nn.Module, ABC):
         Initializes the model.
         """
         raise NotImplementedError("Model initialization must be implemented in subclasses.")
-
-    @abstractmethod
-    def get_path(self) -> Path:
-        """
-        Returns the directory path for the model (weight file).
-
-        Returns:
-            Path: Path to the model (weight file).
-        """
-        return Path(*[self.id, self.weights_path])
 
     @abstractmethod
     def forward(self, x: torch.tensor) -> torch.tensor:
@@ -75,30 +77,18 @@ class BaseConverterModel(torch.nn.Module, ABC):
 
         raise NotImplementedError("Forward method must be implemented in subclasses.")
 
-    def save_weights(self):
+    def _set_name(self, name: Optional[str] = None) -> str:
         """
-        Save the encoder weights to a file.
-        This method should be called after training or initializing the encoder.
-        """
+        Returns the model name.
 
-        with io.BytesIO() as buffer:
-            torch.save(self.model.state_dict(), buffer)
-            buffer.seek(0)
+        Args:
+            name (str | None): Name of the model.
 
-            self.file.model_storage.put(data=buffer, path=self.get_path())
-
-    def load_weights(self) -> None:
         """
-        Load the weights for the model form file
-        This method is called after the initialization of the encoder.
-        """
-        try:
-            with self.file.model_storage.get(self.get_path()) as file:
-                self.model.load_state_dict(
-                    torch.load(file, weights_only=True, map_location=self.device)
-                )
-        except Exception as error:
-            raise Exception(f"Loading pretrained encoder weights failed. {error}") from error
+        if name:
+            self.name = name
+        else:
+            self.name = self.type
 
 
 class BaseEncoderModel(BaseConverterModel, ABC):
@@ -112,9 +102,18 @@ class BaseEncoderModel(BaseConverterModel, ABC):
         Returns the directory path for the model (weight file).
 
         Returns:
-            Path: Path to the model (weight file).
+            Path: Path to the model (weight .pth file).
         """
-        return Path(*[self.id, Filenames.encoder_weights])
+
+        return Path(
+            *[
+                self.model_id,
+                Dirnames.mlflow_artifact,
+                self.name,
+                Dirnames.mlflow_artifact_data,
+                Filenames.mlflow_model_file,
+            ]
+        )
 
 
 class BaseDecoderModel(BaseConverterModel, ABC):
@@ -130,4 +129,12 @@ class BaseDecoderModel(BaseConverterModel, ABC):
         Returns:
             Path: Path to the model (weight file).
         """
-        return Path(*[self.id, Filenames.decoder_weights])
+        return Path(
+            *[
+                self.model_id,
+                Dirnames.mlflow_artifact,
+                self.name,
+                Dirnames.mlflow_artifact_data,
+                Filenames.mlflow_model_file,
+            ]
+        )

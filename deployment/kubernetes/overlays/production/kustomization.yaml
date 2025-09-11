@@ -5,6 +5,7 @@ nameSuffix: -prod
 resources:
 - ../../base
 - config.yaml
+- secret.yaml
 
 images:
 - name: acrbasedevnortheuzm72.azurecr.io/flowmeter-nxt/upso-flow-analyzer

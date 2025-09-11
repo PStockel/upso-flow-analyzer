@@ -273,7 +273,7 @@ def autocalibration_model(
     """Asset to train the autocalibration model."""
 
     autocalibration_model = AutoCalibrationModel(
-        model_storage=context.resources.model_storage,
+        storage=context.resources.model_storage,
         model_id=config.model_id,
     )
 
@@ -301,7 +301,7 @@ def flow_estimations(
     """Asset to estimate flows from embeddings using the autocalibration model."""
 
     autocalibration_model = AutoCalibrationModel(
-        model_storage=context.resources.model_storage,
+        storage=context.resources.model_storage,
         model_id=config.autocalibration_model_id,
     )
     autocalibration_model.load(logger=context.log)

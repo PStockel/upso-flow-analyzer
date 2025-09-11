@@ -155,5 +155,3 @@ if __name__ == "__main__":
             ax1.axvline(x=ts, color="r", linestyle="--")
     plt.tight_layout()
     plt.show()
-
-    awef = 0

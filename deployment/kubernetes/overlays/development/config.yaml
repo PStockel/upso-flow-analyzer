@@ -12,6 +12,7 @@ data:
   REFERENCE_DATA_LOCATION: "az://reference"
   REFERENCE_OUTPUT_DATA_LOCATION: "az://results"
   MODEL_LOCATION: "az://models"
+  MLFLOW_TRACKING_URI: "https://mlflow.dev.flow.rosen-nxt.com/"
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -23,6 +24,9 @@ data:
       "k8s": {
         "env_config_maps": [
           "dagster-user-deployments-flowanalyzer-dagster-user-env-dev"
+        ],
+        "env_secrets": [
+          "upso-flow-analyzer-secrets"
         ],
         "image_pull_policy": "Always",
         "namespace": "dagster",

@@ -1,6 +1,5 @@
 """This module contains the fingerprint benchmarking functions"""
 
-import io
 import logging
 import os
 from pathlib import Path
@@ -283,13 +282,10 @@ def save_benchmark_results(
 
     filepath = Path(*[subdir, Dirnames.benchmark, Filenames.benchmark_results])
 
-    with io.BytesIO() as buffer:
-        with h5py.File(buffer, "w") as file:
+    with data_storage.open_write_stream(filepath) as file:
+        with h5py.File(file, "w") as h5_file:
             for key, value in flatten_dict(benchmark_results).items():
-                file.create_dataset(key, data=value)
-        buffer.seek(0)
-        data_storage.mkdir(Path(filepath).parent, exist_ok=True)
-        data_storage.put(filepath, buffer)
+                h5_file.create_dataset(key, data=value)
     if logger:
         logger.info(f"Benchmark results saved to: {filepath}")
 

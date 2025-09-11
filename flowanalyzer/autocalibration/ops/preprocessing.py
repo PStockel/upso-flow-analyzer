@@ -2,7 +2,6 @@
 preprocessing the embeddings before applying the autocalibration model.
 """
 
-import io
 import logging
 from pathlib import Path
 from typing import Optional
@@ -80,10 +79,8 @@ class PreprocessingParameters:
             logger: A logger object to use for logging messages.
         """
         file_path = self._get_file_path(subdir=subdir)
-        with io.BytesIO() as buffer:
-            np.save(buffer, self.as_dict(), allow_pickle=True)
-            buffer.seek(0)
-            data_storage.put(file_path, buffer)
+        with data_storage.open_write_stream(file_path) as file:
+            np.save(file, self.as_dict(), allow_pickle=True)
         if logger:
             logger.info(f"Autocalibration preprocessing parameters saved to: {file_path}")
 

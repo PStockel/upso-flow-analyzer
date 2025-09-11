@@ -3,10 +3,10 @@
 import io
 import logging
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 import pandas as pd
-from git import Optional
 from scipy import interpolate
 
 from flowanalyzer.data.configs import (
@@ -14,7 +14,7 @@ from flowanalyzer.data.configs import (
     RawReferenceGroupConfig,
     ReferenceDataGroup,
 )
-from flowanalyzer.data.file.file import DataFile, collect_files
+from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.data.flow.file import collect_raw_reference_files
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
@@ -345,14 +345,16 @@ def save_reference_data(
             ]
         )
 
-        with io.BytesIO() as buffer:
+        with data_storage.open_write_stream(file_path) as file:
+            # Save DataFrame to the specified format
             ext = config.file_extension.lower().lstrip(".")
             if ext == "csv":
-                data.to_csv(buffer, index=False)
+                data.to_csv(file, index=False)
             elif ext == "parquet":
-                data.to_parquet(buffer, index=False)
-            buffer.seek(0)
-            data_storage.put(data=buffer, path=file_path)
+                data.to_parquet(file, index=False)
+            else:
+                raise ValueError(f"Unsupported file extension: {config.file_extension}")
+
         logger.info(f"Reference data saved to {file_path}")
 
 

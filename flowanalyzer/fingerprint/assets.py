@@ -14,10 +14,12 @@ from flowanalyzer.fingerprint.ops.postprocessing import (
 )
 from flowanalyzer.model.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.utils import get_encoder_from_type
+from flowanalyzer.preprocess_emat.ops.normalization import NormalizationParameters
+from flowanalyzer.utils.dagsterutils import get_tags
 from flowanalyzer.utils.filenames import Jobnames
 
 
-@asset(required_resource_keys={"model_storage"}, group_name="encoder_train")
+@asset(required_resource_keys={"output_storage", "mlflow_resource"}, group_name="encoder_train")
 def encoder_training(
     context: AssetExecutionContext,
     emat_sensor_data_normalized,
@@ -25,11 +27,29 @@ def encoder_training(
 ) -> BaseAutoEncoder:
     """Asset to load the encoder."""
 
+    normalization_parameters = NormalizationParameters.load(
+        data_storage=context.resources.output_storage,
+        subdir=Jobnames.preprocessing_train,
+        logger=context.log,
+    )
+
+    postprocessing_parameters = PostprocessingParameters.load(
+        data_storage=context.resources.output_storage,
+        subdir=Jobnames.postprocessing_train,
+        logger=context.log,
+    )
+    # TODO: Addition of postprocessing is PoC  has to be added after posprocession to the model
     encoder = get_encoder_from_type(
-        model_storage=context.resources.model_storage,
-        encoder_id=config.model_id,
-        encoder_type=config.model_type,
+        mlflow_resource=context.resources.mlflow_resource,
+        model_name=config.model_name,
+        model_class=config.model_class,
+        model_id=config.model_id,
+        version=config.version,
+        cleaning=context.run_config["ops"]["emat_sensor_data_cleaned"]["config"],
+        sampling=context.run_config["ops"]["emat_sensor_data_sampled"]["config"],
         **config.model_params,
+        normalization=normalization_parameters,
+        postprocessing=postprocessing_parameters,
     )
 
     bscans_channeled = encoder.channel_bscans(bscans=emat_sensor_data_normalized)
@@ -39,12 +59,17 @@ def encoder_training(
         epochs=config.epochs,
         batch_size=config.batch_size,
         learning_rate=config.learning_rate,
+        mlflow_resource=context.resources.mlflow_resource,
+        tags=get_tags(context),
     )
 
     return encoder
 
 
-@asset(required_resource_keys={"output_storage", "model_storage"}, group_name="encoder_inference")
+@asset(
+    required_resource_keys={"output_storage", "mlflow_resource"},
+    group_name="encoder_inference",
+)
 def emat_sensor_embeddings(
     context: AssetExecutionContext,
     emat_sensor_data_normalized,
@@ -54,9 +79,11 @@ def emat_sensor_embeddings(
     """Asset to create embeddings from sampled EMAT sensor data."""
 
     encoder = get_encoder_from_type(
-        encoder_id=config.model_id,
-        encoder_type=config.model_type,
-        model_storage=context.resources.model_storage,
+        mlflow_resource=context.resources.mlflow_resource,
+        model_name=config.model_name,
+        model_class=config.model_class,
+        model_id=config.model_id,
+        version=config.version,
         **config.model_params,
     )
 

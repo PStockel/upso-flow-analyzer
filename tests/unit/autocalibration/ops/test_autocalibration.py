@@ -30,7 +30,7 @@ def auto_calibration_model(mock_data_storage):
     """
     Mocks an AutoCalibrationModel instance for testing purposes.
     """
-    return AutoCalibrationModel(model_storage=mock_data_storage, model_id="test_model")
+    return AutoCalibrationModel(storage=mock_data_storage, model_id="test_model")
 
 
 def mock_embeddings(n_embeddings, embedding_dim):

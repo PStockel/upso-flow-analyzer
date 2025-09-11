@@ -1,7 +1,7 @@
-"""Utils fir reading and writing yaml files in data storage"""
+"""Utils for reading and writing yaml files in data storage"""
 
 import json
-from io import BytesIO, TextIOWrapper
+from io import TextIOWrapper
 
 import yaml
 
@@ -17,29 +17,25 @@ def store_in_yaml(output_storage: DataStorage, file_path: str, data: dict):
         file_path (str): The file path for the YAML file.
         data (dict): The data to save in the YAML file.
     """
-    with BytesIO() as buffer:
-        with TextIOWrapper(buffer, encoding="utf-8", write_through=True) as f:
-            yaml.dump(data, f)
-            f.flush()
-            buffer.seek(0)
-            output_storage.put(file_path, buffer)
+    with output_storage.open_write_stream(file_path) as file:
+        text_wrapper = TextIOWrapper(file, encoding="utf-8", write_through=True)
+        yaml.dump(data, text_wrapper)
+        text_wrapper.flush()
 
 
 def store_in_json(output_storage: DataStorage, file_path: str, data: dict):
     """
-    Saves a dictionary to a YAML file in the specified output storage.
+    Saves a dictionary to a JSON file in the specified output storage.
 
     Args:
         output_storage (DataStorage): The output storage to save the YAML file.
         file_path (str): The file path for the YAML file.
         data (dict): The data to save in the YAML file.
     """
-    with BytesIO() as buffer:
-        with TextIOWrapper(buffer, encoding="utf-8", write_through=True) as f:
-            json.dump(data, f)
-            f.flush()
-            buffer.seek(0)
-            output_storage.put(file_path, buffer)
+    with output_storage.open_write_stream(file_path) as file:
+        text_wrapper = TextIOWrapper(file, encoding="utf-8", write_through=True)
+        json.dump(data, text_wrapper)
+        text_wrapper.flush()
 
 
 def load_from_yaml(input_storage: DataStorage, file_path: str) -> dict:
@@ -55,8 +51,8 @@ def load_from_yaml(input_storage: DataStorage, file_path: str) -> dict:
     """
 
     if input_storage.exists(file_path):
-        with input_storage.get(file_path) as f:
-            return yaml.safe_load(f)
+        with input_storage.get(file_path) as file:
+            return yaml.safe_load(file)
     else:
         return {}
 
@@ -74,7 +70,7 @@ def load_from_json(input_storage: DataStorage, file_path: str) -> dict:
     """
 
     if input_storage.exists(file_path):
-        with input_storage.get(file_path) as f:
-            return json.load(f)
+        with input_storage.get(file_path) as file:
+            return json.load(file)
     else:
         return []

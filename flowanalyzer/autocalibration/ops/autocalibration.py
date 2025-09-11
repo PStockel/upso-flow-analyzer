@@ -1,6 +1,5 @@
 """This module contains the AutoCalibrationModel class and related functions"""
 
-import io
 import logging
 from pathlib import Path
 from typing import Optional
@@ -31,7 +30,7 @@ class AutoCalibrationModel:
 
     def __init__(
         self,
-        model_storage: DataStorage,
+        storage: DataStorage,
         model_id: str,
         model: Optional[dict[str, None | BayesianRidge]] = {},
     ):
@@ -40,7 +39,7 @@ class AutoCalibrationModel:
 
         """
         self.id = model_id
-        self.file = ModelFile(model_storage=model_storage, filepath=self._get_path())
+        self.file = ModelFile(storage=storage, filepath=self._get_path())
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.model = model
 
@@ -68,10 +67,9 @@ class AutoCalibrationModel:
             logger: A logger object to use for logging messages.
         """
         file_path = self._get_path()
-        with io.BytesIO() as buffer:
-            np.save(buffer, self.model, allow_pickle=True)
-            buffer.seek(0)
-            self.file.model_storage.put(file_path, buffer)
+        with self.file.storage.open_write_stream(file_path) as file:
+            np.save(file, self.model, allow_pickle=True)
+
         if logger:
             logger.info(f"Autocalibration model saved to: {file_path}")
 
@@ -83,7 +81,7 @@ class AutoCalibrationModel:
             logger: A logger object to use for logging messages.
         """
         try:
-            with self.file.model_storage.get(self._get_path()) as file:
+            with self.file.storage.get(self._get_path()) as file:
                 loaded_data = np.load(file, allow_pickle=True).item()
                 self.model = loaded_data
             log_msg = f"Autocalibration model loaded from: {self._get_path()}"
@@ -198,31 +196,27 @@ def save_evaluation_results(  # noqa PLR0913
 
     filepath = Path(*[jobname, Filenames.flow_estimations])
 
-    with io.BytesIO() as buffer:
-        with h5py.File(buffer, "w") as file:
+    with data_storage.open_write_stream(filepath) as file:
+        with h5py.File(file, "w") as h5_file:
             for phase, phase_flowdata in flowdata_estimations.items():
                 timestamps = np.array([flowdata.timestamp for flowdata in phase_flowdata])
                 flow_estimations = np.array([flowdata.flowrate for flowdata in phase_flowdata])
                 flow_references = np.array(
                     [flowdata.flowrate for flowdata in flowdata_references[phase]]
                 )
-                grp = file.create_group(phase)
+                grp = h5_file.create_group(phase)
                 grp.create_dataset("timestamps", data=timestamps)
                 grp.create_dataset("flow_estimations", data=flow_estimations)
                 grp.create_dataset("flow_references", data=flow_references)
-        buffer.seek(0)
-        data_storage.put(filepath, buffer)
 
     filepath = Path(*[jobname, Filenames.evaluation_metrics])
-    with io.BytesIO() as buffer:
-        with h5py.File(buffer, "w") as file:
+    with data_storage.open_write_stream(filepath) as file:
+        with h5py.File(file, "w") as h5_file:
             for phase, results in evaluation_results.items():
-                grp = file.create_group(phase)
+                grp = h5_file.create_group(phase)
                 for key, value in results.items():
                     logger.info(f"Flow evaluation result for phase {phase}, key {key}: {value}")
                     grp.create_dataset(key, data=value)
-        buffer.seek(0)
-        data_storage.put(filepath, buffer)
 
     if logger:
         logger.info(f"Flow evaluation results saved to: {filepath}")

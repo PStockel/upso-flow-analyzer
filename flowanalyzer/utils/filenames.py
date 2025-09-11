@@ -15,9 +15,12 @@ class Filenames:
     autocalibration_model: str = "autocalibration_model.npy"
     evaluation_metrics: str = "evaluation_metrics.hdf5"
     flow_estimations: str = "flow_estimations.hdf5"
+    evaluation_metrics: str = "evaluation_metrics.hdf5"
+    flow_estimations: str = "flow_estimations.hdf5"
     benchmark_results: str = "benchmark_results.hdf5"
     benchmark_plots: str = "benchmark_plots.png"
     processed_files_json: str = "processed_files.json"
+    mlflow_model_file: str = "model.pth"
 
 
 class Dirnames:
@@ -25,6 +28,8 @@ class Dirnames:
     A class to manage directory names for FlowAnalyzer.
     """
 
+    mlflow_artifact: str = "artifacts"
+    mlflow_artifact_data: str = "data"
     job_history: str = "_job_history"
     iq_cleaned: str = "cleaned_iq"
     reference_cleaned: str = "cleaned_reference"
@@ -33,6 +38,7 @@ class Dirnames:
     embedding_postprocessed: str = "postprocessed_embeddings"
     full_embedding: str = "full_embeddings"
     autocalibration_parameters: str = "autocalibration_parameters"
+    sensor_configurations: str = "sensor_configurations"
     sensor_configurations: str = "sensor_configurations"
     autocalibration_model: str = "autocalibration_model"
     reference_raw: str = "raw_reference"

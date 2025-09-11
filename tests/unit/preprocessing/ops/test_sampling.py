@@ -2,6 +2,7 @@ import numpy as np
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
+from flowanalyzer.datastorage.datastoragefactory import create_data_storage
 from flowanalyzer.preprocess_emat.configs import SampleEmatSensorDataConfig
 from flowanalyzer.preprocess_emat.ops.sampling import sample_emat_sensor_data
 
@@ -46,7 +47,9 @@ def test_sample_emat_sensor_data():
             scan_data=mock_scan_data,
             ascan_sampling_time=1.0,
             source_file=EmatSensorDataFile(
-                "./source_short_config_20240506_121212_000.hdf5", config_type="short_config"
+                "./source_short_config_20240506_121212_000.hdf5",
+                config_type="short_config",
+                storage=create_data_storage("."),
             ),
             measurement_names=[],
         )
