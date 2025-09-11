@@ -38,6 +38,7 @@ jobs:
 
       - name: get Azure CLI access token
         id: get_access_token
+        shell: bash
         uses: azure/cli@v2
         with:
           inlineScript: |
