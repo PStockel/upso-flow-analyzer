@@ -10,7 +10,6 @@ from flowanalyzer.data.configs import (
     LoadEmatSensorDataConfig,
     LoadEmbeddingsConfig,
     LoadReferencesConfig,
-    ReferenceDataGroup,
 )
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.flow.reference import (
@@ -25,6 +24,7 @@ from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file
 from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 

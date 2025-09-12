@@ -9,16 +9,13 @@ import numpy as np
 import pandas as pd
 from scipy import interpolate
 
-from flowanalyzer.data.configs import (
-    LoadRawReferencesConfig,
-    RawReferenceGroupConfig,
-    ReferenceDataGroup,
-)
+from flowanalyzer.data.configs import LoadRawReferencesConfig
 from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.data.flow.file import collect_raw_reference_files
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.preprocess_reference.configs import CleanedReferenceOutputConfig
+from flowanalyzer.preprocess_reference.models import ReferenceDataGroup, ReferenceIndicesGroup
 from flowanalyzer.utils.filenames import Dirnames
 
 
@@ -180,11 +177,12 @@ def read_raw_reference_files(
                 df = pd.read_csv(file, header=config.header)
 
                 group_prefix = f"{reference_file.filepath.stem.lower()}"
+                column_groups = convert_config(config)
                 ref_data_dict.update(
                     split_dataframe(
                         df=df,
                         group_prefix=group_prefix,
-                        column_groups=config.column_groups,
+                        column_groups=column_groups,
                         extract_misc=config.extract_misc,
                     )
                 )
@@ -255,10 +253,44 @@ def auto_detect_header_rows(
     return header_rows
 
 
+def convert_config(raw_ref_config: LoadRawReferencesConfig) -> dict[str, ReferenceIndicesGroup]:
+    """Get column groups and unit conversions for loading reference data."""
+
+    column_groups: dict[str, ReferenceIndicesGroup] = {}
+
+    specs = {
+        "water": (
+            raw_ref_config.water_unit.lower(),
+            raw_ref_config.water_time_column,
+            raw_ref_config.water_data_column,
+        ),
+        "oil": (
+            raw_ref_config.oil_unit.lower(),
+            raw_ref_config.oil_time_column,
+            raw_ref_config.oil_data_column,
+        ),
+        "gas": (
+            raw_ref_config.gas_unit.lower(),
+            raw_ref_config.gas_time_column,
+            raw_ref_config.gas_data_column,
+        ),
+    }
+
+    for group_name, (unit_raw, t_col, d_col) in specs.items():
+        unit = (unit_raw or "").lower()
+
+        column_groups[group_name] = ReferenceIndicesGroup(
+            column_indices=(t_col, d_col),
+            unit=unit,
+        )
+
+    return column_groups
+
+
 def split_dataframe(
     df: pd.DataFrame,
     group_prefix: str,
-    column_groups: dict[str, RawReferenceGroupConfig],
+    column_groups: dict[str, ReferenceIndicesGroup],
     extract_misc: bool,
 ) -> dict[str, ReferenceDataGroup]:
     """

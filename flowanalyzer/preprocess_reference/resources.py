@@ -2,7 +2,7 @@
 
 from dagster import ConfigurableResource
 
-from flowanalyzer.data.configs import LoadRawReferencesConfig, RawReferenceGroupConfig
+from flowanalyzer.data.configs import LoadRawReferencesConfig
 from flowanalyzer.preprocess_reference.configs import (
     CalculateFlowRateConfig,
     CleanedReferenceOutputConfig,
@@ -34,34 +34,20 @@ class ReferencePipelineResource(ConfigurableResource):
     gas_time_column: int = 0
     gas_unit: str = "mcf"
 
-    def _convert_config(self) -> tuple[dict, dict]:
-        """Get column groups and unit conversions for loading reference data."""
-
-        column_groups: dict[str, RawReferenceGroupConfig] = {}  # For data splitting
-
-        specs = {
-            "water": (self.water_unit.lower(), self.water_time_column, self.water_data_column),
-            "oil": (self.oil_unit.lower(), self.oil_time_column, self.oil_data_column),
-            "gas": (self.gas_unit.lower(), self.gas_time_column, self.gas_data_column),
-        }
-
-        for group_name, (unit_raw, t_col, d_col) in specs.items():
-            unit = (unit_raw or "").lower()
-
-            column_groups[group_name] = RawReferenceGroupConfig(
-                column_indices=(t_col, d_col),
-                unit=unit,
-            )
-
-        return column_groups
-
     def get_load_raw_references_config(self) -> LoadRawReferencesConfig:
         """Get configuration for loading reference data files."""
         return LoadRawReferencesConfig(
             filter_str=self.filter_string,
             file_extension=self.file_extension,
-            extract_misc=False,
-            column_groups=self._convert_config(),
+            water_data_column=self.water_data_column,
+            water_time_column=self.water_time_column,
+            water_unit=self.water_unit,
+            oil_data_column=self.oil_data_column,
+            oil_time_column=self.oil_time_column,
+            oil_unit=self.oil_unit,
+            gas_data_column=self.gas_data_column,
+            gas_time_column=self.gas_time_column,
+            gas_unit=self.gas_unit,
         )
 
     def get_standardize_config(self) -> StandardizeConfig:

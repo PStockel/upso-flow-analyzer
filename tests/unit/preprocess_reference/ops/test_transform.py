@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from flowanalyzer.data.configs import ReferenceDataGroup
+from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
 from flowanalyzer.preprocess_reference.ops import transform as mut
 
 # ----------------- tiny config stubs -----------------

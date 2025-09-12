@@ -6,7 +6,6 @@ from typing import Callable
 
 import pandas as pd
 
-from flowanalyzer.data.configs import ReferenceDataGroup
 from flowanalyzer.preprocess_reference.configs import (
     ConvertUnitsConfig,
     ReplaceCharactersConfig,
@@ -19,6 +18,7 @@ from flowanalyzer.preprocess_reference.constants import (
     STANDARD_VOLUME_COLUMN,
     STANDARD_VOLUME_UNIT,
 )
+from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
 
 
 def standardize_reference_data(

@@ -18,8 +18,8 @@ Assets:
 import pandas as pd
 from dagster import AssetExecutionContext, asset
 
-from flowanalyzer.data.configs import ReferenceDataGroup
 from flowanalyzer.data.flow.reference import save_reference_data
+from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
 from flowanalyzer.preprocess_reference.ops.filter import filter_reference_data
 from flowanalyzer.preprocess_reference.ops.group import group_reference_data
 from flowanalyzer.preprocess_reference.ops.standardize import standardize_reference_data

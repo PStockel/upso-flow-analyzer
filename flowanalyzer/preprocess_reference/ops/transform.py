@@ -5,13 +5,13 @@ import logging
 import numpy as np
 import pandas as pd
 
-from flowanalyzer.data.configs import ReferenceDataGroup
 from flowanalyzer.preprocess_reference.configs import (
     CalculateFlowRateConfig,
     InterpolateConfig,
     TransformConfig,
 )
 from flowanalyzer.preprocess_reference.constants import OUTPUT_COLUMN_ORDER, VOLUME_UNITS
+from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
 
 
 def transform_reference_data(

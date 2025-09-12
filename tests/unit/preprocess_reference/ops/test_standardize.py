@@ -2,7 +2,7 @@ from unittest.mock import MagicMock
 
 import pandas as pd
 
-from flowanalyzer.data.configs import ReferenceDataGroup
+from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
 from flowanalyzer.preprocess_reference.ops import standardize as standardize_ops
 
 
