@@ -301,14 +301,19 @@ def _standard_target_from_unit(unit: str) -> tuple[str, dict[str, str]]:
 # Primitive conversion factors (scalars); extend as needed
 _SCALAR_FACTORS: dict[tuple[str, str], float] = {
     ("psi", "kpa"): 6.89476,
-    ("f", "c"): None,  # not scalar; handled via function
     ("bbl", "m3"): 0.158987,
-    ("mcf", "m3"): 28.3168,  # 1 mcf = 28.3168 m³
 }
 
 # Non-linear or custom converters
 _CONVERTERS: dict[tuple[str, str], Callable[[pd.Series], pd.Series]] = {
     ("f", "c"): lambda s: (s.astype(float) - 32) * 5.0 / 9.0,
+    # Gas volume conversion at standard conditions:
+    # (mscf at 60°F, 14.696 psia to cubic meters at 100°F and 114.696 psia)
+    ("mscf", "m3"): lambda s: s.astype(float)
+    * 1000
+    * (14.696 / 114.696)
+    * ((100 + 459.67) / (60 + 459.67))
+    * 0.0283168,
 }
 
 
