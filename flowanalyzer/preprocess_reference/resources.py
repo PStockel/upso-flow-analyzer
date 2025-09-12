@@ -32,7 +32,7 @@ class ReferencePipelineResource(ConfigurableResource):
     oil_unit: str = "bbl"
     gas_data_column: int = 3
     gas_time_column: int = 0
-    gas_unit: str = "mcf"
+    gas_unit: str = "mscf"
 
     def get_load_raw_references_config(self) -> LoadRawReferencesConfig:
         """Get configuration for loading reference data files."""

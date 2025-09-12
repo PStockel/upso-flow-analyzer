@@ -146,7 +146,7 @@ def read_raw_reference_files(
     Args:
         data_storage: DataStorage object to access the files.
         reference_files: List of DataFile objects representing the reference files to read.
-        config: RawReferenceConfig object containing parameters for parsing.
+        config: LoadRawReferenceConfig object containing parameters for parsing.
 
     Returns:
         Dict[str, ReferenceDataGroup]: The reference phase data and associated unit.
