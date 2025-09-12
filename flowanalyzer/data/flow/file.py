@@ -9,7 +9,7 @@ from flowanalyzer.datastorage.datastoragebase import DataStorage
 
 
 class RawReferenceDataFile(DataFile):
-    """Class representing a file infos for EMAT sensor data.
+    """Class representing file infos for EMAT sensor data.
 
     Attributes:
         filepath (str): Path to the data file.
@@ -25,14 +25,17 @@ class RawReferenceDataFile(DataFile):
         self,
         filepath: str | Path,
         config_type: str,
+        storage: DataStorage,
     ):
         """
-        Initialize an RawReferenceDataFile instance.
+        Initialize a RawReferenceDataFile instance.
 
         Args:
             filepath: path to the data file.
+            config_type: Type of configuration used for the data.
+            storage: DataStorage instance the file belongs to.
         """
-        super().__init__(filepath)
+        super().__init__(filepath=filepath, storage=storage)
         self.config_type = config_type
 
 
@@ -79,14 +82,16 @@ def collect_raw_reference_files(
             logger = logging.getLogger(__name__)
         error = FileNotFoundError(
             f"No sensor files found in {Path(*[data_storage.base_path, sub_directory])} with "
-            f"extension {file_extension} and filter '{filter_str}'."
+            f"extension {file_extension} and filter '{filter_str}'.",
         )
         logger.error(error)
         raise error
     else:
         sensor_file_list = []
         for file in file_list:
-            sensor_file = RawReferenceDataFile(filepath=file, config_type=filter_str)
+            sensor_file = RawReferenceDataFile(
+                filepath=file, config_type=filter_str, storage=data_storage
+            )
 
             sensor_file_list.append(sensor_file)
 
@@ -96,7 +101,7 @@ def collect_raw_reference_files(
             error = FileNotFoundError(
                 f"No sensor files found in {Path(*[data_storage.base_path, sub_directory])} "
                 f"with extension {file_extension} and "
-                f"filter '{filter_str}'."
+                f"filter '{filter_str}'.",
             )
             logger.error(error)
             raise error
