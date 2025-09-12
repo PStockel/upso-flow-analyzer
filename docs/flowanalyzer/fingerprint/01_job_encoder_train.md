@@ -26,7 +26,6 @@ Here are the key configuration options:
   - `learning_rate` (float): Learning rate in encoder training.
   - `batch_size` (int): Number of samples per training batch.
   - `model_id` (str): ID of autoencoder model, e.g., "resnet_encoder_v1"
-  - `model_type` (str): Type of model used, e.g., "resnet"
 
 To set these configurations:
 

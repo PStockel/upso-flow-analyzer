@@ -59,9 +59,6 @@ class ResNetAutoEncoder(BaseAutoEncoder):
     Args:
         storage (DataStorage): Storage instance for the model.
         model_id (str): Unique identifier for the model.
-        model_type (str): Type of the model, should be "ResNet".
-    Raises:
-        ValueError: If the model_type is not "ResNet".
     """
 
     def _initialize_model(self, **kwargs):
