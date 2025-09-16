@@ -27,7 +27,7 @@ jobs:
       # install poetry before running setup-python:
       # https://github.com/actions/setup-python/blob/main/docs/advanced-usage.md#caching-packages
       - name: Install poetry
-        run: pipx install poetry azure-cli
+        run: pipx install poetry
 
       - uses: actions/setup-python@v5
         with:
