@@ -8,34 +8,6 @@ from flowanalyzer.data.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 
 
-class RawReferenceDataFile(DataFile):
-    """Class representing a file infos for EMAT sensor data.
-
-    Attributes:
-        filepath (str): Path to the data file.
-        filename (str): Name of the data file.
-        dt_timestamp (datetime): Timestamp of the data file as a datetime object (original).
-        unix_timestamp (float): Timestamp of the data file as a Unix timestamp.
-        config_type (str): Type of configuration used for the data.
-    """
-
-    config_type: str
-
-    def __init__(
-        self,
-        filepath: str | Path,
-        config_type: str,
-    ):
-        """
-        Initialize an RawReferenceDataFile instance.
-
-        Args:
-            filepath: path to the data file.
-        """
-        super().__init__(filepath)
-        self.config_type = config_type
-
-
 class UnknownStateError(Exception):
     """Custom exception for unknown state errors."""
 
@@ -51,7 +23,7 @@ def collect_raw_reference_files(
     filter_str: Optional[str] = "",
     file_extension: str = ".hdf5",
     logger: Optional[logging.Logger] = None,
-) -> list[RawReferenceDataFile]:
+) -> list[DataFile]:
     """
     Collect sensor data files with the specified extension between start and stop time.
 
@@ -86,7 +58,7 @@ def collect_raw_reference_files(
     else:
         sensor_file_list = []
         for file in file_list:
-            sensor_file = RawReferenceDataFile(filepath=file, config_type=filter_str)
+            sensor_file = DataFile(filepath=file, storage=data_storage)
 
             sensor_file_list.append(sensor_file)
 

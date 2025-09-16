@@ -148,17 +148,29 @@ def save_bscans_to_hdf5(
 def load_bscans_from_file_list(
     sensor_files: list[EmatSensorDataFile],
     measurements_to_load: list[str],
+    random_sampling: bool = False,
 ) -> list[BScan]:
     """
-    Load bscans from the sensor HDF5 file.
+    Load bscans from the sensor HDF5 file. When random_sampling is True, the bscans are randomly
+    sampled to achieve a broader coverage. The sampling factor is calculated based on the number
+    of measurements and the total number of bscans.
 
     Args:
         sensor_files: List of EmatSensorDataFile to be loaded into a list of BScans
         measurements_to_load: List of measurement indices that are loaded
+        random_sampling: If True, the bscans are randomly sampled to achieve a broader coverage
 
     Returns:
         list[BScan]: list of BScan objects.
     """
+    np.random.seed(42)  # For reproducibility
+
+    if random_sampling:
+        max_meas_num = 2.5 * 3600 / 66
+        meas_num = len(sensor_files) * 10
+        sampling_factor = max(1.0, meas_num / max_meas_num)
+    else:
+        sampling_factor = 1
 
     bscans_loaded = []
 
@@ -166,6 +178,7 @@ def load_bscans_from_file_list(
         loaded_bscans = load_bscans(
             sensor_file=sensor_file,
             measurements_to_load=measurements_to_load,
+            sampling_factor=sampling_factor,
         )
 
         bscans_loaded.extend(loaded_bscans)
@@ -217,13 +230,17 @@ def get_sampling_time(sensor_file: h5py._hl.files.File) -> float:
 def load_bscans(
     sensor_file: EmatSensorDataFile,
     measurements_to_load: list[str],
+    sampling_factor: float = 1,
 ) -> list[BScan]:
     """
     Load bscans from sensor_file (hdf5). Multiple bscans per sensor_file are possible.
+    If sampling_factor is > 1, only the data is downsampled randomly with the sampling factor.
 
     Args:
         sensor_file: EmatSensorDataFile object containing storage and file information.
         measurements_to_load: List of measurement names to be loaded.
+        sampling_factor: Factor to randomly sample the bscans. sampling_factor = 1 means all
+        bscans are loaded. (eg. sampling_factor = 2 means on average every second bscan is loaded).
 
     Returns:
         list[BScan]: List of BScan objects.
@@ -247,24 +264,27 @@ def load_bscans(
         ascan_sampling_time = get_sampling_time(sensor_file=h5_file)
 
         for state_idx, state_name in enumerate(state_data.keys()):
-            current_state_data = state_data[state_name]
+            # Loads all bscans if sampling_factor is 1. Otherwise, it randomly samples bscans
+            # with a probability of 1/sampling_factor to downsample the dataset.
+            if sampling_factor == 1 or np.random.uniform(0, 1, 1) < 1 / sampling_factor:
+                current_state_data = state_data[state_name]
 
-            current_scan_data = (
-                current_state_data[()].view(dtype=">i2").astype(dtype=float).view(dtype=complex)
-            )
+                current_scan_data = (
+                    current_state_data[()].view(dtype=">i2").astype(dtype=float).view(dtype=complex)
+                )
 
-            current_scan_data = current_scan_data[indices_to_load]
+                current_scan_data = current_scan_data[indices_to_load]
 
-            current_timestamp = current_state_data.attrs["timestamp"]
+                current_timestamp = current_state_data.attrs["timestamp"]
 
-            current_bscan = BScan(
-                timestamp=current_timestamp,
-                scan_data=current_scan_data,
-                ascan_sampling_time=ascan_sampling_time,
-                source_file=sensor_file,
-                measurement_names=measurements_to_load,
-            )
+                current_bscan = BScan(
+                    timestamp=current_timestamp,
+                    scan_data=current_scan_data,
+                    ascan_sampling_time=ascan_sampling_time,
+                    source_file=sensor_file,
+                    measurement_names=measurements_to_load,
+                )
 
-            bscans.append(current_bscan)
+                bscans.append(current_bscan)
 
     return bscans

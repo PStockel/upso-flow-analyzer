@@ -5,28 +5,38 @@ from typing import Any
 from dagster import Config
 
 
+class NormalizationParametersConfig(Config):
+    """Configuration for training/fitting the parameters for normalization."""
+
+    window_size: int = 100
+    reset_parameters: bool = True
+
+
+class CleaningConfig(Config):
+    """Configuration class for cleaning EMAT sensor data."""
+
+    interpolate: bool = True
+    interpolation_type: str = "nearest"
+
+
+class SamplingConfig(Config):
+    """Configuration class for sampling EMAT sensor data."""
+
+    ascan_start: int = 5
+    ascan_stop: int = 108
+    a_scan_stride: int = 4
+    num_of_partitions: int = 2
+    save: bool = False
+
+
 class ModelConfig(Config):
     """Configuration class for the encoder."""
 
     model_class: str = "ResNetAutoEncoder"
-    model_id: str = "resnet_encoder_v1"
-    model_name: str = "ResNet"
+    model_id: str = ""
+    model_name: str = "ResNet18"
     model_params: dict[str, Any] = {"default": "default"}  # For ResNetAutoEncoder  # noqa: RUF012
-    # model_params: ClassVar[dict] = {  # For CustomAutoEncoder
-    #    "input_dim": 1141652,
-    #    "hidden_dim": 128,
-    #    "encoding_dim": 15,
-    #    "output_dim": 1141652,
-    # }
-    version: int = 0
-
-
-class ModelTrainConfig(ModelConfig):
-    """Configuration class for the encoder training."""
-
-    epochs: int = 10
-    batch_size: int = 5
-    learning_rate: float = 1e-3
+    version: int = 1
 
 
 class PostprocessingConfig(Config):

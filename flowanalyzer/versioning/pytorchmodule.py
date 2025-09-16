@@ -56,7 +56,10 @@ class VersionedPytorchModule:
         return model_instance
 
     def log_model(
-        self, mlflow_resource: mlflow, input: torch.tensor, artifact_path: Optional[str] = None
+        self,
+        mlflow_resource: mlflow,
+        input: Optional[torch.tensor] = None,
+        artifact_path: Optional[str] = None,
     ):
         """Defines the signature for the model and logs it to mlflow.
 
@@ -65,10 +68,13 @@ class VersionedPytorchModule:
             input (torch.tensor): Input tensor to log.
             artifact_path (Optional[str]): Path the model should be stored withn the run
         """
-        signature = mlflow_resource.models.infer_signature(
-            model_input=input.detach().cpu().numpy().astype("float64"),
-            model_output=self.model(input).detach().cpu().numpy().astype("float64"),
-        )
+        if input:
+            signature = mlflow_resource.models.infer_signature(
+                model_input=input.detach().cpu().numpy().astype("float64"),
+                model_output=self.model(input).detach().cpu().numpy().astype("float64"),
+            )
+        else:
+            signature = None
 
         artifact_path = clean_artifact_path(artifact_path) if artifact_path else None
 
