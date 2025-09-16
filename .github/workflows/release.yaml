@@ -17,12 +17,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: ⬇️ Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # install poetry before running setup-python:
       # https://github.com/actions/setup-python/blob/main/docs/advanced-usage.md#caching-packages
       - name: Install poetry
-        run: pipx install poetry
+        run: pipx install poetry azure-cli
 
       - uses: actions/setup-python@v5
         with:
@@ -39,9 +39,7 @@ jobs:
       - name: get Azure CLI access token
         id: get_access_token
         shell: bash
-        uses: azure/cli@v2
-        with:
-          inlineScript: |
+        run: |
             AZ_TOKEN=$(az account get-access-token --query accessToken -o tsv)
             echo "::add-mask::$AZ_TOKEN"
             echo "AZ_TOKEN=$AZ_TOKEN" >> "$GITHUB_OUTPUT"
