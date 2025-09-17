@@ -44,6 +44,11 @@ def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSenso
     else:
         stop_time = config.stop_time
 
+    if context.job_name == Jobnames.fingerprint_fitting:
+        random_sampling = True
+    else:
+        random_sampling = False
+
     input_storage: DataStorage = context.resources.input_storage
 
     context.log.info(f"Loading EMAT sensor data from {input_storage.base_path} ")
@@ -59,6 +64,7 @@ def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSenso
     bscans_loaded = load_bscans_from_file_list(
         sensor_files=emat_sensor_files,
         measurements_to_load=config.measurements_to_load,
+        random_sampling=random_sampling,
     )
     context.log.info(
         f"Loaded {len(bscans_loaded)} BScans from {len(emat_sensor_files)} files in "

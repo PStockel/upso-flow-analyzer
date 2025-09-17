@@ -4,13 +4,40 @@ Functions needed for  applying sensors for the purpose of scheduling and trigger
 
 from datetime import datetime, timedelta
 
-from dagster import DagsterRunStatus, RunRequest, RunsFilter, SensorEvaluationContext
+from dagster import (
+    AssetExecutionContext,
+    DagsterRunStatus,
+    RunRequest,
+    RunsFilter,
+    SensorEvaluationContext,
+)
 
 from flowanalyzer.data.configs import LoadEmatSensorDataConfig
-from flowanalyzer.data.sensor.file import collect_sensor_files
+from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Filenames
-from flowanalyzer.utils.storeutils import load_from_json, load_from_yaml
+from flowanalyzer.utils.storeutils import load_from_json, load_from_yaml, store_in_json
+
+
+def update_processed_files(context: AssetExecutionContext, files: list[EmatSensorDataFile]):
+    """
+    Update list of processed files for a specific job and save to respective json file.
+    Args:
+        context (AssetExecutionContext): The asset execution context.
+        files (list[EmatSensorDataFile]): The list of processed files.
+    """
+    output_store = context.resources.output_storage
+
+    processed_file_path = f"{context.job_name}/{Filenames.processed_files_json}"
+    if output_store.exists(processed_file_path):
+        processed_files = load_from_json(input_storage=output_store, file_path=processed_file_path)
+    else:
+        context.log.warning(f"Processed files file not found: {processed_file_path}")
+        processed_files = []
+
+    for file in files:
+        processed_files.append(file.dt_timestamp.strftime("%Y-%m-%d %H:%M:%S"))
+    store_in_json(out_storage=output_store, file_path=processed_file_path, data=processed_files)
 
 
 def trigger_pipeline_for_window(

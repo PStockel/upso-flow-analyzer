@@ -3,7 +3,7 @@ import numpy as np
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage
-from flowanalyzer.preprocess_emat.ops.normalization import (
+from flowanalyzer.fingerprint.ops.normalization import (
     NormalizationParameters,
     normalize_emat_sensor_data,
 )

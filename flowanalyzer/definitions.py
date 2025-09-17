@@ -21,29 +21,26 @@ from flowanalyzer.data.assets import (
     references_loaded,
 )
 from flowanalyzer.fingerprint.assets import (
+    emat_sensor_data_cleaned,
+    emat_sensor_data_normalization_train,
+    emat_sensor_data_normalized,
+    emat_sensor_data_sampled,
     emat_sensor_embeddings,
     emat_sensor_embeddings_postprocessed,
-    encoder_training,
+    embedding_model_train,
+    logged_fingerprint_model,
     postprocessing_parameters,
 )
 from flowanalyzer.fingerprint.sensors import (
-    inference_sensor,
-    inference_update_sensor,
-    postprocessing_train_sensor,
+    fingerprint_sensor,
+    fingerprint_update_sensor,
 )
-from flowanalyzer.monitoring.assets import processed_files_list, saved_sensor_configuration
+from flowanalyzer.monitoring.assets import saved_sensor_configuration
 from flowanalyzer.monitoring.sensors.jobhistory import (
     run_canceled_sensor,
     run_failure_sensor,
     run_success_sensor,
 )
-from flowanalyzer.preprocess_emat.assets import (
-    emat_sensor_data_cleaned,
-    emat_sensor_data_normalized,
-    emat_sensor_data_sampled,
-    normalization_parameters,
-)
-from flowanalyzer.preprocess_emat.sensors import preprocessing_train_sensor
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
     reference_grouped,
@@ -65,50 +62,28 @@ from flowanalyzer.resources import (
 )
 from flowanalyzer.utils.filenames import Jobnames
 
-job_preprocessing_train = define_asset_job(
-    name=Jobnames.preprocessing_train,
-    selection=AssetSelection.groups(
-        "scheduling", "load_emat_data", "preprocessing", "normalization_train"
-    ),
-    description="Job to train the EMAT sensor data normalization.",
-)
-
-
-job_encoder_train = define_asset_job(
-    name=Jobnames.encoder_train,
-    selection=AssetSelection.groups(
-        "load_emat_data", "preprocessing", "normalization_inference", "encoder_train"
-    ),
-    description="Job to train EMAT sensor data autoencoder.",
-)
-
-
-job_postprocessing_train = define_asset_job(
-    name=Jobnames.postprocessing_train,
+job_fingerprint_fitting = define_asset_job(
+    name=Jobnames.fingerprint_fitting,
     selection=AssetSelection.groups(
         "scheduling",
         "load_emat_data",
-        "preprocessing",
-        "normalization_inference",
-        "encoder_inference",
-        "postprocessing_train",
+        "fingerprint_preprocessing",
+        "fingerprint_fitting",
     ),
-    description="Job to postprocess EMAT sensor data and reference data.",
+    description="Job to fit the parameters of the fingerprint pipeline to the sensor.",
 )
 
 
-job_inference = define_asset_job(
-    name=Jobnames.inference,
+job_fingerprint_inference = define_asset_job(
+    name=Jobnames.fingerprint_inference,
     selection=AssetSelection.groups(
         "scheduling",
         "job_history",
         "load_emat_data",
-        "preprocessing",
-        "normalization_inference",
-        "encoder_inference",
-        "postprocessing_inference",
+        "fingerprint_preprocessing",
+        "fingerprint_inference",
     ),
-    description="Job to preprocess EMAT sensor data and reference data.",
+    description="Job to calculate fingerprints from EMAT sensor input data.",
 )
 
 
@@ -152,10 +127,8 @@ def get_job_list():
     """returns a list of all jobs"""
 
     return [
-        job_preprocessing_train,
-        job_encoder_train,
-        job_postprocessing_train,
-        job_inference,
+        job_fingerprint_fitting,
+        job_fingerprint_inference,
         job_preprocess_reference,
         job_autocalibration_train,
         job_autocalibration_inference,
@@ -184,16 +157,16 @@ def get_assets_list():
 
     return [
         saved_sensor_configuration,
-        processed_files_list,
         load_emat_sensor_files,
         emat_sensor_data_cleaned,
         emat_sensor_data_sampled,
         emat_sensor_data_normalized,
-        normalization_parameters,
-        encoder_training,
+        emat_sensor_data_normalization_train,
         emat_sensor_embeddings,
+        embedding_model_train,
         emat_sensor_embeddings_postprocessed,
         postprocessing_parameters,
+        logged_fingerprint_model,
         embeddings_loaded,
         references_loaded,
         data_aggregated_with_reference,
@@ -222,10 +195,8 @@ def get_sensors_list():
         run_canceled_sensor,
         run_failure_sensor,
         run_success_sensor,
-        inference_sensor,
-        inference_update_sensor,
-        preprocessing_train_sensor,
-        postprocessing_train_sensor,
+        fingerprint_sensor,
+        fingerprint_update_sensor,
     ]
 
 

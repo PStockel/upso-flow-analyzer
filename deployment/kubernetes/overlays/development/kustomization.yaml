@@ -1,6 +1,6 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: dagster
+namespace: dagster-dev
 nameSuffix: -dev
 resources:
 - ../../base
@@ -9,7 +9,7 @@ resources:
 
 images:
 - name: acrbasedevnortheuzm72.azurecr.io/flowmeter-nxt/upso-flow-analyzer
-  newTag: sha-ec3ba339616fcc6dec29ae6dca227b4cd15f4f31
+  newTag: sha-71d157802d54c61eba276e4a64a456ae665acd08
 
 replacements:
 - source:

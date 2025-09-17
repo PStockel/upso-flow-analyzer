@@ -10,7 +10,7 @@ from flowanalyzer.datastorage.datastoragebase import DataStorage
 
 
 class RawReferenceDataFile(DataFile):
-    """Class representing file infos for EMAT sensor data.
+    """Class representing file infos for raw reference data.
 
     Attributes:
         filepath (str): Path to the data file.
@@ -57,7 +57,7 @@ def collect_raw_reference_files(
     # start_time: Optional[str] = None,
     # stop_time: Optional[str] = None,
     logger: Optional[logging.Logger] = None,
-) -> list[RawReferenceDataFile]:
+) -> list[DataFile]:
     """
     Collect raw reference data files with the specified extension between start and stop time.
 

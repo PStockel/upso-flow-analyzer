@@ -47,10 +47,8 @@ class Jobnames:
     A class to manage job names for FlowAnalyzer.
     """
 
-    preprocessing_train: str = "00_job_preprocessing_train"
-    encoder_train: str = "01_job_encoder_train"
-    postprocessing_train: str = "02_job_postprocessing_train"
-    inference: str = "03_job_inference"
+    fingerprint_fitting: str = "00_job_fingerprint_fitting"
+    fingerprint_inference: str = "01_job_fingerprint_inference"
     preprocess_reference: str = "10_job_preprocess_reference"
     autocalibration_train: str = "20_job_autocalibration_train"
     autocalibration_test: str = "21_job_autocalibration_test"

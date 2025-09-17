@@ -153,7 +153,10 @@ class BaseAutoEncoder(AbstractModelBase):
         return embeddings
 
     def log_model(
-        self, mlflow_resource: mlflow, input: torch.tensor, artifact_path: Optional[str] = None
+        self,
+        mlflow_resource: mlflow,
+        input: Optional[torch.tensor] = None,
+        artifact_path: Optional[str] = None,
     ):
         """Logs the model to MLflow.
 
@@ -166,10 +169,13 @@ class BaseAutoEncoder(AbstractModelBase):
         if artifact_path is None:
             artifact_path = self.name
 
-        signature = mlflow_resource.models.infer_signature(
-            model_input=input.detach().cpu().numpy().astype("float64"),
-            model_output=self.forward(input).detach().cpu().numpy().astype("float64"),
-        )
+        if input:
+            signature = mlflow_resource.models.infer_signature(
+                model_input=input.detach().cpu().numpy().astype("float64"),
+                model_output=self.forward(input).detach().cpu().numpy().astype("float64"),
+            )
+        else:
+            signature = None
 
         mlflow.pyfunc.log_model(artifact_path=artifact_path, python_model=self, signature=signature)
 

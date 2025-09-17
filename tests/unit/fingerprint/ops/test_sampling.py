@@ -3,8 +3,8 @@ import numpy as np
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage
-from flowanalyzer.preprocess_emat.configs import SampleEmatSensorDataConfig
-from flowanalyzer.preprocess_emat.ops.sampling import sample_emat_sensor_data
+from flowanalyzer.fingerprint.configs import SamplingConfig
+from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
 
 
 def mock_data(num_of_measurements=16, num_of_ascans=64, num_of_points=64):
@@ -37,7 +37,7 @@ def test_sample_emat_sensor_data():
     num_of_bscans = 5
     bscans = []
 
-    sensor_config = SampleEmatSensorDataConfig()
+    sensor_config = SamplingConfig()
 
     for bscan_idx in range(num_of_bscans):
         mock_scan_data = mock_data(num_of_measurements=16, num_of_ascans=64, num_of_points=64)

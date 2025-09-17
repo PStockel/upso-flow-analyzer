@@ -11,8 +11,8 @@ import pandas as pd
 import torch
 
 from flowanalyzer.data.sensor.bscan import BScan
+from flowanalyzer.fingerprint.ops.normalization import NormalizationParameters
 from flowanalyzer.fingerprint.ops.postprocessing import PostprocessingParameters
-from flowanalyzer.preprocess_emat.ops.normalization import NormalizationParameters
 from flowanalyzer.utils.mlflowutils import (
     get_model_run,
     get_run_artifact_storage,
@@ -54,7 +54,10 @@ class VersionedAbstractModel(ABC, mlflow.pyfunc.PythonModel):
 
     @abstractmethod
     def log_model(
-        self, mlflow_resource: mlflow, input: torch.tensor, artifact_path: Optional[str] = None
+        self,
+        mlflow_resource: mlflow,
+        input: Optional[torch.tensor] = None,
+        artifact_path: Optional[str] = None,
     ):
         """Logs the model to MLflow.
 

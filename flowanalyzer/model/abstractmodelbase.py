@@ -6,8 +6,8 @@ from typing import Optional
 
 import torch
 
+from flowanalyzer.fingerprint.ops.normalization import NormalizationParameters
 from flowanalyzer.fingerprint.ops.postprocessing import PostprocessingParameters
-from flowanalyzer.preprocess_emat.ops.normalization import NormalizationParameters
 from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.versioning.abstractmodel import VersionedAbstractModel
 
