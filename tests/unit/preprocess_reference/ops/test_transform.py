@@ -10,15 +10,9 @@ from flowanalyzer.preprocess_reference.ops import transform as mut
 # ----------------- tiny config stubs -----------------
 
 
-class _FlowRateCfg:
-    def __init__(self, volume_column, time_col):
-        self.volume_column = volume_column
-        self.time_col = time_col
-
-
 class _InterpolateCfg:
-    def __init__(self, freq=None, method=None):
-        self.freq = freq
+    def __init__(self, frequency=None, method=None):
+        self.frequency = frequency
         self.method = method
 
 
@@ -45,9 +39,8 @@ def test_calculate_flow_rate_basic():
             "volume": [0.0, 10.0, 25.0],
         }
     )
-    cfg = _FlowRateCfg(volume_column="volume", time_col="time")
 
-    out = mut.calculate_flow_rate(df.copy(), cfg)
+    out = mut.calculate_flow_rate(df.copy(), "volume", "time")
 
     # rate = diff(volume)/diff(time) -> [NaN, 10, 15]
     assert "flowrate" in out.columns
@@ -58,9 +51,8 @@ def test_calculate_flow_rate_basic():
 
 def test_calculate_flow_rate_missing_time_raises():
     df = pd.DataFrame({"X": [0, 1, 2], "volume": [1, 2, 3]})
-    cfg = _FlowRateCfg(volume_column="volume", time_col="time")
     with pytest.raises(ValueError, match="DataFrame must contain specified time columns"):
-        mut.calculate_flow_rate(df, cfg)
+        mut.calculate_flow_rate(df, "volume", "time")
 
 
 # ----------------- interpolate -----------------
@@ -74,12 +66,14 @@ def test_interpolate_by_freq_is_placeholder():
 
 def test_interpolate_returns_unchanged_when_params_missing():
     df = pd.DataFrame({"ts": [0, 1, 2], "v": [1.0, np.nan, 3.0]})
-    cfg = _InterpolateCfg(freq=None, method=None)
+    cfg = _InterpolateCfg(frequency=None, method=None)
     logger = MagicMock()
 
-    out = mut.interpolate(logger, df, cfg)
+    out = mut.interpolate(df, cfg.frequency, cfg.method, logger)
     pd.testing.assert_frame_equal(out, df)
-    logger.info.assert_not_called()
+    logger.info.assert_called_with(
+        "Interpolating is not yet implemented, returning original DataFrame"
+    )
 
 
 # ----------------- transform_reference_data orchestration -----------------

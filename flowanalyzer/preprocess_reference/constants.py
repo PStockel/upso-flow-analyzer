@@ -1,5 +1,9 @@
 """Constants for preprocessing reference data."""
 
+from typing import Callable
+
+import pandas as pd
+
 STANDARD_VOLUME_UNIT: str = "m3"
 VOLUME_UNITS: list[str] = ["m3", "bbl", "mscf"]
 
@@ -12,3 +16,23 @@ OUTPUT_COLUMN_ORDER: list[str] = [
     "time",
     "flowrate",
 ]
+
+### Unit conversion factors and converters ###
+# Primitive conversion factors (scalars); extend as needed
+SCALAR_FACTORS: dict[tuple[str, str], float] = {
+    ("psi", "kpa"): 6.89476,
+    ("bbl", "m3"): 0.158987,
+}
+
+# Non-linear or custom converters
+CONVERTERS: dict[tuple[str, str], Callable[[pd.Series], pd.Series]] = {
+    ("f", "c"): lambda s: (s.astype(float) - 32) * 5.0 / 9.0,
+    # Gas volume conversion at standard conditions:
+    # (mscf at 60°F, 14.696 psia to cubic meters at 100°F and 114.696 psia)
+    # TODO: conversion should depend on actual pressure and temperature
+    ("mscf", "m3"): lambda s: s.astype(float)
+    * 1000
+    * (14.696 / 114.696)
+    * ((100 + 459.67) / (60 + 459.67))
+    * 0.0283168,
+}

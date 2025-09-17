@@ -2,16 +2,16 @@ resources:
   reference_pipeline:
     config:
       file_extension: .csv
-      filter_string: test
+      filter_string: FosterCTB
       gas_data_column: 3
       gas_time_column: 0
       gas_unit: mscf
       oil_data_column: 1
       oil_time_column: 0
-      oil_unit: bbl
+      oil_unit: m3
       water_data_column: 2
       water_time_column: 0
-      water_unit: bbl
+      water_unit: m3
       start_time: 2025-06-22 00:00:00
       stop_time: 2025-06-23 03:00:00
   reference_storage:

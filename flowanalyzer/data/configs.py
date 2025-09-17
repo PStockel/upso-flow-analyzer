@@ -60,7 +60,9 @@ class LoadRawReferencesConfig(Config):
     oil_unit: str | None = "bbl"
     gas_data_column: int | None = 3
     gas_time_column: int | None = 0
-    gas_unit: str | None = "bbl"
+    gas_unit: str | None = "mscf"
+    start_time: str | None = None  # Format: "%Y-%m-%d %H:%M:%S"
+    stop_time: str | None = None  # Format: "%Y-%m-%d %H:%M:%S"
 
 
 class LoadReferencesConfig(Config):

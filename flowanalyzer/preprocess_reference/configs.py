@@ -23,7 +23,7 @@ class StandardizeColumnNamesConfig(Config):
 class StandardizeTimestampConfig(Config):
     """Configuration for adding the Unix timestamp columns in a DataFrame."""
 
-    time_col: str | None = "time"
+    time_column: str | None = "time"
     timezone: str | None = "UTC"  # NOTE: DST conversion issue exists
 
 
@@ -60,7 +60,7 @@ class FilterByColumnsConfig(Config):
 class FilterByTimeConfig(Config):
     """Configuration for filtering a DataFrame by a time range."""
 
-    time_col: str
+    time_column: str | None = "time"
     start_time: str | None = None
     end_time: str | None = None
 
@@ -85,13 +85,13 @@ class CalculateFlowRateConfig(Config):
     """Configuration for calculating flow rate per second based on volume and time."""
 
     volume_column: str | None = "volume"
-    time_col: str | None = "unix_timestamp"
+    time_column: str | None = "unix_timestamp"
 
 
 class InterpolateConfig(Config):
     """Configuration for interpolating missing values in a DataFrame."""
 
-    freq: str | None = None
+    frequency: str | None = None
     method: str | None = None
 
 
@@ -106,12 +106,10 @@ class TransformConfig(Config):
 
 class GroupConfig(Config):
     """Configuration for grouping a DataFrame by a time column.
-    Args:
-        time_col: The column to group by.
-        time_group: The time group to use (e.g., 'year', 'year-month', 'year-month-day').
+    Examples of time groups include 'year', 'year-month', 'year-month-day'.
     """
 
-    time_col: str | None = None
+    time_column: str | None = None
     time_group: str | None = None
 
 

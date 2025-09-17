@@ -95,13 +95,14 @@ def reference_grouped(
     """
     config = context.resources.reference_pipeline.get_group_config()
     context.log.info(f"Grouping interpolated data with parameters: {config}")
-    all_groups = {
-        group_name: grouped_ref_data
-        for data_name, ref_data in reference_transformed.items()
-        for group_name, grouped_ref_data in group_reference_data(
+    all_groups = {}
+    for data_name, ref_data in reference_transformed.items():
+        grouped_data = group_reference_data(
             reference_data=ref_data, grouping_config=config, prefix=data_name, logger=context.log
-        ).items()
-    }
+        )
+
+        for group_name, grouped_ref_data in grouped_data.items():
+            all_groups[group_name] = grouped_ref_data
     return all_groups
 
 

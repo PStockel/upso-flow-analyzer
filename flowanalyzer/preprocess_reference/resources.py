@@ -48,6 +48,8 @@ class ReferencePipelineResource(ConfigurableResource):
             gas_data_column=self.gas_data_column,
             gas_time_column=self.gas_time_column,
             gas_unit=self.gas_unit,
+            start_time=self.start_time,
+            stop_time=self.stop_time,
         )
 
     def get_standardize_config(self) -> StandardizeConfig:
@@ -62,7 +64,6 @@ class ReferencePipelineResource(ConfigurableResource):
         """Get configuration for filtering reference data."""
         return FilterConfig(
             filter_by_time=FilterByTimeConfig(
-                time_col="time",
                 start_time=self.start_time,
                 end_time=self.stop_time,
             ),

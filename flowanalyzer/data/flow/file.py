@@ -1,6 +1,7 @@
 """Module for File representation for Raw Reference data."""
 
 import logging
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -53,10 +54,12 @@ def collect_raw_reference_files(
     sub_directory: Optional[str | Path] = "",
     filter_str: Optional[str] = "",
     file_extension: str = ".hdf5",
+    # start_time: Optional[str] = None,
+    # stop_time: Optional[str] = None,
     logger: Optional[logging.Logger] = None,
 ) -> list[RawReferenceDataFile]:
     """
-    Collect sensor data files with the specified extension between start and stop time.
+    Collect raw reference data files with the specified extension between start and stop time.
 
     Args:
         data_storage (DataStorage): Data storage instance to access files.
@@ -69,13 +72,21 @@ def collect_raw_reference_files(
         logger (Logger): Logger for logging warnings.
 
     Returns:
-        List[EmatSensorDataFile]: A list of sensor data files.
+        List[RawReferenceDataFile]: A list of raw reference data files.
     """
     file_list = data_storage.ls(path=sub_directory, recursive=True)
     file_list = [file for file in file_list if file.endswith(file_extension)]
 
     if filter_str:
         file_list = [file for file in file_list if filter_str in file]
+
+    # start_datetime = datetime.strptime(start_time, "%Y-%m-%d %H:%M:%S")
+    # stop_datetime = datetime.strptime(stop_time, "%Y-%m-%d %H:%M:%S")
+    # logger.info(
+    #     f"Filtering reference files between {start_datetime} and "
+    #     f"{stop_datetime}. Temporarily disabled."
+    # )
+    # file_list = filter_files_by_time(file_list, start=start_datetime, stop=stop_datetime)
 
     if not file_list:
         if not logger:
@@ -107,3 +118,39 @@ def collect_raw_reference_files(
             raise error
 
         return sensor_file_list
+
+
+def filter_files_by_time(
+    filenames: list[str],
+    start: Optional[datetime] = None,
+    stop: Optional[datetime] = None,
+) -> list[str]:
+    """
+    Keep only files that overlap with [start, stop].
+    Either start or stop may be None (open-ended).
+    """
+    results = []
+    for fname in filenames:
+        parsed = _parse_file_time(fname)
+        if not parsed:
+            continue
+        file_start, file_end = parsed
+
+        if start and file_end < start:
+            continue  # file ends before window
+        if stop and file_start > stop:
+            continue  # file starts after window
+
+        results.append(fname)
+    return results
+
+
+def _parse_file_time(filename: str) -> tuple[datetime, datetime] | None:
+    """
+    Extract timestamp from filename.
+    Q: Example file name like "FosterCTB_2025-08-22-25T0000-2025-08-23T1111.csv"?
+    """
+    # TODO: need to clarify how the timestamp is represented in the filename
+    # Currently the timestamp in the filename doesn't match the actual data time range
+
+    pass
