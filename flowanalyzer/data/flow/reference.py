@@ -123,8 +123,8 @@ def load_raw_reference_files(
         sub_directory="",
         filter_str=config.filter_str,
         file_extension=config.file_extension,
-        start_time=config.start_time,
-        stop_time=config.stop_time,
+        # start_time=config.start_time,
+        # stop_time=config.stop_time,
         logger=logger,
     )
 

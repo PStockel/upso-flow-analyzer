@@ -9,46 +9,6 @@ from flowanalyzer.data.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 
 
-class RawReferenceDataFile(DataFile):
-    """Class representing file infos for raw reference data.
-
-    Attributes:
-        filepath (str): Path to the data file.
-        filename (str): Name of the data file.
-        dt_timestamp (datetime): Timestamp of the data file as a datetime object (original).
-        unix_timestamp (float): Timestamp of the data file as a Unix timestamp.
-        config_type (str): Type of configuration used for the data.
-    """
-
-    config_type: str
-
-    def __init__(
-        self,
-        filepath: str | Path,
-        config_type: str,
-        storage: DataStorage,
-    ):
-        """
-        Initialize a RawReferenceDataFile instance.
-
-        Args:
-            filepath: path to the data file.
-            config_type: Type of configuration used for the data.
-            storage: DataStorage instance the file belongs to.
-        """
-        super().__init__(filepath=filepath, storage=storage)
-        self.config_type = config_type
-
-
-class UnknownStateError(Exception):
-    """Custom exception for unknown state errors."""
-
-    def __init__(self, state_cnt: int):
-        """Initialize an UnknownStateError instance."""
-        super().__init__(f"Unknow number of states: {state_cnt}.")
-        self.state_cnt = state_cnt
-
-
 def collect_raw_reference_files(
     data_storage: DataStorage,
     sub_directory: Optional[str | Path] = "",
@@ -72,7 +32,7 @@ def collect_raw_reference_files(
         logger (Logger): Logger for logging warnings.
 
     Returns:
-        List[RawReferenceDataFile]: A list of raw reference data files.
+        List[DataFile]: A list of raw reference data files.
     """
     file_list = data_storage.ls(path=sub_directory, recursive=True)
     file_list = [file for file in file_list if file.endswith(file_extension)]
@@ -80,12 +40,9 @@ def collect_raw_reference_files(
     if filter_str:
         file_list = [file for file in file_list if filter_str in file]
 
+    # TODO: re-enable time filtering once filename format is clarified
     # start_datetime = datetime.strptime(start_time, "%Y-%m-%d %H:%M:%S")
     # stop_datetime = datetime.strptime(stop_time, "%Y-%m-%d %H:%M:%S")
-    # logger.info(
-    #     f"Filtering reference files between {start_datetime} and "
-    #     f"{stop_datetime}. Temporarily disabled."
-    # )
     # file_list = filter_files_by_time(file_list, start=start_datetime, stop=stop_datetime)
 
     if not file_list:
@@ -97,27 +54,12 @@ def collect_raw_reference_files(
         )
         logger.error(error)
         raise error
-    else:
-        sensor_file_list = []
-        for file in file_list:
-            sensor_file = RawReferenceDataFile(
-                filepath=file, config_type=filter_str, storage=data_storage
-            )
 
-            sensor_file_list.append(sensor_file)
+    reference_file_list = [DataFile(filepath=file, storage=data_storage) for file in file_list]
+    for file in reference_file_list:
+        logging.info(f"Found reference file: {file.filepath}")
 
-        if not sensor_file_list:
-            if not logger:
-                logger = logging.getLogger(__name__)
-            error = FileNotFoundError(
-                f"No sensor files found in {Path(*[data_storage.base_path, sub_directory])} "
-                f"with extension {file_extension} and "
-                f"filter '{filter_str}'.",
-            )
-            logger.error(error)
-            raise error
-
-        return sensor_file_list
+    return reference_file_list
 
 
 def filter_files_by_time(
