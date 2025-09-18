@@ -39,10 +39,10 @@ from flowanalyzer.preprocess_emat.assets import (
 )
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
+    reference_flow_calculated,
     reference_grouped,
     reference_output,
     reference_standardized,
-    reference_transformed,
 )
 from flowanalyzer.resources import (
     empty_processed,
@@ -117,7 +117,7 @@ def get_assets_list():
         reference_raw,
         reference_standardized,
         reference_filtered,
-        reference_transformed,
+        reference_flow_calculated,
         reference_grouped,
         reference_output,
         model_benchmark,

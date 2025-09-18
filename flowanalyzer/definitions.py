@@ -43,10 +43,10 @@ from flowanalyzer.monitoring.sensors.jobhistory import (
 )
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
+    reference_flow_calculated,
     reference_grouped,
     reference_output,
     reference_standardized,
-    reference_transformed,
 )
 from flowanalyzer.preprocess_reference.resources import ReferencePipelineResource
 from flowanalyzer.resources import (
@@ -182,7 +182,7 @@ def get_assets_list():
         reference_raw,
         reference_standardized,
         reference_filtered,
-        reference_transformed,
+        reference_flow_calculated,
         reference_grouped,
         reference_output,
     ]

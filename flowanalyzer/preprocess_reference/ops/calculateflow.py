@@ -5,40 +5,41 @@ import logging
 import numpy as np
 import pandas as pd
 
-from flowanalyzer.preprocess_reference.configs import TransformConfig
+from flowanalyzer.preprocess_reference.configs import CalculateFlowConfig
 from flowanalyzer.preprocess_reference.constants import OUTPUT_COLUMN_ORDER, VOLUME_UNITS
 from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
 
 
-def transform_reference_data(
-    reference_group: ReferenceDataGroup, transform_config: TransformConfig, logger: logging.Logger
+def calculate_flow(
+    reference_group: ReferenceDataGroup,
+    calculate_flow_config: CalculateFlowConfig,
+    logger: logging.Logger,
 ) -> pd.DataFrame:
     """
-    Transform the reference DataFrame by calculating flow rates and interpolating missing values,
-    according to the specified configuration parameters.
+    Enrich the reference DataFrame by calculating flow rates and interpolating missing time values.
     Args:
         reference_group: The data group containing the DataFrame and its unit.
-        transform_config: Configuration parameters for transformation operations.
+        calculate_flow_config: Configuration parameters for flow calculation operations.
             - calculate_flow_rate: Configuration for calculating flow rates.
             - interpolate: Configuration for interpolating missing values.
-        logger: Logger for logging information during the transformation process.
+        logger: Logger for logging information during the flow calculation process.
     """
     reference_data = reference_group.data.copy()
     unit = reference_group.unit
 
-    if unit in VOLUME_UNITS and transform_config.calculate_flow_rate:
+    if unit in VOLUME_UNITS and calculate_flow_config.calculate_flow_rate:
         logger.info("Calculating flow rate based on volume data")
         reference_data = calculate_flow_rate(
             reference_data=reference_data,
-            volume_column=transform_config.calculate_flow_rate.volume_column,
-            time_column=transform_config.calculate_flow_rate.time_column,
+            volume_column=calculate_flow_config.calculate_flow_rate.volume_column,
+            time_column=calculate_flow_config.calculate_flow_rate.time_column,
         )
-    if transform_config.interpolate:
+    if calculate_flow_config.interpolate:
         logger.info("Applying interpolation")
         reference_data = interpolate(
             reference_data=reference_data,
-            frequency=transform_config.interpolate.frequency,
-            method=transform_config.interpolate.method,
+            frequency=calculate_flow_config.interpolate.frequency,
+            method=calculate_flow_config.interpolate.method,
             logger=logger,
         )
 
@@ -47,17 +48,18 @@ def transform_reference_data(
     reference_data = reference_data[order]
 
     if all(
-        getattr(transform_config, field) is None
-        for field in transform_config.__class__.model_fields
+        getattr(calculate_flow_config, field) is None
+        for field in calculate_flow_config.__class__.model_fields
     ):
         logger.info(
-            "All transform parameters are None, returning original DataFrame with sorted columns"
+            "All flow calculation parameters are None, "
+            "returning original DataFrame with sorted columns"
         )
 
     return reference_data
 
 
-### Utility functions for transformation operations ###
+### Utility functions for flow calculation operations ###
 def calculate_flow_rate(
     reference_data: pd.DataFrame, volume_column: str, time_column: str
 ) -> pd.DataFrame:

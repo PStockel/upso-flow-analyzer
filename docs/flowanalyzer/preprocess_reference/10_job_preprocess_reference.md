@@ -2,7 +2,7 @@
 
 ## 1. Description
 
-The `10_job_preprocess_reference` job is designed to run the full reference data ingestion pipeline. It automates the workflow of loading raw reference data provided by customers, organizing it into structured dataframes (oil, gas, water, misc), and applying a series of preprocessing steps—including standardization, filtering, transformation, and grouping.
+The `10_job_preprocess_reference` job is designed to run the full reference data ingestion pipeline. It automates the workflow of loading raw reference data provided by customers, organizing it into structured dataframes (oil, gas, water, misc), and applying a series of preprocessing steps—including standardization, filtering, flow calculation, and grouping.
 
 Once processed, the data is stored in the desired output format at the specified experiment location, ensuring consistency and reproducibility across workflows.
 

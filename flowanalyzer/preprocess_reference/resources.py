@@ -4,7 +4,8 @@ from dagster import ConfigurableResource
 
 from flowanalyzer.data.configs import LoadRawReferencesConfig
 from flowanalyzer.preprocess_reference.configs import (
-    CalculateFlowRateConfig,
+    CalculateConfig,
+    CalculateFlowConfig,
     CleanedReferenceOutputConfig,
     ConvertUnitsConfig,
     FilterByTimeConfig,
@@ -13,7 +14,6 @@ from flowanalyzer.preprocess_reference.configs import (
     StandardizeColumnNamesConfig,
     StandardizeConfig,
     StandardizeTimestampConfig,
-    TransformConfig,
 )
 
 
@@ -69,10 +69,10 @@ class ReferencePipelineResource(ConfigurableResource):
             ),
         )
 
-    def get_transform_config(self) -> TransformConfig:
-        """Get configuration for transforming reference data."""
-        return TransformConfig(
-            calculate_flow_rate=CalculateFlowRateConfig(),
+    def get_calculate_flow_config(self) -> CalculateFlowConfig:
+        """Get configuration for calculating flow from reference data."""
+        return CalculateFlowConfig(
+            calculate_flow_rate=CalculateConfig(),
         )
 
     def get_group_config(self) -> GroupConfig:

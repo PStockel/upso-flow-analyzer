@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
-from flowanalyzer.preprocess_reference.ops import transform as mut
+from flowanalyzer.preprocess_reference.ops import calculateflow as mut
 
 # ----------------- tiny config stubs -----------------
 
@@ -16,7 +16,7 @@ class _InterpolateCfg:
         self.method = method
 
 
-class _TransformCfg:
+class _CalculateFlowCfg:
     """Mimic the attributes and model_fields that the code references."""
 
     def __init__(self, calculate_flow_rate=None, interpolate=None):
@@ -76,13 +76,13 @@ def test_interpolate_returns_unchanged_when_params_missing():
     )
 
 
-# ----------------- transform_reference_data orchestration -----------------
+# ----------------- calculate flow orchestration -----------------
 
 
-def test_transform_reference_data_all_none_logs_and_returns_unchanged():
+def test_calculate_flow_all_none_logs_and_returns_unchanged():
     df = pd.DataFrame({"time": [0, 1], "volume": [1, 2]})
     unit = "m3"
-    tcfg = _TransformCfg(calculate_flow_rate=None, interpolate=None)
+    tcfg = _CalculateFlowCfg(calculate_flow_rate=None, interpolate=None)
 
     # simple logger that records messages
     class _Spy:
@@ -93,7 +93,7 @@ def test_transform_reference_data_all_none_logs_and_returns_unchanged():
             self.messages.append(str(msg))
 
     spy = _Spy()
-    out = mut.transform_reference_data(ReferenceDataGroup(data=df, unit=unit), tcfg, spy)
+    out = mut.calculate_flow(ReferenceDataGroup(data=df, unit=unit), tcfg, spy)
 
     pd.testing.assert_frame_equal(out, df[out.columns])  # same data, possibly reordered
-    assert any("All transform parameters are None" in m for m in spy.messages)
+    assert any("All flow calculation parameters are None" in m for m in spy.messages)

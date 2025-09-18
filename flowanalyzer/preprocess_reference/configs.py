@@ -81,7 +81,7 @@ class FilterConfig(Config):
     filter_by_attributes: FilterByAttributesConfig | None = None
 
 
-class CalculateFlowRateConfig(Config):
+class CalculateConfig(Config):
     """Configuration for calculating flow rate per second based on volume and time."""
 
     volume_column: str | None = "volume"
@@ -95,12 +95,10 @@ class InterpolateConfig(Config):
     method: str | None = None
 
 
-class TransformConfig(Config):
-    """Configuration for transforming a DataFrame,
-    currently supporting flow rate calculations and interpolations (planned).
-    """
+class CalculateFlowConfig(Config):
+    """Configuration for flow calculation and interpolation (placeholder) of volume data."""
 
-    calculate_flow_rate: CalculateFlowRateConfig | None = None
+    calculate_flow_rate: CalculateConfig | None = None
     interpolate: InterpolateConfig | None = None
 
 

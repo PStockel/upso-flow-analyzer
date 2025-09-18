@@ -20,10 +20,10 @@ from dagster import AssetExecutionContext, asset
 
 from flowanalyzer.data.flow.reference import save_reference_data
 from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
+from flowanalyzer.preprocess_reference.ops.calculateflow import calculate_flow
 from flowanalyzer.preprocess_reference.ops.filter import filter_reference_data
 from flowanalyzer.preprocess_reference.ops.group import group_reference_data
 from flowanalyzer.preprocess_reference.ops.standardize import standardize_reference_data
-from flowanalyzer.preprocess_reference.ops.transform import transform_reference_data
 
 
 @asset(group_name="Preprocessing_Reference", required_resource_keys={"reference_pipeline"})
@@ -65,29 +65,29 @@ def reference_filtered(
 
 
 @asset(group_name="Preprocessing_Reference", required_resource_keys={"reference_pipeline"})
-def reference_transformed(
+def reference_flow_calculated(
     context: AssetExecutionContext,
     reference_filtered: dict[str, ReferenceDataGroup],
 ) -> dict[str, pd.DataFrame]:
     """
-    Transform filtered reference data by calculating flow rates and interpolating missing values.
+    Calculate flow for filtered reference data and interpolating missing values.
     If no operations are provided, return filtered data unchanged.
     """
-    config = context.resources.reference_pipeline.get_transform_config()
-    context.log.info(f"Transforming reference data with parameters: {config}")
-    reference_transformed_data = {
-        name: transform_reference_data(
-            reference_group=group, transform_config=config, logger=context.log
+    config = context.resources.reference_pipeline.get_calculate_flow_config()
+    context.log.info(f"Calculating flow for reference data with parameters: {config}")
+    reference_flow_calculated = {
+        name: calculate_flow(
+            reference_group=group, calculate_flow_config=config, logger=context.log
         )
         for name, group in reference_filtered.items()
     }
-    return reference_transformed_data
+    return reference_flow_calculated
 
 
 @asset(group_name="Preprocessing_Reference", required_resource_keys={"reference_pipeline"})
 def reference_grouped(
     context: AssetExecutionContext,
-    reference_transformed: dict[str, pd.DataFrame],
+    reference_flow_calculated: dict[str, pd.DataFrame],
 ) -> dict[str, pd.DataFrame]:
     """
     Split interpolated reference dataframe into multiple dictionary of DataFrames.
@@ -96,7 +96,7 @@ def reference_grouped(
     config = context.resources.reference_pipeline.get_group_config()
     context.log.info(f"Grouping interpolated data with parameters: {config}")
     all_groups = {}
-    for data_name, ref_data in reference_transformed.items():
+    for data_name, ref_data in reference_flow_calculated.items():
         grouped_data = group_reference_data(
             reference_data=ref_data, grouping_config=config, prefix=data_name, logger=context.log
         )
