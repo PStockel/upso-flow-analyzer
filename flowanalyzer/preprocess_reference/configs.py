@@ -4,6 +4,14 @@ from dagster import Config
 from pydantic import Field
 
 
+class TimeWindowConfig(Config):
+    """Configuration for selecting data within a time window."""
+
+    time_column: str | None = "time"
+    start_time: str | None = None
+    end_time: str | None = None
+
+
 class StandardizeColumnNamesConfig(Config):
     """Configuration for standardizing column names in a DataFrame."""
 
@@ -57,14 +65,6 @@ class FilterByColumnsConfig(Config):
     columns_to_remove: list[str]
 
 
-class FilterByTimeConfig(Config):
-    """Configuration for filtering a DataFrame by a time range."""
-
-    time_column: str | None = "time"
-    start_time: str | None = None
-    end_time: str | None = None
-
-
 class FilterByAttributesConfig(Config):
     """Configuration for filtering a DataFrame by attributes."""
 
@@ -77,7 +77,6 @@ class FilterConfig(Config):
     """Configuration for filtering a DataFrame based on various criteria."""
 
     filter_by_columns: FilterByColumnsConfig | None = None
-    filter_by_time: FilterByTimeConfig | None = None
     filter_by_attributes: FilterByAttributesConfig | None = None
 
 

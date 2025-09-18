@@ -38,14 +38,14 @@ def filter_reference_data(
             reference_data=reference_data,
             columns_to_remove=filter_config.filter_by_columns.columns_to_remove,
         )
-    if filter_config.filter_by_time:
-        logger.info("Applying filter_by_time")
-        reference_data = filter_by_time_range(
-            reference_data=reference_data,
-            time_col=filter_config.filter_by_time.time_column,
-            start_time=filter_config.filter_by_time.start_time,
-            end_time=filter_config.filter_by_time.end_time,
-        )
+    # if filter_config.filter_by_time:
+    #     logger.info("Applying filter_by_time")
+    #     reference_data = filter_by_time_range(
+    #         reference_data=reference_data,
+    #         time_col=filter_config.filter_by_time.time_column,
+    #         start_time=filter_config.filter_by_time.start_time,
+    #         end_time=filter_config.filter_by_time.end_time,
+    #     )
     if filter_config.filter_by_attributes:
         logger.info("Applying filter_by_attributes")
         reference_data = filter_by_attributes_rules(
@@ -84,32 +84,32 @@ def drop_specified_columns(
     return ref_df
 
 
-def filter_by_time_range(
-    reference_data: pd.DataFrame,
-    time_col: str,
-    start_time: str,
-    end_time: str,
-) -> pd.DataFrame:
-    """
-    Filters a DataFrame to include only rows within the specified start and end time.
-    Args:
-        reference_data: The input DataFrame.
-        time_col: Column name containing time data.
-        start_time: Start time in ISO format (optional).
-        end_time: End time in ISO format (optional).
-    Returns:
-        Filtered DataFrame.
-    """
-    ref_df = reference_data.copy()
-    ref_df[time_col] = pd.to_datetime(ref_df[time_col])
-    if start_time:
-        start_ts = pd.to_datetime(start_time).value
-        ref_df = ref_df[ref_df[time_col].astype("int64") >= start_ts]
-    if end_time:
-        end_ts = pd.to_datetime(end_time).value
-        ref_df = ref_df[ref_df[time_col].astype("int64") <= end_ts]
+# def filter_by_time_range(
+#     reference_data: pd.DataFrame,
+#     time_col: str,
+#     start_time: str,
+#     end_time: str,
+# ) -> pd.DataFrame:
+#     """
+#     Filters a DataFrame to include only rows within the specified start and end time.
+#     Args:
+#         reference_data: The input DataFrame.
+#         time_col: Column name containing time data.
+#         start_time: Start time in ISO format (optional).
+#         end_time: End time in ISO format (optional).
+#     Returns:
+#         Filtered DataFrame.
+#     """
+#     ref_df = reference_data.copy()
+#     ref_df[time_col] = pd.to_datetime(ref_df[time_col])
+#     if start_time:
+#         start_ts = pd.to_datetime(start_time).value
+#         ref_df = ref_df[ref_df[time_col].astype("int64") >= start_ts]
+#     if end_time:
+#         end_ts = pd.to_datetime(end_time).value
+#         ref_df = ref_df[ref_df[time_col].astype("int64") <= end_ts]
 
-    return ref_df
+#     return ref_df
 
 
 def filter_by_attributes_rules(

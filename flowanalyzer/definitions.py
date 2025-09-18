@@ -45,6 +45,7 @@ from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
     reference_flow_calculated,
     reference_grouped,
+    reference_in_timewindow,
     reference_output,
     reference_standardized,
 )
@@ -185,6 +186,7 @@ def get_assets_list():
         reference_flow_calculated,
         reference_grouped,
         reference_output,
+        reference_in_timewindow,
     ]
 
 

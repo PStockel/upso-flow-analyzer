@@ -11,7 +11,6 @@ from scipy import interpolate
 
 from flowanalyzer.data.configs import LoadRawReferencesConfig
 from flowanalyzer.data.file import DataFile, collect_files
-from flowanalyzer.data.flow.file import collect_raw_reference_files
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.preprocess_reference.configs import CleanedReferenceOutputConfig
@@ -118,13 +117,11 @@ def load_raw_reference_files(
     Load raw data from a file path or blob storage to a pandas DataFrame dicti.
     """
 
-    reference_files = collect_raw_reference_files(
+    reference_files = collect_files(
         data_storage=reference_storage,
         sub_directory="",
         filter_str=config.filter_str,
         file_extension=config.file_extension,
-        # start_time=config.start_time,
-        # stop_time=config.stop_time,
         logger=logger,
     )
 

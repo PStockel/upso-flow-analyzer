@@ -24,12 +24,32 @@ from flowanalyzer.preprocess_reference.ops.calculateflow import calculate_flow
 from flowanalyzer.preprocess_reference.ops.filter import filter_reference_data
 from flowanalyzer.preprocess_reference.ops.group import group_reference_data
 from flowanalyzer.preprocess_reference.ops.standardize import standardize_reference_data
+from flowanalyzer.preprocess_reference.ops.timewindow import time_window_reference_data
+
+
+@asset(group_name="Preprocessing_Reference", required_resource_keys={"reference_pipeline"})
+def reference_in_timewindow(
+    context: AssetExecutionContext,
+    reference_raw: dict[str, ReferenceDataGroup],
+) -> dict[str, ReferenceDataGroup]:
+    """
+    Select reference data within a specified time interval.
+    """
+    config = context.resources.reference_pipeline.get_timewindow_config()
+    context.log.info(f"Time window raw reference data with parameters: {config}")
+    reference_in_timewindow = {
+        name: time_window_reference_data(
+            reference_group=group, time_window_config=config, logger=context.log
+        )
+        for name, group in reference_raw.items()
+    }
+    return reference_in_timewindow
 
 
 @asset(group_name="Preprocessing_Reference", required_resource_keys={"reference_pipeline"})
 def reference_standardized(
     context: AssetExecutionContext,
-    reference_raw: dict[str, ReferenceDataGroup],
+    reference_in_timewindow: dict[str, ReferenceDataGroup],
 ) -> dict[str, ReferenceDataGroup]:
     """
     Standardize reference data (optional).
@@ -41,7 +61,7 @@ def reference_standardized(
         name: standardize_reference_data(
             reference_group=group, standardize_config=config, logger=context.log
         )
-        for name, group in reference_raw.items()
+        for name, group in reference_in_timewindow.items()
     }
     return reference_standardized_data
 
@@ -70,11 +90,11 @@ def reference_flow_calculated(
     reference_filtered: dict[str, ReferenceDataGroup],
 ) -> dict[str, pd.DataFrame]:
     """
-    Calculate flow for filtered reference data and interpolating missing values.
+    Calculate flow rate for filtered reference data and interpolating missing values.
     If no operations are provided, return filtered data unchanged.
     """
     config = context.resources.reference_pipeline.get_calculate_flow_config()
-    context.log.info(f"Calculating flow for reference data with parameters: {config}")
+    context.log.info(f"Calculating flow rate for reference data with parameters: {config}")
     reference_flow_calculated = {
         name: calculate_flow(
             reference_group=group, calculate_flow_config=config, logger=context.log

@@ -8,12 +8,12 @@ from flowanalyzer.preprocess_reference.configs import (
     CalculateFlowConfig,
     CleanedReferenceOutputConfig,
     ConvertUnitsConfig,
-    FilterByTimeConfig,
     FilterConfig,
     GroupConfig,
     StandardizeColumnNamesConfig,
     StandardizeConfig,
     StandardizeTimestampConfig,
+    TimeWindowConfig,
 )
 
 
@@ -48,8 +48,14 @@ class ReferencePipelineResource(ConfigurableResource):
             gas_data_column=self.gas_data_column,
             gas_time_column=self.gas_time_column,
             gas_unit=self.gas_unit,
+        )
+
+    def get_timewindow_config(self) -> TimeWindowConfig:
+        """Get configuration for selecting data within a time window."""
+        return TimeWindowConfig(
+            time_column="time",
             start_time=self.start_time,
-            stop_time=self.stop_time,
+            end_time=self.stop_time,
         )
 
     def get_standardize_config(self) -> StandardizeConfig:
@@ -62,12 +68,7 @@ class ReferencePipelineResource(ConfigurableResource):
 
     def get_filter_config(self) -> FilterConfig:
         """Get configuration for filtering reference data."""
-        return FilterConfig(
-            filter_by_time=FilterByTimeConfig(
-                start_time=self.start_time,
-                end_time=self.stop_time,
-            ),
-        )
+        return FilterConfig()
 
     def get_calculate_flow_config(self) -> CalculateFlowConfig:
         """Get configuration for calculating flow from reference data."""

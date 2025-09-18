@@ -91,9 +91,8 @@ def standardize_column_names(
 
     Priority order:
         1. Explicit index mappings
-        2. Time column name standardization
-        3. Data column (oil/gas/water volume/rate) name standardization
-        4. Default replacements
+        2. Data column (oil/gas/water volume/rate) name standardization
+        3. Default replacements
 
     Args:
         reference_data: The DataFrame with non-standard column names.
@@ -134,9 +133,6 @@ def _standardize_column_name(
 
     cleaned = _clean_raw_column_name(col)
 
-    if _is_time_column(cleaned):
-        return "time"
-
     if cleaned != "time":
         cleaned = _apply_replacements(cleaned, replacements)
 
@@ -145,10 +141,6 @@ def _standardize_column_name(
 
 def _clean_raw_column_name(col: str) -> str:
     return re.sub(r":?\s*Unnamed: \d+_level_\d+", "", col).strip().lower()
-
-
-def _is_time_column(name: str) -> bool:
-    return any(keyword in name for keyword in ["t_stamp", "date", "time", "datetime"])
 
 
 def _apply_replacements(name: str, replacements: dict[str, str]) -> str:
