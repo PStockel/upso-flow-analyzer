@@ -42,7 +42,7 @@ class InputStorageConfig(ResourceConfig):
     """Configuration for input data storage."""
 
     input_base_path: str = os.getenv("INPUT_DATA_LOCATION")
-    sensor_id: str = "rofm-emat-n01-0008"
+    sensor_id: str = "rofm-n01-0006"
     experiment_id: str = "LCU_Foster_Separator_801"
 
 
@@ -50,7 +50,7 @@ class OutputStorageConfig(ResourceConfig):
     """Configuration for output data storage."""
 
     output_base_path: str = os.getenv("OUTPUT_DATA_LOCATION")
-    sensor_id: str = "rofm-emat-n01-0008"
+    sensor_id: str = "rofm-n01-0006"
     experiment_id: str = "LCU_Foster_Separator_801"
 
 
@@ -111,7 +111,9 @@ class MLflowConfig(ResourceConfig):
 def input_storage(context: AssetExecutionContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the input data path."""
     config = InputStorageConfig.from_context(context)
-    data_path = get_joined_path(config.input_base_path, [config.sensor_id, config.experiment_id])
+    data_path = get_joined_path(
+        config.input_base_path, [config.sensor_id, "wf", config.experiment_id]
+    )
     storage = create_data_storage(data_path)
     return storage
 

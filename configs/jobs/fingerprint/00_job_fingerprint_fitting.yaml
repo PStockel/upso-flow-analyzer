@@ -43,8 +43,8 @@ ops:
         - 14B_02F_00
         - 06F_10B_00
         - 10B_02F_00
-      start_time: 2025-07-01 00:00:00
-      stop_time: 2025-07-01 03:00:00
+      start_time: 2025-08-22 12:00:00
+      stop_time: 2025-08-22 13:00:00
   postprocessing_parameters:
     config:
       dims_to_keep: 100
@@ -56,7 +56,7 @@ resources:
   input_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
-      sensor_id: rofm-emat-n01-0008
+      sensor_id: rofm-n01-0006
   mlflow_resource:
     config:
       experiment_name: fingerprint
@@ -64,7 +64,7 @@ resources:
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
-      sensor_id: rofm-emat-n01-0008
+      sensor_id: rofm-n01-0006
   set_configuration:
     config:
       set_config: false
