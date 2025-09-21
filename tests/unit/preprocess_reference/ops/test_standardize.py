@@ -76,7 +76,6 @@ def test_dedup_by_unix_time():
     assert isinstance(result, pd.DataFrame)
 
 
-# Minimal config classes for unit tests
 class DummyConvertUnitsConfig:
     def __init__(self, unit_map=None):
         self.unit_map = unit_map or {}

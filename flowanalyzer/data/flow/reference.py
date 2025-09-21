@@ -14,6 +14,7 @@ from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.preprocess_reference.configs import CleanedReferenceOutputConfig
+from flowanalyzer.preprocess_reference.constants import PHASE_LIST
 from flowanalyzer.preprocess_reference.models import ReferenceDataGroup, ReferenceIndicesGroup
 from flowanalyzer.utils.filenames import Dirnames
 
@@ -50,9 +51,8 @@ def load_cleaned_reference_from_file(  # noqa: PLR0913
         logger=logger,
     )
 
-    phase_list = ["water", "oil", "gas"]
     separator_data = {}
-    for phase in phase_list:
+    for phase in PHASE_LIST:
         phase_file_list = [file for file in reference_files if phase in file.filename]
         if phase_file_list:
             separator_data[phase] = get_separator_data_in_timerange(

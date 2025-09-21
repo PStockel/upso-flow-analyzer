@@ -22,14 +22,13 @@ def standardize_reference_data(
     logger: logging.Logger,
 ) -> ReferenceDataGroup:
     """
-    Standardize the reference DataFrame, such as renaming columns, converting timestamps and units,
+    Standardize the reference DataFrame, such as renaming data columns, converting units,
     and cleaning data, according to the specified configuration parameters.
 
     Args:
         reference_group: The data group containing the DataFrame and its unit.
         standardize_config: Configuration parameters for standardization operations.
             - standardize_column_names: Configuration for renaming columns.
-            - standardize_timestamp: Configuration for timestamp standardization.
             - clean_redundant_columns: Whether to remove redundant columns.
             - clean_redundant_rows: Whether to remove redundant rows.
             - convert_units: Configuration for unit conversion.
@@ -47,13 +46,6 @@ def standardize_reference_data(
             unit=unit,
             index_mappings=standardize_config.standardize_column_names.index_mappings,
             replacements=standardize_config.standardize_column_names.replacements,
-        )
-    if standardize_config.standardize_timestamp:
-        logger.info("Applying standardize_timestamp")
-        reference_data = standardize_timestamp(
-            reference_data=reference_data,
-            time_column=standardize_config.standardize_timestamp.time_column,
-            timezone=standardize_config.standardize_timestamp.timezone,
         )
     if standardize_config.clean_redundant_columns:
         logger.info("Applying clean_redundant_columns")
@@ -147,30 +139,6 @@ def _apply_replacements(name: str, replacements: dict[str, str]) -> str:
     for old, new in replacements.items():
         name = name.replace(old.lower(), new)
     return name
-
-
-def standardize_timestamp(
-    reference_data: pd.DataFrame, time_column: str, timezone: str
-) -> pd.DataFrame:
-    """Standardize timestamp columns by converting them to a consistent timezone and format.
-    Args:
-        reference_data: The DataFrame with "time" columns.
-        params: Configuration parameters for standardizing timestamps.
-    """
-    ref_df = reference_data.copy()
-    if not pd.api.types.is_datetime64_any_dtype(ref_df[time_column]):
-        ref_df[time_column] = pd.to_datetime(ref_df[time_column])
-
-    if ref_df[time_column].dt.tz:
-        ref_df[time_column] = ref_df[time_column].dt.tz_convert(timezone)
-    else:
-        ref_df[time_column] = (
-            ref_df[time_column].dt.tz_localize(timezone, ambiguous="NaT").dt.tz_convert(timezone)
-        )
-
-    ref_df["unix_timestamp"] = ref_df[time_column].astype("int64") // 10**9
-
-    return ref_df
 
 
 def clean_redundant_columns(reference_data: pd.DataFrame) -> pd.DataFrame:

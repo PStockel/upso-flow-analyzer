@@ -4,6 +4,8 @@ from typing import Callable
 
 import pandas as pd
 
+PHASE_LIST: list[str] = ["water", "oil", "gas"]
+
 CUSTOM_TIMESTAMP_COLUMN: list[str] = ["t_stamp", "date", "time", "datetime"]
 
 STANDARD_VOLUME_UNIT: str = "m3"

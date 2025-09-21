@@ -12,6 +12,21 @@ class TimeWindowConfig(Config):
     end_time: str | None = None
 
 
+class ComputeUnixTimestampConfig(Config):
+    """Configuration for adding the Unix timestamp columns in a DataFrame."""
+
+    time_column: str | None = "time"
+    timezone: str | None = "UTC"  # NOTE: DST conversion issue exists
+
+
+class AlignTimeConfig(Config):
+    """Configuration for preparing time column in a DataFrame."""
+
+    time_window: TimeWindowConfig | None = None
+    compute_unix_timestamp: ComputeUnixTimestampConfig | None = None
+    align_time_to_interval: bool = True
+
+
 class StandardizeColumnNamesConfig(Config):
     """Configuration for standardizing column names in a DataFrame."""
 
@@ -28,13 +43,6 @@ class StandardizeColumnNamesConfig(Config):
     )
 
 
-class StandardizeTimestampConfig(Config):
-    """Configuration for adding the Unix timestamp columns in a DataFrame."""
-
-    time_column: str | None = "time"
-    timezone: str | None = "UTC"  # NOTE: DST conversion issue exists
-
-
 class ConvertUnitsConfig(Config):
     """Configuration for converting units in a DataFrame."""
 
@@ -49,10 +57,9 @@ class ReplaceCharactersConfig(Config):
 
 
 class StandardizeConfig(Config):
-    """Configuration for standardizing various aspects of the DataFrame."""
+    """Configuration for standardizing data except for the time column of the DataFrame."""
 
     standardize_column_names: StandardizeColumnNamesConfig | None = None
-    standardize_timestamp: StandardizeTimestampConfig | None = None
     clean_redundant_columns: bool = False
     clean_redundant_rows: bool = False
     convert_units: ConvertUnitsConfig | None = None

@@ -20,36 +20,37 @@ from dagster import AssetExecutionContext, asset
 
 from flowanalyzer.data.flow.reference import save_reference_data
 from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
+from flowanalyzer.preprocess_reference.ops.aligntime import align_time_reference_data
 from flowanalyzer.preprocess_reference.ops.calculateflow import calculate_flow
 from flowanalyzer.preprocess_reference.ops.filter import filter_reference_data
 from flowanalyzer.preprocess_reference.ops.group import group_reference_data
 from flowanalyzer.preprocess_reference.ops.standardize import standardize_reference_data
-from flowanalyzer.preprocess_reference.ops.timewindow import time_window_reference_data
 
 
 @asset(group_name="Preprocessing_Reference", required_resource_keys={"reference_pipeline"})
-def reference_in_timewindow(
+def reference_time_aligned(
     context: AssetExecutionContext,
     reference_raw: dict[str, ReferenceDataGroup],
 ) -> dict[str, ReferenceDataGroup]:
     """
-    Select reference data within a specified time interval.
+    Align raw reference data by time windowing, column standardization,
+    and gap-based selection (optional).
     """
-    config = context.resources.reference_pipeline.get_timewindow_config()
-    context.log.info(f"Time window raw reference data with parameters: {config}")
-    reference_in_timewindow = {
-        name: time_window_reference_data(
-            reference_group=group, time_window_config=config, logger=context.log
+    config = context.resources.reference_pipeline.get_align_time_config()
+    context.log.info(f"Aligning raw reference data with parameters: {config}")
+    reference_time_aligned = {
+        name: align_time_reference_data(
+            reference_group=group, align_time_config=config, logger=context.log
         )
         for name, group in reference_raw.items()
     }
-    return reference_in_timewindow
+    return reference_time_aligned
 
 
 @asset(group_name="Preprocessing_Reference", required_resource_keys={"reference_pipeline"})
 def reference_standardized(
     context: AssetExecutionContext,
-    reference_in_timewindow: dict[str, ReferenceDataGroup],
+    reference_time_aligned: dict[str, ReferenceDataGroup],
 ) -> dict[str, ReferenceDataGroup]:
     """
     Standardize reference data (optional).
@@ -61,7 +62,7 @@ def reference_standardized(
         name: standardize_reference_data(
             reference_group=group, standardize_config=config, logger=context.log
         )
-        for name, group in reference_in_timewindow.items()
+        for name, group in reference_time_aligned.items()
     }
     return reference_standardized_data
 

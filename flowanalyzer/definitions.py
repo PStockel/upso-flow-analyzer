@@ -45,9 +45,9 @@ from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
     reference_flow_calculated,
     reference_grouped,
-    reference_in_timewindow,
     reference_output,
     reference_standardized,
+    reference_time_aligned,
 )
 from flowanalyzer.preprocess_reference.resources import ReferencePipelineResource
 from flowanalyzer.resources import (
@@ -186,7 +186,7 @@ def get_assets_list():
         reference_flow_calculated,
         reference_grouped,
         reference_output,
-        reference_in_timewindow,
+        reference_time_aligned,
     ]
 
 

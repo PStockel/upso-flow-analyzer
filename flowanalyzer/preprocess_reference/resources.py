@@ -4,15 +4,16 @@ from dagster import ConfigurableResource
 
 from flowanalyzer.data.configs import LoadRawReferencesConfig
 from flowanalyzer.preprocess_reference.configs import (
+    AlignTimeConfig,
     CalculateConfig,
     CalculateFlowConfig,
     CleanedReferenceOutputConfig,
+    ComputeUnixTimestampConfig,
     ConvertUnitsConfig,
     FilterConfig,
     GroupConfig,
     StandardizeColumnNamesConfig,
     StandardizeConfig,
-    StandardizeTimestampConfig,
     TimeWindowConfig,
 )
 
@@ -50,19 +51,21 @@ class ReferencePipelineResource(ConfigurableResource):
             gas_unit=self.gas_unit,
         )
 
-    def get_timewindow_config(self) -> TimeWindowConfig:
-        """Get configuration for selecting data within a time window."""
-        return TimeWindowConfig(
-            time_column="time",
-            start_time=self.start_time,
-            end_time=self.stop_time,
+    def get_align_time_config(self) -> AlignTimeConfig:
+        """Get configuration for aligning time of reference data."""
+        return AlignTimeConfig(
+            time_window=TimeWindowConfig(
+                time_column="time",
+                start_time=self.start_time,
+                end_time=self.stop_time,
+            ),
+            compute_unix_timestamp=ComputeUnixTimestampConfig(),
         )
 
     def get_standardize_config(self) -> StandardizeConfig:
         """Get configuration for standardizing reference data."""
         return StandardizeConfig(
             standardize_column_names=StandardizeColumnNamesConfig(),
-            standardize_timestamp=StandardizeTimestampConfig(),
             convert_units=ConvertUnitsConfig(),
         )
 
