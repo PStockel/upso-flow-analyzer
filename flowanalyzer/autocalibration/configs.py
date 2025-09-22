@@ -1,5 +1,7 @@
 """Configurations for the preprocessing pipeline."""
 
+from typing import Any
+
 from dagster import Config
 
 
@@ -28,13 +30,14 @@ class NormalizationConfig(Config):
 class AutoCalibrationConfig(Config):
     """Configuration for autocalibration."""
 
-    model_id: str = "autocalibration_model"
-    model_type: str = "autocalibration"
-    bayes_alpha_1: float = 1e-3
-    bayes_alpha_2: float = 1e-2
+    model_class: str = "BayesianRidgeModel"
+    model_id: str = ""
+    model_name: str = "BayesianRidgeModel"
+    version: int = 0
+    model_params: dict[str, Any] = {"bayes_alpha_1": 1e-3, "bayes_alpha_2": 1e-2}  # noqa: RUF012
 
 
-class FlowEstimationConfig(Config):
+class FlowEstimationConfig(AutoCalibrationConfig):
     """Configuration for flow estimation."""
 
     autocalibration_model_id: str = "autocalibration_model"

@@ -51,7 +51,7 @@ def load_embeddings(data_storage: DataStorage, config: LoadEmbeddingsConfig) -> 
     """
     sub_directory = Path(
         *[
-            Jobnames.inference,
+            Jobnames.fingerprint_inference,
             Dirnames.embedding if config.use_full_embeddings else Dirnames.embedding_postprocessed,
         ]
     )

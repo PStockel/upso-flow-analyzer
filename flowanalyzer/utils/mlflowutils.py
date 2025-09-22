@@ -107,25 +107,31 @@ def find_best_match(search_string: str, string_list: list[str]):
     return matches[0] if matches else search_string
 
 
-def str_to_bool(string: str) -> bool:
+def str_to_bool(value: str | bool) -> bool:
     """Converts a string representation of truth to a boolean value.
 
     Args:
-        string: boolean string to convert
+        value: boolean string to convert or boolean value to pass through
 
     Raises:
         ValueError: If string is not in true and false sets
     """
 
+    if isinstance(value, bool):
+        return value
+
+    if not isinstance(value, str):
+        raise ValueError(f"Expected str or bool, got {type(value)}")
+
     true_set = {"true", "1", "yes", "y", "t"}
     false_set = {"false", "0", "no", "n", "f"}
-    s = string.strip().lower()
+    s = value.strip().lower()
     if s in true_set:
         return True
     elif s in false_set:
         return False
     else:
-        raise ValueError(f"Cannot convert '{string}' to bool.")
+        raise ValueError(f"Cannot convert '{value}' to bool.")
 
 
 def set_run_name(mlflow_resource: mlflow, run: mlflow.ActiveRun):

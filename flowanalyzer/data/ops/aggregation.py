@@ -20,8 +20,10 @@ def aggregate_fingerprint_to_reference(
 
     Args:
         embeddings (list[Embedding]): List of Embedding objects to be aggregated.
-        reference (dict[str,list[FlowData]]): Dictionary of lists of FlowData objects
+        reference_flowdata (dict[str,list[FlowData]]): Dictionary of lists of FlowData objects
             indexed by phase
+        separator_sampling_time (float): Time interval for aggregation.
+        aligned_timestamps_between_phases (bool): Whether to align timestamps between phases.
         config (AggregationConfig): Configuration object containing aggregation settings.
     Returns:
         tuple: A tuple containing two dictionaries:
@@ -51,7 +53,7 @@ def aggregate_fingerprint_to_reference(
             del reference_flowdata["water"]
             del reference_flowdata["oil"]
 
-    embeddings = {}
+    embeddings_out = {}
 
     for phase, reference_item in reference_flowdata.items():
         reference_time = np.array(
@@ -93,12 +95,13 @@ def aggregate_fingerprint_to_reference(
             )
             for idx in range(len(timestamps_aggregated))
         ]
-        embeddings[phase] = [
+
+        embeddings_out[phase] = [
             Embedding(timestamp=timestamps_aggregated[idx], embedding_data=embedding)
             for idx, embedding in enumerate(embeddings_aggregated)
         ]
 
-    return embeddings, reference_flowdata
+    return embeddings_out, reference_flowdata
 
 
 def aggregate_flowdata_to_reference(

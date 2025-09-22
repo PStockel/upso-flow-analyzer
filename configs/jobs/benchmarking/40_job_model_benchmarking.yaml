@@ -27,6 +27,3 @@ resources:
     config:
       experiment_id: default_experiment
       separator_id: default_separator
-#  model_storage:
-#    config:
-#      model_base_path: ./data/models

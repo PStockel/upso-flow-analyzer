@@ -5,7 +5,7 @@ import os
 import matplotlib.dates as mdates
 from matplotlib import pyplot as plt
 
-from flowanalyzer.autocalibration.ops.autocalibration import load_evaluation_results
+from flowanalyzer.autocalibration.ops.evaluation import load_evaluation_results
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
 from sandbox.dataset_evaluation.ops.utils import get_datetime
 

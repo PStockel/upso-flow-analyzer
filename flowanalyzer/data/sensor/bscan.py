@@ -60,9 +60,11 @@ class BScan(ABC):
         return {
             "timestamp": self.timestamp,
             "ascan_sampling_time": self.ascan_sampling_time,
-            "filepath": str(self.source_file.filepath),
-            "storage_base_path": str(self.source_file.storage.base_path),
-            "filename": self.source_file.filename,
+            "filepath": str(self.source_file.filepath) if self.source_file else None,
+            "storage_base_path": str(self.source_file.storage.base_path)
+            if self.source_file
+            else None,
+            "filename": self.source_file.filename if self.source_file else None,
             "measurement_names": self.measurement_names,
         }
 

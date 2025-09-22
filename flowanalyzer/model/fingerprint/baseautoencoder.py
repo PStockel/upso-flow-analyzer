@@ -1,4 +1,4 @@
-"""Base class for autoencoder models."""
+"""Base class for autoencoder models. Currently"""
 
 from abc import abstractmethod
 from typing import Optional
@@ -8,11 +8,11 @@ import torch
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
-from flowanalyzer.model.abstractmodelbase import AbstractModelBase
-from flowanalyzer.model.baseencoder import BaseDecoderModel, BaseEncoderModel
+from flowanalyzer.model.fingerprint.abstractfingerprintmodel import AbstractFingerprintModel
+from flowanalyzer.model.pytorchmodule.baseencoder import BaseDecoderModel, BaseEncoderModel
 
 
-class BaseAutoEncoder(AbstractModelBase):
+class BaseAutoEncoder(AbstractFingerprintModel):
     """
     Base class for autoencoder models.
     AutoEncoders use an encoder and a decoder to convert data into a
@@ -49,58 +49,6 @@ class BaseAutoEncoder(AbstractModelBase):
         self.encoder.eval()
         self.decoder.eval()
 
-    @abstractmethod
-    def train(  # noqa
-        self,
-        bscans: list[BScan],
-        epochs: int,
-        batch_size: int,
-        learning_rate: float,
-        mlflow_resource: mlflow,
-        tags: dict[str, str],
-    ):
-        """
-        Train the encoder and decoder weights.
-
-        Args:
-            bscans: List of BScan objects to encode.
-            epochs: Number of epochs for training
-            batch_size: Size of each training batch
-            learning_rate: Learning rate of optimizer
-            mlflow_resource: MLflow client instance
-            tags: Tags to associate with the training run
-        """
-
-    @abstractmethod
-    def get_channeled_bscan(self, bscan: BScan) -> BScan:
-        """
-        Creates a single-channeled BScan.
-        Args:
-            bscan: BScan object to encode.
-        Returns:
-            BScan: A single channeled BScan.
-        """
-        pass
-
-    def channel_bscans(self, bscans: list[BScan]) -> list[BScan]:
-        """
-        Transform a list of BScans into a list of appropriate input
-        tensors for the encoder and decoder model.
-        BScans are prepared for encoding by restructuring.
-
-        Args:
-            bscans: List of BScan objects to encode.
-
-        Returns:
-            List[BScan]: List of channeled bscans.
-        """
-        bscans_channeled = []
-
-        for bscan in bscans:
-            bscan_channeled = self.get_channeled_bscan(bscan=bscan)
-            bscans_channeled.append(bscan_channeled)
-        return bscans_channeled
-
     def forward(self, x: torch.tensor) -> torch.tensor:
         """
         Forward method of AutoEncoder.
@@ -116,77 +64,42 @@ class BaseAutoEncoder(AbstractModelBase):
         decoded = self.decoder(encoded)
         return decoded
 
-    @abstractmethod
-    def get_bscan_embedding(self, bscan: BScan) -> Embedding:
-        """
-        Creates a single embedding for a BScan using the encoder model.
-
-        Args:
-            bscan: BScan object to encode.
-
-        Returns:
-            Embedding: A single embedding for a BScan using the encoder model.
-        """
-        pass
-
-    def embed_bscans(self, bscans: list[BScan]) -> list[Embedding]:
-        """
-        Transforms a list of BScans into a list of embeddings using
-        the encoder model.
-
-        Args:
-            bscans: List of BScan objects to encode.
-
-        Returns:
-            List[Embedding]: List of encoded embeddings.
-        """
-
-        self.encoder.eval()
-
-        embeddings = []
-
-        for bscan in bscans:
-            embedding = self.get_bscan_embedding(bscan=bscan)
-
-            embeddings.append(embedding)
-
-        return embeddings
-
     def log_model(
         self,
         mlflow_resource: mlflow,
-        input: Optional[torch.tensor] = None,
+        input_tensor: Optional[torch.tensor] = None,
         artifact_path: Optional[str] = None,
     ):
         """Logs the model to MLflow.
 
         Args:
-         mlflow_resource: MLflow client instance.
-         input: Input tensor to log.
-         artifact_path: Optional path to the model file within the MLflow artifact store.
+         mlflow_resource (mlflow): MLflow client instance.
+         input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
+            model signature in mlflow.
+         artifact_path (Optional[str]): Optional path to the model file within
+            the MLflow artifact store.
 
         """
         if artifact_path is None:
             artifact_path = self.name
 
-        if input:
+        signature = None
+        if input_tensor is not None:
             signature = mlflow_resource.models.infer_signature(
-                model_input=input.detach().cpu().numpy().astype("float64"),
-                model_output=self.forward(input).detach().cpu().numpy().astype("float64"),
+                model_input=input_tensor.detach().cpu().numpy().astype("float64"),
+                model_output=self.forward(input_tensor).detach().cpu().numpy().astype("float64"),
             )
-        else:
-            signature = None
 
         mlflow.pyfunc.log_model(artifact_path=artifact_path, python_model=self, signature=signature)
 
-        # additionally log the submodule
+        # additionally, log the submodule
         self.encoder.log_model(
-            mlflow_resource, input, f"{artifact_path}/submodule/{self.encoder_cls.__name__}"
+            mlflow_resource, input_tensor, f"{artifact_path}/submodule/{self.encoder_cls.__name__}"
         )
         if hasattr(self, "decoder") and self.decoder is not None:
             self.decoder.log_model(
                 mlflow_resource,
-                self.encoder(input),
+                self.encoder(input_tensor),
                 f"{artifact_path}/submodule/{self.decoder_cls.__name__}",
             )
 
@@ -195,6 +108,7 @@ class BaseAutoEncoder(AbstractModelBase):
         cls,
         mlflow_resource: mlflow,
         run_id: Optional[str] = None,
+        artifact_path: Optional[str] = None,
         registered_name: Optional[str] = None,
         version: Optional[int] = 0,
     ):
@@ -205,6 +119,7 @@ class BaseAutoEncoder(AbstractModelBase):
         Args:
             mlflow_resource (mlflow): MLflow client instance.
             run_id (Optional[str]): ID of the MLflow run.
+            artifact_path (str): Path to the model artifact in the run
             registered_name (Optional[str]): Name of the registered model.
             version (Optional[int]): Version of the model.
 
@@ -238,3 +153,24 @@ class BaseAutoEncoder(AbstractModelBase):
             instance.decoder = loaded_decoder
 
         return instance
+
+    def embed_bscans(self, bscans: list[BScan]) -> list[Embedding]:
+        """
+        Transforms a list of BScans into a list of embeddings using
+        the encoder model. The modes has to be in eval mode
+
+        Args:
+            bscans: List of BScan objects to encode.
+
+        Returns:
+            List[Embedding]: List of encoded embeddings.
+        """
+        self.encoder.eval()
+        embeddings = []
+
+        for bscan in bscans:
+            embedding = self.get_bscan_embedding(bscan=bscan)
+
+            embeddings.append(embedding)
+
+        return embeddings
