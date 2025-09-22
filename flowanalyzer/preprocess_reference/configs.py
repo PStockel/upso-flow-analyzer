@@ -24,7 +24,6 @@ class AlignTimeConfig(Config):
 
     time_window: TimeWindowConfig | None = None
     compute_unix_timestamp: ComputeUnixTimestampConfig | None = None
-    align_time_to_interval: bool = True
 
 
 class StandardizeColumnNamesConfig(Config):

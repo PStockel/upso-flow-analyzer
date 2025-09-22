@@ -2,7 +2,6 @@
 
 import logging
 
-import numpy as np
 import pandas as pd
 
 from flowanalyzer.preprocess_reference.configs import AlignTimeConfig
@@ -17,8 +16,15 @@ def align_time_reference_data(
 ) -> ReferenceDataGroup:
     """
     Prepare regularized time column for the reference group.
-    This includes selecting data within a time window, computing Unix timestamps,
-    and aligning time to regular intervals.
+    This includes selecting data within a time window, and computing Unix timestamps.
+    Args:
+        reference_group: The data group containing the DataFrame and its unit.
+        align_time_config: Configuration parameters for time alignment operations.
+            - time_window: Configuration for selecting data within a time window.
+            - compute_unix_timestamp: Configuration for adding Unix timestamp columns.
+        logger: Logger for logging information during the time alignment process.
+    Returns:
+        A ReferenceDataGroup with the aligned time data.
     """
     reference_data = reference_group.data.copy()
 
@@ -37,10 +43,6 @@ def align_time_reference_data(
             time_column=align_time_config.compute_unix_timestamp.time_column,
             timezone=align_time_config.compute_unix_timestamp.timezone,
         )
-    if align_time_config.align_time_to_interval:
-        reference_data = select_longest_15min_cadence_run_unix(
-            reference_data,
-        )
 
     return ReferenceDataGroup(data=reference_data, unit=reference_group.unit)
 
@@ -54,6 +56,13 @@ def get_time_windowed_data(
 ) -> pd.DataFrame:
     """
     Select reference data by a time window.
+    Args:
+        reference_data: The DataFrame to filter.
+        time_column: The name of the column containing time data.
+        start_time: The start time of the window (inclusive).
+        end_time: The end time of the window (inclusive).
+    Returns:
+        A DataFrame filtered by the specified time window.
     """
     # Identify time column and rename it to 'time' for consistency
     reference_data.columns = [
@@ -78,10 +87,14 @@ def _is_time_column(name: str) -> bool:
 def compute_unix_timestamp(
     reference_data: pd.DataFrame, time_column: str, timezone: str
 ) -> pd.DataFrame:
-    """Standardize timestamp columns by converting them to a consistent timezone and format.
+    """
+    Standardize timestamp columns by converting them to a consistent timezone and format.
     Args:
-        reference_data: The DataFrame with "time" columns.
-        params: Configuration parameters for standardizing timestamps.
+        reference_data: The DataFrame with timestamp columns.
+        time_column: The name of the column containing time data.
+        timezone: The timezone to which the timestamps should be converted.
+    Returns:
+        A DataFrame with an additional 'unix_timestamp' column.
     """
     ref_df = reference_data.copy()
     if not pd.api.types.is_datetime64_any_dtype(ref_df[time_column]):
@@ -97,59 +110,3 @@ def compute_unix_timestamp(
     ref_df["unix_timestamp"] = ref_df[time_column].astype("int64") // 10**9
 
     return ref_df
-
-
-def select_longest_15min_cadence_run_unix(
-    reference_data: pd.DataFrame,
-    ts_col: str = "unix_timestamp",
-    target_seconds: int = 900,
-    tolerance_seconds: int = 60,
-    require_both_neighbors: bool = False,  # if True, stricter cadence check
-) -> pd.DataFrame:
-    """
-    Keep the longest contiguous run where consecutive unix timestamps follow ~15-min cadence.
-    On ties (same length), keeps the earliest run.
-    Args:
-        reference_data: DataFrame with a unix timestamp column.
-        ts_col: Name of the unix timestamp column.
-        target_seconds: Target cadence in seconds (default 900s = 15min).
-        tolerance_seconds: Allowed deviation from target cadence (default ±60s).
-        require_both_neighbors: If True, a row is valid only if both neighbors
-            are within the cadence tolerance. If False, only one neighbor is needed.
-    """
-    if reference_data.empty:
-        return reference_data.copy()
-
-    work = reference_data.copy()
-    work[ts_col] = pd.to_numeric(work[ts_col], errors="coerce")
-    work = work.dropna(subset=[ts_col])
-    if work.empty:
-        return work
-
-    work = work.sort_values(ts_col).reset_index(drop=True)
-
-    ts = work[ts_col]
-    prev_gap = ts.diff()  # seconds to previous row
-    next_gap = ts.shift(-1) - ts  # seconds to next row
-
-    lo = target_seconds - tolerance_seconds
-    hi = target_seconds + tolerance_seconds
-    ok_prev = (prev_gap >= lo) & (prev_gap <= hi)
-    ok_next = (next_gap >= lo) & (next_gap <= hi)
-
-    valid = (ok_prev & ok_next) if require_both_neighbors else (ok_prev | ok_next)
-    valid = valid.fillna(False)
-
-    if not valid.any():
-        return work.iloc[0:0].copy()
-
-    # Find longest contiguous True run in `valid` (earliest wins on ties)
-    v = valid.to_numpy()
-    starts = np.flatnonzero(v & np.r_[True, ~v[:-1]])
-    ends = np.flatnonzero(v & np.r_[~v[1:], True])
-    lengths = ends - starts + 1
-    best_idx = int(np.argmax(lengths))  # earliest on tie
-    s, e = int(starts[best_idx]), int(ends[best_idx])
-
-    result = work.iloc[s : e + 1]
-    return result.reset_index(drop=True)

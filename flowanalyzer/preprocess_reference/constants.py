@@ -40,3 +40,5 @@ CONVERTERS: dict[tuple[str, str], Callable[[pd.Series], pd.Series]] = {
     * ((100 + 459.67) / (60 + 459.67))
     * 0.0283168,
 }
+
+VALID_INTERVAL_SECONDS: tuple[int, int] = (600, 1200)
