@@ -158,14 +158,14 @@ def read_raw_reference_files(
                 excel = pd.ExcelFile(file, engine="openpyxl")
                 sheet_names = excel.sheet_names
                 if len(sheet_names) == 1:
-                    df = parse_single_sheet(file, sheet_names[0], config.header)
+                    df = _parse_single_sheet(file, sheet_names[0], config.header)
                     ref_data_dict[f"{reference_file.filepath.stem.lower()}"] = ReferenceDataGroup(
                         data=df, unit=config.unit
                     )
                 elif len(sheet_names) > 1:
                     ref_data_dict = {
                         f"{reference_file.filepath.stem.lower()}_{sheet}": ReferenceDataGroup(
-                            data=parse_single_sheet(file, sheet, config.header), unit=config.unit
+                            data=_parse_single_sheet(file, sheet, config.header), unit=config.unit
                         )
                         for sheet in sheet_names
                     }
@@ -176,7 +176,7 @@ def read_raw_reference_files(
                 df = pd.read_csv(file, header=config.header)
 
                 group_prefix = f"{reference_file.filepath.stem.lower()}"
-                column_groups = convert_config(config)
+                column_groups = _convert_config(config)
                 ref_data_dict.update(
                     split_dataframe(
                         df=df,
@@ -190,7 +190,7 @@ def read_raw_reference_files(
     return ref_data_dict
 
 
-def parse_single_sheet(
+def _parse_single_sheet(
     bio: io.BytesIO,
     sheet_name: str,
     header: list[int],
@@ -205,7 +205,7 @@ def parse_single_sheet(
         df = pd.read_excel(bio, sheet_name=sheet_name, header=header, engine="openpyxl")
     else:
         raw_df = pd.read_excel(bio, sheet_name=sheet_name, header=None, engine="openpyxl")
-        detected = auto_detect_header_rows(raw_df)
+        detected = _auto_detect_header_rows(raw_df)
 
         if detected:
             bio.seek(0)
@@ -220,7 +220,7 @@ def parse_single_sheet(
     return df
 
 
-def auto_detect_header_rows(
+def _auto_detect_header_rows(
     df: pd.DataFrame,
     max_rows_to_check=5,
     str_like_threshold: float = 0.7,
@@ -252,7 +252,7 @@ def auto_detect_header_rows(
     return header_rows
 
 
-def convert_config(raw_ref_config: LoadRawReferencesConfig) -> dict[str, ReferenceIndicesGroup]:
+def _convert_config(raw_ref_config: LoadRawReferencesConfig) -> dict[str, ReferenceIndicesGroup]:
     """Get column groups and unit conversions for loading reference data."""
 
     column_groups: dict[str, ReferenceIndicesGroup] = {}

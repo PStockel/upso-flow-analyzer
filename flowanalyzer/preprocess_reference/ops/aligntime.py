@@ -2,6 +2,7 @@
 
 import logging
 
+import numpy as np
 import pandas as pd
 
 from flowanalyzer.preprocess_reference.configs import AlignTimeConfig
@@ -20,7 +21,7 @@ def align_time_reference_data(
     and aligning time to regular intervals.
     """
     reference_data = reference_group.data.copy()
-    print(len(reference_data))
+
     if align_time_config.time_window:
         logger.info("Selecting data within time window")
         reference_data = get_time_windowed_data(
@@ -29,8 +30,6 @@ def align_time_reference_data(
             start_time=align_time_config.time_window.start_time,
             end_time=align_time_config.time_window.end_time,
         )
-        print("========== get_time_windowed_data ==========")
-        print(len(reference_data))
     if align_time_config.compute_unix_timestamp:
         logger.info("Computing Unix timestamps")
         reference_data = compute_unix_timestamp(
@@ -38,14 +37,10 @@ def align_time_reference_data(
             time_column=align_time_config.compute_unix_timestamp.time_column,
             timezone=align_time_config.compute_unix_timestamp.timezone,
         )
-        print("========== compute_unix_timestamp ==========")
-        print(len(reference_data))
     if align_time_config.align_time_to_interval:
-        reference_data = keep_largest_segment(
-            df=reference_data,
+        reference_data = select_longest_15min_cadence_run_unix(
+            reference_data,
         )
-        print("========== keep_largest_segment ==========")
-        print(len(reference_data))
 
     return ReferenceDataGroup(data=reference_data, unit=reference_group.unit)
 
@@ -104,89 +99,57 @@ def compute_unix_timestamp(
     return ref_df
 
 
-def keep_largest_segment(
-    df: pd.DataFrame,
-    time_col: str = "time",
-    min_minutes: int = 10,
-    max_minutes: int = 20,
-    reset_indices: bool = True,
+def select_longest_15min_cadence_run_unix(
+    reference_data: pd.DataFrame,
+    ts_col: str = "unix_timestamp",
+    target_seconds: int = 900,
+    tolerance_seconds: int = 60,
+    require_both_neighbors: bool = False,  # if True, stricter cadence check
 ) -> pd.DataFrame:
     """
-    From the input DataFrame, identify segments where consecutive rows have time gaps
-    within [min_minutes, max_minutes]. Return the largest such segment. If no segments
-    are found, return an empty DataFrame with the same columns.
+    Keep the longest contiguous run where consecutive unix timestamps follow ~15-min cadence.
+    On ties (same length), keeps the earliest run.
+    Args:
+        reference_data: DataFrame with a unix timestamp column.
+        ts_col: Name of the unix timestamp column.
+        target_seconds: Target cadence in seconds (default 900s = 15min).
+        tolerance_seconds: Allowed deviation from target cadence (default ±60s).
+        require_both_neighbors: If True, a row is valid only if both neighbors
+            are within the cadence tolerance. If False, only one neighbor is needed.
     """
-    segments = _split_by_time_gap(
-        df,
-        time_col=time_col,
-        min_minutes=min_minutes,
-        max_minutes=max_minutes,
-        reset_indices=reset_indices,
-    )
-    if not segments:
-        return df.iloc[0:0].copy()
-    return max(segments, key=len)
+    if reference_data.empty:
+        return reference_data.copy()
 
+    work = reference_data.copy()
+    work[ts_col] = pd.to_numeric(work[ts_col], errors="coerce")
+    work = work.dropna(subset=[ts_col])
+    if work.empty:
+        return work
 
-def _split_by_time_gap(
-    df: pd.DataFrame,
-    time_col: str = "time",
-    min_minutes: int = 14,
-    max_minutes: int = 16,
-    reset_indices: bool = True,
-) -> list[pd.DataFrame]:
-    """
-    Split a DataFrame into smaller DataFrames where each consecutive pair of rows
-    has a time gap within [min_minutes, max_minutes]. If a gap falls outside this
-    range, a new segment starts at the later row. Segments with a single row are allowed.
+    work = work.sort_values(ts_col).reset_index(drop=True)
 
-    Parameters
-    ----------
-    df : pd.DataFrame
-        Input DataFrame (must contain `time_col`).
-    time_col : str, default "time"
-        Column name with timestamps (string or datetime). Timezone-aware is fine.
-    min_minutes : int, default 14
-        Inclusive lower bound for the gap in minutes.
-    max_minutes : int, default 16
-        Inclusive upper bound for the gap in minutes.
-    sort_time : bool, default True
-        If True, sort by `time_col` before splitting.
-    reset_indices : bool, default True
-        If True, reset the index in each returned segment.
+    ts = work[ts_col]
+    prev_gap = ts.diff()  # seconds to previous row
+    next_gap = ts.shift(-1) - ts  # seconds to next row
 
-    Returns
-    -------
-    list[pd.DataFrame]
-        list of DataFrames (segments) in temporal order.
-    """
-    if df.empty:
-        return []
+    lo = target_seconds - tolerance_seconds
+    hi = target_seconds + tolerance_seconds
+    ok_prev = (prev_gap >= lo) & (prev_gap <= hi)
+    ok_next = (next_gap >= lo) & (next_gap <= hi)
 
-    # Ensure datetime dtype (handles strings like "...+00:00")
-    times = pd.to_datetime(df[time_col], utc=True, errors="coerce")
-    work = df.copy()
-    work[time_col] = times
+    valid = (ok_prev & ok_next) if require_both_neighbors else (ok_prev | ok_next)
+    valid = valid.fillna(False)
 
-    work = work.sort_values(time_col)
+    if not valid.any():
+        return work.iloc[0:0].copy()
 
-    # Compute consecutive time deltas
-    delta = work[time_col].diff()  # Timedelta between current and previous row
+    # Find longest contiguous True run in `valid` (earliest wins on ties)
+    v = valid.to_numpy()
+    starts = np.flatnonzero(v & np.r_[True, ~v[:-1]])
+    ends = np.flatnonzero(v & np.r_[~v[1:], True])
+    lengths = ends - starts + 1
+    best_idx = int(np.argmax(lengths))  # earliest on tie
+    s, e = int(starts[best_idx]), int(ends[best_idx])
 
-    # Determine where a new group should start:
-    #  - at the first row (NaT diff)
-    #  - whenever the gap is NOT within [min, max] minutes
-    min_td = pd.Timedelta(minutes=min_minutes)
-    max_td = pd.Timedelta(minutes=max_minutes)
-    gap_ok = (delta >= min_td) & (delta <= max_td)
-    new_segment = delta.isna() | (~gap_ok)
-
-    # Cumulative sum of segment starts becomes a group id
-    group_id = new_segment.cumsum()
-
-    # Split into segments
-    segments = []
-    for _, part in work.groupby(group_id, sort=False):
-        segments.append(part.reset_index(drop=True) if reset_indices else part)
-
-    return segments
+    result = work.iloc[s : e + 1]
+    return result.reset_index(drop=True)

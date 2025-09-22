@@ -60,8 +60,8 @@ class StandardizeConfig(Config):
     """Configuration for standardizing data except for the time column of the DataFrame."""
 
     standardize_column_names: StandardizeColumnNamesConfig | None = None
-    clean_redundant_columns: bool = False
-    clean_redundant_rows: bool = False
+    clean_redundant_columns: bool = True
+    clean_redundant_rows: bool = True
     convert_units: ConvertUnitsConfig | None = None
     replace_characters: ReplaceCharactersConfig | None = None
 
