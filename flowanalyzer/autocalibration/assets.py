@@ -10,8 +10,7 @@ from flowanalyzer.autocalibration.configs import (
     NormalizationConfig,
     PreprocessingConfig,
 )
-from flowanalyzer.autocalibration.ops.autocalibration import (
-    AutoCalibrationModel,
+from flowanalyzer.autocalibration.ops.evaluation import (
     evaluate_estimations,
     save_evaluation_results,
 )
@@ -29,6 +28,11 @@ from flowanalyzer.data.flow.flowdata import FlowData, save_flowdata_to_hdf5
 from flowanalyzer.data.ops.aggregation import distribute_embeddings_to_phases
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
+from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
+    AbstractAutoCalibrationModel,
+)
+from flowanalyzer.model.utils import get_model_from_class
+from flowanalyzer.utils.dagsterutils import get_tags
 from flowanalyzer.utils.filenames import Jobnames
 
 
@@ -263,35 +267,55 @@ def references_normalized(
     return normalized_references
 
 
-@asset(required_resource_keys={"model_storage"}, group_name="autocalibration_train")
+@asset(
+    required_resource_keys={"mlflow_resource", "output_storage"}, group_name="autocalibration_train"
+)
 def autocalibration_model(
     context: AssetExecutionContext,
     embeddings_normalized_train: dict[str, list[Embedding]],
     references_normalized_train: dict[str, list[FlowData]],
     config: AutoCalibrationConfig,
-) -> AutoCalibrationModel:
+) -> AbstractAutoCalibrationModel:
     """Asset to train the autocalibration model."""
 
-    autocalibration_model = AutoCalibrationModel(
-        storage=context.resources.model_storage,
-        model_id=config.model_id,
+    normalization_parameters = NormalizationParameters.load(
+        data_storage=context.resources.output_storage,
+        subdir=Jobnames.autocalibration_train,
+        logger=context.log,
     )
 
-    for phase, phase_reference in references_normalized_train.items():
-        autocalibration_model.fit(
-            phase=phase,
-            embeddings=embeddings_normalized_train[phase],
-            flowdata_reference=phase_reference,
-            bayes_alpha_1=config.bayes_alpha_1,
-            bayes_alpha_2=config.bayes_alpha_2,
-            logger=context.log,
-        )
-    autocalibration_model.save(logger=context.log)
+    preprocessing_parameters = PreprocessingParameters.load(
+        data_storage=context.resources.output_storage,
+        subdir=Jobnames.autocalibration_train,
+        logger=context.log,
+    )
+    # TODO: PoC parameters are handled and logged in autocalibration model. Pipeline has to be
+    # adjusted accordingly
+    autocalibration_model: AbstractAutoCalibrationModel = get_model_from_class(
+        mlflow_resource=context.resources.mlflow_resource,
+        model_name=config.model_name,
+        model_class=config.model_class,
+        model_id=config.model_id,
+        version=config.version,
+        **config.model_params,
+        combine_to_liquid=context.run_config["ops"]["data_aggregated_with_reference"]["config"][
+            "combine_to_liquid"
+        ],
+        preprocessing=preprocessing_parameters,
+        normalization=normalization_parameters,
+    )
+
+    autocalibration_model.fit(
+        mlflow_resource=context.resources.mlflow_resource,
+        embeddings=embeddings_normalized_train,
+        flowdata_reference=references_normalized_train,
+        tags=get_tags(context),
+    )
 
     return autocalibration_model
 
 
-@asset(required_resource_keys={"output_storage", "model_storage"}, group_name="autocalibration")
+@asset(required_resource_keys={"output_storage", "mlflow_resource"}, group_name="autocalibration")
 def flow_estimations(
     context: AssetExecutionContext,
     embedding_files: list[EmatSensorDataFile],
@@ -300,11 +324,15 @@ def flow_estimations(
 ) -> dict[str, list[FlowData]]:
     """Asset to estimate flows from embeddings using the autocalibration model."""
 
-    autocalibration_model = AutoCalibrationModel(
-        storage=context.resources.model_storage,
-        model_id=config.autocalibration_model_id,
+    autocalibration_model: AbstractAutoCalibrationModel = get_model_from_class(
+        mlflow_resource=context.resources.mlflow_resource,
+        model_name=config.model_name,
+        model_class=config.model_class,
+        model_id=config.model_id,
+        version=config.version,
+        **config.model_params,
     )
-    autocalibration_model.load(logger=context.log)
+
     normalization_parameters = NormalizationParameters.load(
         context.resources.output_storage, subdir=Jobnames.autocalibration_train, logger=context.log
     )

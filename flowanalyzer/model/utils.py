@@ -2,37 +2,38 @@
 
 from typing import Optional
 
-from flowanalyzer.model.baseautoencoder import BaseAutoEncoder
-from flowanalyzer.model.customencoder import CustomAutoEncoder
-from flowanalyzer.model.resnetencoder import ResNetAutoEncoder
+from mlflow.pyfunc import PythonModel
+
+from flowanalyzer.model.autocalibration.bayesianridgemodel import BayesianRidgeModel
+from flowanalyzer.model.fingerprint.customautoencoder import CustomAutoEncoder
+from flowanalyzer.model.fingerprint.resnetencoder import ResNetAutoEncoder
 
 ENCODER_CLASSES = {
     "customautoencoder": CustomAutoEncoder,
     "resnetautoencoder": ResNetAutoEncoder,
+    "bayesianridgemodel": BayesianRidgeModel,
     # Add more types as needed
 }
 
 
-def get_encoder_from_type(
+def get_model_from_class(
     mlflow_resource,
     model_class: str,
     model_name: Optional[str] = None,
     model_id: Optional[str] = "",
     version: Optional[int] = 0,
     **kwargs,
-) -> BaseAutoEncoder:
+) -> PythonModel:
     """
     Factory function to get an encoder based on the model type.
 
     Args:
-        encoder_id (str): Unique identifier for the encoder.
-        encoder_type (str): Type of the model (e.g. "resnet" or "custom").
-        model_storage (DataStorage): Storage instance for the model.
-                **kwargs: Additional parameters for custom encoders, such as:
-            - input_dim (int): Dimensions of encoder input.
-            - hidden_dim (int): Dimensions of hidden layer.
-            - encoding_dim (int): Dimensions of encoding.
-            - output_dim (int): Dimensions of decoder output.
+        mlflow_resource: mlflow resource
+        model_class: Type of the model (e.g., 'customautoencoder', 'resnetautoencoder').
+        model_name: Name of the model.
+        model_id: Unique identifier for the model.
+        version: Version of the model. Defaults to 0 for a newly initialized model.
+        **kwargs: Additional parameters specific to the model type.
 
     Returns:
         Encoder instance corresponding to the model type.

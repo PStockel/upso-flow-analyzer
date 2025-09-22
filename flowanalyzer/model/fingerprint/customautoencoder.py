@@ -1,5 +1,7 @@
 """Encoder for ResNet models."""
 
+from typing import Optional
+
 import mlflow
 import numpy as np
 import torch
@@ -7,95 +9,8 @@ from torch import nn, optim
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
-from flowanalyzer.model.baseautoencoder import BaseAutoEncoder
-from flowanalyzer.model.baseencoder import BaseDecoderModel, BaseEncoderModel
-
-
-class CustomEncoder(BaseEncoderModel):
-    """
-    Custom class for encoder models.
-    Encoders are used to convert data into a format suitable for training models.
-    """
-
-    input_dim: int
-    hidden_dim: int
-    encoding_dim: int
-
-    def _initialize_model(self, **kwargs):
-        """
-        Initialize the model.
-        CustomEncoder uses a fully-connected model with ReLU activation.
-
-        Args:
-            input_dim (int): Dimensions of encoder input.
-            hidden_dim (int): Dimensions of hidden layer.
-            encoding_dim (int): Dimensions of encoding.
-        """
-        self.input_dim = int(kwargs.get("input_dim"))
-        self.hidden_dim = int(kwargs.get("hidden_dim"))
-        self.encoding_dim = int(kwargs.get("encoding_dim"))
-        self.model = nn.Sequential(
-            nn.Linear(self.input_dim, self.hidden_dim),
-            nn.ReLU(),
-            nn.Linear(self.hidden_dim, self.encoding_dim),
-        )
-
-    def forward(self, x: torch.tensor) -> torch.tensor:
-        """
-        Forward method of Encoder.
-
-        Args:
-            x: Input tensor
-
-        Returns:
-            x (torch.tensor): Output tensor
-        """
-
-        return self.model(x)
-
-
-class CustomDecoder(BaseDecoderModel):
-    """
-    Custom class for decoder models.
-    Decoders are used to convert data into a format suitable for training models.
-    """
-
-    encoding_dim: int
-    hidden_dim: int
-    output_dim: int
-
-    def _initialize_model(self, **kwargs):
-        """
-        Initialize the model.
-        CustomDecoder uses a fully-connected model with ReLU activation.
-
-        Args:
-            encoding_dim (int): Dimensions of encoding.
-            hidden_dim (int): Dimensions of hidden layer.
-            output_dim (int): Dimensions of decoder output.
-        """
-        self.output_dim = int(kwargs.get("output_dim"))
-        self.hidden_dim = int(kwargs.get("hidden_dim"))
-        self.encoding_dim = int(kwargs.get("encoding_dim"))
-        self.model = nn.Sequential(
-            nn.Linear(self.encoding_dim, self.hidden_dim),
-            nn.ReLU(),
-            nn.Linear(self.hidden_dim, self.output_dim),
-            nn.Tanh(),
-        )
-
-    def forward(self, x: torch.tensor) -> torch.tensor:
-        """
-        Forward method of Encoder.
-
-        Args:
-            x: Input tensor
-
-        Returns:
-            x (torch.tensor): Output tensor
-        """
-
-        return self.model(x)
+from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
+from flowanalyzer.model.pytorchmodule.customencoder import CustomDecoder, CustomEncoder
 
 
 class CustomAutoEncoder(BaseAutoEncoder):
@@ -157,13 +72,13 @@ class CustomAutoEncoder(BaseAutoEncoder):
             tags: Tags to associate with the training run
         """
 
-        params = self._to_params_dict()
+        params = self.to_params_dict(exclude=["normalization", "postprocessing"])
         params["epochs"] = epochs
         params["batch_size"] = batch_size
         params["learning_rate"] = learning_rate
 
         with self.log_training(mlflow_resource, params, tags):
-            self.log_input_bscans(bscans, mlflow_resource, name="bscans")
+            self.log_input(bscans, mlflow_resource, name="bscans")
 
             self.encoder.train()
             self.decoder.train()
@@ -191,11 +106,29 @@ class CustomAutoEncoder(BaseAutoEncoder):
                     loss.backward()
                     optimizer.step()
 
-            self.log_model(mlflow_resource=mlflow_resource, input=input, artifact_path=self.name)
+            self.log_model(
+                mlflow_resource=mlflow_resource, input_tensor=input, artifact_path=self.name
+            )
 
-    def log_model(self, mlflow_resource, input, artifact_path):
-        """Logs the model to MLflow."""
-        super().log_model(mlflow_resource=mlflow_resource, input=input, artifact_path=artifact_path)
+    def log_model(
+        self,
+        mlflow_resource: mlflow,
+        input_tensor: Optional[torch.tensor] = None,
+        artifact_path: Optional[str] = None,
+    ):
+        """Logs the model to MLflow.
+
+        Args:
+         mlflow_resource (mlflow): MLflow client instance.
+         input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
+            model signature in mlflow.
+         artifact_path (Optional[str]): Optional path to the model file within
+            the MLflow artifact store.
+
+        """
+        super().log_model(
+            mlflow_resource=mlflow_resource, input_tensor=input_tensor, artifact_path=artifact_path
+        )
 
     def get_bscan_embedding(self, bscan: BScan) -> Embedding:
         """

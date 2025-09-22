@@ -25,8 +25,8 @@ from flowanalyzer.fingerprint.ops.postprocessing import (
     reduce_embeddings,
 )
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
-from flowanalyzer.model.baseautoencoder import BaseAutoEncoder
-from flowanalyzer.model.utils import get_encoder_from_type
+from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
+from flowanalyzer.model.utils import get_model_from_class
 from flowanalyzer.utils.dagsterutils import get_tags
 from flowanalyzer.utils.filenames import Jobnames
 
@@ -161,7 +161,7 @@ def embedding_model_train(
     )
     context.log.info(f"Loading model from {context.resources.mlflow_resource}")
 
-    encoder = get_encoder_from_type(
+    encoder = get_model_from_class(
         mlflow_resource=context.resources.mlflow_resource,
         model_name=config.model_name,
         model_class=config.model_class,
@@ -190,7 +190,7 @@ def emat_sensor_embeddings(
 ) -> list[Embedding]:
     """Asset to create embeddings from sampled EMAT sensor data."""
 
-    encoder = get_encoder_from_type(
+    encoder = get_model_from_class(
         mlflow_resource=context.resources.mlflow_resource,
         model_name=config.model_name,
         model_class=config.model_class,

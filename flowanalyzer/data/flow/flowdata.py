@@ -4,6 +4,7 @@ import io
 import logging
 import os
 from pathlib import Path
+from typing import Optional
 
 import h5py
 import numpy as np
@@ -21,9 +22,14 @@ class FlowData:
     phase: str
     timestamp: float
     flowrate: float
+    source_file: DataFile | None
 
     def __init__(
-        self, phase_name: str, timestamp: float, flowrate: float, source_file: DataFile = None
+        self,
+        phase_name: str,
+        timestamp: float,
+        flowrate: float,
+        source_file: Optional[DataFile] = None,
     ):
         """
         Initialize the FlowData object with timestamps and flow rates.
@@ -32,6 +38,7 @@ class FlowData:
             phase_name (str): Name of the phase (e.g., "gas", "water", "oil, "liquid").
             timestamp (float): timestamp.
             flowrate (float): flow rate.
+            source_file (DataFile, optional): DataFile object representing the source file.
         """
         self.phase = phase_name
         self.timestamp = timestamp
@@ -76,7 +83,8 @@ def save_flowdata_to_hdf5(  # noqa: PLR0913
 
             image_name = os.getenv("DAGSTER_CURRENT_IMAGE", None)
             config_grp.create_dataset(
-                "code_version", data=image_name if image_name else Repo(".").head.commit.hexsha[:7]
+                "code_version",
+                data=image_name if image_name else Repo(".").head.commit.hexsha[:7],
             )
             config_grp.create_dataset("dagster_run_id", data=run_id)
         file.seek(0)
@@ -86,7 +94,8 @@ def save_flowdata_to_hdf5(  # noqa: PLR0913
 
 
 def load_flowdata_from_file(
-    data_storage: DataStorage, flowdata_file: DataFile
+    data_storage: DataStorage,
+    flowdata_file: DataFile,
 ) -> dict[str, list[FlowData]]:
     """
     Load flowdata from a file.
@@ -115,7 +124,7 @@ def load_flowdata_from_file(
                             timestamp=timestamps[idx],
                             flowrate=flowrates[idx],
                             source_file=flowdata_file,
-                        )
+                        ),
                     )
 
     return flowdata

@@ -69,12 +69,6 @@ class ReferenceOutputStorageConfig(ResourceConfig):
     separator_id: str = "LCU_Foster_Separator_801"
 
 
-class ModelStorageConfig(ResourceConfig):
-    """Configuration for model data storage."""
-
-    model_base_path: str = os.getenv("MODEL_LOCATION")
-
-
 @resource(config_schema=SetJobConfigurationConfig.to_config_schema())
 def set_configuration(context: AssetExecutionContext) -> bool:
     """Asset to create a data storage instance pointing to the input data path."""
@@ -144,14 +138,6 @@ def reference_output_storage(context: AssetExecutionContext) -> DataStorage:
     config = ReferenceOutputStorageConfig.from_context(context)
     data_path = get_joined_path(config.reference_out_base_path, [config.separator_id])
     storage = create_data_storage(data_path)
-    return storage
-
-
-@resource(config_schema=ModelStorageConfig.to_config_schema())
-def model_storage(context: AssetExecutionContext) -> DataStorage:
-    """Asset to create a data storage instance pointing to the model data path."""
-    config = ModelStorageConfig.from_context(context)
-    storage = create_data_storage(config.model_base_path)
     return storage
 
 

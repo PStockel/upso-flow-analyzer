@@ -25,7 +25,7 @@ def load_cleaned_reference_from_file(  # noqa: PLR0913
     time_of_last_measurement: float,
     sub_directory: str | Path = "",
     logger: Optional[logging.Logger] = None,
-) -> dict[str, FlowData]:
+) -> dict[str, list[FlowData]]:
     """
     Load the reference data from a files that were preprocessed by the reference pipeline.
 
@@ -38,7 +38,7 @@ def load_cleaned_reference_from_file(  # noqa: PLR0913
         logger (logging.Logger): Logger for logging information.
 
     Returns:
-        dict[str, FlowData]: Dictionary containing FlowData objects for each phase.
+        dict[str, list[FlowData]]: Dictionary containing list of FlowData objects for each phase.
             The keys are the phase names (e.g., "water", "gas").
     """
 
@@ -72,46 +72,50 @@ def get_separator_data_in_timerange(
     reference_files: list[DataFile],
     start_time: float,
     stop_time: float,
-) -> dict[str, list[FlowData]]:
+) -> list[FlowData]:
     """
     Get the reference phase data in a specified time range.
-    This function reads the reference files and extracts the flow data for each phase
+    This function reads the reference files and extracts the flow data for the given phase
     within the specified time range.
     Args:
+        phase (str): The phase name.
         data_storage (DataStorage): Data storage object to access the files.
         reference_files (List[DataFile]): List of reference files to read.
         start_time (float): Start time for filtering the data (unix).
         stop_time (float): End time for filtering the data (unix).
 
     Returns:
-        dict[str, list[FlowData]]: Dictionary containing a list FlowData objects for each phase.
-            The keys are the phase names (e.g., "water", "gas").
+        list[FlowData]: List FlowData objects for given phase.
     """
-    references = []
-    timestamps = []
+    all_flow_data = []
     for reference_file in reference_files:
         with data_storage.get(reference_file.filepath) as file:
-            separator_data = pd.read_csv(file)
-            timestamps.extend(separator_data["unix_timestamp"].to_numpy().astype(float).tolist())
+            separator_data_df = pd.read_csv(file)
 
-            references.extend(separator_data["flowrate"].to_numpy().astype(float).tolist())
+            # Filter the DataFrame directly using boolean indexing for efficiency
+            filtered_df = separator_data_df[
+                (separator_data_df["unix_timestamp"] >= start_time)
+                & (separator_data_df["unix_timestamp"] < stop_time)
+            ]
 
-    flowrates = np.array(references)[(timestamps >= start_time) & (timestamps < stop_time)]
-    timestamps = np.array(timestamps)[(timestamps >= start_time) & (timestamps < stop_time)]
-    separator_data = []
-    for idx in range(len(timestamps)):
-        separator_data.append(
-            FlowData(
-                phase_name=phase,
-                timestamp=timestamps[idx],
-                flowrate=flowrates[idx],
-            )
-        )
-    return separator_data
+            # Iterate through the filtered rows and create FlowData objects
+            for _, row in filtered_df.iterrows():
+                all_flow_data.append(
+                    FlowData(
+                        phase_name=phase,
+                        timestamp=float(row["unix_timestamp"]),
+                        flowrate=float(row["flowrate"]),
+                        source_file=reference_file,
+                    )
+                )
+
+    return all_flow_data
 
 
 def load_raw_reference_files(
-    reference_storage: DataStorage, logger: logging.Logger, config: LoadRawReferencesConfig
+    reference_storage: DataStorage,
+    logger: logging.Logger,
+    config: LoadRawReferencesConfig,
 ) -> dict[str, pd.DataFrame]:
     """
     Load raw data from a file path or blob storage to a pandas DataFrame dicti.
@@ -134,7 +138,9 @@ def load_raw_reference_files(
 
 
 def read_raw_reference_files(
-    data_storage: DataStorage, reference_files: list[DataFile], config: LoadRawReferencesConfig
+    data_storage: DataStorage,
+    reference_files: list[DataFile],
+    config: LoadRawReferencesConfig,
 ) -> dict[str, pd.DataFrame]:
     """
     Get the reference phase data from the provided files and parse them into DataFrames.
@@ -163,7 +169,9 @@ def read_raw_reference_files(
                 elif len(sheet_names) > 1:
                     ref_data_dict = {
                         f"{reference_file.filepath.stem.lower()}_{sheet}": parse_single_sheet(
-                            file, sheet, config.header
+                            file,
+                            sheet,
+                            config.header,
                         )
                         for sheet in sheet_names
                     }
@@ -179,7 +187,7 @@ def read_raw_reference_files(
                         group_prefix=group_prefix,
                         indices_per_group=config.column_groups,
                         extract_misc=config.extract_misc,
-                    )
+                    ),
                 )
             else:
                 raise ValueError(f"Unsupported file type: {reference_file.filepath}")
@@ -249,7 +257,10 @@ def auto_detect_header_rows(
 
 
 def split_dataframe(
-    df: pd.DataFrame, group_prefix: str, indices_per_group: dict[str, list[int]], extract_misc: bool
+    df: pd.DataFrame,
+    group_prefix: str,
+    indices_per_group: dict[str, list[int]],
+    extract_misc: bool,
 ) -> dict[str, pd.DataFrame]:
     """
     Split a DataFrame into multiple DataFrames based on specified column groups.
@@ -324,7 +335,7 @@ def save_reference_data(
                 job_name,
                 Dirnames.reference_cleaned,
                 f"{data_name}_{time_range_tag}.{config.file_extension}",
-            ]
+            ],
         )
 
         with data_storage.open_write_stream(file_path) as file:
@@ -343,12 +354,13 @@ def save_reference_data(
 def interpolate_reference_data(
     reference_flowdata: dict[str, list[FlowData]],
     separator_sampling_time: float,
-) -> dict[str, FlowData]:
+) -> dict[str, list[FlowData]]:
     """
     Interpolate the reference data to a common time base.
 
     Args:
-        reference (dict[str, list[FlowData]]): Dictionary of FlowData objects indexed by their keys.
+        reference_flowdata (dict[str, list[FlowData]]): Dictionary of FlowData objects indexed by
+                        their keys.
         separator_sampling_time (float): The time interval for interpolation in seconds.
 
     Returns:
@@ -365,6 +377,7 @@ def interpolate_reference_data(
     common_reference_time = np.arange(min_time, max_time, separator_sampling_time)
 
     # remove sections from common_reference_time that are not covered by all references
+    delete_list = []
     for timestamp in common_reference_time:
         check_valid = True
         for flowdata_list in reference_flowdata.values():
@@ -373,10 +386,12 @@ def interpolate_reference_data(
                 abs(flowdata_timestamps - timestamp) < 1.5 * separator_sampling_time,
             )
         if not check_valid:
-            common_reference_time = np.delete(
-                common_reference_time,
-                np.where(common_reference_time == timestamp),
-            )
+            delete_list.append(timestamp)
+    for timestamp in delete_list:
+        common_reference_time = np.delete(
+            common_reference_time,
+            np.where(common_reference_time == timestamp),
+        )
 
     # interpolate reference data to common time base
     for phase, flowdata_list in reference_flowdata.items():

@@ -7,8 +7,8 @@ import torchvision as tv
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
-from flowanalyzer.model.baseautoencoder import BaseAutoEncoder
-from flowanalyzer.model.baseencoder import BaseEncoderModel
+from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
+from flowanalyzer.model.pytorchmodule.baseencoder import BaseEncoderModel
 
 
 class ResNetEncoder(BaseEncoderModel):

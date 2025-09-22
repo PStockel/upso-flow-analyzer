@@ -114,8 +114,16 @@ def get_tags(context: AssetExecutionContext) -> dict:
     tags["dagster_job_name"] = run.job_name
 
     run_config = run.run_config or {}
-
-    tags["sensor_id"] = run_config["resources"]["input_storage"]["config"]["sensor_id"]
-    tags["experiment_id"] = run_config["resources"]["input_storage"]["config"]["experiment_id"]
+    try:
+        tags["sensor_id"] = run_config["resources"]["input_storage"]["config"]["sensor_id"]
+        tags["experiment_id"] = run_config["resources"]["input_storage"]["config"]["experiment_id"]
+    except KeyError as e:
+        # Handle missing sensor_id or experiment_id configuration
+        # Set default values or skip if the configuration is not available
+        missing_key = str(e).strip("'\"")
+        context.log.warning(
+            f"Missing configuration key {missing_key} in run_config. "
+            f"Skipping sensor_id/experiment_id tags."
+        )
 
     return tags

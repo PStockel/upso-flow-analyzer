@@ -90,7 +90,7 @@ def embeddings_loaded(
     data_storage = context.resources.output_storage
     sub_directory = Path(
         *[
-            Jobnames.inference,
+            Jobnames.fingerprint_inference,
             Dirnames.embedding if config.use_full_embeddings else Dirnames.embedding_postprocessed,
         ]
     )
@@ -176,7 +176,7 @@ def references_loaded(
         f"Loaded {len(phase_reference)} reference data for time range"
         f" {start_time} to {stop_time} from "
         f"{Path(*[context.resources.reference_output_storage.base_path, sub_directory])!s} "
-        f"with file pattern {config.reference_file_pattern}."
+        f"with file pattern {config.filter_str}."
     )
     return phase_reference
 
