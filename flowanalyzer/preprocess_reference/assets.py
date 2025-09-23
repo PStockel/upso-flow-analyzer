@@ -33,8 +33,7 @@ def reference_time_aligned(
     reference_raw: dict[str, ReferenceDataGroup],
 ) -> dict[str, ReferenceDataGroup]:
     """
-    Align raw reference data by time windowing, column standardization,
-    and gap-based selection (optional).
+    Align raw reference data by time windowing, and calculating unix timestamps.
     """
     config = context.resources.reference_pipeline.get_align_time_config()
     context.log.info(f"Aligning raw reference data with parameters: {config}")

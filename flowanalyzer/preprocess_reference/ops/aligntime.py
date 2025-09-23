@@ -1,4 +1,6 @@
-"""Time window operations for reference data."""
+"""
+This module provides functions to align time in reference data.
+"""
 
 import logging
 

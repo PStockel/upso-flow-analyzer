@@ -1,4 +1,7 @@
-"""This module provides functions to interpolate reference data in a pandas DataFrame."""
+"""
+This module provides functions to calculate flow rates and
+interpolate reference data in a pandas DataFrame.
+"""
 
 import logging
 
