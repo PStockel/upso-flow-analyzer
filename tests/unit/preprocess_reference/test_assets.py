@@ -53,7 +53,7 @@ def reference_pipeline_mock():
     return SimpleNamespace(
         get_standardize_config=lambda: SimpleNamespace(name="std_cfg"),
         get_filter_config=lambda: SimpleNamespace(name="flt_cfg"),
-        get_transform_config=lambda: SimpleNamespace(name="xform_cfg"),
+        get_calculate_flow_config=lambda: SimpleNamespace(name="flow_cfg"),
         get_group_config=lambda: SimpleNamespace(name="grp_cfg"),
         get_cleaned_reference_output_config=lambda: SimpleNamespace(name="out_cfg"),
     )
@@ -104,19 +104,19 @@ def test_reference_filtered(mut, sample_df, reference_pipeline_mock):
     ctx.log.info.assert_called()
 
 
-def test_reference_transformed(mut, sample_df, reference_pipeline_mock):
+def test_reference_flow_calculated(mut, sample_df, reference_pipeline_mock):
     ctx = make_context(resources={"reference_pipeline": reference_pipeline_mock})
     reference_filtered = {"k": sample_df}
 
-    with patch.object(mut, "transform_reference_data", return_value=sample_df) as mock_xform:
-        out = mut.reference_transformed(ctx, reference_filtered)
+    with patch.object(mut, "calculate_flow", return_value=sample_df) as mock_calc:
+        out = mut.reference_flow_calculated(ctx, reference_filtered)
 
     assert list(out.keys()) == ["k"]
     pd.testing.assert_frame_equal(out["k"], sample_df)
 
-    mock_xform.assert_called_once()
-    call = mock_xform.call_args
-    assert call.kwargs["transform_config"].name == "xform_cfg"
+    mock_calc.assert_called_once()
+    call = mock_calc.call_args
+    assert call.kwargs["calculate_flow_config"].name == "flow_cfg"
     assert call.kwargs["logger"] is ctx.log
 
     ctx.log.info.assert_called()
@@ -125,7 +125,7 @@ def test_reference_transformed(mut, sample_df, reference_pipeline_mock):
 def test_reference_grouped(mut, sample_df, reference_pipeline_mock):
     ctx = make_context(resources={"reference_pipeline": reference_pipeline_mock})
     # two inputs: produce two group dicts and ensure merged correctly
-    reference_transformed = {"A": sample_df.iloc[:2], "B": sample_df.iloc[2:]}
+    reference = {"A": sample_df.iloc[:2], "B": sample_df.iloc[2:]}
 
     grouped_a = {"A_2025-01-01": sample_df.iloc[:2]}
     grouped_b = {"B_2025-01-02": sample_df.iloc[2:]}
@@ -133,7 +133,7 @@ def test_reference_grouped(mut, sample_df, reference_pipeline_mock):
     with patch.object(
         mut, "group_reference_data", side_effect=[grouped_a, grouped_b]
     ) as mock_group:
-        out = mut.reference_grouped(ctx, reference_transformed)
+        out = mut.reference_grouped(ctx, reference)
 
     assert set(out.keys()) == {"A_2025-01-01", "B_2025-01-02"}
     pd.testing.assert_frame_equal(out["A_2025-01-01"], sample_df.iloc[:2])

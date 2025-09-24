@@ -2,18 +2,18 @@ resources:
   reference_pipeline:
     config:
       file_extension: .csv
-      filter_string: Foster
-      gas_data_column: 2
+      filter_string: FosterCTB
+      gas_data_column: 3
       gas_time_column: 0
-      gas_unit: m3
+      gas_unit: mscf
       oil_data_column: 1
       oil_time_column: 0
       oil_unit: m3
-      water_data_column: 3
+      water_data_column: 2
       water_time_column: 0
       water_unit: m3
-      start_time: 2025-06-25 00:00:00
-      stop_time: 2025-06-27 03:00:00
+      start_time: 2025-06-22 00:00:00
+      stop_time: 2025-08-28 00:00:00
   reference_storage:
     config:
       experiment_id: 03_Continental_ND
@@ -21,6 +21,6 @@ resources:
       separator_id: default_separator
   reference_output_storage:
     config:
-      experiment_id: 03_Continental_ND
+      # experiment_id: 03_Continental_ND
       reference_out_base_path: ./data/results
       separator_id: default_separator

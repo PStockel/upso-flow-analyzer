@@ -51,8 +51,16 @@ class LoadRawReferencesConfig(Config):
     filter_str: str | None = None
     file_extension: str = ".csv"
     header: list[int] | None = Field(default_factory=lambda: [0])
-    column_groups: dict[str, list[int]] | None = None
     extract_misc: bool = False
+    water_data_column: int | None = 1
+    water_time_column: int | None = 0
+    water_unit: str | None = "bbl"
+    oil_data_column: int | None = 2
+    oil_time_column: int | None = 0
+    oil_unit: str | None = "bbl"
+    gas_data_column: int | None = 3
+    gas_time_column: int | None = 0
+    gas_unit: str | None = "mscf"
 
 
 class LoadReferencesConfig(Config):

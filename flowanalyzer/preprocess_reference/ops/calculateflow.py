@@ -1,0 +1,134 @@
+"""
+This module provides functions to calculate flow rates and
+interpolate reference data in a pandas DataFrame.
+"""
+
+import logging
+
+import pandas as pd
+
+from flowanalyzer.preprocess_reference.configs import CalculateFlowConfig
+from flowanalyzer.preprocess_reference.constants import (
+    OUTPUT_COLUMN_ORDER,
+    VALID_INTERVAL_SECONDS,
+    VOLUME_UNITS,
+)
+from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
+
+
+def calculate_flow(
+    reference_group: ReferenceDataGroup,
+    calculate_flow_config: CalculateFlowConfig,
+    logger: logging.Logger,
+) -> pd.DataFrame:
+    """
+    Enrich the reference DataFrame by calculating flow rates and interpolating missing time values.
+    Args:
+        reference_group: The data group containing the DataFrame and its unit.
+        calculate_flow_config: Configuration parameters for flow calculation operations.
+            - calculate_flow_rate: Configuration for calculating flow rates.
+            - interpolate: Configuration for interpolating missing values.
+        logger: Logger for logging information during the flow calculation process.
+    Returns:
+        A DataFrame with calculated flow rates and interpolated values (pending) as specified.
+    """
+    reference_data = reference_group.data.copy()
+    unit = reference_group.unit
+
+    if unit in VOLUME_UNITS and calculate_flow_config.calculate_flow_rate:
+        logger.info("Calculating flow rate based on volume data")
+        reference_data = calculate_flow_rate(
+            reference_data=reference_data,
+            volume_column=calculate_flow_config.calculate_flow_rate.volume_column,
+            time_column=calculate_flow_config.calculate_flow_rate.time_column,
+        )
+    if calculate_flow_config.interpolate:
+        logger.info("Applying interpolation")
+        reference_data = interpolate(
+            reference_data=reference_data,
+            frequency=calculate_flow_config.interpolate.frequency,
+            method=calculate_flow_config.interpolate.method,
+            logger=logger,
+        )
+
+    # Reorder columns
+    order = [col for col in OUTPUT_COLUMN_ORDER if col in reference_data.columns]
+    reference_data = reference_data[order]
+
+    if all(
+        getattr(calculate_flow_config, field) is None
+        for field in calculate_flow_config.__class__.model_fields
+    ):
+        logger.info(
+            "All flow calculation parameters are None, "
+            "returning original DataFrame with sorted columns"
+        )
+
+    return reference_data
+
+
+### Utility functions for flow calculation operations ###
+def calculate_flow_rate(
+    reference_data: pd.DataFrame, volume_column: str, time_column: str
+) -> pd.DataFrame:
+    """
+    Compute per-interval flowrate from cumulative volume and unix-second timestamps.
+
+    Steps:
+      1) unix_timestamp_diff = time[n] - time[n-1]
+      2) volume_diff = volume[n] - volume[n-1]
+      3) keep only rows with 600s <= unix_timestamp_diff <= 1200s
+      4) flowrate = volume_diff / unix_timestamp_diff * 3600 (convert to hourly rate)
+
+    Args:
+        reference_data: The DataFrame with volume and time columns.
+        volume_column: The name of the column containing cumulative volume data.
+        time_column: The name of the column containing unix-second timestamp data.
+
+    Returns:
+        A DataFrame with an additional 'flowrate' column.
+    """
+    ref_df = reference_data.copy()
+
+    # Ensure numeric types (coerce bad/missing values to NaN, then drop them)
+    # Sort by time to get correct consecutive differences
+    ref_df[time_column] = pd.to_numeric(ref_df[time_column], errors="coerce")
+    ref_df[volume_column] = pd.to_numeric(ref_df[volume_column], errors="coerce")
+    ref_df = ref_df.dropna(subset=[time_column, volume_column])
+    ref_df = ref_df.sort_values(time_column)
+
+    ref_df["unix_timestamp_diff"] = ref_df[time_column].diff()
+    ref_df["volume_diff"] = ref_df[volume_column].diff()
+
+    mask = (ref_df["unix_timestamp_diff"] >= VALID_INTERVAL_SECONDS[0]) & (
+        ref_df["unix_timestamp_diff"] <= VALID_INTERVAL_SECONDS[1]
+    )
+    ref_df = ref_df.loc[mask].copy()
+
+    ref_df["flowrate"] = ref_df["volume_diff"] / ref_df["unix_timestamp_diff"] * 3600
+
+    ref_df = ref_df.drop(columns=["volume_diff", "unix_timestamp_diff"], errors="ignore")
+
+    return ref_df.reset_index(drop=True)
+
+
+def interpolate(
+    reference_data: pd.DataFrame,
+    frequency: str,
+    method: str,
+    logger: logging.Logger,
+) -> pd.DataFrame:
+    """Interpolate the reference DataFrame based on the provided parameters."""
+    ref_df = reference_data.copy()
+
+    logger.info("Interpolating is not yet implemented, returning original DataFrame")
+
+    if frequency and method:
+        ref_df = interpolate_by_freq(ref_df, frequency, method)
+
+    return ref_df
+
+
+def interpolate_by_freq(ref_df: pd.DataFrame, freq: str, method: str) -> pd.DataFrame:
+    """Resample the DataFrame by time and interpolate missing values."""
+    pass

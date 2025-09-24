@@ -23,7 +23,7 @@ class DataFile:
 
     def __init__(self, filepath: str | Path, storage: DataStorage):
         """
-        Initialize an DataFile instance.
+        Initialize a DataFile instance.
 
         Args:
             filepath: path to the data file.

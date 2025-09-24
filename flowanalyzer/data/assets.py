@@ -3,7 +3,6 @@
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 
 from flowanalyzer.autocalibration.configs import AggregationConfig
@@ -25,6 +24,7 @@ from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file
 from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
@@ -130,7 +130,7 @@ def embeddings_loaded(
 )
 def reference_raw(
     context: AssetExecutionContext,
-) -> dict[str, pd.DataFrame]:
+) -> dict[str, ReferenceDataGroup]:
     """
     Load reference data from file (CSV, Excel, etc.) into a dictionary of DataFrames.
     """
