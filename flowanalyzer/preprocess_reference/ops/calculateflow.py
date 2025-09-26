@@ -90,6 +90,9 @@ def calculate_flow_rate(
     """
     ref_df = reference_data.copy()
 
+    if volume_column not in ref_df.columns or time_column not in ref_df.columns:
+        raise ValueError("DataFrame must contain specified time columns")
+
     # Ensure numeric types (coerce bad/missing values to NaN, then drop them)
     # Sort by time to get correct consecutive differences
     ref_df[time_column] = pd.to_numeric(ref_df[time_column], errors="coerce")

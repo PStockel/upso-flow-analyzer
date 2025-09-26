@@ -35,18 +35,17 @@ class _CalculateFlowCfg:
 def test_calculate_flow_rate_basic():
     df = pd.DataFrame(
         {
-            "time": [0.0, 1.0, 2.0],
-            "volume": [0.0, 10.0, 25.0],
+            "time": [0.0, 600.0, 1800.0],
+            "volume": [0.0, 600.0, 1200.0],
         }
     )
 
     out = mut.calculate_flow_rate(df.copy(), "volume", "time")
 
-    # rate = diff(volume)/diff(time) -> [NaN, 10, 15]
     assert "flowrate" in out.columns
-    assert out["flowrate"].iloc[0] == 36000
-    assert out["flowrate"].iloc[1] == 45000
-    assert out["flowrate"].iloc[2] == 54000
+    assert len(out["flowrate"]) == 2
+    assert out["flowrate"].iloc[0] == 3600
+    assert out["flowrate"].iloc[1] == 1800
 
 
 def test_calculate_flow_rate_missing_time_raises():
