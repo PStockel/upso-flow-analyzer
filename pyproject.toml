@@ -22,6 +22,7 @@ flowmeter = {version="25.6.1", source = "az_slid" }
 openpyxl = "^3.1.5"
 pandas = "^2.2.2"
 matplotlib = "3.9.2"
+dagster-mlflow = "^0.27.11"
 
 ### Azure ML dependencies
 [tool.poetry.group.azure.dependencies]

@@ -85,7 +85,6 @@ def get_resources():
         "model_storage": model_storage,
         "set_configuration": set_configuration,
         "empty_processed": empty_processed,
-        # "mlflow_resource": MyMlflowResource(),
     }
 
 

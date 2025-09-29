@@ -1,14 +1,12 @@
 """Configs for fingerprint generation of EMAT sensor data."""
 
-from typing import Any
-
 from dagster import Config
 
 
 class NormalizationParametersConfig(Config):
     """Configuration for training/fitting the parameters for normalization."""
 
-    window_size: int = 100
+    update_factor: float = 1.0
     reset_parameters: bool = True
 
 
@@ -34,9 +32,9 @@ class ModelConfig(Config):
 
     model_class: str = "ResNetAutoEncoder"
     model_id: str = ""
-    model_name: str = "ResNet18"
-    model_params: dict[str, Any] = {"default": "default"}  # For ResNetAutoEncoder  # noqa: RUF012
-    version: int = 1
+    registered_model_name: str = "ResNet18"  # "ResNet18_PTN08_LCUFosterSeparator801_July25"
+    version: int = 3
+    alias: str = "champion"
 
 
 class PostprocessingConfig(Config):

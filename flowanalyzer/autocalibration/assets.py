@@ -292,21 +292,19 @@ def autocalibration_model(
     # TODO: PoC parameters are handled and logged in autocalibration model. Pipeline has to be
     # adjusted accordingly
     autocalibration_model: AbstractAutoCalibrationModel = get_model_from_class(
-        mlflow_resource=context.resources.mlflow_resource,
         model_name=config.model_name,
         model_class=config.model_class,
         model_id=config.model_id,
         version=config.version,
-        **config.model_params,
         combine_to_liquid=context.run_config["ops"]["data_aggregated_with_reference"]["config"][
             "combine_to_liquid"
         ],
         preprocessing=preprocessing_parameters,
         normalization=normalization_parameters,
+        **config.model_params,
     )
 
     autocalibration_model.fit(
-        mlflow_resource=context.resources.mlflow_resource,
         embeddings=embeddings_normalized_train,
         flowdata_reference=references_normalized_train,
         tags=get_tags(context),
@@ -325,7 +323,6 @@ def flow_estimations(
     """Asset to estimate flows from embeddings using the autocalibration model."""
 
     autocalibration_model: AbstractAutoCalibrationModel = get_model_from_class(
-        mlflow_resource=context.resources.mlflow_resource,
         model_name=config.model_name,
         model_class=config.model_class,
         model_id=config.model_id,

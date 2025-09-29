@@ -19,8 +19,9 @@ class PostprocessingParameters:
 
     embedding_list: list[np.ndarray[float]]
     pca: PCA
+    dims_to_keep: int
 
-    def __init__(self, embedding_list=None, pca: PCA = PCA()):
+    def __init__(self, embedding_list=None, pca: PCA = PCA(), dims_to_keep: int = 2):
         """
         Initialize the PostprocessingParameters instance.
 
@@ -28,6 +29,7 @@ class PostprocessingParameters:
             embedding_list: List of embeddings to be used for postprocessing.
             pca: PCA instance for dimensionality reduction.
         """
+        self.dims_to_keep = dims_to_keep
         self.embedding_list = embedding_list if embedding_list else []
         self.pca = pca
 
@@ -43,7 +45,7 @@ class PostprocessingParameters:
         Returns:
             Path: The file path for the postprocessing parameters.
         """
-        return Path(*[subdir, Dirnames.parameters, Filenames.postprocessing_parameters])
+        return Path(*[subdir, Dirnames.embedding_parameters, Filenames.postprocessing_parameters])
 
     def as_dict(self) -> dict:
         """
@@ -118,31 +120,9 @@ class PostprocessingParameters:
             logger.error(error_msg)
             raise Exception(error_msg)
 
-    def reset(
-        self,
-        data_storage: DataStorage,
-        subdir: Optional[str | Path] = "",
-        logger: Optional[logging.Logger] = None,
-    ):
-        """
-        Reset the postprocessing parameters by saving a new, default instance in the file.
-
-        Args:
-            data_storage: The data storage backend to use for saving the parameters.
-            subdir: Subdirectory where the parameters should be saved or loaded from.
-                    E.G. Job_name of dagster run. Optional defaults to empty string.
-            logger: A logger object to use for logging messages.
-        """
-        self.__init__()
-        self.save(data_storage=data_storage, subdir=subdir, logger=logger)
-        log_msg = f"Postprocessing parameters reset to default values: {self.as_dict()}"
-        logger.info(log_msg) if logger else print(log_msg)
-
     def update(
         self,
-        data_storage: DataStorage,
         embeddings: list[Embedding],
-        subdir: Optional[str | Path] = "",
         logger: Optional[logging.Logger] = None,
     ):
         """
@@ -162,15 +142,13 @@ class PostprocessingParameters:
 
         self.pca.fit(self.embedding_list)
 
-        self.save(data_storage=data_storage, subdir=subdir, logger=logger)
-        log_msg = f"Postprocessing parameters updated and saved for {len(embeddings)} Embeddings."
+        log_msg = f"Postprocessing parameters updated for {len(embeddings)} Embeddings."
         logger.info(log_msg) if logger else print(log_msg)
 
 
 def reduce_embeddings(
     embeddings: list[Embedding],
-    pca: PCA,
-    dims_to_keep: int,
+    postprocessing_parameters: PostprocessingParameters,
     logger: Optional[logging.Logger] = None,
 ) -> list[Embedding]:
     """
@@ -179,23 +157,26 @@ def reduce_embeddings(
 
     Args:
         embeddings: List of embeddings to reduce.
-        pca: PCA class from sklearn.decomposition library
-        dims_to_keep: Number of dimensions of output embeddings
+        postprocessing_parameters: PostprocessingParameters instance containing the PCA
+                                   and number of dimensions to keep.
         logger: A logger object to use for logging messages.
 
     Returns:
         list[Embedding]: List of reduced embeddings.
     """
 
-    log_msg = f"Reducing {len(embeddings)} embeddings to {dims_to_keep} dimensions using PCA."
+    log_msg = (
+        f"Reducing {len(embeddings)} embeddings to {postprocessing_parameters.dims_to_keep} "
+        f"dimensions using PCA."
+    )
     logger.info(log_msg) if logger else print(log_msg)
     embeddings_reduced = []
 
     for embedding in embeddings:
         current_embedding_data = embedding.embedding_data.reshape(1, -1)
-        current_embedding_data = pca.transform(current_embedding_data)
+        current_embedding_data = postprocessing_parameters.pca.transform(current_embedding_data)
 
-        current_embedding_data = current_embedding_data[:, :dims_to_keep]
+        current_embedding_data = current_embedding_data[:, : postprocessing_parameters.dims_to_keep]
 
         embedding_reduced = Embedding(
             timestamp=embedding.timestamp,

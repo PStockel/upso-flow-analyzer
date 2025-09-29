@@ -75,10 +75,10 @@ def calculate_flow_rate(
     Compute per-interval flowrate from cumulative volume and unix-second timestamps.
 
     Steps:
-      1) unix_timestamp_diff = time[n] - time[n-1]
-      2) volume_diff = volume[n] - volume[n-1]
-      3) keep only rows with 600s <= unix_timestamp_diff <= 1200s
-      4) flowrate = volume_diff / unix_timestamp_diff * 3600 (convert to hourly rate)
+        1) unix_timestamp_diff = time[n] - time[n-1]
+        2) volume_diff = volume[n] - volume[n-1]
+        3) keep only rows with 600s <= unix_timestamp_diff <= 1200s
+        4) flowrate = volume_diff / unix_timestamp_diff * 3600 (convert to hourly rate)
 
     Args:
         reference_data: The DataFrame with volume and time columns.

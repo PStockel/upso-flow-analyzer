@@ -73,13 +73,12 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
         raise NotImplementedError("Forward method must be implemented in subclasses.")
 
     @abstractmethod
-    def train(  # noqa
+    def train(
         self,
         bscans: list[BScan],
         epochs: int,
         batch_size: int,
         learning_rate: float,
-        mlflow_resource: mlflow,
         tags: dict[str, str],
     ):
         """
@@ -90,7 +89,6 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
             epochs: Number of epochs for training
             batch_size: Size of each training batch
             learning_rate: Learning rate of optimizer
-            mlflow_resource: MLflow client instance
             tags: Tags to associate with the training run
         """
 
@@ -159,82 +157,69 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
         return embeddings
 
-    def log_normalization(self, normalization: NormalizationParameters, mlflow_resource: mlflow):
-        """Logs the normalization parameters to MLflow.
+    def log_normalization(self, normalization: NormalizationParameters):
+        """Logs the normalization parameters to MLflow artifact storage.
 
         Args:
-            mlflow_resource: MLflow client instance.
-            run: Active MLflow run.
-            artifact_path: Path to the artifact directory.
-
+            normalization: Normalization parameters to log.
         """
-        data_storage = get_run_artifact_storage(mlflow_resource, self.model_id)
+        data_storage = get_run_artifact_storage(self.model_id)
         normalization.save(data_storage, subdir=self.name)
 
-    def log_postprocessing(self, postprocessing: PostprocessingParameters, mlflow_resource: mlflow):
-        """Logs the postprocessing parameters to MLflow.
+    def log_postprocessing(self, postprocessing: PostprocessingParameters):
+        """Logs the postprocessing parameters to MLflow artifact storage.
 
         Args:
-            mlflow_resource: MLflow client instance.
-            run: Active MLflow run.
-            artifact_path: Path to the artifact directory.
-
+            postprocessing: Postprocessing parameters to log.
         """
-        data_storage = get_run_artifact_storage(mlflow_resource, self.model_id)
+        data_storage = get_run_artifact_storage(self.model_id)
         postprocessing.save(data_storage, subdir=self.name)
 
     @classmethod
-    def get_logged_postprocessing(cls, mlflow_resource: mlflow, run_id: str, model_name: str):
+    def get_logged_postprocessing(cls, run_id: str, model_name: str):
         """Retrieves the logged postprocessing parameters from MLflow.
 
         Args:
-            mlflow_resource: MLflow client instance.
             run_id: ID of the MLflow run.
-            artifact_path: Path to the artifact directory.
+            model_name: Name of the MLflow model.
         """
-        # data_storage points at artifact_path/<run_id>/artifacts
-        data_storage = get_run_artifact_storage(mlflow_resource, run_id)
+        data_storage = get_run_artifact_storage(run_id=run_id)
         return PostprocessingParameters.load(data_storage, subdir=model_name)
 
     @classmethod
-    def get_logged_normalization(cls, mlflow_resource: mlflow, run_id: str, model_name: str):
+    def get_logged_normalization(cls, run_id: str, model_name: str):
         """Retrieves the logged normalization parameters from MLflow.
 
         Args:
-            mlflow_resource: MLflow client instance.
             run_id: ID of the MLflow run.
-            artifact_path: Path to the artifact directory.
+            model_name: Name of the MLflow model.
         """
         # data_storage points at artifact_path/<run_id>/artifacts
-        data_storage = get_run_artifact_storage(mlflow_resource, run_id)
+        data_storage = get_run_artifact_storage(run_id)
         return NormalizationParameters.load(data_storage, subdir=model_name)
 
-    def log_model_specifics(self, mlflow_resource: mlflow):
-        """Logs model-specific parameters to MLflow at the end of the training run.
-
-        Args:
-            mlflow_resource: MLflow client instance.
-        """
+    def log_model_specifics(self):
+        """Logs model-specific parameters to MLflow at the end of the training run."""
         if hasattr(self, "normalization") and self.normalization is not None:
-            self.log_normalization(self.normalization, mlflow_resource)
+            self.log_normalization(self.normalization)
         if hasattr(self, "postprocessing") and self.postprocessing is not None:
-            self.log_postprocessing(self.postprocessing, mlflow_resource)
+            self.log_postprocessing(self.postprocessing)
 
     @classmethod
     def get_model_params(
         cls,
-        mlflow_resource: mlflow,
         model_name: Optional[str] = None,
         run_id: Optional[str] = None,
         version: Optional[int] = 0,
+        alias: Optional[str] = "",
     ) -> dict[str, Any]:
         """Retrieves the parameters logged during the MLflow run.
 
         Args:
-            mlflow_resource (mlflow): MLflow client instance.
             model_name (str): Name of the model.
             run_id (str): ID of the MLflow run.
             version (Optional[int]): Version of the model.
+            alias (Optional[str]): Alias of the registered model version.
 
         Returns:
             dict[str, Any]: Dictionary of model parameters.
@@ -244,7 +229,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
         sampling = {}
         cleaning = {}
 
-        run = get_model_run(mlflow_resource, run_id, model_name, version)
+        run = get_model_run(run_id=run_id, model_name=model_name, version=version, alias=alias)
 
         for key, value in run.data.params.items():
             if key.startswith("sampling_"):
@@ -261,20 +246,18 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
         params["model_id"] = run.info.run_id
         params["sampling"] = sampling
         params["cleaning"] = cleaning
-        params["name"] = model_name
-        if version > 0:
-            params["version"] = version
+        params["name"] = run.data.params["name"]
 
         try:
             params["normalization"] = cls.get_logged_normalization(
-                mlflow_resource=mlflow_resource, run_id=run.info.run_id, model_name=params["name"]
+                run_id=run.info.run_id, model_name=params["name"]
             )
         except FileNotFoundError:
             print("No normalization parameters were logged for this model")
 
         try:
             params["postprocessing"] = cls.get_logged_postprocessing(
-                mlflow_resource=mlflow_resource, run_id=run.info.run_id, model_name=params["name"]
+                run_id=run.info.run_id, model_name=params["name"]
             )
         except FileNotFoundError:
             print("No postprocessing parameters were logged for this model")

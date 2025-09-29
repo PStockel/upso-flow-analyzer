@@ -1,0 +1,28 @@
+ops:
+  dataset_metadata:
+    config:
+      name: backbone_dataset
+      version: 0
+  trained_backbone_model:
+    config:
+      batch_size: 32
+      channeled_bscans: true
+      epochs: 5
+      learning_rate: 0.001
+      model_id: emat_resnet_autoencoder
+      model_params:
+        base_channels: 64
+        blocks_per_stage: 1
+        in_channels: 32
+        input_size:
+          - 128
+          - 103
+        latent_dim: 256
+        num_stages: 3
+        out_channels: 32
+      sampling_factor: 1
+resources:
+  mlflow_resource:
+    config:
+      experiment_name: backbone
+      system_metric_logging: "True"

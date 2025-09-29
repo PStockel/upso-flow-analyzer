@@ -2544,7 +2544,7 @@ version = "1.9.0"
 description = "Fast, simple object-to-object and broadcast signaling"
 optional = false
 python-versions = ">=3.9"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "blinker-1.9.0-py3-none-any.whl", hash = "sha256:ba0efaa9080b619ff2f3459d1d500c57bddea4a6b424b60a91141db6fd2f08bc"},
     {file = "blinker-1.9.0.tar.gz", hash = "sha256:b4ce2265a7abece45e7cc896e98dbebe6cead56bcf805a3d23136d145f5445bf"},
@@ -2556,7 +2556,7 @@ version = "5.5.2"
 description = "Extensible memoizing collections and decorators"
 optional = false
 python-versions = ">=3.7"
-groups = ["azure", "dagster-k8s"]
+groups = ["main", "azure", "dagster-k8s"]
 files = [
     {file = "cachetools-5.5.2-py3-none-any.whl", hash = "sha256:d26a22bcc62eb95c3beabd9f1ee5e820d3d2704fe2967cbe350e20c8ffcd3f0a"},
     {file = "cachetools-5.5.2.tar.gz", hash = "sha256:1a661caa9175d26759571b2e19580f9d6393969e5dfca11fdb1f947a23e640d4"},
@@ -2802,7 +2802,7 @@ version = "3.1.1"
 description = "Pickler class to extend the standard pickle.Pickler functionality"
 optional = false
 python-versions = ">=3.8"
-groups = ["azure", "dev"]
+groups = ["main", "azure", "dev"]
 files = [
     {file = "cloudpickle-3.1.1-py3-none-any.whl", hash = "sha256:c8c5a44295039331ee9dad40ba100a9c7297b6f988e50e87ccdf3765a668350e"},
     {file = "cloudpickle-3.1.1.tar.gz", hash = "sha256:b216fa8ae4019d5482a8ac3c95d8f6346115d8835911fd4aefd1a445e4242c64"},
@@ -3066,14 +3066,14 @@ tests = ["pytest", "pytest-cov", "pytest-xdist"]
 
 [[package]]
 name = "dagster"
-version = "1.11.5"
+version = "1.11.11"
 description = "Dagster is an orchestration platform for the development, production, and observation of data assets."
 optional = false
 python-versions = "<3.14,>=3.9"
 groups = ["main", "dagster-k8s"]
 files = [
-    {file = "dagster-1.11.5-py3-none-any.whl", hash = "sha256:e7d937a5f80eae0bba1a3f08e31803462aecc5196b93cc6b03323e66753c2693"},
-    {file = "dagster-1.11.5.tar.gz", hash = "sha256:b50e562c4a233eb94efe6325a684179007f139268c091b76d6ff1e8b0ebc28c3"},
+    {file = "dagster-1.11.11-py3-none-any.whl", hash = "sha256:6fa9c4dff13eefb535f2f3b143cdf1db031ad158ca3ed0475a6d3f370d75b21e"},
+    {file = "dagster-1.11.11.tar.gz", hash = "sha256:6cc6d97c6895455ee77a4173e03c7313a5504d035896143b25b9418faea2652a"},
 ]
 
 [package.dependencies]
@@ -3081,14 +3081,14 @@ alembic = ">=1.2.1,<1.6.3 || >1.6.3,<1.7.0 || >1.7.0,<1.11.0 || >1.11.0"
 antlr4-python3-runtime = "*"
 click = ">=5.0,<8.2"
 coloredlogs = ">=6.1,<=14.0"
-dagster-pipes = "1.11.5"
-dagster-shared = "1.11.5"
+dagster-pipes = "1.11.11"
+dagster-shared = "1.11.11"
 docstring-parser = "*"
 filelock = "*"
 grpcio = ">=1.44.0"
 grpcio-health-checking = ">=1.44.0"
 Jinja2 = "*"
-protobuf = {version = ">=4,<6", markers = "python_version >= \"3.11\""}
+protobuf = {version = ">=4,<7", markers = "python_version >= \"3.11\""}
 psutil = {version = ">=1.0", markers = "platform_system == \"Windows\""}
 python-dotenv = "*"
 pytz = "*"
@@ -3103,12 +3103,12 @@ tabulate = "*"
 tomli = "<3"
 toposort = ">=1.0"
 tqdm = "<5"
-tzdata = {version = "*", markers = "platform_system == \"Windows\""}
+tzdata = "*"
 universal_pathlib = [
     {version = "*", markers = "python_version < \"3.12\""},
     {version = ">=0.2.0", markers = "python_version >= \"3.12\""},
 ]
-watchdog = ">=0.8.3,<6"
+watchdog = ">=0.8.3,<7"
 
 [package.extras]
 docker = ["docker"]
@@ -3120,14 +3120,14 @@ test-components = ["duckdb", "jsonschema", "pandas", "tomlkit"]
 
 [[package]]
 name = "dagster-azure"
-version = "0.27.5"
+version = "0.27.11"
 description = "Package for Azure-specific Dagster framework op and resource components."
 optional = false
 python-versions = "<3.14,>=3.9"
 groups = ["dagster-k8s"]
 files = [
-    {file = "dagster_azure-0.27.5-py3-none-any.whl", hash = "sha256:8903037558d098e81b2ccbda16490822fff869f0362f4c6791c8f75e7c584dc5"},
-    {file = "dagster_azure-0.27.5.tar.gz", hash = "sha256:5faaddf9cc0778d0d18a30d535cffbd58d731e4b040fa77a98a1e6a7ff982b98"},
+    {file = "dagster_azure-0.27.11-py3-none-any.whl", hash = "sha256:6dab00e2044230e5c615964b96353bf13e082ba448b0d4107bece347dee9d2c5"},
+    {file = "dagster_azure-0.27.11.tar.gz", hash = "sha256:738a780e60393cd7b519e822ad84a18787436ccb3950ac116659c93989865055"},
 ]
 
 [package.dependencies]
@@ -3135,22 +3135,22 @@ azure-core = ">=1.7.0,<2.0.0"
 azure-identity = ">=1.7.0,<2.0.0"
 azure-storage-blob = ">=12.5.0,<13.0.0"
 azure-storage-file-datalake = ">=12.5,<13.0.0"
-dagster = "1.11.5"
+dagster = "1.11.11"
 
 [[package]]
 name = "dagster-graphql"
-version = "1.11.5"
+version = "1.11.11"
 description = "The GraphQL frontend to python dagster."
 optional = false
 python-versions = "<3.14,>=3.9"
 groups = ["main"]
 files = [
-    {file = "dagster_graphql-1.11.5-py3-none-any.whl", hash = "sha256:8d3436cdc8efefc353b5697e8c064a503f709f611921333f1c49c4c8d59fb3b6"},
-    {file = "dagster_graphql-1.11.5.tar.gz", hash = "sha256:13fba83a0d5d776db3f5b913d838d41741aeaaab7da3f53d48450c6f7c8ab9cb"},
+    {file = "dagster_graphql-1.11.11-py3-none-any.whl", hash = "sha256:4b74057ec7af768a2c61a530d46bd9ae67ee9715578a0109e6f4e01db3c52e58"},
+    {file = "dagster_graphql-1.11.11.tar.gz", hash = "sha256:8575cbca0f161e8605b9a9e436da25d21609075696f7f6744ab02742639c839f"},
 ]
 
 [package.dependencies]
-dagster = "1.11.5"
+dagster = "1.11.11"
 gql = {version = ">=3,<4", extras = ["requests"]}
 graphene = ">=3,<4"
 requests = "*"
@@ -3161,31 +3161,49 @@ test = ["dagster-test"]
 
 [[package]]
 name = "dagster-k8s"
-version = "0.27.5"
+version = "0.27.11"
 description = "A Dagster integration for k8s"
 optional = false
 python-versions = "<3.14,>=3.9"
 groups = ["dagster-k8s"]
 files = [
-    {file = "dagster_k8s-0.27.5-py3-none-any.whl", hash = "sha256:04c9a34a962d4bb6008f2b879307350db416a4499fc531b8f98faaf929b6daad"},
-    {file = "dagster_k8s-0.27.5.tar.gz", hash = "sha256:48cba7cc809b7923c58b919178c77caab0c41bbbb0dcf442eea9b37ea9648d94"},
+    {file = "dagster_k8s-0.27.11-py3-none-any.whl", hash = "sha256:92c8ce1695003e84b30157d8200f56f1d583d108738f4d4a4d3eeb07c649ddbb"},
+    {file = "dagster_k8s-0.27.11.tar.gz", hash = "sha256:4defe25410296e4678570f61daffcad683e3e5b89ed7c244548758a40edb7329"},
 ]
 
 [package.dependencies]
-dagster = "1.11.5"
+dagster = "1.11.11"
 google-auth = "!=2.23.1"
 kubernetes = "<33"
 
 [[package]]
+name = "dagster-mlflow"
+version = "0.27.11"
+description = "Package for mlflow Dagster framework components."
+optional = false
+python-versions = "<3.14,>=3.9"
+groups = ["main"]
+files = [
+    {file = "dagster_mlflow-0.27.11-py3-none-any.whl", hash = "sha256:eab93d952645b67f4af9feba53100aa212581efa48fdbaa8d47f56747f467422"},
+    {file = "dagster_mlflow-0.27.11.tar.gz", hash = "sha256:5292f637d65aa5da2982d0e49934398c500d6153e3c3c9483aa60b96f3410558"},
+]
+
+[package.dependencies]
+dagster = "1.11.11"
+mlflow = "*"
+pandas = "*"
+protobuf = "!=5.29.0"
+
+[[package]]
 name = "dagster-pipes"
-version = "1.11.5"
+version = "1.11.11"
 description = "Toolkit for Dagster integrations with transform logic outside of Dagster"
 optional = false
 python-versions = "<3.14,>=3.9"
 groups = ["main", "dagster-k8s"]
 files = [
-    {file = "dagster_pipes-1.11.5-py3-none-any.whl", hash = "sha256:9969b62f3688b2a94ba424088aa8bcc1e120855fa503881b5fb3a5c18c2db933"},
-    {file = "dagster_pipes-1.11.5.tar.gz", hash = "sha256:64b434a21b11a70951eac0e6bf37de9e6954c8fbdcc26e014c22c500aec4015a"},
+    {file = "dagster_pipes-1.11.11-py3-none-any.whl", hash = "sha256:6eaa352f5a901d8e0c0e5c61e5969af59713936bc13de2a87f5abd77e63d8a82"},
+    {file = "dagster_pipes-1.11.11.tar.gz", hash = "sha256:fa05b0db42a5adca05dd4c3e3397e06a1174ccc3252a620e41a0e2ab43da9bd4"},
 ]
 
 [package.extras]
@@ -3193,30 +3211,30 @@ stubs = ["google-cloud-storage"]
 
 [[package]]
 name = "dagster-postgres"
-version = "0.27.5"
+version = "0.27.11"
 description = "A Dagster integration for postgres"
 optional = false
 python-versions = "<3.14,>=3.9"
 groups = ["dagster-k8s"]
 files = [
-    {file = "dagster_postgres-0.27.5-py3-none-any.whl", hash = "sha256:951dffb69a0bd377c08002ad77173b5dedfcc3d2a4f4a507ff12759ea0779e03"},
-    {file = "dagster_postgres-0.27.5.tar.gz", hash = "sha256:f43b76aac401537e4c833b399575bc72689ffd8eb8eee0528c97a591d4400ddd"},
+    {file = "dagster_postgres-0.27.11-py3-none-any.whl", hash = "sha256:3664ef17d5f535665079eb8123ec36ccc2e9876757e999b1c20674526716bde3"},
+    {file = "dagster_postgres-0.27.11.tar.gz", hash = "sha256:02d47fde04d98d999491167a4599c5149685b9e1cdc1d8c79a77a44b541be1a3"},
 ]
 
 [package.dependencies]
-dagster = "1.11.5"
+dagster = "1.11.11"
 psycopg2-binary = "*"
 
 [[package]]
 name = "dagster-shared"
-version = "1.11.5"
+version = "1.11.11"
 description = "Shared code between dagster and dagster-dg-core."
 optional = false
 python-versions = "*"
 groups = ["main", "dagster-k8s"]
 files = [
-    {file = "dagster_shared-1.11.5-py3-none-any.whl", hash = "sha256:4b41ecb4e5a40c8e560d155ea26cbfd2a47d26973e181e978e639d7864f963ac"},
-    {file = "dagster_shared-1.11.5.tar.gz", hash = "sha256:3ffcc5f6cce8e64cc5b1639a443e6cdc2325a95a21737ab42219d90433dd5136"},
+    {file = "dagster_shared-1.11.11-py3-none-any.whl", hash = "sha256:24e9d63822c8478c45493ea94fd9945a66f6a2b49af81864ad0431d621181afa"},
+    {file = "dagster_shared-1.11.11.tar.gz", hash = "sha256:28cc61b258b5c3e56ebb79119e641cf15315a54c9a8610d64069bec3cfa84222"},
 ]
 
 [package.dependencies]
@@ -3231,20 +3249,20 @@ test = ["buildkite-test-collector", "flaky", "pytest"]
 
 [[package]]
 name = "dagster-webserver"
-version = "1.11.5"
+version = "1.11.11"
 description = "Web UI for dagster."
 optional = false
 python-versions = "<3.14,>=3.9"
 groups = ["main"]
 files = [
-    {file = "dagster_webserver-1.11.5-py3-none-any.whl", hash = "sha256:7c76418628c2216a3a3e58dd4f9da6a0b085677a13c93cc95d788489b9eddef6"},
-    {file = "dagster_webserver-1.11.5.tar.gz", hash = "sha256:f14994a5410d6ecbba491cebf25e444c82c30f116ab81cf45371b8a62a6d4e06"},
+    {file = "dagster_webserver-1.11.11-py3-none-any.whl", hash = "sha256:2bec60b79457a822cd61e6bf16a349a1f40a46c980cc3be5cedf27b547045688"},
+    {file = "dagster_webserver-1.11.11.tar.gz", hash = "sha256:941a22a03c3881ce2524beac0ba82dfd7885bdd785a276effffc048e316a62c8"},
 ]
 
 [package.dependencies]
 click = ">=7.0,<9.0"
-dagster = "1.11.5"
-dagster-graphql = "1.11.5"
+dagster = "1.11.11"
+dagster-graphql = "1.11.11"
 starlette = "!=0.36.0"
 uvicorn = {version = "*", extras = ["standard"]}
 
@@ -3258,7 +3276,7 @@ version = "0.49.0"
 description = "Databricks SDK for Python (Beta)"
 optional = false
 python-versions = ">=3.7"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "databricks_sdk-0.49.0-py3-none-any.whl", hash = "sha256:c7171f3703196720d6cf85adea1bc9701ca64e7ef8a3d356ca53e6e3536c628e"},
     {file = "databricks_sdk-0.49.0.tar.gz", hash = "sha256:9c8fee9d80c586a87257231f5340771d8fe3e9c027e010651a264ad93caeb85c"},
@@ -3351,7 +3369,7 @@ version = "1.2.18"
 description = "Python @deprecated decorator to deprecate old python classes, functions or methods."
 optional = false
 python-versions = "!=3.0.*,!=3.1.*,!=3.2.*,!=3.3.*,>=2.7"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "Deprecated-1.2.18-py2.py3-none-any.whl", hash = "sha256:bd5011788200372a32418f888e326a09ff80d0214bd961147cfed01b5c018eec"},
     {file = "deprecated-1.2.18.tar.gz", hash = "sha256:422b6f6d859da6f2ef57857761bfb392480502a64c3028ca9bbe86085d72115d"},
@@ -3440,7 +3458,7 @@ version = "7.1.0"
 description = "A Python library for the Docker Engine API."
 optional = false
 python-versions = ">=3.8"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "docker-7.1.0-py3-none-any.whl", hash = "sha256:c96b93b7f0a746f9e77d325bcfb87422a3d8bd4f03136ae8a85b37f1898d5fc0"},
     {file = "docker-7.1.0.tar.gz", hash = "sha256:ad8c70e6e3f8926cb8a92619b832b4ea5299e2831c14284663184e200546fa6c"},
@@ -3577,7 +3595,7 @@ version = "0.115.12"
 description = "FastAPI framework, high performance, easy to learn, fast to code, ready for production"
 optional = false
 python-versions = ">=3.8"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "fastapi-0.115.12-py3-none-any.whl", hash = "sha256:e94613d6c05e27be7ffebdd6ea5f388112e5e430c8f7d6494a9d1d88d43e814d"},
     {file = "fastapi-0.115.12.tar.gz", hash = "sha256:1e2c2a2646905f9e83d32f04a3f86aff4a286669c6c950ca95b5fd68c2602681"},
@@ -3661,7 +3679,7 @@ version = "3.1.0"
 description = "A simple framework for building complex web applications."
 optional = false
 python-versions = ">=3.9"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "flask-3.1.0-py3-none-any.whl", hash = "sha256:d667207822eb83f1c4b50949b1623c8fc8d51f2341d65f72e1a1815397551136"},
     {file = "flask-3.1.0.tar.gz", hash = "sha256:5f873c5184c897c8d9d1b05df1e3d01b14910ce69607a117bd3277098a5836ac"},
@@ -3962,7 +3980,7 @@ version = "2.38.0"
 description = "Google Authentication Library"
 optional = false
 python-versions = ">=3.7"
-groups = ["azure", "dagster-k8s"]
+groups = ["main", "azure", "dagster-k8s"]
 files = [
     {file = "google_auth-2.38.0-py2.py3-none-any.whl", hash = "sha256:e7dae6694313f434a2727bf2906f27ad259bae090d7aa896590d86feec3d9d4a"},
     {file = "google_auth-2.38.0.tar.gz", hash = "sha256:8285113607d3b80a3f1543b75962447ba8a09fe85783432a784fdeef6ac094c4"},
@@ -4235,7 +4253,7 @@ version = "23.0.0"
 description = "WSGI HTTP Server for UNIX"
 optional = false
 python-versions = ">=3.7"
-groups = ["azure"]
+groups = ["main", "azure"]
 markers = "platform_system != \"Windows\""
 files = [
     {file = "gunicorn-23.0.0-py3-none-any.whl", hash = "sha256:ec400d38950de4dfd418cff8328b2c8faed0edb0d517d3394e457c317908ca4d"},
@@ -4422,7 +4440,7 @@ version = "8.6.1"
 description = "Read metadata from Python packages"
 optional = false
 python-versions = ">=3.9"
-groups = ["azure", "dev"]
+groups = ["main", "azure", "dev"]
 files = [
     {file = "importlib_metadata-8.6.1-py3-none-any.whl", hash = "sha256:02a89390c1e15fdfdc0d7c6b25cb3e62650d0494005c97d6f148bf5b9787525e"},
     {file = "importlib_metadata-8.6.1.tar.gz", hash = "sha256:310b41d755445d74569f993ccfc22838295d9fe005425094fad953d7f15c8580"},
@@ -4596,7 +4614,7 @@ version = "2.2.0"
 description = "Safely pass data to untrusted environments and back."
 optional = false
 python-versions = ">=3.8"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "itsdangerous-2.2.0-py3-none-any.whl", hash = "sha256:c6242fc49e35958c8b15141343aa660db5fc54d4f13a1db01a3f5891b98700ef"},
     {file = "itsdangerous-2.2.0.tar.gz", hash = "sha256:e0050c0b7da1eea53ffaf149c0cfbb5c6e2e2b69c4bef22c81fa6eb73e5f6173"},
@@ -5327,7 +5345,7 @@ version = "3.8"
 description = "Python implementation of John Gruber's Markdown."
 optional = false
 python-versions = ">=3.9"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "markdown-3.8-py3-none-any.whl", hash = "sha256:794a929b79c5af141ef5ab0f2f642d0f7b1872981250230e72682346f7cc90dc"},
     {file = "markdown-3.8.tar.gz", hash = "sha256:7df81e63f0df5c4b24b7d156eb81e4690595239b7d70937d0409f1b0de319c6f"},
@@ -5586,7 +5604,7 @@ version = "2.21.3"
 description = "MLflow is an open source platform for the complete machine learning lifecycle"
 optional = false
 python-versions = ">=3.9"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "mlflow-2.21.3-py3-none-any.whl", hash = "sha256:cf2fd6b5ea5f9f977e95a73c73e58a750a3712fe397dbb658e966b3d1713fe53"},
     {file = "mlflow-2.21.3.tar.gz", hash = "sha256:5dc45dc5b8e2bcd5727052d14de2ab4bc372ff49aa20f5dc097eef913a1d0c01"},
@@ -5632,7 +5650,7 @@ version = "2.21.3"
 description = "MLflow is an open source platform for the complete machine learning lifecycle"
 optional = false
 python-versions = ">=3.9"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "mlflow_skinny-2.21.3-py3-none-any.whl", hash = "sha256:a93d928a5123bfbfdcb8ded749156b99813158e8b16bdf137bebb0883cea353d"},
     {file = "mlflow_skinny-2.21.3.tar.gz", hash = "sha256:4623144ad0a7441f13e0face059165754af72d4e16e4418abb16f56fcde50131"},
@@ -6349,7 +6367,7 @@ version = "1.32.0"
 description = "OpenTelemetry Python API"
 optional = false
 python-versions = ">=3.8"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "opentelemetry_api-1.32.0-py3-none-any.whl", hash = "sha256:15df743c765078611f376037b0d9111ec5c1febf2ec9440cdd919370faa1ce55"},
     {file = "opentelemetry_api-1.32.0.tar.gz", hash = "sha256:2623280c916f9b19cad0aa4280cb171265f19fd2909b0d47e4f06f7c83b02cb5"},
@@ -6605,7 +6623,7 @@ version = "1.32.0"
 description = "OpenTelemetry Python SDK"
 optional = false
 python-versions = ">=3.8"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "opentelemetry_sdk-1.32.0-py3-none-any.whl", hash = "sha256:ed252d035c22a15536c1f603ca089298daab60850fc2f5ddfa95d95cc1c043ea"},
     {file = "opentelemetry_sdk-1.32.0.tar.gz", hash = "sha256:5ff07fb371d1ab1189fa7047702e2e888b5403c5efcbb18083cae0d5aa5f58d2"},
@@ -6622,7 +6640,7 @@ version = "0.53b0"
 description = "OpenTelemetry Semantic Conventions"
 optional = false
 python-versions = ">=3.8"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "opentelemetry_semantic_conventions-0.53b0-py3-none-any.whl", hash = "sha256:561da89f766ab51615c0e72b12329e0a1bc16945dbd62c8646ffc74e36a1edff"},
     {file = "opentelemetry_semantic_conventions-0.53b0.tar.gz", hash = "sha256:05b7908e1da62d72f9bf717ed25c72f566fe005a2dd260c61b11e025f2552cf6"},
@@ -7336,7 +7354,7 @@ version = "19.0.1"
 description = "Python library for Apache Arrow"
 optional = false
 python-versions = ">=3.9"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "pyarrow-19.0.1-cp310-cp310-macosx_12_0_arm64.whl", hash = "sha256:fc28912a2dc924dddc2087679cc8b7263accc71b9ff025a1362b004711661a69"},
     {file = "pyarrow-19.0.1-cp310-cp310-macosx_12_0_x86_64.whl", hash = "sha256:fca15aabbe9b8355800d923cc2e82c8ef514af321e18b437c3d782aa884eaeec"},
@@ -7391,7 +7409,7 @@ version = "0.6.1"
 description = "Pure-Python implementation of ASN.1 types and DER/BER/CER codecs (X.208)"
 optional = false
 python-versions = ">=3.8"
-groups = ["azure", "dagster-k8s"]
+groups = ["main", "azure", "dagster-k8s"]
 files = [
     {file = "pyasn1-0.6.1-py3-none-any.whl", hash = "sha256:0d632f46f2ba09143da3a8afe9e33fb6f92fa2320ab7e886e2d0f7672af84629"},
     {file = "pyasn1-0.6.1.tar.gz", hash = "sha256:6f580d2bdd84365380830acf45550f2511469f673cb4a5ae3857a3170128b034"},
@@ -7403,7 +7421,7 @@ version = "0.4.2"
 description = "A collection of ASN.1-based protocols modules"
 optional = false
 python-versions = ">=3.8"
-groups = ["azure", "dagster-k8s"]
+groups = ["main", "azure", "dagster-k8s"]
 files = [
     {file = "pyasn1_modules-0.4.2-py3-none-any.whl", hash = "sha256:29253a9207ce32b64c3ac6600edc75368f98473906e8fd1043bd6b5b1de2c14a"},
     {file = "pyasn1_modules-0.4.2.tar.gz", hash = "sha256:677091de870a80aae844b1ca6134f54652fa2c8c5a52aa396440ac3106e941e6"},
@@ -8310,7 +8328,7 @@ files = [
     {file = "pywin32-310-cp39-cp39-win32.whl", hash = "sha256:851c8d927af0d879221e616ae1f66145253537bbdd321a77e8ef701b443a9a1a"},
     {file = "pywin32-310-cp39-cp39-win_amd64.whl", hash = "sha256:96867217335559ac619f00ad70e513c0fcf84b8a3af9fc2bba3b59b97da70475"},
 ]
-markers = {main = "platform_system == \"Windows\"", azure = "platform_system == \"Windows\" or sys_platform == \"win32\"", dagster-k8s = "platform_system == \"Windows\"", dev = "platform_python_implementation != \"PyPy\" and sys_platform == \"win32\""}
+markers = {main = "platform_system == \"Windows\" or sys_platform == \"win32\"", azure = "platform_system == \"Windows\" or sys_platform == \"win32\"", dagster-k8s = "platform_system == \"Windows\"", dev = "platform_python_implementation != \"PyPy\" and sys_platform == \"win32\""}
 
 [[package]]
 name = "pywin32-ctypes"
@@ -8918,7 +8936,7 @@ version = "4.9"
 description = "Pure-Python RSA implementation"
 optional = false
 python-versions = ">=3.6,<4"
-groups = ["azure", "dagster-k8s"]
+groups = ["main", "azure", "dagster-k8s"]
 files = [
     {file = "rsa-4.9-py3-none-any.whl", hash = "sha256:90260d9058e514786967344d0ef75fa8727eed8a7d2e43ce9f4bcf1b536174f7"},
     {file = "rsa-4.9.tar.gz", hash = "sha256:e38464a49c6c85d7f1351b0126661487a7e0a14a50f1675ec50eb34d4f20ef21"},
@@ -9551,7 +9569,7 @@ version = "0.5.3"
 description = "A non-validating SQL parser."
 optional = false
 python-versions = ">=3.8"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "sqlparse-0.5.3-py3-none-any.whl", hash = "sha256:cf2196ed3418f3ba5de6af7e82c694a9fbdbfecccdfc72e281548517081f16ca"},
     {file = "sqlparse-0.5.3.tar.gz", hash = "sha256:09f67787f56a0b16ecdbde1bfc7f5d9c3371ca683cfeaa8e6ff60b4807ec9272"},
@@ -10230,7 +10248,6 @@ files = [
     {file = "tzdata-2025.2-py2.py3-none-any.whl", hash = "sha256:1a403fada01ff9221ca8044d701868fa132215d84beb92242d9acd2147f667a8"},
     {file = "tzdata-2025.2.tar.gz", hash = "sha256:b60a638fcc0daffadf82fe0f57e53d06bdec2f36c4df66280ae79bce6bd6f2b9"},
 ]
-markers = {dagster-k8s = "platform_system == \"Windows\""}
 
 [[package]]
 name = "ujson"
@@ -10463,7 +10480,7 @@ version = "3.0.2"
 description = "Waitress WSGI server"
 optional = false
 python-versions = ">=3.9.0"
-groups = ["azure"]
+groups = ["main", "azure"]
 markers = "platform_system == \"Windows\""
 files = [
     {file = "waitress-3.0.2-py3-none-any.whl", hash = "sha256:c56d67fd6e87c2ee598b76abdd4e96cfad1f24cacdea5078d382b1f9d7b5ed2e"},
@@ -10727,7 +10744,7 @@ version = "3.1.3"
 description = "The comprehensive WSGI web application library."
 optional = false
 python-versions = ">=3.9"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "werkzeug-3.1.3-py3-none-any.whl", hash = "sha256:54b78bf3716d19a65be4fceccc0d1d7b89e608834989dfae50ea87564639213e"},
     {file = "werkzeug-3.1.3.tar.gz", hash = "sha256:60723ce945c19328679790e3282cc758aa4a6040e4bb330f53d30fa546d44746"},
@@ -10757,7 +10774,7 @@ version = "1.17.2"
 description = "Module for decorators, wrappers and monkey patching."
 optional = false
 python-versions = ">=3.8"
-groups = ["azure"]
+groups = ["main", "azure"]
 files = [
     {file = "wrapt-1.17.2-cp310-cp310-macosx_10_9_universal2.whl", hash = "sha256:3d57c572081fed831ad2d26fd430d565b76aa277ed1d30ff4d40670b1c0dd984"},
     {file = "wrapt-1.17.2-cp310-cp310-macosx_10_9_x86_64.whl", hash = "sha256:b5e251054542ae57ac7f3fba5d10bfff615b6c2fb09abeb37d2f1463f841ae22"},
@@ -11000,7 +11017,7 @@ version = "3.21.0"
 description = "Backport of pathlib-compatible object wrapper for zip files"
 optional = false
 python-versions = ">=3.9"
-groups = ["azure", "dev"]
+groups = ["main", "azure", "dev"]
 files = [
     {file = "zipp-3.21.0-py3-none-any.whl", hash = "sha256:ac1bbe05fd2991f160ebce24ffbac5f6d11d83dc90891255885223d42b3cd931"},
     {file = "zipp-3.21.0.tar.gz", hash = "sha256:2c9958f6430a2040341a52eb608ed6dd93ef4392e02ffe219417c1b28b5dd1f4"},
@@ -11017,4 +11034,4 @@ type = ["pytest-mypy"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11, <3.13"
-content-hash = "6c63fd6726501f993954effbe4ebaba0632b1df803b3a5ee29df122084752d38"
+content-hash = "04e45cd4b83095b596f1f7cd62f7f29d5cc2867b3308e852ae2cfd94a531a1a4"

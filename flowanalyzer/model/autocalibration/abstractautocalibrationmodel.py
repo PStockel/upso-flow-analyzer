@@ -49,14 +49,13 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
     @abstractmethod
     def _initialize_model(self, **kwargs):
         """
-        Initializes the model consitsing of PytorchModules.
+        Initializes the model consisting of PytorchModules.
         """
         raise NotImplementedError("Model initialization must be implemented in subclasses.")
 
     @abstractmethod
     def fit(
         self,
-        mlflow_resource: mlflow,
         phase: str,
         embeddings: list[Embedding],
         flowdata_reference: list[FlowData],
@@ -66,7 +65,6 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         Fit the AutoCalibration model for the considered phase based on the provided embeddings.
 
         Args:
-            mlflow_resource (mlflow): Mlflow client for model versioning
             phase (str): The phase for which to fit the normalization parameters. Parameters can be
                 'water', 'oil', and 'gas' (combine_to_liquid==false) or 'liquid' and 'gas'
                 (combine_to_liquid==false)
@@ -93,71 +91,57 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
         raise NotImplementedError("predict_flowrate method must be implemented in subclasses.")
 
-    def log_normalization(self, normalization: NormalizationParameters, mlflow_resource: mlflow):
+    def log_normalization(self, normalization: NormalizationParameters):
         """Logs the normalization parameters to MLflow.
 
         Args:
-            mlflow_resource: MLflow client instance.
-            run: Active MLflow run.
-            artifact_path: Path to the artifact directory.
+            normalization: Normalization parameters to log
 
         """
-        data_storage = get_run_artifact_storage(mlflow_resource, self.model_id)
+        data_storage = get_run_artifact_storage(self.model_id)
         normalization.save(data_storage, subdir=self.name)
 
     @classmethod
-    def get_logged_normalization(cls, mlflow_resource: mlflow, run_id: str, model_name: str):
+    def get_logged_normalization(cls, run_id: str, model_name: str):
         """Retrieves the logged normalization parameters from MLflow.
 
         Args:
-            mlflow_resource: MLflow client instance.
             run_id: ID of the MLflow run.
-            artifact_path: Path to the artifact directory.
+            model_name: Name of the MLflow model.
         """
-        # data_storage points at artifact_path/<run_id>/artifacts
-        data_storage = get_run_artifact_storage(mlflow_resource, run_id)
+        data_storage = get_run_artifact_storage(run_id)
         return NormalizationParameters.load(data_storage, subdir=model_name)
 
-    def log_preprocessing(self, preprocessing: PreprocessingParameters, mlflow_resource: mlflow):
+    def log_preprocessing(self, preprocessing: PreprocessingParameters):
         """Logs the preprocessing parameters to MLflow.
 
         Args:
-            mlflow_resource: MLflow client instance.
-            run: Active MLflow run.
-            artifact_path: Path to the artifact directory.
-
+            preprocessing: Preprocessing parameters to log.
         """
-        data_storage = get_run_artifact_storage(mlflow_resource, self.model_id)
+        data_storage = get_run_artifact_storage(self.model_id)
         preprocessing.save(data_storage, subdir=self.name)
 
     @classmethod
-    def get_logged_preprocessing(cls, mlflow_resource: mlflow, run_id: str, model_name: str):
+    def get_logged_preprocessing(cls, run_id: str, model_name: str):
         """Retrieves the logged preprocessing parameters from MLflow.
 
         Args:
-            mlflow_resource: MLflow client instance.
             run_id: ID of the MLflow run.
-            artifact_path: Path to the artifact directory.
+            model_name: Name of the MLflow model.
         """
-        # data_storage points at artifact_path/<run_id>/artifacts
-        data_storage = get_run_artifact_storage(mlflow_resource, run_id)
+        data_storage = get_run_artifact_storage(run_id)
         return PreprocessingParameters.load(data_storage, subdir=model_name)
 
-    def log_model_specifics(self, mlflow_resource: mlflow):
-        """Logs model-specific parameters to MLflow at the end of the training run.
-
-        Args:
-            mlflow_resource: MLflow client instance.
-        """
+    def log_model_specifics(self):
+        """Logs model-specific parameters to MLflow at the end of the training run."""
         if hasattr(self, "normalization") and self.normalization is not None:
-            self.log_normalization(self.normalization, mlflow_resource)
+            self.log_normalization(self.normalization)
         if hasattr(self, "preprocessing") and self.preprocessing is not None:
-            self.log_preprocessing(self.preprocessing, mlflow_resource)
+            self.log_preprocessing(self.preprocessing)
 
     @classmethod
     def get_model_params(
         cls,
-        mlflow_resource: mlflow,
         model_name: Optional[str] = None,
         run_id: Optional[str] = None,
         version: Optional[int] = 0,
@@ -165,7 +149,6 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         """Retrieves the parameters logged during the MLflow run.
 
         Args:
-            mlflow_resource (mlflow): MLflow client instance.
             model_name (str): Name of the model.
             run_id (str): ID of the MLflow run.
             version (Optional[int]): Version of the model.
@@ -174,7 +157,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
             dict[str, Any]: Dictionary of model parameters.
         """
 
-        run = get_model_run(mlflow_resource, run_id, model_name, version)
+        run = get_model_run(run_id, model_name, version)
         params = run.data.params
 
         params["model_id"] = run.info.run_id
@@ -183,14 +166,14 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
         try:
             params["normalization"] = cls.get_logged_normalization(
-                mlflow_resource=mlflow_resource, run_id=run.info.run_id, model_name=params["name"]
+                run_id=run.info.run_id, model_name=params["name"]
             )
         except FileNotFoundError:
             print("No normalization parameters were logged for this model")
 
         try:
             params["preprocessing"] = cls.get_logged_preprocessing(
-                mlflow_resource=mlflow_resource, run_id=run.info.run_id, model_name=params["name"]
+                run_id=run.info.run_id, model_name=params["name"]
             )
         except FileNotFoundError:
             print("No preprocessing parameters were logged for this model")

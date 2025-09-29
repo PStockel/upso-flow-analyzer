@@ -6,7 +6,7 @@ ops:
   emat_sensor_data_normalization_train:
     config:
       reset_parameters: true
-      window_size: 100
+      update_factor: 1
   emat_sensor_data_sampled:
     config:
       a_scan_stride: 4
@@ -14,14 +14,13 @@ ops:
       ascan_stop: 108
       num_of_partitions: 2
       save: false
-  embedding_model_train:
+  fingerprint_model:
     config:
+      alias: champion
       model_class: ResNetAutoEncoder
       model_id: ""
-      model_name: ResNet18
-      model_params:
-        default: default
-      version: 1
+      registered_model_name: ResNet18
+      version: 3
   load_emat_sensor_files:
     config:
       file_extension: .hdf5
@@ -43,8 +42,8 @@ ops:
         - 14B_02F_00
         - 06F_10B_00
         - 10B_02F_00
-      start_time: 2025-08-22 12:00:00
-      stop_time: 2025-08-22 13:00:00
+      start_time: 2025-08-23 00:00:00
+      stop_time: 2025-08-23 01:00:00
   postprocessing_parameters:
     config:
       dims_to_keep: 100

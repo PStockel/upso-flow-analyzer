@@ -66,18 +66,16 @@ class BaseAutoEncoder(AbstractFingerprintModel):
 
     def log_model(
         self,
-        mlflow_resource: mlflow,
         input_tensor: Optional[torch.tensor] = None,
         artifact_path: Optional[str] = None,
     ):
         """Logs the model to MLflow.
 
         Args:
-         mlflow_resource (mlflow): MLflow client instance.
-         input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
-            model signature in mlflow.
-         artifact_path (Optional[str]): Optional path to the model file within
-            the MLflow artifact store.
+            input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
+                model signature in mlflow.
+            artifact_path (Optional[str]): Optional path to the model file within
+                the MLflow artifact store.
 
         """
         if artifact_path is None:
@@ -85,7 +83,7 @@ class BaseAutoEncoder(AbstractFingerprintModel):
 
         signature = None
         if input_tensor is not None:
-            signature = mlflow_resource.models.infer_signature(
+            signature = mlflow.models.infer_signature(
                 model_input=input_tensor.detach().cpu().numpy().astype("float64"),
                 model_output=self.forward(input_tensor).detach().cpu().numpy().astype("float64"),
             )
@@ -94,47 +92,46 @@ class BaseAutoEncoder(AbstractFingerprintModel):
 
         # additionally, log the submodule
         self.encoder.log_model(
-            mlflow_resource, input_tensor, f"{artifact_path}/submodule/{self.encoder_cls.__name__}"
+            input_tensor=input_tensor,
+            artifact_path=f"{artifact_path}/submodule/{self.encoder_cls.__name__}",
         )
         if hasattr(self, "decoder") and self.decoder is not None:
             self.decoder.log_model(
-                mlflow_resource,
-                self.encoder(input_tensor),
-                f"{artifact_path}/submodule/{self.decoder_cls.__name__}",
+                input_tensor=None if input_tensor is None else self.encoder(input_tensor),
+                artifact_path=f"{artifact_path}/submodule/{self.decoder_cls.__name__}",
             )
 
     @classmethod
     def get_model(
         cls,
-        mlflow_resource: mlflow,
         run_id: Optional[str] = None,
         artifact_path: Optional[str] = None,
         registered_name: Optional[str] = None,
         version: Optional[int] = 0,
+        alias: Optional[str] = "",
     ):
         """Retrieves a logged or registered model from MLflow. Requires either the
         run_id the trained model was trained in (equals its model_id) or the name the model
         was registered with and the version.
 
         Args:
-            mlflow_resource (mlflow): MLflow client instance.
             run_id (Optional[str]): ID of the MLflow run.
             artifact_path (str): Path to the model artifact in the run
             registered_name (Optional[str]): Name of the registered model.
             version (Optional[int]): Version of the model.
+            alias (Optional[str]): Alias of the registered model version.
 
         """
         params = cls.get_model_params(
-            mlflow_resource=mlflow_resource,
             run_id=run_id,
             model_name=registered_name,
             version=version,
+            alias=alias,
         )
 
         instance = cls(**params)
 
         loaded_encoder = cls.encoder_cls.get_model(
-            mlflow_resource=mlflow_resource,
             run_id=instance.model_id,
             artifact_path=f"{instance.name}/submodule/{cls.encoder_cls.__name__}",
         )
@@ -145,7 +142,6 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         # Only load decoder if the class has a decoder_cls attribute and it's not None
         if hasattr(cls, "decoder_cls") and cls.decoder_cls is not None:
             loaded_decoder = cls.decoder_cls.get_model(
-                mlflow_resource=mlflow_resource,
                 run_id=instance.model_id,
                 artifact_path=f"{instance.name}/submodule/{cls.decoder_cls.__name__}",
             )

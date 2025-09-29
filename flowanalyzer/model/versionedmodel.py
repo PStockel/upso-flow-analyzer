@@ -7,10 +7,11 @@ from typing import Any, Optional
 import mlflow
 import pandas as pd
 import torch
+from dagster import AssetExecutionContext
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
-from flowanalyzer.utils.mlflowutils import get_model_run, set_run_name
+from flowanalyzer.utils.mlflowutils import get_model_run
 
 
 class VersionedModel(ABC):
@@ -94,35 +95,48 @@ class VersionedModel(ABC):
             self.name = self.type
 
     @contextmanager
-    def log_training(self, mlflow_resource: mlflow, params: dict[str, str], tags: dict[str, str]):
+    def log_abstract_model(self, run_id: str, params: dict[str, str], tags: dict[str, str]):
         """Logs the model to MLflow. This is the standard logging which should be extended for
         special needs of the model
 
         Args:
-            mlflow_resource: MLflow client instance.
             params: Dictionary of parameters to log. Typically the model hyperparameters
             tags: Dictionary of tags to log.
         """
+        params["base_model_id"] = self.model_id
+        self.model_id = run_id
 
-        with mlflow_resource.start_run() as run:
-            set_run_name(mlflow_resource=mlflow_resource, run=run)
-            self.model_id = run.info.run_id
-            mlflow_resource.set_tags(tags)
-            mlflow_resource.set_tag("mlflow.source.name", tags["code_version"])
-            mlflow_resource.log_params(params)
-            mlflow_resource.set_experiment_tags(tags)
-            try:
-                yield run
-            finally:
-                self.log_model_specifics(mlflow_resource=mlflow_resource)
+        mlflow.set_tags(tags)
+        mlflow.set_tag("mlflow.source.name", tags["code_version"])
+        mlflow.log_params(params)
+        mlflow.set_experiment_tags(tags)
+        self.log_model_specifics()
 
-    @abstractmethod
-    def log_model_specifics(self, mlflow_resource: mlflow):
-        """Logs model-specific parameters to MLflow at the end of the run.
-        Override this method in subclasses if needed.
+    @staticmethod
+    def log_dagster_run(
+        context: AssetExecutionContext,
+    ):
+        """
+        Logs the Dagster run information to MLflow.
 
         Args:
-            mlflow_resource: MLflow client instance.
+            context (AssetExecutionContext): Dagster asset execution context.
+        """
+
+        mlflow.log_params(
+            {
+                "dagster_run_id": context.run_id,
+                "dagster_job_name": context.job_name,
+            }
+        )
+
+        mlflow.log_dict(context.run_config, artifact_file="run_config.yaml")
+
+    @abstractmethod
+    def log_model_specifics(self):
+        """
+        Logs model-specific parameters to MLflow at the end of the run.
+        Override this method in subclasses if needed.
         """
         pass
 
@@ -130,7 +144,6 @@ class VersionedModel(ABC):
     @abstractmethod
     def get_model_params(
         cls,
-        mlflow_resource: mlflow,
         model_name: Optional[str] = None,
         run_id: Optional[str] = None,
         version: Optional[int] = 0,
@@ -140,7 +153,6 @@ class VersionedModel(ABC):
         structures
 
         Args:
-            mlflow_resource (mlflow): MLflow client instance.
             model_name (str): Name of the model.
             run_id (str): ID of the MLflow run.
             version (Optional[int]): Version of the model.
@@ -149,7 +161,7 @@ class VersionedModel(ABC):
             dict[str, Any]: Dictionary of model parameters.
         """
 
-        run = get_model_run(mlflow_resource, run_id, model_name, version)
+        run = get_model_run(run_id, model_name, version)
         params = run.data.params
 
         params["model_id"] = run.info.run_id
@@ -161,14 +173,12 @@ class VersionedModel(ABC):
     @abstractmethod
     def log_model(
         self,
-        mlflow_resource: mlflow,
         input_tensor: Optional[torch.tensor] = None,
         artifact_path: Optional[str] = None,
     ):
         """Logs the model to MLflow.
 
         Args:
-         mlflow_resource (mlflow): MLflow client instance.
          input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
             model signature in mlflow.
          artifact_path (Optional[str]): Optional path to the model file within
@@ -181,7 +191,6 @@ class VersionedModel(ABC):
     @abstractmethod
     def get_model(
         cls,
-        mlflow_resource: mlflow,
         run_id: Optional[str] = None,
         artifact_path: Optional[str] = None,
         registered_name: Optional[str] = None,
@@ -192,7 +201,6 @@ class VersionedModel(ABC):
         or the name the model was registered with and the version.
 
         Args:
-            mlflow_resource (mlflow): MLflow client instance.
             run_id (Optional[str]): ID of the MLflow run.
             artifact_path (str): Path to the model artifact in the run
             registered_name (Optional[str]): Name of the registered model.
@@ -204,7 +212,6 @@ class VersionedModel(ABC):
     def log_input(
         # TODO: add input list to log model input
         input_list: list[BScan] | list[Embedding],
-        mlflow_resource: mlflow,
         name: str = "input_files",
     ):
         """
@@ -213,7 +220,6 @@ class VersionedModel(ABC):
 
         Args:
             input_list: List of BScan objects or Embedding objects to log.
-            mlflow_resource: MLflow client instance.
             name: Name for the logged input.
         """
 
@@ -264,5 +270,5 @@ class VersionedModel(ABC):
         if "timestamp" in df_reduced.columns:
             df_reduced = df_reduced.drop(columns=["timestamp"])
 
-        mlflow_resource.log_input(mlflow_resource.data.from_pandas(df_reduced, name=name))
-        mlflow_resource.log_table(df_reduced, artifact_file=f"input_datasets/{name}.json")
+        mlflow.log_input(mlflow.data.from_pandas(df_reduced, name=name))
+        mlflow.log_table(df_reduced, artifact_file=f"input_datasets/{name}.json")

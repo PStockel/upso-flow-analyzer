@@ -61,10 +61,18 @@ def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSenso
         logger=context.log,
     )
 
+    if random_sampling:
+        max_meas_num = 2.0 * 3600 / 66
+        meas_num = len(emat_sensor_files) * 10
+        sampling_factor = min(1.0, max_meas_num / meas_num)
+    else:
+        sampling_factor = 1.0
+
     bscans_loaded = load_bscans_from_file_list(
         sensor_files=emat_sensor_files,
         measurements_to_load=config.measurements_to_load,
-        random_sampling=random_sampling,
+        sampling_factor=sampling_factor,
+        logger=context.log,
     )
     context.log.info(
         f"Loaded {len(bscans_loaded)} BScans from {len(emat_sensor_files)} files in "

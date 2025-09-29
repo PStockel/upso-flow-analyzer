@@ -71,7 +71,6 @@ class BaseConverterModel(torch.nn.Module, VersionedModel):
     @classmethod
     def get_model(
         cls,
-        mlflow_resource: mlflow,
         run_id: Optional[str] = None,
         artifact_path: Optional[str] = None,
         registered_name: Optional[str] = None,
@@ -80,7 +79,6 @@ class BaseConverterModel(torch.nn.Module, VersionedModel):
         """Gets a logged or registered Pytorch Model from mlflow
 
         Args:
-            mlflow_resource (mlflow): Mlflow client
             run_id (str): ID of the MlFlow runs
             artifact_path (str): Path to the model artifact in the run
             registered_name (str): Name the model was registered with
@@ -89,13 +87,11 @@ class BaseConverterModel(torch.nn.Module, VersionedModel):
         model_instance = None
         if run_id and artifact_path:
             clean_artifact_path(artifact_path)
-            mlflow_instance = mlflow_resource.pytorch.load_model(f"runs:/{run_id}/{artifact_path}")
+            mlflow_instance = mlflow.pytorch.load_model(f"runs:/{run_id}/{artifact_path}")
             mlflow_instance.model_id = run_id
         elif registered_name and version > 0:
-            mlflow_instance = mlflow_resource.pytorch.load_model(
-                f"models:/{registered_name}/{version}"
-            )
-            model_version = get_model_version(mlflow_resource, registered_name, version)
+            mlflow_instance = mlflow.pytorch.load_model(f"models:/{registered_name}/{version}")
+            model_version = get_model_version(registered_name, version)
             mlflow_instance.version = model_version.version
             mlflow_instance.model_id = model_version.run_id
         else:
@@ -112,14 +108,12 @@ class BaseConverterModel(torch.nn.Module, VersionedModel):
 
     def log_model(
         self,
-        mlflow_resource: mlflow,
         input_tensor: Optional[torch.tensor] = None,
         artifact_path: Optional[str] = None,
     ):
         """Logs the model to MLflow.
 
         Args:
-         mlflow_resource (mlflow): MLflow client instance.
          input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
             model signature in mlflow.
          artifact_path (Optional[str]): Optional path to the model file within
@@ -128,7 +122,7 @@ class BaseConverterModel(torch.nn.Module, VersionedModel):
         """
         signature = None
         if input_tensor is not None:
-            signature = mlflow_resource.models.infer_signature(
+            signature = mlflow.models.infer_signature(
                 model_input=input_tensor.detach().cpu().numpy().astype("float64"),
                 model_output=self.model(input_tensor).detach().cpu().numpy().astype("float64"),
             )
@@ -137,19 +131,15 @@ class BaseConverterModel(torch.nn.Module, VersionedModel):
 
         mlflow.pytorch.log_model(self, artifact_path or self.name, signature=signature)
 
-    def log_model_specifics(self, mlflow_resource: mlflow):
+    def log_model_specifics(self):
         """Logs model-specific parameters to MLflow at the end of the run.
         Override this method in subclasses if needed.
-
-        Args:
-            mlflow_resource: MLflow client instance.
         """
         pass
 
     @classmethod
     def get_model_params(
         cls,
-        mlflow_resource: mlflow,
         model_name: Optional[str] = None,
         run_id: Optional[str] = None,
         version: Optional[int] = 0,
@@ -159,7 +149,6 @@ class BaseConverterModel(torch.nn.Module, VersionedModel):
         structures
 
         Args:
-            mlflow_resource (mlflow): MLflow client instance.
             model_name (str): Name of the model.
             run_id (str): ID of the MLflow run.
             version (Optional[int]): Version of the model.
@@ -168,7 +157,7 @@ class BaseConverterModel(torch.nn.Module, VersionedModel):
             dict[str, Any]: Dictionary of model parameters.
         """
 
-        run = get_model_run(mlflow_resource, run_id, model_name, version)
+        run = get_model_run(run_id=run_id, model_name=model_name, version=version)
         params = run.data.params
 
         params["model_id"] = run.info.run_id

@@ -37,7 +37,7 @@ def update_processed_files(context: AssetExecutionContext, files: list[EmatSenso
 
     for file in files:
         processed_files.append(file.dt_timestamp.strftime("%Y-%m-%d %H:%M:%S"))
-    store_in_json(out_storage=output_store, file_path=processed_file_path, data=processed_files)
+    store_in_json(output_storage=output_store, file_path=processed_file_path, data=processed_files)
 
 
 def trigger_pipeline_for_window(

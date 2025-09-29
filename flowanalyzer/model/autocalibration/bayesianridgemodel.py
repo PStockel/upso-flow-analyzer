@@ -65,7 +65,6 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
 
     def fit(
         self,
-        mlflow_resource: mlflow,
         embeddings: dict[str, list[Embedding]],
         flowdata_reference: dict[str, list[FlowData]],
         tags: dict[str, str],
@@ -74,14 +73,10 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
         Fit the BayesianRidge model for the considered phase based on the provided embeddings.
 
         Args:
-            mlflow_resource (mlflow): Mlflow client for model versioning
-            phase (str): The phase for which to fit the normalization parameters. Parameters
-                can be 'water', 'oil', and 'gas' (combine_to_liquid==false) or 'liquid' and
-                'gas' (combine_to_liquid==true)
             embeddings (dict[str, list[Embedding]]): Dictionary of Embeddings ordered by phase.
             flowdata_reference (dict[str, list[FlowData]]): Dictionary of Flowdata ordered by
                 phase model fitting.
-            logger: A logger object to use for logging messages.
+            tags (dict[str, str]): Tags to associate with the training run.
         """
         # TODO: Currently a model for each phase would be logged. Change training, so that
         # all phases are fitted before logging the model
@@ -107,7 +102,6 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
             )
 
         with self.log_training(
-            mlflow_resource=mlflow_resource,
             params=self.to_params_dict(exclude=["normalization", "preprocessing"]),
             tags=tags,
         ):
@@ -117,7 +111,6 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
                 phase_flowdata = flowdata_reference[phase]
 
                 self.log_input(
-                    mlflow_resource=mlflow_resource,
                     input_list=phase_embeddings,
                     name=f"embeddings_{phase}",
                 )
@@ -130,9 +123,9 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
                 self.model[phase].fit(x, y)
 
                 y_pred = self.model[phase].predict(x)
-                mlflow_resource.log_metric(f"r2_score_{phase}", r2_score(y, y_pred))
+                mlflow.log_metric(f"r2_score_{phase}", r2_score(y, y_pred))
 
-            self.log_model(mlflow_resource=mlflow_resource, artifact_path=self.name)
+            self.log_model(artifact_path=self.name)
 
     def predict_flowrate(self, phase: str, embedding: Embedding) -> float:
         """
@@ -141,7 +134,6 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
         Args:
             phase (str): The phase for which to predict the flow rate.
             embedding (Embedding): The embedding object containing the data to use for prediction.
-            model (AutoCalibrationModel): The autocalibration model to use for prediction.
 
         Returns:
             float: The predicted flow rate.
@@ -155,14 +147,12 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
 
     def log_model(
         self,
-        mlflow_resource: mlflow,
         input_tensor: Optional[torch.tensor] = None,
         artifact_path: Optional[str] = None,
     ):
         """Logs the model to MLflow.
 
         Args:
-        mlflow_resource (mlflow): MLflow client instance.
         input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
             model signature in mlflow.
         artifact_path (Optional[str]): Optional path to the model file within
@@ -172,7 +162,7 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
         # TODO: Improve the input handling -> has to support any input type
         signature = None
         if input_tensor is not None:
-            signature = mlflow_resource.models.infer_signature(
+            signature = mlflow.models.infer_signature(
                 model_input=input_tensor.detach().cpu().numpy().astype("float64"),
                 model_output=self.forward(input_tensor).detach().cpu().numpy().astype("float64"),
             )
@@ -181,12 +171,11 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
 
         # logg the submodules
         for phase, bayes_model in self.model.items():
-            mlflow_resource.sklearn.log_model(bayes_model, f"{artifact_path}/BayesianRidge/{phase}")
+            mlflow.sklearn.log_model(bayes_model, f"{artifact_path}/BayesianRidge/{phase}")
 
     @classmethod
     def get_model(
         cls,
-        mlflow_resource: mlflow,
         run_id: Optional[str] = None,
         registered_name: Optional[str] = None,
         version: Optional[int] = 0,
@@ -196,14 +185,12 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
         was registered with and the version.
 
         Args:
-            mlflow_resource (mlflow): MLflow client instance.
             run_id (Optional[str]): ID of the MLflow run.
             registered_name (Optional[str]): Name of the registered model.
             version (Optional[int]): Version of the model.
 
         """
         params = cls.get_model_params(
-            mlflow_resource=mlflow_resource,
             run_id=run_id,
             model_name=registered_name,
             version=version,

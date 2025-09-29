@@ -6,6 +6,7 @@ import mlflow
 import numpy as np
 import torch
 from torch import nn, optim
+from torch.utils.data import DataLoader
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
@@ -52,24 +53,26 @@ class CustomAutoEncoder(BaseAutoEncoder):
 
     def train(  # noqa: PLR0913
         self,
-        bscans: list[BScan],
+        train_dataloader: DataLoader,
+        val_dataloader: DataLoader,
         epochs: int,
         batch_size: int,
         learning_rate: float,
-        mlflow_resource: mlflow,
         tags: dict[str, str],
+        logger=None,
     ):
         """
         Train the encoder weights by Adam method (default) and MSELoss (default) and saves all
         trained parameters to model path.
 
         Args:
-            bscans: List of BScan objects to encode.
+            train_dataloader: DataLoader for the training dataset.
+            val_dataloader: DataLoader for the validation dataset.
             epochs: Number of epochs for training
             batch_size: Size of each training batch
             learning_rate: Learning rate of optimizer
-            mlflow_resource: MLflow client instance
             tags: Tags to associate with the training run
+            logger: Optional logger for logging training progress.
         """
 
         params = self.to_params_dict(exclude=["normalization", "postprocessing"])
@@ -77,58 +80,79 @@ class CustomAutoEncoder(BaseAutoEncoder):
         params["batch_size"] = batch_size
         params["learning_rate"] = learning_rate
 
-        with self.log_training(mlflow_resource, params, tags):
-            self.log_input(bscans, mlflow_resource, name="bscans")
+        criterion = nn.MSELoss()
+        params = list(self.encoder.parameters()) + list(self.decoder.parameters())
+        optimizer = optim.Adam(params, lr=learning_rate)
 
+        for epoch_idx in range(epochs):
+            if logger:
+                logger.info(f"Starting epoch {epoch_idx + 1}/{epochs}")
             self.encoder.train()
             self.decoder.train()
-            criterion = nn.MSELoss()
-            params = list(self.encoder.parameters()) + list(self.decoder.parameters())
-            optimizer = optim.Adam(params, lr=learning_rate)
+            for batch_idx, bscans_batched in enumerate(train_dataloader):
+                bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
+                bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
 
-            num_of_batches = int(np.ceil(len(bscans) / batch_size))
+                loss = criterion(bscans_batched, bscans_reconstructed)
 
-            for _ in range(epochs):
-                for batch_idx in range(num_of_batches):
-                    bscan_batched = bscans[batch_idx * batch_size : (batch_idx + 1) * batch_size]
+                optimizer.zero_grad()
+                loss.backward()
+                optimizer.step()
 
-                    input = torch.tensor(
-                        np.array([bscan.scan_data for bscan in bscan_batched]),
-                        dtype=torch.float,
-                        device=self.encoder.device,
-                    )
+            mlflow.log_metric("loss", loss.item(), step=epoch_idx)
 
-                    output = self.decoder(self.encoder(input))
+            self.encoder.eval()
+            self.decoder.eval()
+            loss = 0.0
+            for batch_idx, bscans_batched in enumerate(val_dataloader):
+                bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
+                bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
+                loss += criterion(bscans_batched, bscans_reconstructed)
+            loss /= batch_idx + 1
+            mlflow.log_metric("val loss", loss.item(), step=epoch_idx)
 
-                    loss = criterion(input, output)
-                    mlflow_resource.log_metric("loss", loss.item(), step=batch_idx)
-                    optimizer.zero_grad()
-                    loss.backward()
-                    optimizer.step()
+        self.log_model(input_tensor=bscans_batched, artifact_path=self.name)
 
-            self.log_model(
-                mlflow_resource=mlflow_resource, input_tensor=input, artifact_path=self.name
-            )
+    def evaluate(
+        self,
+        test_dataloader: DataLoader,
+    ):
+        """
+        Train the encoder weights by Adam method (default) and MSELoss (default) and saves all
+        trained parameters to model path.
+
+        Args:
+            test_dataloader: DataLoader for the test dataset.
+        """
+
+        self.encoder.eval()
+        self.decoder.eval()
+        criterion = nn.MSELoss()
+
+        loss = 0.0
+        for batch_idx, bscans_batched in enumerate(test_dataloader):
+            bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
+            bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
+            loss += criterion(bscans_batched, bscans_reconstructed)
+
+        loss /= batch_idx + 1
+        mlflow.log_metric("test loss", loss.item())
 
     def log_model(
         self,
-        mlflow_resource: mlflow,
         input_tensor: Optional[torch.tensor] = None,
         artifact_path: Optional[str] = None,
     ):
         """Logs the model to MLflow.
 
         Args:
-         mlflow_resource (mlflow): MLflow client instance.
-         input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
-            model signature in mlflow.
-         artifact_path (Optional[str]): Optional path to the model file within
-            the MLflow artifact store.
+            input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
+                model signature in mlflow.
+            artifact_path (Optional[str]): Optional path to the model file within
+                the MLflow artifact store.
 
         """
-        super().log_model(
-            mlflow_resource=mlflow_resource, input_tensor=input_tensor, artifact_path=artifact_path
-        )
+        super().log_model(input_tensor=input_tensor, artifact_path=artifact_path)
 
     def get_bscan_embedding(self, bscan: BScan) -> Embedding:
         """

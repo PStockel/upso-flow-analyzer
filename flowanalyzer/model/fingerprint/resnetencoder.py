@@ -1,9 +1,9 @@
-"""Encoder for ResNet models."""
+"""Resnet encoder model that was pretrained on ImageNet."""
 
-import mlflow
 import numpy as np
 import torch
 import torchvision as tv
+from git import Optional
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
@@ -13,8 +13,7 @@ from flowanalyzer.model.pytorchmodule.baseencoder import BaseEncoderModel
 
 class ResNetEncoder(BaseEncoderModel):
     """
-    ResNet class for encoder models.
-    Encoders are used to convert data into a format suitable for training models.
+    Resnet encoder model that was pretrained on ImageNet.
     """
 
     def _initialize_model(self, **kwargs):
@@ -45,7 +44,7 @@ class ResNetEncoder(BaseEncoderModel):
 
 
 class ResNetAutoEncoder(BaseAutoEncoder):
-    """Encoder for ResNet Encoder models."""
+    """Resnet encoder model that was pretrained on ImageNet."""
 
     encoder: ResNetEncoder
     encoder_cls = ResNetEncoder
@@ -80,13 +79,12 @@ class ResNetAutoEncoder(BaseAutoEncoder):
 
         self.transform = tv.transforms.Normalize(mean=mean, std=std)
 
-    def train(  # noqa: PLR0913
+    def train(
         self,
         bscans: list[BScan],
         epochs: int,
         batch_size: int,
         learning_rate: float,
-        mlflow_resource: mlflow,
         tags: dict[str, str],
     ):
         """
@@ -97,7 +95,6 @@ class ResNetAutoEncoder(BaseAutoEncoder):
             epochs: Number of epochs for training
             batch_size: Size of each training batch
             learning_rate: Learning rate of optimizer
-            mlflow_resource: MLflow client instance
             tags: Tags to associate with the training run
         """
 
@@ -149,6 +146,22 @@ class ResNetAutoEncoder(BaseAutoEncoder):
         return Embedding(
             timestamp=bscan.timestamp, embedding_data=embedding_data, source_file=bscan.source_file
         )
+
+    def log_model(
+        self,
+        input_tensor: Optional[torch.tensor] = None,
+        artifact_path: Optional[str] = None,
+    ):
+        """Logs the model to MLflow.
+
+        Args:
+            input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
+                model signature in mlflow.
+            artifact_path (Optional[str]): Optional path to the model file within
+                the MLflow artifact store.
+
+        """
+        super().log_model(input_tensor=input_tensor, artifact_path=artifact_path)
 
     def forward(self, x: torch.tensor) -> torch.tensor:
         """

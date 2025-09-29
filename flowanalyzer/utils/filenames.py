@@ -19,6 +19,7 @@ class Filenames:
     benchmark_plots: str = "benchmark_plots.png"
     processed_files_json: str = "processed_files.json"
     mlflow_model_file: str = "model.pth"
+    dataset_metadata: str = "metadata.json"
 
 
 class Dirnames:
@@ -31,7 +32,7 @@ class Dirnames:
     job_history: str = "_job_history"
     iq_cleaned: str = "cleaned_iq"
     reference_cleaned: str = "cleaned_reference"
-    parameters: str = "embedding_parameters"
+    embedding_parameters: str = "embedding_parameters"
     embedding: str = "embeddings"
     embedding_postprocessed: str = "postprocessed_embeddings"
     full_embedding: str = "full_embeddings"
@@ -54,3 +55,6 @@ class Jobnames:
     autocalibration_test: str = "21_job_autocalibration_test"
     autocalibration_inference: str = "22_job_autocalibration_inference"
     model_benchmark: str = "40_job_model_benchmarking"
+    dataset_generation: str = "50_job_dataset_generation"
+    backbone_training: str = "51_job_backbone_training"
+    pretrained_resnet_backbone: str = "52_job_pretrained_resnet_backbone"

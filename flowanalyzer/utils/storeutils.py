@@ -2,13 +2,14 @@
 
 import json
 from io import TextIOWrapper
+from pathlib import Path
 
 import yaml
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 
 
-def store_in_yaml(output_storage: DataStorage, file_path: str, data: dict):
+def store_in_yaml(output_storage: DataStorage, file_path: str | Path, data: dict):
     """
     Saves a dictionary to a YAML file in the specified output storage.
 
@@ -23,7 +24,7 @@ def store_in_yaml(output_storage: DataStorage, file_path: str, data: dict):
         text_wrapper.flush()
 
 
-def store_in_json(output_storage: DataStorage, file_path: str, data: dict):
+def store_in_json(output_storage: DataStorage, file_path: str | Path, data: dict):
     """
     Saves a dictionary to a JSON file in the specified output storage.
 
@@ -38,7 +39,7 @@ def store_in_json(output_storage: DataStorage, file_path: str, data: dict):
         text_wrapper.flush()
 
 
-def load_from_yaml(input_storage: DataStorage, file_path: str) -> dict:
+def load_from_yaml(input_storage: DataStorage, file_path: str | Path) -> dict:
     """
     Loads a dictionary from a YAML file in the specified input storage.
 
@@ -57,7 +58,7 @@ def load_from_yaml(input_storage: DataStorage, file_path: str) -> dict:
         return {}
 
 
-def load_from_json(input_storage: DataStorage, file_path: str) -> dict:
+def load_from_json(input_storage: DataStorage, file_path: str | Path) -> dict:
     """
     Loads a dictionary from a JSON file in the specified input storage.
 

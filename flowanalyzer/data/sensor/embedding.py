@@ -110,7 +110,7 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
                 group_name = f"embedding_{embedding_idx:03d}"
                 group = data_group_in_hdf5.create_group(group_name)
                 group.attrs["timestamp"] = embedding.timestamp
-                group.create_dataset("data", data=embedding.embedding_data)
+                group.create_dataset("data", data=embedding.embedding_data, compression="gzip")
 
             config_grp = h5file.create_group("config")
 

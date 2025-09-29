@@ -1,6 +1,7 @@
 """Module for BScan for EMAT sensor data and its utility functions."""
 
 import json
+import random
 from abc import ABC
 from collections import defaultdict
 from logging import Logger
@@ -139,7 +140,11 @@ def save_bscans_to_hdf5(
                     group = data_group_in_hdf5.create_group(group_name)
                     group.attrs["timestamp"] = bscan.timestamp
                     group.attrs["ascan_sampling_time"] = bscan.ascan_sampling_time
-                    group.create_dataset("data", data=bscan.scan_data)
+
+                    scan_data = bscan.scan_data.real.astype(
+                        np.float16
+                    ) + 1j * bscan.scan_data.imag.astype(np.float16)
+                    group.create_dataset("data", data=scan_data, compression="gzip")
                     group.create_dataset(
                         "measurement_names", data=np.array(bscan.measurement_names, dtype="S")
                     )
@@ -150,7 +155,9 @@ def save_bscans_to_hdf5(
 def load_bscans_from_file_list(
     sensor_files: list[EmatSensorDataFile],
     measurements_to_load: list[str],
-    random_sampling: bool = False,
+    sampling_factor: float = 1.0,
+    cleaned: bool = False,
+    logger: Optional[Logger] = None,
 ) -> list[BScan]:
     """
     Load bscans from the sensor HDF5 file. When random_sampling is True, the bscans are randomly
@@ -167,22 +174,39 @@ def load_bscans_from_file_list(
     """
     np.random.seed(42)  # For reproducibility
 
-    if random_sampling:
-        max_meas_num = 2.5 * 3600 / 66
-        meas_num = len(sensor_files) * 10
-        sampling_factor = max(1.0, meas_num / max_meas_num)
-    else:
-        sampling_factor = 1
-
     bscans_loaded = []
-
-    for sensor_file in sensor_files:
-        loaded_bscans = load_bscans(
-            sensor_file=sensor_file,
-            measurements_to_load=measurements_to_load,
-            sampling_factor=sampling_factor,
+    samples_per_file = 10
+    if sampling_factor < 1 / samples_per_file:
+        n_files = len(sensor_files)
+        sensor_files = random.sample(
+            sensor_files, int(n_files * samples_per_file * sampling_factor)
+        )
+        if logger:
+            logger.info(
+                f"Randomly sampled {len(sensor_files)} from {n_files} sensor files with "
+                f"sampling factor {sampling_factor}"
+            )
+        sampling_factor = 1 / samples_per_file
+    elif logger:
+        logger.info(
+            f"Loading all {len(sensor_files)} sensor files with sampling factor {sampling_factor}"
         )
 
+    for sensor_file in sensor_files:
+        if cleaned:
+            loaded_bscans = load_cleaned_bscans(
+                sensor_file=sensor_file,
+                measurements_to_load=measurements_to_load,
+                sampling_factor=sampling_factor,
+            )
+        else:
+            loaded_bscans = load_bscans(
+                sensor_file=sensor_file,
+                measurements_to_load=measurements_to_load,
+                sampling_factor=sampling_factor,
+            )
+        if logger:
+            logger.info(f"Loaded {len(loaded_bscans)} BScans from file {sensor_file.filepath}")
         bscans_loaded.extend(loaded_bscans)
 
     return bscans_loaded
@@ -232,7 +256,7 @@ def get_sampling_time(sensor_file: h5py._hl.files.File) -> float:
 def load_bscans(
     sensor_file: EmatSensorDataFile,
     measurements_to_load: list[str],
-    sampling_factor: float = 1,
+    sampling_factor: float = 1.0,
 ) -> list[BScan]:
     """
     Load bscans from sensor_file (hdf5). Multiple bscans per sensor_file are possible.
@@ -256,8 +280,6 @@ def load_bscans(
     indices_to_load = Measurements().get_index_from_names(measurements_to_load)
 
     with sensor_file.open_hdf5() as h5_file:
-        state_data = h5_file["state_data"]
-
         if len(h5_file["meta"]["states"]) > 1:
             raise UnknownStateError(state_cnt=len(h5_file["meta"]["states"]))
 
@@ -265,11 +287,11 @@ def load_bscans(
 
         ascan_sampling_time = get_sampling_time(sensor_file=h5_file)
 
-        for state_idx, state_name in enumerate(state_data.keys()):
+        for state_idx, state_name in enumerate(h5_file["state_data"].keys()):
             # Loads all bscans if sampling_factor is 1. Otherwise, it randomly samples bscans
             # with a probability of 1/sampling_factor to downsample the dataset.
-            if sampling_factor == 1 or np.random.uniform(0, 1, 1) < 1 / sampling_factor:
-                current_state_data = state_data[state_name]
+            if sampling_factor == 1 or np.random.uniform(0, 1, 1) < sampling_factor:
+                current_state_data = h5_file["state_data"][state_name]
 
                 current_scan_data = (
                     current_state_data[()].view(dtype=">i2").astype(dtype=float).view(dtype=complex)
@@ -288,5 +310,59 @@ def load_bscans(
                 )
 
                 bscans.append(current_bscan)
+
+    return bscans
+
+
+def load_cleaned_bscans(
+    sensor_file: EmatSensorDataFile,
+    measurements_to_load: list[str],
+    sampling_factor: float = 1.0,
+) -> list[BScan]:
+    """
+    Load cleaned bscans from sensor_file (hdf5). Multiple bscans per sensor_file are possible.
+    If sampling_factor is > 1, only the data is downsampled randomly with the sampling factor.
+    It is assumed that all measurements in the file are desired since they were already processed
+
+    Args:
+        sensor_file: EmatSensorDataFile object containing storage and file information.
+        measurements_to_load: List of measurement names to be loaded.
+        sampling_factor: Factor to randomly sample the bscans. sampling_factor = 1 means all
+        bscans are loaded. (eg. sampling_factor = 2 means on average every second bscan is loaded).
+        normalized: If True, the data is normalized to the range [-1, 1].
+
+    Returns:
+        list[BScan]: List of BScan objects.
+    """
+
+    if sensor_file.filepath.suffix not in [".hdf5", ".hdf5.keep"]:
+        raise ValueError(
+            f"Path must end with '.hdf5' or 'hdf5.keep', got {sensor_file.filepath.suffix}."
+        )
+    cleaned_measuement_names = []
+    with sensor_file.open_hdf5() as h5_file:
+        data_group = h5_file["data"]
+
+        bscans: list[BScan] = []
+        for bscan_data in data_group.values():
+            if not cleaned_measuement_names:
+                cleaned_measuement_names = bscan_data["measurement_names"][()].astype(str).tolist()
+                measurement_mapping = Measurements().re_init__(
+                    name_to_index_dict={
+                        name: idx for idx, name in enumerate(cleaned_measuement_names)
+                    }
+                )
+                indices_to_load = measurement_mapping.get_index_from_names(measurements_to_load)
+
+            if sampling_factor == 1 or np.random.uniform(0, 1, 1) < sampling_factor:
+                scan_data = bscan_data["data"][()][indices_to_load]
+                bscan = BScan(
+                    timestamp=bscan_data.attrs["timestamp"],
+                    scan_data=scan_data,
+                    ascan_sampling_time=bscan_data.attrs["ascan_sampling_time"],
+                    source_file=sensor_file,
+                    measurement_names=measurements_to_load,
+                )
+                bscans.append(bscan)
 
     return bscans
