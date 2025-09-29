@@ -12,6 +12,7 @@ data:
   OUTPUT_DATA_LOCATION: "az://results"
   REFERENCE_DATA_LOCATION: "az://reference"
   REFERENCE_OUTPUT_DATA_LOCATION: "az://results"
+  DATASET_LOCATION: "az://datasets"
   MODEL_LOCATION: "az://models"
   MLFLOW_TRACKING_URI: "https://mlflow.dev.flow.rosen-nxt.com/"
   MLFLOW_ARTIFACT_LOCATION: "wasbs://models@stflowanalyzerdevnortheu.blob.core.windows.net"
