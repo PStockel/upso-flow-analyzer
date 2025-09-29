@@ -56,7 +56,7 @@ def test_create_azure_blob_storage_invalid_container(monkeypatch):
     with pytest.raises(
         ValueError,
         match="Invalid container name 'test-container'. Expected 'iothub', 'results', 'models', "
-        "or 'reference'.",
+        "'datasets' or 'reference'.",
     ):
         create_data_storage("az://test-container/test_blob")
 
