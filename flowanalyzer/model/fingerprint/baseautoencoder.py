@@ -35,13 +35,13 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         """
 
         self.encoder = BaseEncoderModel(
-            model_id=self.model_id,
+            run_id=self.run_id,
             version=self.version,
             **kwargs,
         )
 
         self.decoder = BaseDecoderModel(
-            model_id=self.model_id,
+            run_id=self.run_id,
             version=self.version,
             **kwargs,
         )
@@ -106,16 +106,17 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         cls,
         run_id: Optional[str] = None,
         artifact_path: Optional[str] = None,
-        registered_name: Optional[str] = None,
+        registered_model_name: Optional[str] = None,
         version: Optional[int] = 0,
         alias: Optional[str] = "",
     ):
-        """Retrieves a logged or registered model from MLflow. Requires either the
-        run_id the trained model was trained in (equals its model_id) or the name the model
-        was registered with and the version.
+        """
+        Retrieves a logged or registered model from MLflow. Requires either the run_id the trained
+        model was trained in, the name the model was registered with and an alias or the desired
+        version.
 
         Args:
-            run_id (Optional[str]): ID of the MLflow run.
+            run_id (Optional[str]): Unique identifier of the MLFlow run the model was trained in.
             artifact_path (str): Path to the model artifact in the run
             registered_name (Optional[str]): Name of the registered model.
             version (Optional[int]): Version of the model.
@@ -124,7 +125,7 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         """
         params = cls.get_model_params(
             run_id=run_id,
-            model_name=registered_name,
+            model_name=registered_model_name,
             version=version,
             alias=alias,
         )
@@ -132,20 +133,20 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         instance = cls(**params)
 
         loaded_encoder = cls.encoder_cls.get_model(
-            run_id=instance.model_id,
+            run_id=instance.run_id,
             artifact_path=f"{instance.name}/submodule/{cls.encoder_cls.__name__}",
         )
 
-        loaded_encoder.model_id = instance.model_id
+        loaded_encoder.run_id = instance.run_id
         instance.encoder = loaded_encoder
 
         # Only load decoder if the class has a decoder_cls attribute and it's not None
         if hasattr(cls, "decoder_cls") and cls.decoder_cls is not None:
             loaded_decoder = cls.decoder_cls.get_model(
-                run_id=instance.model_id,
+                run_id=instance.run_id,
                 artifact_path=f"{instance.name}/submodule/{cls.decoder_cls.__name__}",
             )
-            loaded_decoder.model_id = instance.model_id
+            loaded_decoder.run_id = instance.run_id
             instance.decoder = loaded_decoder
 
         return instance

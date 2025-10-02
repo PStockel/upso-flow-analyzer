@@ -95,6 +95,22 @@ def get_run_artifact_storage(run_id: str) -> DataStorage:
     return create_data_storage(artifact_uri)
 
 
+def convert_str_to_type(value: str):
+    """Converts a string value to its appropriate type (bool, int, or str)."""
+    lowered = value.strip().lower()
+    if lowered in {"true", "false"}:
+        return lowered == "true"
+
+    # Try integer
+    try:
+        return int(value)
+    except ValueError:
+        pass
+
+    # Fall back to string
+    return value
+
+
 def clean_artifact_path(artifact_path: str) -> str:
     """Cleans the given artifact_path for correct use in mlflow
 

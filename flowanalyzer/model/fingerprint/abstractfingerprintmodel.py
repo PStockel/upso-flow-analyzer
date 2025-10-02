@@ -26,7 +26,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
     def __init__(
         self,
         name: Optional[str] = None,
-        model_id: Optional[str] = None,
+        run_id: Optional[str] = None,
         version: Optional[int] = 0,
         **kwargs,
     ):
@@ -36,7 +36,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
         Args:
             name (str): Name of the model.
-            model_id (str): Unique identifier for the model.
+            run_id (str): Unique identifier of the MLFlow run the model was trained in.
             version (str): Version of the model defaults to 0 for a newly intialised model
             **kwargs: Additional keyword arguments for model initialization:
                 Supported kwargs:
@@ -45,7 +45,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
                     - sampling (dict): Sampling parameters.
         """
 
-        super().__init__(name=name, model_id=model_id, version=version, **kwargs)
+        super().__init__(name=name, run_id=run_id, version=version, **kwargs)
         self.normalization = kwargs.get("normalization", None)
         self.cleaning = kwargs.get("cleaning", None)
         self.sampling = kwargs.get("sampling", None)
@@ -163,7 +163,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
         Args:
             normalization: Normalization parameters to log.
         """
-        data_storage = get_run_artifact_storage(self.model_id)
+        data_storage = get_run_artifact_storage(self.run_id)
         normalization.save(data_storage, subdir=self.name)
 
     def log_postprocessing(self, postprocessing: PostprocessingParameters):
@@ -172,7 +172,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
         Args:
             postprocessing: Postprocessing parameters to log.
         """
-        data_storage = get_run_artifact_storage(self.model_id)
+        data_storage = get_run_artifact_storage(self.run_id)
         postprocessing.save(data_storage, subdir=self.name)
 
     @classmethod
@@ -180,7 +180,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
         """Retrieves the logged postprocessing parameters from MLflow.
 
         Args:
-            run_id: ID of the MLflow run.
+            run_id: Unique identifier of the MLFlow run the model was trained in.
             model_name: Name of the MLflow model.
         """
         data_storage = get_run_artifact_storage(run_id=run_id)
@@ -191,7 +191,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
         """Retrieves the logged normalization parameters from MLflow.
 
         Args:
-            run_id: ID of the MLflow run.
+            run_id: Unique identifier of the MLFlow run the model was trained in.
             model_name: Name of the MLflow model.
         """
         # data_storage points at artifact_path/<run_id>/artifacts
@@ -217,7 +217,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
         Args:
             model_name (str): Name of the model.
-            run_id (str): ID of the MLflow run.
+            run_id (str): Unique identifier of the MFlow run the model was trained in.
             version (Optional[int]): Version of the model.
             alias (Optional[str]): Alias of the registered model version.
 
@@ -243,7 +243,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
             else:
                 params[key] = value
 
-        params["model_id"] = run.info.run_id
+        params["run_id"] = run.info.run_id
         params["sampling"] = sampling
         params["cleaning"] = cleaning
         params["name"] = run.data.params["name"]

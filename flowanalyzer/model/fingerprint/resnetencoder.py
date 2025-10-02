@@ -57,7 +57,7 @@ class ResNetAutoEncoder(BaseAutoEncoder):
 
     Args:
         storage (DataStorage): Storage instance for the model.
-        model_id (str): Unique identifier for the model.
+        run_id (str): Unique identifier for the model.
     """
 
     def _initialize_model(self, **kwargs):
@@ -68,7 +68,7 @@ class ResNetAutoEncoder(BaseAutoEncoder):
 
         self.encoder = ResNetEncoder(
             version=self.version,
-            model_id=self.model_id,
+            run_id=self.run_id,
             **kwargs,
         )
 

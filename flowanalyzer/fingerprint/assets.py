@@ -39,13 +39,13 @@ def fingerprint_model(context: AssetExecutionContext, config: ModelConfig) -> Ba
     fingerprint_model = get_model_from_class(
         model_name=config.registered_model_name,
         model_class=config.model_class,
-        model_id=config.model_id,
+        run_id=config.run_id,
         version=config.version,
         alias=config.alias,
     )
     if fingerprint_model is None:
         context.log.error(
-            f"No module found for model {config.registered_name} "
+            f"No module found for model {config.registered_model_name} "
             f"of class {config.model_class} and version {config.version}."
         )
 
@@ -138,7 +138,7 @@ def emat_sensor_data_normalized(
     group_name="fingerprint_fitting",
     outs={
         "emat_sensor_data_normalized_train": AssetOut(),
-        "normalization_parameters": AssetOut(),
+        "fingerprint_normalization_parameters": AssetOut(),
     },
 )
 def emat_sensor_data_normalization_train(
@@ -168,7 +168,7 @@ def emat_sensor_data_normalization_train(
     )
 
     yield Output(bscans_normalized, output_name="emat_sensor_data_normalized_train")
-    yield Output(normalization_parameters, output_name="normalization_parameters")
+    yield Output(normalization_parameters, output_name="fingerprint_normalization_parameters")
 
 
 @asset(
@@ -261,7 +261,7 @@ def emat_sensor_embeddings_postprocessed(
 
 
 @asset(required_resource_keys={"output_storage"}, group_name="fingerprint_fitting")
-def postprocessing_parameters(
+def fingerprint_postprocessing_parameters(
     context: AssetExecutionContext,
     emat_sensor_embeddings_train: list[Embedding],
     fingerprint_model: BaseAutoEncoder,
@@ -295,16 +295,16 @@ def postprocessing_parameters(
 def logged_fingerprint_model(  # noqa: PLR0913
     context: AssetExecutionContext,
     emat_sensor_data_cleaned: list[BScan],
-    normalization_parameters: NormalizationParameters,
+    fingerprint_normalization_parameters: NormalizationParameters,
     fingerprint_model: BaseAutoEncoder,
-    postprocessing_parameters: PostprocessingParameters,
+    fingerprint_postprocessing_parameters: PostprocessingParameters,
     cleaning_dict,
     sampling_dict,
 ):
     """Asset to save the encoder."""
 
-    fingerprint_model.normalization = normalization_parameters
-    fingerprint_model.postprocessing = postprocessing_parameters
+    fingerprint_model.normalization = fingerprint_normalization_parameters
+    fingerprint_model.postprocessing = fingerprint_postprocessing_parameters
     fingerprint_model.sampling = sampling_dict
     fingerprint_model.cleaning = cleaning_dict
     run_id = context.resources.mlflow_resource.mlflow_run_id

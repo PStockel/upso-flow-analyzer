@@ -13,7 +13,7 @@ from flowanalyzer.data.configs import (
     LoadEmbeddingsConfig,
     LoadReferencesConfig,
 )
-from flowanalyzer.data.ops.aggregation import aggregate_fingerprint_to_reference
+from flowanalyzer.data.ops.aggregation import aggregate_embeddings_to_reference
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
 from sandbox.dataset_evaluation.ops.data import load_embeddings, load_reference_data
@@ -101,7 +101,7 @@ if __name__ == "__main__":
             ax1.axvline(x=ts, color="r", linestyle="--")
     plt.tight_layout()
 
-    embeddings_aggregated, reference_aggregated = aggregate_fingerprint_to_reference(
+    embeddings_aggregated, reference_aggregated = aggregate_embeddings_to_reference(
         embeddings,
         reference_data,
         separator_sampling_time=900,

@@ -1,6 +1,7 @@
 """Dataset operations and classes for the backbone training pipeline."""
 
 import random
+from logging import Logger
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +13,7 @@ from flowanalyzer.backbone.configs import DatasetPipelineConfig
 from flowanalyzer.data.sensor.bscan import BScan, load_bscans_from_file_list
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.utils.configutils import are_configs_compatible
 from flowanalyzer.utils.filenames import Filenames
 from flowanalyzer.utils.storeutils import load_from_json, store_in_json
 
@@ -149,7 +151,11 @@ def load_dataset_metadata(dataset_storage: DataStorage, name: str, sub_dir: str)
 
 
 def load_or_create_dataset_metadata(
-    dataset_storage: DataStorage, name: str, sub_dir: str, config: dict
+    dataset_storage: DataStorage,
+    name: str,
+    sub_dir: str,
+    config: dict,
+    logger: Logger | None = None,
 ) -> DatasetMetadata:
     """Load metadata if dataset already exists and if the config matches with the input config,
     otherwise create new metadata object.
@@ -158,13 +164,19 @@ def load_or_create_dataset_metadata(
         name: Name of the dataset.
         sub_dir: Subdirectory of the dataset.
         config: Configuration of the dataset.
+        logger: Logger.
     Returns:
         DatasetMetadata: The loaded or newly created dataset metadata.
     """
 
     if dataset_storage.exists(Path(*[name, sub_dir, Filenames.dataset_metadata])):
         metadata = DatasetMetadata.load(dataset_storage=dataset_storage, name=name, sub_dir=sub_dir)
-        if metadata.config != config:
+        if (
+            are_configs_compatible(
+                reference_config=metadata.config, current_config=config, logger=logger
+            )
+            is False
+        ):
             raise ValueError(
                 "Loaded dataset metadata config does not match the current config. "
                 "Change the config to config of dataset or generate new dataset"
@@ -174,14 +186,20 @@ def load_or_create_dataset_metadata(
         ref_metadata = DatasetMetadata.load(
             dataset_storage=dataset_storage, name=name, sub_dir=None
         )
-        if ref_metadata.config != config:
+        if (
+            are_configs_compatible(
+                reference_config=ref_metadata.config, current_config=config, logger=logger
+            )
+            is False
+        ):
             raise ValueError(
                 "Loaded dataset metadata config does not match the current config. "
                 "Change the config to config of dataset or generate new dataset"
             )
         return DatasetMetadata(name=name, config=config, sub_dir=sub_dir)
     else:
-        # If no metadata exists, create a new one with the given config
+        if logger:
+            logger.info(f"Creating new dataset metadata for dataset {name} in {sub_dir}.")
         return DatasetMetadata(name=name, config=config, sub_dir=sub_dir)
 
 
@@ -216,7 +234,6 @@ def get_dataset_config(
     file_extension = Path(example_file.filepath).suffix
     dataset_config["file_extension"] = file_extension
     dataset_config["filter_str"] = filter_str
-    dataset_config["sampling_factor"] = get_sampling_factor(sensor_files)
     return dataset_config
 
 

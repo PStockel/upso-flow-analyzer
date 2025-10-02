@@ -7,7 +7,7 @@ from flowanalyzer.data.flow.reference import interpolate_reference_data
 from flowanalyzer.data.sensor.embedding import Embedding
 
 
-def aggregate_fingerprint_to_reference(
+def aggregate_embeddings_to_reference(
     embeddings: list[Embedding],
     reference_flowdata: dict[str, list[FlowData]],
     separator_sampling_time: float,

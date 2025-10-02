@@ -2,7 +2,7 @@ import numpy as np
 
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.ops.aggregation import (
-    aggregate_fingerprint_to_reference,
+    aggregate_embeddings_to_reference,
 )
 from flowanalyzer.data.sensor.embedding import Embedding
 
@@ -129,7 +129,7 @@ def test_aggregation():
         ],
     }
 
-    embeddings_aggregated, reference_aggregated = aggregate_fingerprint_to_reference(
+    embeddings_aggregated, reference_aggregated = aggregate_embeddings_to_reference(
         embeddings=embeddings,
         reference_flowdata=references,
         separator_sampling_time=900,

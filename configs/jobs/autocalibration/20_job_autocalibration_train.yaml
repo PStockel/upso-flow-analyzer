@@ -1,30 +1,39 @@
 ops:
   autocalibration_model:
     config:
-      bayes_alpha_1: 0.001
-      bayes_alpha_2: 0.01
+      model_class: BayesianRidgeModel
+      model_name: BayesianRidgeModel
+      model_params:
+        bayes_alpha_1: 0.001
+        bayes_alpha_2: 0.01
+  embeddings_aggregated_with_reference:
+    config:
+      aligned_timestamps_between_phases: true
+      combine_to_liquid: true
+      separator_sampling_time: 900
   embeddings_loaded:
     config:
-      filter_string: single_state
       file_extension: .hdf5
-      start_time: 2025-06-11 12:00:00
-      stop_time: 2025-06-11 17:00:00
+      filter_string: mux_config
+      start_time: 2025-08-22 12:00:00
+      stop_time: 2025-08-30 12:00:00
       use_full_embeddings: true
   embeddings_preprocessed_train:
     config:
-      apply_preprocessing: true
-      number_of_selected_features: 100
-  data_aggregated_with_reference:
+      apply_preprocessing: false
+      number_of_selected_features: 256
+  references_loaded:
     config:
-      combine_to_liquid: true
-      aligned_timestamps_between_phases: true
-      separator_sampling_time: 900
+      file_extension: .csv
 resources:
+  mlflow_resource:
+    config:
+      experiment_name: autocalibration
+      system_metric_logging: 'True'
   output_storage:
     config:
-      experiment_id: default_experiment
-      sensor_id: default_sensor
-  reference_storage:
+      experiment_id: LCU_Foster_Separator_801
+      sensor_id: rofm-n01-0006
+  reference_output_storage:
     config:
-      experiment_id: default_experiment
-      separator_id: default_separator
+      separator_id: LCU_Foster_Separator_801

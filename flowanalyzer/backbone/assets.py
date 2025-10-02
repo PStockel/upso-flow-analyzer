@@ -44,8 +44,8 @@ from flowanalyzer.fingerprint.ops.normalization import (
 )
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
-from flowanalyzer.model.fingerprint.ematresnetautoencoder import EmatResNetAutoEncoder
 from flowanalyzer.model.fingerprint.resnetencoder import ResNetAutoEncoder
+from flowanalyzer.model.utils import get_model_from_class
 from flowanalyzer.utils.dagsterutils import get_tags
 from flowanalyzer.utils.filenames import Dirnames
 
@@ -156,6 +156,7 @@ def preprocessed_dataset(
         name=dataset_name,
         sub_dir=config.sub_folder,
         config=dataset_config,
+        logger=context.log,
     )
 
     logged_bscans = pd.DataFrame()
@@ -349,8 +350,10 @@ def trained_backbone_model(  # noqa: PLR0913
         collate_fn=collate_channeled_bscans if config.channeled_bscans else collate_bscans,
     )
 
-    encoder = EmatResNetAutoEncoder(
-        model_id=config.model_id,
+    # TODO: check if fingerprint or autocalibration model_class
+    encoder = get_model_from_class(
+        model_name=config.model_name,
+        model_class=config.model_class,
         **config.model_params,
     )
 
@@ -392,7 +395,6 @@ def pretrained_resnet(
 
     encoder = ResNetAutoEncoder(
         name=config.model_name,
-        model_id=config.model_id,
     )
 
     encoder.log_model(

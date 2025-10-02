@@ -17,7 +17,7 @@ from flowanalyzer.utils.mlflowutils import get_model_run
 class VersionedModel(ABC):
     """Abstract base class for all versionised models."""
 
-    model_id: str
+    run_id: str
     name: str
     version: int
     model_class: str
@@ -25,7 +25,7 @@ class VersionedModel(ABC):
     def __init__(
         self,
         name: Optional[str] = None,
-        model_id: Optional[str] = None,
+        run_id: Optional[str] = None,
         version: Optional[int] = 0,
         **kwargs,
     ):
@@ -34,10 +34,10 @@ class VersionedModel(ABC):
 
         Args:
             name (str): Name of the model.
-            model_id (str): Unique identifier for the model.
+            run_id (str): Unique identifier of the MLFlow run the model was trained in.
             version (str): Version of the model defaults to 0 for a newly intialised model
         """
-        self.model_id = model_id
+        self.run_id = run_id
         self._set_name(name)
         self.version = int(version)
         self.model_class = self.type
@@ -103,8 +103,8 @@ class VersionedModel(ABC):
             params: Dictionary of parameters to log. Typically the model hyperparameters
             tags: Dictionary of tags to log.
         """
-        params["base_model_id"] = self.model_id
-        self.model_id = run_id
+        params["base_run_id"] = self.run_id
+        self.run_id = run_id
 
         mlflow.set_tags(tags)
         mlflow.set_tag("mlflow.source.name", tags["code_version"])
@@ -154,7 +154,7 @@ class VersionedModel(ABC):
 
         Args:
             model_name (str): Name of the model.
-            run_id (str): ID of the MLflow run.
+            run_id (str): Unique identifier of the MLFlow run the model was trained in.
             version (Optional[int]): Version of the model.
 
         Returns:
@@ -164,7 +164,7 @@ class VersionedModel(ABC):
         run = get_model_run(run_id, model_name, version)
         params = run.data.params
 
-        params["model_id"] = run.info.run_id
+        params["run_id"] = run.info.run_id
         if version > 0:
             params["version"] = version
 
@@ -193,17 +193,17 @@ class VersionedModel(ABC):
         cls,
         run_id: Optional[str] = None,
         artifact_path: Optional[str] = None,
-        registered_name: Optional[str] = None,
+        registered_model_name: Optional[str] = None,
         version: Optional[int] = 0,
     ):
         """Retrieves a logged or registered model from MLflow. Requires either the
-        run_id of the mlflow run the trained model was trained in (equals its model_id)
+        run_id of the mlflow run the trained model was trained in (equals its run_id)
         or the name the model was registered with and the version.
 
         Args:
-            run_id (Optional[str]): ID of the MLflow run.
+            run_id (Optional[str]): Unique identifier of the MLFlow run the model was trained in.
             artifact_path (str): Path to the model artifact in the run
-            registered_name (Optional[str]): Name of the registered model.
+            registered_model_name (Optional[str]): Name of the registered model.
             version (Optional[int]): Version of the model.
         """
         raise NotImplementedError("get_model() has to be implemented in the models")

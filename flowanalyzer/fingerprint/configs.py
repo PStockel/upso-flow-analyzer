@@ -31,7 +31,7 @@ class ModelConfig(Config):
     """Configuration class for the encoder."""
 
     model_class: str = "ResNetAutoEncoder"
-    model_id: str = ""
+    run_id: str = ""
     registered_model_name: str = "ResNet18"  # "ResNet18_PTN08_LCUFosterSeparator801_July25"
     version: int = 3
     alias: str = "champion"

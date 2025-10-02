@@ -37,14 +37,14 @@ class CustomAutoEncoder(BaseAutoEncoder):
         self.encoding_dim = int(kwargs.get("encoding_dim"))
 
         self.encoder = CustomEncoder(
-            model_id=self.model_id,
+            run_id=self.run_id,
             input_dim=self.input_dim,
             hidden_dim=self.hidden_dim,
             encoding_dim=self.encoding_dim,
             version=self.version,
         )
         self.decoder = CustomDecoder(
-            model_id=self.model_id,
+            run_id=self.run_id,
             encoding_dim=self.encoding_dim,
             hidden_dim=self.hidden_dim,
             output_dim=self.output_dim,

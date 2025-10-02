@@ -373,7 +373,7 @@ def save_reference_data(
         file_path = Path(
             *[
                 job_name,
-                Dirnames.reference_cleaned,
+                Dirnames.cleaned_reference,
                 f"{data_name}_{time_range_tag}.{config.file_extension}",
             ],
         )

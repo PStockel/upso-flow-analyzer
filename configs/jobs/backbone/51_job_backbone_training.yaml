@@ -9,7 +9,8 @@ ops:
       channeled_bscans: true
       epochs: 5
       learning_rate: 0.001
-      model_id: emat_resnet_autoencoder
+      model_name: emat_resnet_autoencoder
+      model_class: EmatResNetAutoencoder
       model_params:
         base_channels: 64
         blocks_per_stage: 1

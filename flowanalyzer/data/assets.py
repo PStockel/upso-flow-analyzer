@@ -17,7 +17,7 @@ from flowanalyzer.data.flow.reference import (
     load_raw_reference_files,
 )
 from flowanalyzer.data.ops.aggregation import (
-    aggregate_fingerprint_to_reference,
+    aggregate_embeddings_to_reference,
     aggregate_flowdata_to_reference,
 )
 from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
@@ -88,6 +88,7 @@ def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSenso
     outs={
         "embedding_files": AssetOut(),
         "embeddings_loaded": AssetOut(),
+        "embeddings_config_dict": AssetOut(),
     },
 )
 def embeddings_loaded(
@@ -130,6 +131,7 @@ def embeddings_loaded(
 
     yield Output(collected_embedding_files, output_name="embedding_files")
     yield Output(embeddings, output_name="embeddings_loaded")
+    yield Output(config.model_dump(), output_name="embeddings_config_dict")
 
 
 @asset(
@@ -170,7 +172,7 @@ def references_loaded(
     start_time = embeddings_loaded[0].timestamp
     stop_time = embeddings_loaded[-1].timestamp
 
-    sub_directory = Path(*[Jobnames.preprocess_reference])
+    sub_directory = Path(*[Jobnames.preprocess_reference, Dirnames.cleaned_reference])
 
     phase_reference = load_cleaned_reference_from_file(
         data_storage=context.resources.reference_output_storage,
@@ -196,7 +198,7 @@ def references_loaded(
         "references_aggregated_with_reference": AssetOut(),
     },
 )
-def data_aggregated_with_reference(
+def embeddings_aggregated_with_reference(
     context: AssetExecutionContext,
     embeddings_loaded: list[Embedding],
     references_loaded: dict[str, list[FlowData]],
@@ -210,7 +212,7 @@ def data_aggregated_with_reference(
     )
 
     embeddings_aggregated_with_reference, references_aggregated_with_reference = (
-        aggregate_fingerprint_to_reference(
+        aggregate_embeddings_to_reference(
             embeddings=embeddings_loaded,
             reference_flowdata=references_loaded,
             separator_sampling_time=config.separator_sampling_time,
@@ -231,7 +233,7 @@ def data_aggregated_with_reference(
     group_name="autocalibration_eval",
     outs={"flow_estimations_aggregated": AssetOut(), "references_aggregated": AssetOut()},
 )
-def data_aggregated_without_reference(
+def flowdata_aggregated_with_reference(
     context: AssetExecutionContext,
     flow_estimations: dict[str, list[FlowData]],
     references_loaded: dict[str, list[FlowData]],

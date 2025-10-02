@@ -26,7 +26,7 @@ class BaseConverterModel(torch.nn.Module, VersionedModel):
     def __init__(
         self,
         name: Optional[str] = None,
-        model_id: Optional[str] = None,
+        run_id: Optional[str] = None,
         version: Optional[int] = 0,
         **kwargs,
     ):
@@ -34,14 +34,14 @@ class BaseConverterModel(torch.nn.Module, VersionedModel):
         Initializes the base model with a weight path.
 
         Args:
-            model_id (str): Unique identifier for the model given by mlflow.
+            run_id (str): Unique identifier of the MLFlow run the model was trained in.
             model_name (str): Name of the model the model will be logged under
             version (int): Version of the model defaults to 0 for a newly intialised model
             **kwargs: Additional keyword arguments for model initialization.
         """
 
         torch.nn.Module.__init__(self)
-        VersionedModel.__init__(self, name=name, model_id=model_id, version=version, **kwargs)
+        VersionedModel.__init__(self, name=name, run_id=run_id, version=version, **kwargs)
 
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.eval()
@@ -73,30 +73,33 @@ class BaseConverterModel(torch.nn.Module, VersionedModel):
         cls,
         run_id: Optional[str] = None,
         artifact_path: Optional[str] = None,
-        registered_name: Optional[str] = None,
+        registered_model_name: Optional[str] = None,
         version: Optional[int] = 0,
     ):
         """Gets a logged or registered Pytorch Model from mlflow
 
         Args:
-            run_id (str): ID of the MlFlow runs
+            run_id (str): Unique identifier of the run the model was trained in.
             artifact_path (str): Path to the model artifact in the run
-            registered_name (str): Name the model was registered with
+            registered_model_name (str): Name the model was registered with
             version (int): Version of the registered model
         """
         model_instance = None
         if run_id and artifact_path:
             clean_artifact_path(artifact_path)
             mlflow_instance = mlflow.pytorch.load_model(f"runs:/{run_id}/{artifact_path}")
-            mlflow_instance.model_id = run_id
-        elif registered_name and version > 0:
-            mlflow_instance = mlflow.pytorch.load_model(f"models:/{registered_name}/{version}")
-            model_version = get_model_version(registered_name, version)
+            mlflow_instance.run_id = run_id
+        elif registered_model_name and version > 0:
+            mlflow_instance = mlflow.pytorch.load_model(
+                f"models:/{registered_model_name}/{version}"
+            )
+            model_version = get_model_version(registered_model_name, version)
             mlflow_instance.version = model_version.version
-            mlflow_instance.model_id = model_version.run_id
+            mlflow_instance.run_id = model_version.run_id
         else:
             raise ValueError(
-                "Either run_id and artifact_path or registered_name and version must be provided."
+                "Either run_id and artifact_path or registered_model_name and version must be "
+                "provided."
             )
 
         mlflow_instance.model.eval()
@@ -160,7 +163,7 @@ class BaseConverterModel(torch.nn.Module, VersionedModel):
         run = get_model_run(run_id=run_id, model_name=model_name, version=version)
         params = run.data.params
 
-        params["model_id"] = run.info.run_id
+        params["run_id"] = run.info.run_id
         if version > 0:
             params["version"] = version
 

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 import h5py
+import mlflow
 import numpy as np
 from scipy.stats import pearsonr
 
@@ -16,6 +17,8 @@ from flowanalyzer.utils.filenames import Filenames, Jobnames
 def evaluate_estimations(
     flowdata_estimations: dict[str, list[FlowData]],
     flowdata_references: dict[str, list[FlowData]],
+    model_run_id: str,
+    dagster_run_id: str,
 ) -> dict[str, dict[str, float]]:
     """
     Evaluate the flow estimations against the reference data.
@@ -39,6 +42,13 @@ def evaluate_estimations(
         corr = pearsonr(np.squeeze(estimated_flowrates), np.squeeze(references_flowrates))
         estimation_results[phase]["correlation"] = corr[0]
         estimation_results[phase]["p_value"] = corr[1]
+
+        mlflow.log_metric(f"{phase}_test_rms", rms)
+        mlflow.log_metric(f"{phase}_test_corr", corr[0])
+        mlflow.log_metric(f"{phase}_test_p_value", corr[1])
+
+    mlflow.log_param("evaluated_model_run_id", model_run_id)
+    mlflow.log_param("dagster_run_id", dagster_run_id)
 
     return estimation_results
 

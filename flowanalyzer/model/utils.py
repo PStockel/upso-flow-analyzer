@@ -1,5 +1,6 @@
 """Model utility functions."""
 
+from logging import Logger
 from typing import Optional
 
 from mlflow.pyfunc import PythonModel
@@ -18,12 +19,13 @@ ENCODER_CLASSES = {
 }
 
 
-def get_model_from_class(
+def get_model_from_class(  # noqa: PLR0913
     model_class: str,
     model_name: Optional[str] = None,
-    model_id: Optional[str] = "",
+    run_id: Optional[str] = "",
     version: Optional[int] = 0,
     alias: Optional[str] = "",
+    logger: Logger | None = None,
     **kwargs,
 ) -> PythonModel:
     """
@@ -31,8 +33,8 @@ def get_model_from_class(
 
     Args:
         model_class: Type of the model (e.g., 'customautoencoder', 'resnetautoencoder').
-        model_name: Name of the model.
-        model_id: Unique identifier for the model.
+        model_name: Name of the model (ventually the name the model was registered with).
+        run_id: Unique identifier of the MLFlow run the model was trained in.
         version: Version of the model. Defaults to 0 for a newly initialized model.
         alias: Alias for the model.
         **kwargs: Additional parameters specific to the model type.
@@ -40,22 +42,24 @@ def get_model_from_class(
     Returns:
         Encoder instance corresponding to the model type.
     """
-
+    # TODO: find model class based on name
     cls = ENCODER_CLASSES.get(model_class.lower())
     if cls is None:
         raise ValueError(f"Unknown model class: {model_class}")
 
     if alias or version > 0:
         return cls.get_model(
-            registered_name=model_name,
+            registered_model_name=model_name,
             version=version,
             alias=alias,
         )
-    elif model_id:
+    elif run_id:
         return cls.get_model(
-            run_id=model_id,
+            run_id=run_id,
         )
     else:
+        if logger:
+            logger.info(f"Initializing new model of class {model_class} with name {model_name}.")
         return cls(
             name=model_name,
             **kwargs,

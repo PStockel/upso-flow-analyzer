@@ -4,12 +4,16 @@ from dagster import AssetSelection, Definitions, define_asset_job
 
 from flowanalyzer.autocalibration.assets import (
     autocalibration_model,
+    embeddings_aggregated_with_reference,
     embeddings_normalized,
     embeddings_per_phase,
     embeddings_preprocessed,
     embeddings_preprocessed_train,
     evaluation_results,
     flow_estimations,
+    flowdata_aggregated_with_reference,
+    loaded_autocalibration_model,
+    logged_autocalibration_model,
     normalization_train,
 )
 from flowanalyzer.backbone.assets import (
@@ -27,8 +31,6 @@ from flowanalyzer.backbone.assets import (
 )
 from flowanalyzer.backbone.configs import DatasetPipelineConfig
 from flowanalyzer.data.assets import (
-    data_aggregated_with_reference,
-    data_aggregated_without_reference,
     embeddings_loaded,
     load_emat_sensor_files,
     reference_raw,
@@ -43,8 +45,8 @@ from flowanalyzer.fingerprint.assets import (
     emat_sensor_embeddings_postprocessed,
     emat_sensor_embeddings_train,
     fingerprint_model,
+    fingerprint_postprocessing_parameters,
     logged_fingerprint_model,
-    postprocessing_parameters,
 )
 from flowanalyzer.fingerprint.sensors import (
     fingerprint_sensor,
@@ -130,9 +132,7 @@ job_fingerprint_inference = define_asset_job(
 
 job_autocalibration_train = define_asset_job(
     name=Jobnames.autocalibration_train,
-    selection=AssetSelection.groups(
-        "load_embeddings", "load_references", "aggregation_with_reference", "autocalibration_train"
-    ),
+    selection=AssetSelection.groups("load_embeddings", "load_references", "autocalibration_train"),
     description="Job to train autocalibration.",
 )
 
@@ -222,18 +222,20 @@ def get_assets_list():
         emat_sensor_embeddings,
         emat_sensor_embeddings_train,
         emat_sensor_embeddings_postprocessed,
-        postprocessing_parameters,
+        fingerprint_postprocessing_parameters,
         logged_fingerprint_model,
         embeddings_loaded,
         references_loaded,
-        data_aggregated_with_reference,
-        data_aggregated_without_reference,
+        embeddings_aggregated_with_reference,
+        flowdata_aggregated_with_reference,
+        loaded_autocalibration_model,
         embeddings_per_phase,
         embeddings_preprocessed,
         embeddings_preprocessed_train,
         embeddings_normalized,
         normalization_train,
         autocalibration_model,
+        logged_autocalibration_model,
         flow_estimations,
         evaluation_results,
         reference_raw,

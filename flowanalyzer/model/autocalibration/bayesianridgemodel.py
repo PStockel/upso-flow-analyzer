@@ -1,10 +1,7 @@
 """BayesianRidge model implementation for auto-calibration with MLflow integration."""
 
-from typing import Optional
-
 import mlflow
 import numpy as np
-import torch
 from sklearn.linear_model import BayesianRidge
 from sklearn.metrics import r2_score
 
@@ -13,7 +10,6 @@ from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
     AbstractAutoCalibrationModel,
 )
-from flowanalyzer.utils.mlflowutils import str_to_bool
 
 
 class BayesianRidgeModel(AbstractAutoCalibrationModel):
@@ -26,13 +22,11 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
         model: Dictionary of BayesianRidge models keyed by phase name
         bayes_alpha_1: First BayesianRidge hyperparameter
         bayes_alpha_2: Second BayesianRidge hyperparameter
-        combine_to_liquid: Whether to combine phases into liquid and gas
     """
 
     model: dict[str, None | BayesianRidge]
     bayes_alpha_1: float
     bayes_alpha_2: float
-    combine_to_liquid: bool
 
     def _initialize_model(self, **kwargs):
         """ "
@@ -49,9 +43,8 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
         """
         self.bayes_alpha_1 = float(kwargs.get("bayes_alpha_1", 1e-3))
         self.bayes_alpha_2 = float(kwargs.get("bayes_alpha_2", 1e-2))
-        self.combine_to_liquid = str_to_bool(kwargs.get("combine_to_liquid", False))
 
-        if self.combine_to_liquid:
+        if self.aggregation["combine_to_liquid"]:
             self.model = {
                 "liquid": BayesianRidge(alpha_1=self.bayes_alpha_1, alpha_2=self.bayes_alpha_2),
                 "gas": BayesianRidge(alpha_1=self.bayes_alpha_1, alpha_2=self.bayes_alpha_2),
@@ -101,31 +94,25 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
                 f"Extra in flowdata_reference: {flowdata_keys - model_keys}"
             )
 
-        with self.log_training(
-            params=self.to_params_dict(exclude=["normalization", "preprocessing"]),
-            tags=tags,
-        ):
-            for phase in self.model.keys():
-                # Get embeddings and flowdata for this phase
-                phase_embeddings = embeddings[phase]
-                phase_flowdata = flowdata_reference[phase]
+        for phase in self.model.keys():
+            # Get embeddings and flowdata for this phase
+            phase_embeddings = embeddings[phase]
+            phase_flowdata = flowdata_reference[phase]
 
-                self.log_input(
-                    input_list=phase_embeddings,
-                    name=f"embeddings_{phase}",
-                )
+            self.log_input(
+                input_list=phase_embeddings,
+                name=f"embeddings_{phase}",
+            )
 
-                x = np.squeeze(
-                    np.array([embedding.embedding_data for embedding in phase_embeddings])
-                )
-                y = np.squeeze(np.array([flowdata.flowrate for flowdata in phase_flowdata]))
+            x = np.squeeze(np.array([embedding.embedding_data for embedding in phase_embeddings]))
+            y = np.squeeze(np.array([flowdata.flowrate for flowdata in phase_flowdata]))
 
-                self.model[phase].fit(x, y)
+            self.model[phase].fit(x, y)
 
-                y_pred = self.model[phase].predict(x)
-                mlflow.log_metric(f"r2_score_{phase}", r2_score(y, y_pred))
+            y_pred = self.model[phase].predict(x)
+            mlflow.log_metric(f"r2_score_{phase}", r2_score(y, y_pred))
 
-            self.log_model(artifact_path=self.name)
+        self.log_model(artifact_path=self.name)
 
     def predict_flowrate(self, phase: str, embedding: Embedding) -> float:
         """
@@ -144,58 +131,3 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
         flowrate_prediction = self.model[phase].predict(embedding.embedding_data.reshape(1, -1))[0]
 
         return flowrate_prediction
-
-    def log_model(
-        self,
-        input_tensor: Optional[torch.tensor] = None,
-        artifact_path: Optional[str] = None,
-    ):
-        """Logs the model to MLflow.
-
-        Args:
-        input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
-            model signature in mlflow.
-        artifact_path (Optional[str]): Optional path to the model file within
-            the MLflow artifact store.
-
-        """
-        # TODO: Improve the input handling -> has to support any input type
-        signature = None
-        if input_tensor is not None:
-            signature = mlflow.models.infer_signature(
-                model_input=input_tensor.detach().cpu().numpy().astype("float64"),
-                model_output=self.forward(input_tensor).detach().cpu().numpy().astype("float64"),
-            )
-
-        mlflow.pyfunc.log_model(artifact_path=artifact_path, python_model=self, signature=signature)
-
-        # logg the submodules
-        for phase, bayes_model in self.model.items():
-            mlflow.sklearn.log_model(bayes_model, f"{artifact_path}/BayesianRidge/{phase}")
-
-    @classmethod
-    def get_model(
-        cls,
-        run_id: Optional[str] = None,
-        registered_name: Optional[str] = None,
-        version: Optional[int] = 0,
-    ):
-        """Retrieves a logged or registered model from MLflow. Requires either the
-        run_id the trained model was trained in (equals its model_id) or the name the model
-        was registered with and the version.
-
-        Args:
-            run_id (Optional[str]): ID of the MLflow run.
-            registered_name (Optional[str]): Name of the registered model.
-            version (Optional[int]): Version of the model.
-
-        """
-        params = cls.get_model_params(
-            run_id=run_id,
-            model_name=registered_name,
-            version=version,
-        )
-
-        instance = cls(**params)
-
-        return instance

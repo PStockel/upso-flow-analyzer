@@ -5,26 +5,33 @@ from abc import abstractmethod
 from typing import Any, Optional
 
 import mlflow
+import torch
 
 from flowanalyzer.autocalibration.ops.normalization import NormalizationParameters
 from flowanalyzer.autocalibration.ops.preprocessing import PreprocessingParameters
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.model.versionedmodel import VersionedModel
-from flowanalyzer.utils.mlflowutils import get_model_run, get_run_artifact_storage
+from flowanalyzer.utils.mlflowutils import (
+    convert_str_to_type,
+    get_model_run,
+    get_run_artifact_storage,
+)
 
 
 class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
     """Abstract base class for auto-calibration models. An auto-calibration model is used for
     generating a calibrated output from input and reference data."""
 
+    aggregation: dict | None
+    embeddings_config: dict | None
     normalization: NormalizationParameters | None
     preprocessing: PreprocessingParameters | None
 
     def __init__(
         self,
         name: Optional[str] = None,
-        model_id: Optional[str] = None,
+        run_id: Optional[str] = None,
         version: Optional[int] = 0,
         **kwargs,
     ):
@@ -34,17 +41,19 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
         Args:
             name (str): Name of the model.
-            model_id (str): Unique identifier for the model.
+            run_id (str): Unique identifier of the MLFlow run the model was trained in.
             version (str): Version of the model defaults to 0 for a newly intialised model
             **kwargs: Additional keyword arguments for model initialization:
                 Supported kwargs:
                     - normalization (NormalizationParameters): Normalization parameters.
                     - preprocessing (PreprocessingParameters): Preprocessing parameters.
+                    - aggregation (dict): Aggregation configuration.
         """
-
-        super().__init__(name=name, model_id=model_id, version=version, **kwargs)
         self.normalization = kwargs.get("normalization", None)
         self.preprocessing = kwargs.get("preprocessing", None)
+        self.aggregation = kwargs.get("aggregation", None)
+        self.embeddings_config = kwargs.get("embeddings_config", None)
+        super().__init__(name=name, run_id=run_id, version=version, **kwargs)
 
     @abstractmethod
     def _initialize_model(self, **kwargs):
@@ -98,7 +107,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
             normalization: Normalization parameters to log
 
         """
-        data_storage = get_run_artifact_storage(self.model_id)
+        data_storage = get_run_artifact_storage(self.run_id)
         normalization.save(data_storage, subdir=self.name)
 
     @classmethod
@@ -106,7 +115,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         """Retrieves the logged normalization parameters from MLflow.
 
         Args:
-            run_id: ID of the MLflow run.
+            run_id: Unique identifier of the MLFlow run the model was trained in.
             model_name: Name of the MLflow model.
         """
         data_storage = get_run_artifact_storage(run_id)
@@ -118,7 +127,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         Args:
             preprocessing: Preprocessing parameters to log.
         """
-        data_storage = get_run_artifact_storage(self.model_id)
+        data_storage = get_run_artifact_storage(self.run_id)
         preprocessing.save(data_storage, subdir=self.name)
 
     @classmethod
@@ -145,6 +154,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         model_name: Optional[str] = None,
         run_id: Optional[str] = None,
         version: Optional[int] = 0,
+        alias: Optional[str] = "",
     ) -> dict[str, Any]:
         """Retrieves the parameters logged during the MLflow run.
 
@@ -157,10 +167,23 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
             dict[str, Any]: Dictionary of model parameters.
         """
 
-        run = get_model_run(run_id, model_name, version)
-        params = run.data.params
+        run = get_model_run(run_id=run_id, model_name=model_name, version=version, alias=alias)
+        aggregation = {}
+        embeddings_config = {}
+        params = {}
+        for key, value in run.data.params.items():
+            if key.startswith("aggregation_"):
+                aggregation[key.replace("aggregation_", "")] = convert_str_to_type(value)
+            elif key.startswith("embeddings_config_"):
+                embeddings_config[key.replace("embeddings_config_", "")] = convert_str_to_type(
+                    value
+                )
+            else:
+                params[key] = value
+        params["aggregation"] = aggregation
+        params["embeddings_config"] = embeddings_config
 
-        params["model_id"] = run.info.run_id
+        params["run_id"] = run.info.run_id
         if version > 0:
             params["version"] = version
 
@@ -179,3 +202,67 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
             print("No preprocessing parameters were logged for this model")
 
         return params
+
+    def log_model(
+        self,
+        input_tensor: Optional[torch.tensor] = None,
+        artifact_path: Optional[str] = None,
+    ):
+        """Logs the model to MLflow.
+
+        Args:
+        input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
+            model signature in mlflow.
+        artifact_path (Optional[str]): Optional path to the model file within
+            the MLflow artifact store.
+
+        """
+        # TODO: Improve the input handling -> has to support any input type
+        signature = None
+        if input_tensor is not None:
+            signature = mlflow.models.infer_signature(
+                model_input=input_tensor.detach().cpu().numpy().astype("float64"),
+                model_output=self.forward(input_tensor).detach().cpu().numpy().astype("float64"),
+            )
+
+        mlflow.pyfunc.log_model(artifact_path=artifact_path, python_model=self, signature=signature)
+
+        # log the submodules
+        for phase, sub_model in self.model.items():
+            mlflow.sklearn.log_model(sub_model, f"{artifact_path}/submodules/{phase}")
+
+    @classmethod
+    def get_model(
+        cls,
+        run_id: Optional[str] = None,
+        registered_model_name: Optional[str] = None,
+        version: Optional[int] = 0,
+        alias: Optional[str] = "",
+    ):
+        """Retrieves a logged or registered model from MLflow. Requires either the
+        run_id the trained model was trained in (equals its run_id) or the name the model
+        was registered with and the version.
+
+        Args:
+            run_id (Optional[str]): Unique identifier of the MLFlow run the model was trained in.
+            registered_model_name (Optional[str]): Name of the registered model.
+            version (Optional[int]): Version of the model.
+
+        """
+        params = cls.get_model_params(
+            run_id=run_id,
+            model_name=registered_model_name,
+            version=version,
+            alias=alias,
+        )
+
+        instance = cls(**params)
+
+        # load the submodules
+        for phase in instance.model.keys():
+            artifact_path = f"{instance.name}/submodules/{phase}"
+            instance.model[phase] = mlflow.sklearn.load_model(
+                f"runs:/{params['run_id']}/{artifact_path}"
+            )
+
+        return instance
