@@ -9,13 +9,18 @@ import numpy as np
 import pandas as pd
 from scipy import interpolate
 
-from flowanalyzer.data.configs import LoadRawReferencesConfig
 from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.preprocess_reference.configs import CleanedReferenceOutputConfig
+from flowanalyzer.preprocess_reference.configs import (
+    CleanedReferenceOutputConfig,
+    LoadRawReferencesConfig,
+)
 from flowanalyzer.preprocess_reference.constants import PHASE_LIST
-from flowanalyzer.preprocess_reference.models import ReferenceDataGroup, ReferenceIndicesGroup
+from flowanalyzer.preprocess_reference.dataclasses import (
+    ReferenceDataGroup,
+    ReferenceIndicesGroup,
+)
 from flowanalyzer.utils.filenames import Dirnames
 
 
@@ -113,7 +118,7 @@ def get_separator_data_in_timerange(
 
 
 def load_raw_reference_files(
-    reference_storage: DataStorage, logger: logging.Logger, config: LoadRawReferencesConfig
+    reference_storage: DataStorage, config: LoadRawReferencesConfig, logger: logging.Logger
 ) -> dict[str, ReferenceDataGroup]:
     """
     Load raw data from a file path or blob storage to a pandas DataFrame dicti.
@@ -122,12 +127,12 @@ def load_raw_reference_files(
     reference_files = collect_files(
         data_storage=reference_storage,
         sub_directory="",
-        filter_str=config.filter_str,
+        filter_str=config.filter_string,
         file_extension=config.file_extension,
         logger=logger,
     )
 
-    df_dict = read_raw_reference_files(
+    df_dict = get_raw_reference_data_from_files(
         data_storage=reference_storage,
         reference_files=reference_files,
         config=config,
@@ -135,7 +140,7 @@ def load_raw_reference_files(
     return df_dict
 
 
-def read_raw_reference_files(
+def get_raw_reference_data_from_files(
     data_storage: DataStorage, reference_files: list[DataFile], config: LoadRawReferencesConfig
 ) -> dict[str, ReferenceDataGroup]:
     """
@@ -178,7 +183,7 @@ def read_raw_reference_files(
                 df = pd.read_csv(file, header=config.header)
 
                 group_prefix = f"{reference_file.filepath.stem.lower()}"
-                column_groups = _convert_config(config)
+                column_groups = _get_ref_column_conversion_dict(config)
                 ref_data_dict.update(
                     split_dataframe(
                         df=df,
@@ -254,8 +259,17 @@ def _auto_detect_header_rows(
     return header_rows
 
 
-def _convert_config(raw_ref_config: LoadRawReferencesConfig) -> dict[str, ReferenceIndicesGroup]:
-    """Get column groups and unit conversions for loading reference data."""
+def _get_ref_column_conversion_dict(
+    raw_ref_config: LoadRawReferencesConfig,
+) -> dict[str, ReferenceIndicesGroup]:
+    """
+    Get column groups and unit conversions for loading reference data.
+    Args:
+        raw_ref_config (LoadRawReferencesConfig): The raw reference configuration.
+    Returns:
+        dict[str, ReferenceIndicesGroup]: A mapping of reference group names
+        to their column indices and units.
+    """
 
     column_groups: dict[str, ReferenceIndicesGroup] = {}
 
@@ -296,6 +310,13 @@ def split_dataframe(
 ) -> dict[str, ReferenceDataGroup]:
     """
     Split a DataFrame into multiple DataFrames based on specified column groups.
+    Args:
+        df (pd.DataFrame): The input DataFrame to split.
+        group_prefix (str): The prefix to use for naming the output groups.
+        column_groups (dict[str, ReferenceIndicesGroup]): The column groups to use for splitting.
+        extract_misc (bool): Whether to extract miscellaneous columns.
+    Returns:
+        dict[str, ReferenceDataGroup]: A mapping of group names to their corresponding DataFrames.
     """
     data_per_group = {}
 

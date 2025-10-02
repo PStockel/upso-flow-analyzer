@@ -8,10 +8,8 @@ from typing import Any
 
 import pandas as pd
 
-from flowanalyzer.preprocess_reference.configs import (
-    FilterConfig,
-)
-from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
+from flowanalyzer.preprocess_reference.configs import FilterConfig
+from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
 
 
 def filter_reference_data(
@@ -32,21 +30,22 @@ def filter_reference_data(
     """
     reference_data = reference_group.data.copy()
 
-    if filter_config.filter_by_columns:
-        logger.info("Applying filter_by_columns")
-        reference_data = drop_specified_columns(
-            reference_data=reference_data,
-            columns_to_remove=filter_config.filter_by_columns.columns_to_remove,
-        )
-    if filter_config.filter_by_attributes:
-        logger.info("Applying filter_by_attributes")
-        reference_data = filter_by_attributes_rules(
-            reference_data=reference_data,
-            required_non_null=filter_config.filter_by_attributes.required_non_null,
-            invalid_values_per_col=filter_config.filter_by_attributes.invalid_values_per_col,
-        )
     if all(getattr(filter_config, field) is None for field in filter_config.__class__.model_fields):
         logger.info("All filter parameters are None, returning original DataFrame")
+    else:
+        if filter_config.filter_by_columns:
+            logger.info("Applying filter_by_columns")
+            reference_data = drop_specified_columns(
+                reference_data=reference_data,
+                columns_to_remove=filter_config.filter_by_columns.columns_to_remove,
+            )
+        if filter_config.filter_by_attributes:
+            logger.info("Applying filter_by_attributes")
+            reference_data = filter_by_attributes_rules(
+                reference_data=reference_data,
+                required_non_null=filter_config.filter_by_attributes.required_non_null,
+                invalid_values_per_col=filter_config.filter_by_attributes.invalid_values_per_col,
+            )
 
     return ReferenceDataGroup(data=reference_data, unit=reference_group.unit)
 

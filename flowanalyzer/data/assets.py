@@ -14,7 +14,6 @@ from flowanalyzer.data.configs import (
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.flow.reference import (
     load_cleaned_reference_from_file,
-    load_raw_reference_files,
 )
 from flowanalyzer.data.ops.aggregation import (
     aggregate_embeddings_to_reference,
@@ -24,7 +23,6 @@ from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file
 from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
@@ -132,30 +130,6 @@ def embeddings_loaded(
     yield Output(collected_embedding_files, output_name="embedding_files")
     yield Output(embeddings, output_name="embeddings_loaded")
     yield Output(config.model_dump(), output_name="embeddings_config_dict")
-
-
-@asset(
-    group_name="Preprocessing_Reference",
-    required_resource_keys={"reference_storage", "reference_pipeline"},
-)
-def reference_raw(
-    context: AssetExecutionContext,
-) -> dict[str, ReferenceDataGroup]:
-    """
-    Load reference data from file (CSV, Excel, etc.) into a dictionary of DataFrames.
-    """
-    config = context.resources.reference_pipeline.get_load_raw_references_config()
-    reference_data = load_raw_reference_files(
-        reference_storage=context.resources.reference_storage,
-        logger=context.log,
-        config=config,
-    )
-    context.log.info(
-        f"Loaded {len(reference_data)} reference data from "
-        f"{Path(*[context.resources.reference_storage.base_path])!s} "
-        f"with filter string {config.filter_str}."
-    )
-    return reference_data
 
 
 @asset(

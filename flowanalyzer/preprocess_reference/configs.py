@@ -4,30 +4,48 @@ from dagster import Config
 from pydantic import Field
 
 
-class TimeWindowConfig(Config):
-    """Configuration for selecting data within a time window."""
+class LoadRawReferencesConfig(Config):
+    """Configuration class for loading selected data from raw reference files."""
 
-    time_column: str | None = "time"
-    start_time: str | None = None
-    end_time: str | None = None
+    filter_string: str = "Foster"
+    file_extension: str = "csv"
+    header: list[int] | None = Field(default_factory=lambda: [0])
+    extract_misc: bool | None = False
+    water_data_column: int = 1
+    water_time_column: int = 0
+    water_unit: str = "bbl"
+    oil_data_column: int = 2
+    oil_time_column: int = 0
+    oil_unit: str = "bbl"
+    gas_data_column: int = 3
+    gas_time_column: int = 0
+    gas_unit: str = "mscf"
+
+
+class TimeWindowConfig(Config):
+    """Configuration class for selecting data within a time window."""
+
+    start_time: str = "2025-07-01 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    stop_time: str = "2025-08-25 03:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
 
 
 class ComputeUnixTimestampConfig(Config):
-    """Configuration for adding the Unix timestamp columns in a DataFrame."""
+    """Configuration class for adding the Unix timestamp columns in a DataFrame."""
 
-    time_column: str | None = "time"
     timezone: str | None = "UTC"  # NOTE: DST conversion issue exists
 
 
 class AlignTimeConfig(Config):
-    """Configuration for preparing time column in a DataFrame."""
+    """
+    Configuration class for aligning time in reference data.
+    """
 
-    time_window: TimeWindowConfig | None = None
-    compute_unix_timestamp: ComputeUnixTimestampConfig | None = None
+    time_window: TimeWindowConfig
+    compute_unix_timestamp: ComputeUnixTimestampConfig
 
 
 class StandardizeColumnNamesConfig(Config):
-    """Configuration for standardizing column names in a DataFrame."""
+    """Configuration class for standardizing column names in a DataFrame."""
 
     index_mappings: dict[int, str] | None = None
     replacements: dict[str, str] = Field(
@@ -43,72 +61,73 @@ class StandardizeColumnNamesConfig(Config):
 
 
 class ConvertUnitsConfig(Config):
-    """Configuration for converting units in a DataFrame."""
+    """Configuration class for converting units in a DataFrame."""
 
-    unit_map: dict[str, dict[str, str]] | None = None
+    unit_map: dict[str, dict[str, str]] = Field(default_factory=dict)
 
 
 class ReplaceCharactersConfig(Config):
-    """Configuration for replacing characters in specified columns of a DataFrame."""
+    """Configuration class for replacing characters in specified columns of a DataFrame."""
 
     columns: list[str]
     characters_to_replace: dict[str, str]
 
 
 class StandardizeConfig(Config):
-    """Configuration for standardizing data except for the time column of the DataFrame."""
+    """Configuration class for standardizing data except for the time column of the DataFrame."""
 
-    standardize_column_names: StandardizeColumnNamesConfig | None = None
+    standardize_column_names: StandardizeColumnNamesConfig = Field(
+        default_factory=StandardizeColumnNamesConfig
+    )
     clean_redundant_columns: bool = True
     clean_redundant_rows: bool = True
-    convert_units: ConvertUnitsConfig | None = None
+    convert_units: ConvertUnitsConfig = Field(default_factory=ConvertUnitsConfig)
     replace_characters: ReplaceCharactersConfig | None = None
 
 
 class FilterByColumnsConfig(Config):
-    """Configuration for removing specified columns from a DataFrame."""
+    """Configuration class for removing specified columns from a DataFrame."""
 
     columns_to_remove: list[str]
 
 
 class FilterByAttributesConfig(Config):
-    """Configuration for filtering a DataFrame by attributes."""
+    """Configuration class for filtering a DataFrame by attributes."""
 
-    # TODO: better naming
-    required_non_null: list[str] = None
-    invalid_values_per_col: dict[str, list] = None
+    required_non_null: list[str]
+    invalid_values_per_col: dict[str, list]
 
 
 class FilterConfig(Config):
-    """Configuration for filtering a DataFrame based on various criteria."""
+    """Configuration class for filtering a DataFrame based on various criteria."""
 
     filter_by_columns: FilterByColumnsConfig | None = None
     filter_by_attributes: FilterByAttributesConfig | None = None
 
 
 class CalculateConfig(Config):
-    """Configuration for calculating flow rate per second based on volume and time."""
+    """Configuration class for calculating flow rate per second based on volume and time."""
 
     volume_column: str | None = "volume"
     time_column: str | None = "unix_timestamp"
 
 
 class InterpolateConfig(Config):
-    """Configuration for interpolating missing values in a DataFrame."""
+    """Configuration class for interpolating missing values in a DataFrame."""
 
     frequency: str | None = None
     method: str | None = None
 
 
 class CalculateFlowConfig(Config):
-    """Configuration for flow calculation and interpolation (placeholder) of volume data."""
+    """Configuration class for flow calculation and interpolation (placeholder) of volume data."""
 
-    calculate_flow_rate: CalculateConfig | None = None
+    calculate_flow_rate: CalculateConfig = Field(default_factory=CalculateConfig)
     interpolate: InterpolateConfig | None = None
 
 
 class GroupConfig(Config):
-    """Configuration for grouping a DataFrame by a time column.
+    """Configuration class for grouping a DataFrame by a time column.
     Examples of time groups include 'year', 'year-month', 'year-month-day'.
     """
 
@@ -118,10 +137,10 @@ class GroupConfig(Config):
 
 class CleanedReferenceOutputConfig(Config):
     """
-    Parameters for saving output data to a specified path in a file format.
+    Configuration class for saving output data to a specified path in a file format.
 
     Args:
         file_extension: The format of the output file (e.g., 'parquet').
     """
 
-    file_extension: str = ".parquet"
+    file_extension: str = "parquet"

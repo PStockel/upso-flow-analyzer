@@ -13,7 +13,7 @@ from flowanalyzer.preprocess_reference.constants import (
     STANDARD_VOLUME_COLUMN,
     STANDARD_VOLUME_UNIT,
 )
-from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
+from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
 
 
 def standardize_reference_data(
@@ -37,13 +37,12 @@ def standardize_reference_data(
 
     """
     reference_data = reference_group.data.copy()
-    unit = reference_group.unit
 
     if standardize_config.standardize_column_names:
         logger.info("Applying standardize_column_names")
         reference_data = standardize_column_names(
             reference_data=reference_data,
-            unit=unit,
+            unit=reference_group.unit,
             index_mappings=standardize_config.standardize_column_names.index_mappings,
             replacements=standardize_config.standardize_column_names.replacements,
         )
@@ -53,12 +52,13 @@ def standardize_reference_data(
     if standardize_config.clean_redundant_rows:
         logger.info("Applying clean_redundant_rows")
         reference_data = clean_redundant_rows(reference_data)
-    if standardize_config.convert_units:
+    if reference_group.unit:
         logger.info("Applying convert_units")
         reference_data = convert_units(
             reference_data=reference_data,
-            unit=unit,
+            unit=reference_group.unit,
             unit_map=standardize_config.convert_units.unit_map,
+            logger=logger,
         )
     if standardize_config.replace_characters:
         logger.info("Applying replace_characters")
@@ -68,7 +68,7 @@ def standardize_reference_data(
             characters_to_replace=standardize_config.replace_characters.characters_to_replace,
         )
 
-    return ReferenceDataGroup(data=reference_data, unit=unit)
+    return ReferenceDataGroup(data=reference_data, unit=reference_group.unit)
 
 
 ### Utility functions for standardization operations ###
@@ -89,9 +89,8 @@ def standardize_column_names(
     Args:
         reference_data: The DataFrame with non-standard column names.
         unit: The detected unit of the *data* column (e.g., 'bbl', 'bbl/day', 'mcf').
-        params: Configuration parameters.
-            - replacements: Dict of character replacements.
-            - index_mappings: Dict[int, str] mapping column index → explicit new column name.
+        index_mappings: Mapping column index → explicit new column name.
+        replacements: Dict of character replacements.
     """
     ref_df = reference_data.copy()
 
@@ -211,7 +210,10 @@ def _dedup_by_unix_time(ref_df: pd.DataFrame, time_col: str = "unix_timestamp") 
 
 
 def convert_units(
-    reference_data: pd.DataFrame, unit: str, unit_map: dict[str, dict[str, str]]
+    reference_data: pd.DataFrame,
+    unit: str,
+    unit_map: dict[str, dict[str, str]],
+    logger: logging.Logger,
 ) -> pd.DataFrame:
     """
     Convert the unit of the specified columns based on the provided mapping.
@@ -219,20 +221,16 @@ def convert_units(
     Args:
         reference_data: DataFrame to convert units for.
         unit: The detected unit of the *data* column (e.g., 'bbl', 'bbl/day', 'mcf').
-        params: Config with optional unit_map:
-            - unit_map: dict[str, dict[str, str]]
-              Example: {"pressure": {"psi": "kPa"}, "temperature": {"F": "C"}}
+        unit_map: Mapping of column names to their unit conversion mappings.
+            Example: {"pressure": {"psi": "kPa"}, "temperature": {"F": "C"}}
+        logger: Logger for logging information.
     """
     ref_df = reference_data.copy()
 
-    # Build a working map
-    unit_map = unit_map or {}
-
-    # If `unit` is provided, add the standard target for the data column
-    if unit:
-        target_col, mapping = _standard_target_from_unit(unit)
-        # merge: if the target_col already exists, extend its mapping
-        unit_map[target_col] = {**unit_map.get(target_col, {}), **mapping}
+    target_col, mapping = _standard_target_from_unit(unit)
+    # merge: if the target_col already exists, extend its mapping
+    unit_map[target_col] = {**unit_map.get(target_col, {}), **mapping}
+    logger.info(f"Updated unit_map: {unit_map}")
 
     if not unit_map:
         return ref_df

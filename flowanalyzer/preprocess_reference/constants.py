@@ -16,8 +16,9 @@ STANDARD_RATE_COLUMN: str = "flowrate"
 
 OUTPUT_COLUMN_ORDER: list[str] = [
     "unix_timestamp",
-    "volume",
+    "start_unix_timestamp",
     "time",
+    "volume",
     "flowrate",
 ]
 

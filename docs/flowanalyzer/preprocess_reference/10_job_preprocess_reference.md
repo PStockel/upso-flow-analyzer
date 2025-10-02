@@ -25,7 +25,7 @@ The `10_job_preprocess_reference` job leverages several configurable assets. The
 
 Here are the key configuration options:
 
-- **`reference_pipeline`**:
+- **`reference_raw`**:
 
   - `file_extension` (str): Type of input file (currently CSV and XLSX).
   - `filter_string` (str): Filters file names using the provided string.
@@ -38,6 +38,9 @@ Here are the key configuration options:
   - `water_data_column` (int): Column number of water data.
   - `water_time_column` (int): Column number of timestamp.
   - `water_unit` (str): Unit of water data (eg. "m3").
+
+- **`reference_time_aligned`**:
+
   - `start_time` (str): Starting timestamp used to filter data.
   - `stop_time` (str): End timestamp used to filter data.
 

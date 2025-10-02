@@ -1,6 +1,5 @@
 import numpy as np
 
-from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage

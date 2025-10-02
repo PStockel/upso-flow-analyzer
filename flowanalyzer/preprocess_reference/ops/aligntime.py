@@ -8,7 +8,7 @@ import pandas as pd
 
 from flowanalyzer.preprocess_reference.configs import AlignTimeConfig
 from flowanalyzer.preprocess_reference.constants import CUSTOM_TIMESTAMP_COLUMN
-from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
+from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
 
 
 def align_time_reference_data(
@@ -34,15 +34,13 @@ def align_time_reference_data(
         logger.info("Selecting data within time window")
         reference_data = get_time_windowed_data(
             reference_data=reference_data,
-            time_column=align_time_config.time_window.time_column,
             start_time=align_time_config.time_window.start_time,
-            end_time=align_time_config.time_window.end_time,
+            end_time=align_time_config.time_window.stop_time,
         )
     if align_time_config.compute_unix_timestamp:
         logger.info("Computing Unix timestamps")
         reference_data = compute_unix_timestamp(
             reference_data=reference_data,
-            time_column=align_time_config.compute_unix_timestamp.time_column,
             timezone=align_time_config.compute_unix_timestamp.timezone,
         )
 
@@ -52,7 +50,6 @@ def align_time_reference_data(
 ### Utility functions for time alignment ###
 def get_time_windowed_data(
     reference_data: pd.DataFrame,
-    time_column: str,
     start_time: str,
     end_time: str,
 ) -> pd.DataFrame:
@@ -60,15 +57,16 @@ def get_time_windowed_data(
     Select reference data by a time window.
     Args:
         reference_data: The DataFrame to filter.
-        time_column: The name of the column containing time data.
         start_time: The start time of the window (inclusive).
         end_time: The end time of the window (inclusive).
     Returns:
         A DataFrame filtered by the specified time window.
     """
     # Identify time column and rename it to 'time' for consistency
+    time_column = "time"
+
     reference_data.columns = [
-        "time" if _is_time_column(col) else col for col in reference_data.columns
+        time_column if _is_time_column(col) else col for col in reference_data.columns
     ]
 
     reference_data[time_column] = pd.to_datetime(reference_data[time_column])
@@ -86,19 +84,18 @@ def _is_time_column(name: str) -> bool:
     return any(keyword in name.lower() for keyword in CUSTOM_TIMESTAMP_COLUMN)
 
 
-def compute_unix_timestamp(
-    reference_data: pd.DataFrame, time_column: str, timezone: str
-) -> pd.DataFrame:
+def compute_unix_timestamp(reference_data: pd.DataFrame, timezone: str) -> pd.DataFrame:
     """
     Standardize timestamp columns by converting them to a consistent timezone and format.
     Args:
         reference_data: The DataFrame with timestamp columns.
-        time_column: The name of the column containing time data.
         timezone: The timezone to which the timestamps should be converted.
     Returns:
-        A DataFrame with an additional 'unix_timestamp' column.
+        A DataFrame with an additional 'unix_timestamp' column converted from the 'time' column.
     """
     ref_df = reference_data.copy()
+    time_column = "time"
+
     if not pd.api.types.is_datetime64_any_dtype(ref_df[time_column]):
         ref_df[time_column] = pd.to_datetime(ref_df[time_column])
 

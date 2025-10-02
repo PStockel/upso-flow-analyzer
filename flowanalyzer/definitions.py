@@ -33,7 +33,6 @@ from flowanalyzer.backbone.configs import DatasetPipelineConfig
 from flowanalyzer.data.assets import (
     embeddings_loaded,
     load_emat_sensor_files,
-    reference_raw,
     references_loaded,
 )
 from flowanalyzer.fingerprint.assets import (
@@ -63,10 +62,10 @@ from flowanalyzer.preprocess_reference.assets import (
     reference_flow_calculated,
     reference_grouped,
     reference_output,
+    reference_raw,
     reference_standardized,
     reference_time_aligned,
 )
-from flowanalyzer.preprocess_reference.resources import ReferencePipelineResource
 from flowanalyzer.resources import (
     MlflowTrackingWithRunName,
     configuration_storage,
@@ -192,7 +191,6 @@ def get_resources():
         "empty_processed": empty_processed,
         "configuration_storage": configuration_storage,
         "dataset_pipeline_config": DatasetPipelineConfig(),
-        "reference_pipeline": ReferencePipelineResource(),
         "mlflow_resource": MlflowTrackingWithRunName(),
     }
 

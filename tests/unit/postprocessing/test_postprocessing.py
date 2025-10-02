@@ -55,8 +55,7 @@ def test_reduce_embedding():
     )
 
     embeddings_reduced = reduce_embeddings(
-        embeddings=embeddings,
-        postprocessing_parameters=postprocessing_parameters
+        embeddings=embeddings, postprocessing_parameters=postprocessing_parameters
     )
 
     assert len(embeddings_reduced) == len(embeddings), (

@@ -13,7 +13,7 @@ from flowanalyzer.preprocess_reference.constants import (
     VALID_INTERVAL_SECONDS,
     VOLUME_UNITS,
 )
-from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
+from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
 
 
 def calculate_flow(
@@ -35,7 +35,7 @@ def calculate_flow(
     reference_data = reference_group.data.copy()
     unit = reference_group.unit
 
-    if unit in VOLUME_UNITS and calculate_flow_config.calculate_flow_rate:
+    if unit in VOLUME_UNITS:
         logger.info("Calculating flow rate based on volume data")
         reference_data = calculate_flow_rate(
             reference_data=reference_data,
@@ -55,15 +55,6 @@ def calculate_flow(
     order = [col for col in OUTPUT_COLUMN_ORDER if col in reference_data.columns]
     reference_data = reference_data[order]
 
-    if all(
-        getattr(calculate_flow_config, field) is None
-        for field in calculate_flow_config.__class__.model_fields
-    ):
-        logger.info(
-            "All flow calculation parameters are None, "
-            "returning original DataFrame with sorted columns"
-        )
-
     return reference_data
 
 
@@ -75,10 +66,11 @@ def calculate_flow_rate(
     Compute per-interval flowrate from cumulative volume and unix-second timestamps.
 
     Steps:
-        1) unix_timestamp_diff = time[n] - time[n-1]
-        2) volume_diff = volume[n] - volume[n-1]
-        3) keep only rows with 600s <= unix_timestamp_diff <= 1200s
-        4) flowrate = volume_diff / unix_timestamp_diff * 3600 (convert to hourly rate)
+      1) Copy the time[n-1] as a new column start_time[n]
+      2) unix_timestamp_diff = time[n] - time[n-1]
+      3) volume_diff = volume[n] - volume[n-1]
+      4) keep only rows with 600s <= unix_timestamp_diff <= 1200s
+      5) flowrate = volume_diff / unix_timestamp_diff * 3600 (convert to hourly rate)
 
     Args:
         reference_data: The DataFrame with volume and time columns.
@@ -92,6 +84,9 @@ def calculate_flow_rate(
 
     if volume_column not in ref_df.columns or time_column not in ref_df.columns:
         raise ValueError("DataFrame must contain specified time columns")
+
+    # Add start_unix_timestamp column as time shifted by 1
+    ref_df["start_unix_timestamp"] = ref_df[time_column].shift(1).fillna(0).astype(int)
 
     # Ensure numeric types (coerce bad/missing values to NaN, then drop them)
     # Sort by time to get correct consecutive differences

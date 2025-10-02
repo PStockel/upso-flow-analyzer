@@ -1,7 +1,6 @@
 """Configurations for the benchmark model assets and operations."""
 
 from dagster import Config
-from pydantic import Field
 
 
 class LoadEmatSensorDataConfig(Config):
@@ -41,26 +40,6 @@ class LoadEmbeddingsConfig(Config):
     file_extension: str = ".hdf5"
     filter_string: str = "mux_config"
     use_full_embeddings: bool = True
-
-
-class LoadRawReferencesConfig(Config):
-    """
-    Configuration for the reference loading.
-    """
-
-    filter_str: str | None = None
-    file_extension: str = ".csv"
-    header: list[int] | None = Field(default_factory=lambda: [0])
-    extract_misc: bool = False
-    water_data_column: int | None = 1
-    water_time_column: int | None = 0
-    water_unit: str | None = "bbl"
-    oil_data_column: int | None = 2
-    oil_time_column: int | None = 0
-    oil_unit: str | None = "bbl"
-    gas_data_column: int | None = 3
-    gas_time_column: int | None = 0
-    gas_unit: str | None = "mscf"
 
 
 class LoadReferencesConfig(Config):

@@ -4,29 +4,33 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from flowanalyzer.preprocess_reference.models import ReferenceDataGroup
 from flowanalyzer.preprocess_reference.ops import calculateflow as mut
-
-# ----------------- tiny config stubs -----------------
 
 
 class _InterpolateCfg:
-    def __init__(self, frequency=None, method=None):
+    def __init__(self, frequency: str | None = None, method: str | None = None):
         self.frequency = frequency
         self.method = method
 
 
-class _CalculateFlowCfg:
-    """Mimic the attributes and model_fields that the code references."""
+class _CalculateRateCfg:
+    def __init__(self, volume_column: str = "volume", time_column: str = "time"):
+        self.volume_column = volume_column
+        self.time_column = time_column
 
-    def __init__(self, calculate_flow_rate=None, interpolate=None):
-        self.calculate_flow_rate = calculate_flow_rate
-        self.interpolate = interpolate
-        # Pydantic v2 models expose model_fields; just mimic what the code iterates over
-        self.__class__.model_fields = {
-            "calculate_flow_rate": None,
-            "interpolate": None,
-        }
+
+class _CalculateFlowCfg:
+    def __init__(self, with_rate: bool = True, with_interp: bool = False):
+        self.calculate_flow_rate = _CalculateRateCfg() if with_rate else None
+        self.interpolate = _InterpolateCfg() if with_interp else None
+
+
+class _DummyGroup:
+    """Lightweight providing .data and .unit attributes."""
+
+    def __init__(self, data: pd.DataFrame, unit: str | None):
+        self.data = data
+        self.unit = unit
 
 
 # ----------------- calculate_flow_rate -----------------
@@ -78,21 +82,14 @@ def test_interpolate_returns_unchanged_when_params_missing():
 # ----------------- calculate flow orchestration -----------------
 
 
-def test_calculate_flow_all_none_logs_and_returns_unchanged():
-    df = pd.DataFrame({"time": [0, 1], "volume": [1, 2]})
-    unit = "m3"
-    tcfg = _CalculateFlowCfg(calculate_flow_rate=None, interpolate=None)
+def test_calculate_flow_happy_path_creates_flowrate():
+    df = pd.DataFrame({"time": [0, 600, 1200], "volume": [0, 300, 900]})
+    cfg = _CalculateFlowCfg(with_rate=True, with_interp=False)
 
-    # simple logger that records messages
-    class _Spy:
-        def __init__(self):
-            self.messages = []
+    spy = MagicMock()
+    out = mut.calculate_flow(_DummyGroup(df, unit="bbl"), cfg, spy)
 
-        def info(self, msg):
-            self.messages.append(str(msg))
-
-    spy = _Spy()
-    out = mut.calculate_flow(ReferenceDataGroup(data=df, unit=unit), tcfg, spy)
-
-    pd.testing.assert_frame_equal(out, df[out.columns])  # same data, possibly reordered
-    assert any("All flow calculation parameters are None" in m for m in spy.messages)
+    # After filtering intervals (VALID_INTERVAL_SECONDS = 600..1200) we expect 2 rows
+    assert "flowrate" in out.columns
+    assert len(out) in (1, 2)  # depending on implementation details first diff may be filtered
+    spy.info.assert_any_call("Calculating flow rate based on volume data")

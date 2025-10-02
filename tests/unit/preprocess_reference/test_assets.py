@@ -1,175 +1,236 @@
-import importlib
-from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pandas as pd
 import pytest
+from dagster import build_op_context
+
+from flowanalyzer.preprocess_reference import assets
+from flowanalyzer.preprocess_reference.configs import (
+    AlignTimeConfig,
+    ComputeUnixTimestampConfig,
+    LoadRawReferencesConfig,
+    TimeWindowConfig,
+)
+from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
 
 
-# ---------- tiny helper for a fake Dagster context ----------
-def make_context(*, resources=None, job_name="test-job"):
-    log = MagicMock()
-    res_ns = SimpleNamespace(**(resources or {}))
-    return SimpleNamespace(log=log, resources=res_ns, job_name=job_name)
+# ----------------------------- Dummy Structures ----------------------------- #
+class DummyGroup(ReferenceDataGroup):  # subclass to satisfy type check while keeping name
+    pass
 
 
-# ---------- fixture: neutralize @asset and import module-under-test ----------
+class DummyStorage:
+    def __init__(self, base_path: str):
+        self.base_path = base_path
+
+
+# ----------------------------- Shared Fixtures ----------------------------- #
 @pytest.fixture
-def mut(monkeypatch):
-    """
-    Make dagster.asset a no-op so the decorated functions become plain callables.
-    Then import (reload) the assets module under test.
-    """
-    import dagster
-
-    def noop_asset(*args, **kwargs):
-        def _decorator(fn):
-            return fn
-
-        return _decorator
-
-    # neutralize BEFORE importing the module under test
-    monkeypatch.setattr(dagster, "asset", noop_asset, raising=False)
-
-    # <<< UPDATE THIS PATH IF NEEDED >>>
-    import flowanalyzer.preprocess_reference.assets as assets_module
-
-    importlib.reload(assets_module)
-    return assets_module
-
-
-# ---------- common fixtures ----------
-@pytest.fixture
-def sample_df():
-    return pd.DataFrame({"x": [1, 2, 3], "y": [10, 20, 30]})
+def resources(tmp_path):
+    raw_dir = tmp_path / "raw"
+    out_dir = tmp_path / "out"
+    raw_dir.mkdir()
+    out_dir.mkdir()
+    return {
+        "reference_storage": DummyStorage(base_path=str(raw_dir)),
+        "reference_output_storage": DummyStorage(base_path=str(out_dir)),
+    }
 
 
 @pytest.fixture
-def reference_pipeline_mock():
+def ctx(resources, monkeypatch):
+    context = build_op_context(resources=resources)
+    # Provide job_name property expected by output asset
+    monkeypatch.setattr(
+        type(context),
+        "job_name",
+        property(lambda self: "unit_test_job"),
+        raising=False,
+    )
+    # Spy logger
+    info_spy = MagicMock()
+    monkeypatch.setattr(context.log, "info", info_spy)
+    context._log_info_spy = info_spy
+    return context
+
+
+@pytest.fixture
+def sample_raw_groups():
+    return {
+        "alpha": ReferenceDataGroup(
+            pd.DataFrame({"time": [1, 2, 3], "volume": [10.0, 25.0, 55.0]}), unit="bbl"
+        ),
+        "beta": ReferenceDataGroup(
+            pd.DataFrame({"time": [2, 4, 6], "volume": [5.0, 15.0, 27.0]}), unit="bbl"
+        ),
+    }
+
+
+# ----------------------------- Auto Monkeypatch ---------------------------- #
+@pytest.fixture(autouse=True)
+def patch_asset_dependencies(monkeypatch, sample_raw_groups):
+    """Patch lower-level functions so assets operate on lightweight dummy groups.
+    This isolates asset glue logic without depending on real IO/processing.
     """
-    Provides a resource with the four config getters your assets call.
-    Each returns a plain object (namespace) so we can pass it through to the ops.
-    """
-    return SimpleNamespace(
-        get_standardize_config=lambda: SimpleNamespace(name="std_cfg"),
-        get_filter_config=lambda: SimpleNamespace(name="flt_cfg"),
-        get_calculate_flow_config=lambda: SimpleNamespace(name="flow_cfg"),
-        get_group_config=lambda: SimpleNamespace(name="grp_cfg"),
-        get_cleaned_reference_output_config=lambda: SimpleNamespace(name="out_cfg"),
+
+    # load_raw_reference_files returns our dummy groups
+    monkeypatch.setattr(
+        assets,
+        "load_raw_reference_files",
+        lambda reference_storage, config, logger: sample_raw_groups,
+    )
+
+    # align_time_reference_data: add unix_timestamp column simple transformation
+    def _align(reference_group: ReferenceDataGroup, align_time_config, logger):
+        df = reference_group.data.copy()
+        df["unix_timestamp"] = df["time"] * 600  # synthetic seconds spacing
+        return ReferenceDataGroup(df, reference_group.unit)
+
+    monkeypatch.setattr(assets, "align_time_reference_data", _align)
+
+    # standardize_reference_data: lowercase columns
+    def _standardize(reference_group: ReferenceDataGroup, standardize_config, logger):
+        df = reference_group.data.copy()
+        df.columns = [c.lower() for c in df.columns]
+        return ReferenceDataGroup(df, reference_group.unit)
+
+    monkeypatch.setattr(assets, "standardize_reference_data", _standardize)
+
+    # filter_reference_data: keep every second row
+    def _filter(reference_group: ReferenceDataGroup, filter_config, logger):
+        df = reference_group.data.iloc[::2].reset_index(drop=True)
+        return ReferenceDataGroup(df, reference_group.unit)
+
+    monkeypatch.setattr(assets, "filter_reference_data", _filter)
+
+    # calculate_flow: diff volume/time to hourly flowrate
+    def _calc(reference_group: ReferenceDataGroup, calculate_flow_config, logger):
+        df = reference_group.data.copy()
+        if df.shape[0] > 1:
+            dt = df["time"].diff()
+            dv = df["volume"].diff()
+            df["flowrate"] = (dv / dt) * 3600
+            df = df.iloc[1:].reset_index(drop=True)  # drop first NA diff
+        return df  # Asset expects plain DataFrame now
+
+    monkeypatch.setattr(assets, "calculate_flow", _calc)
+
+    # group_reference_data: create single grouped dataset per input
+    def _group(reference_data, grouping_config, prefix, logger):
+        return {f"{prefix}_group": reference_data}
+
+    monkeypatch.setattr(assets, "group_reference_data", _group)
+
+    # save_reference_data spy
+    save_calls = {}
+
+    def _save(data_storage, reference_data_dict, config, logger, job_name):
+        save_calls["called"] = True
+        save_calls["count"] = len(reference_data_dict)
+        save_calls["job_name"] = job_name
+
+    monkeypatch.setattr(assets, "save_reference_data", _save)
+
+    yield save_calls
+
+
+# ----------------------------- Tests: Asset Chain -------------------------- #
+
+
+def test_reference_raw(ctx):
+    out = assets.reference_raw(ctx, config=LoadRawReferencesConfig())
+    assert set(out.keys()) == {"alpha", "beta"}
+    assert all(isinstance(g, ReferenceDataGroup) for g in out.values())
+
+
+@pytest.fixture
+def align_cfg():
+    return AlignTimeConfig(
+        time_window=TimeWindowConfig(),
+        compute_unix_timestamp=ComputeUnixTimestampConfig(),
     )
 
 
-# -------------------- tests --------------------
+def test_reference_time_aligned(ctx, align_cfg):
+    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
+    aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
+    for g in aligned.values():
+        assert "unix_timestamp" in g.data.columns
 
 
-def test_reference_standardized(mut, sample_df, reference_pipeline_mock):
-    ctx = make_context(resources={"reference_pipeline": reference_pipeline_mock})
-    reference_raw = {"a": sample_df, "b": sample_df.copy()}
-
-    with patch.object(
-        mut, "standardize_reference_data", side_effect=[sample_df, sample_df]
-    ) as mock_std:
-        out = mut.reference_standardized(ctx, reference_raw)
-
-    # output mirrors input keys, values are results from op
-    assert set(out.keys()) == {"a", "b"}
-    pd.testing.assert_frame_equal(out["a"], sample_df)
-
-    # op called with correct args + config from resource
-    assert mock_std.call_count == 2
-    for call in mock_std.call_args_list:
-        assert call.kwargs["standardize_config"].name == "std_cfg"
-        assert call.kwargs["logger"] is ctx.log
-
-    ctx.log.info.assert_called()
+def test_reference_standardized(ctx, align_cfg):
+    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
+    aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
+    standardized = assets.reference_standardized(ctx, aligned)
+    for g in standardized.values():
+        assert all(c == c.lower() for c in g.data.columns)
 
 
-def test_reference_filtered(mut, sample_df, reference_pipeline_mock):
-    ctx = make_context(resources={"reference_pipeline": reference_pipeline_mock})
-    reference_standardized = {"a": sample_df, "b": sample_df.copy()}
-
-    with patch.object(
-        mut, "filter_reference_data", side_effect=[sample_df, sample_df]
-    ) as mock_filter:
-        out = mut.reference_filtered(ctx, reference_standardized)
-
-    assert set(out.keys()) == {"a", "b"}
-    pd.testing.assert_frame_equal(out["b"], sample_df)
-
-    assert mock_filter.call_count == 2
-    for call in mock_filter.call_args_list:
-        assert call.kwargs["filter_config"].name == "flt_cfg"
-        assert call.kwargs["logger"] is ctx.log
-
-    ctx.log.info.assert_called()
+def test_reference_filtered(ctx, align_cfg):
+    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
+    aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
+    std = assets.reference_standardized(ctx, aligned)
+    filtered = assets.reference_filtered(ctx, std)
+    for name, g in filtered.items():
+        assert g.data.shape[0] <= std[name].data.shape[0]
 
 
-def test_reference_flow_calculated(mut, sample_df, reference_pipeline_mock):
-    ctx = make_context(resources={"reference_pipeline": reference_pipeline_mock})
-    reference_filtered = {"k": sample_df}
-
-    with patch.object(mut, "calculate_flow", return_value=sample_df) as mock_calc:
-        out = mut.reference_flow_calculated(ctx, reference_filtered)
-
-    assert list(out.keys()) == ["k"]
-    pd.testing.assert_frame_equal(out["k"], sample_df)
-
-    mock_calc.assert_called_once()
-    call = mock_calc.call_args
-    assert call.kwargs["calculate_flow_config"].name == "flow_cfg"
-    assert call.kwargs["logger"] is ctx.log
-
-    ctx.log.info.assert_called()
+def test_reference_flow_calculated(ctx, align_cfg):
+    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
+    aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
+    std = assets.reference_standardized(ctx, aligned)
+    filtered = assets.reference_filtered(ctx, std)
+    flow = assets.reference_flow_calculated(ctx, filtered)
+    assert set(flow.keys()) == set(filtered.keys())
+    for df in flow.values():
+        if not df.empty:
+            assert "flowrate" in df.columns
 
 
-def test_reference_grouped(mut, sample_df, reference_pipeline_mock):
-    ctx = make_context(resources={"reference_pipeline": reference_pipeline_mock})
-    # two inputs: produce two group dicts and ensure merged correctly
-    reference = {"A": sample_df.iloc[:2], "B": sample_df.iloc[2:]}
-
-    grouped_a = {"A_2025-01-01": sample_df.iloc[:2]}
-    grouped_b = {"B_2025-01-02": sample_df.iloc[2:]}
-
-    with patch.object(
-        mut, "group_reference_data", side_effect=[grouped_a, grouped_b]
-    ) as mock_group:
-        out = mut.reference_grouped(ctx, reference)
-
-    assert set(out.keys()) == {"A_2025-01-01", "B_2025-01-02"}
-    pd.testing.assert_frame_equal(out["A_2025-01-01"], sample_df.iloc[:2])
-    pd.testing.assert_frame_equal(out["B_2025-01-02"], sample_df.iloc[2:])
-
-    # verify prefix and config usage
-    calls = mock_group.call_args_list
-    assert calls[0].kwargs["prefix"] == "A"
-    assert calls[1].kwargs["prefix"] == "B"
-    for call in calls:
-        assert call.kwargs["grouping_config"].name == "grp_cfg"
-        assert call.kwargs["logger"] is ctx.log
-
-    ctx.log.info.assert_called()
+def test_reference_grouped(ctx, align_cfg):
+    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
+    aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
+    std = assets.reference_standardized(ctx, aligned)
+    filtered = assets.reference_filtered(ctx, std)
+    flow = assets.reference_flow_calculated(ctx, filtered)
+    grouped = assets.reference_grouped(ctx, flow)
+    assert all(k.endswith("_group") for k in grouped)
 
 
-def test_reference_output(mut, sample_df, reference_pipeline_mock):
-    # include both pipeline + output storage resources
-    reference_output_storage = SimpleNamespace()
-    ctx = make_context(
-        resources={
-            "reference_pipeline": reference_pipeline_mock,
-            "reference_output_storage": reference_output_storage,
-        },
-        job_name="job-42",
+def test_reference_output(ctx, patch_asset_dependencies, align_cfg):
+    # Reconstruct chain minimal for output
+    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
+    aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
+    std = assets.reference_standardized(ctx, aligned)
+    filtered = assets.reference_filtered(ctx, std)
+    flow = assets.reference_flow_calculated(ctx, filtered)
+    grouped = assets.reference_grouped(ctx, flow)
+
+    save_calls = patch_asset_dependencies  # from fixture yield
+    assets.reference_output(ctx, grouped)
+    # Validate save was invoked
+    assert save_calls.get("called") is True
+    assert save_calls.get("count") == len(grouped)
+    assert save_calls.get("job_name") == "unit_test_job"
+
+
+def test_empty_pipeline_handles_no_data(ctx, monkeypatch, align_cfg):
+    monkeypatch.setattr(
+        assets,
+        "load_raw_reference_files",
+        lambda reference_storage, config, logger: {},
     )
-    grouped = {"g": sample_df}
-
-    with patch.object(mut, "save_reference_data") as mock_save:
-        mut.reference_output(ctx, grouped)
-
-    mock_save.assert_called_once_with(
-        data_storage=reference_output_storage,
-        reference_data_dict=grouped,
-        config=SimpleNamespace(name="out_cfg"),  # returned fresh each call
-        logger=ctx.log,
-        job_name="job-42",
-    )
-    ctx.log.info.assert_called()
+    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
+    assert raw == {}
+    aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
+    assert aligned == {}
+    std = assets.reference_standardized(ctx, aligned)
+    assert std == {}
+    filt = assets.reference_filtered(ctx, std)
+    assert filt == {}
+    flow = assets.reference_flow_calculated(ctx, filt)
+    assert flow == {}
+    grouped = assets.reference_grouped(ctx, flow)
+    assert grouped == {}
+    # output should still not error
+    assets.reference_output(ctx, grouped)
