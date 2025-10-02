@@ -43,7 +43,7 @@ def fingerprint_job_sensor(
     resource_config = configuration_dict["resources"]["input_storage"]["config"]
     data_path = get_joined_path(
         resource_config["input_base_path"],
-        [resource_config["sensor_id"], resource_config["experiment_id"]],
+        [resource_config["sensor_id"], "wf", resource_config["experiment_id"]],
     )
     input_store = create_data_storage(data_path)
 
@@ -111,7 +111,7 @@ def fingerprint_job_update_sensor(
     resource_config = configuration_dict["resources"]["input_storage"]["config"]
     data_path = get_joined_path(
         resource_config["input_base_path"],
-        [resource_config["sensor_id"], resource_config["experiment_id"]],
+        [resource_config["sensor_id"], "wf", resource_config["experiment_id"]],
     )
     input_store = create_data_storage(data_path)
 
