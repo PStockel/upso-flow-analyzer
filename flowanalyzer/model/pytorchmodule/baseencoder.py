@@ -84,14 +84,17 @@ class BaseConverterModel(torch.nn.Module, VersionedModel):
             registered_model_name (str): Name the model was registered with
             version (int): Version of the registered model
         """
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         model_instance = None
         if run_id and artifact_path:
             clean_artifact_path(artifact_path)
-            mlflow_instance = mlflow.pytorch.load_model(f"runs:/{run_id}/{artifact_path}")
+            mlflow_instance = mlflow.pytorch.load_model(
+                f"runs:/{run_id}/{artifact_path}", map_location=device
+            )
             mlflow_instance.run_id = run_id
         elif registered_model_name and version > 0:
             mlflow_instance = mlflow.pytorch.load_model(
-                f"models:/{registered_model_name}/{version}"
+                f"models:/{registered_model_name}/{version}", map_location=device
             )
             model_version = get_model_version(registered_model_name, version)
             mlflow_instance.version = model_version.version
