@@ -228,8 +228,7 @@ def convert_units(
     ref_df = reference_data.copy()
 
     target_col, mapping = _standard_target_from_unit(unit)
-    # merge: if the target_col already exists, extend its mapping
-    unit_map[target_col] = {**unit_map.get(target_col, {}), **mapping}
+    unit_map[target_col] = mapping
     logger.info(f"Updated unit_map: {unit_map}")
 
     if not unit_map:
