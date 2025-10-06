@@ -476,6 +476,8 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
             bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
             loss += criterion(bscans_batched, bscans_reconstructed)
+            # Only for debugging purposes:
+            mlflow.log_metric("test batch loss", loss.item(), step=batch_idx)
 
         loss /= batch_idx + 1
         mlflow.log_metric("test loss", loss.item())

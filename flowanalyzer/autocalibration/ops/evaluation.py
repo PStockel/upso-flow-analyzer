@@ -126,8 +126,8 @@ def load_evaluation_results(
         with h5py.File(file, "r") as hdf5_file:
             for phase, phase_grp in hdf5_file.items():
                 timestamps[phase] = phase_grp["timestamps"][:]
-                flow_estimations[phase] = phase_grp["flow_estimations"][:]
-                flow_references[phase] = phase_grp["flow_references"][:]
+                flow_estimations[phase] = np.squeeze(phase_grp["flow_estimations"][:])
+                flow_references[phase] = np.squeeze(phase_grp["flow_references"][:])
 
     filepath = Path(*[Jobnames.autocalibration_test, Filenames.evaluation_metrics])
 

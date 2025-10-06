@@ -19,6 +19,7 @@ from flowanalyzer.autocalibration.assets import (
 from flowanalyzer.backbone.assets import (
     dataset_metadata,
     dataset_normalization_parameters,
+    evaluated_backbone_model,
     logged_backbone_model,
     logged_pretrained_resnet,
     preprocessed_dataset,
@@ -207,6 +208,7 @@ def get_assets_list():
         dataset_normalization_parameters,
         preprocessed_dataset,
         trained_backbone_model,
+        evaluated_backbone_model,
         logged_backbone_model,
         logged_pretrained_resnet,
         pretrained_resnet,
