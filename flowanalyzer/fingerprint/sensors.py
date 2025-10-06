@@ -20,7 +20,7 @@ from flowanalyzer.utils.filenames import Jobnames
 @sensor(
     name="fingerprint_sensor",
     job_name=Jobnames.fingerprint_inference,
-    minimum_interval_seconds=150,
+    minimum_interval_seconds=180,
     required_resource_keys={"input_storage", "output_storage", "configuration_storage"},
 )
 def fingerprint_sensor(context: SensorEvaluationContext):

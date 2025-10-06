@@ -374,7 +374,7 @@ def trained_backbone_model(  # noqa: PLR0913
             files=test_files,
             shuffle=False,
         ),
-        batch_size=10,
+        batch_size=1,
         collate_fn=collate_channeled_bscans if config.channeled_bscans else collate_bscans,
     )
 
