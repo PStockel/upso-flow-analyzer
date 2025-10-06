@@ -57,6 +57,7 @@ class InputStorageConfig(ResourceConfig):
 
     input_base_path: str = os.getenv("INPUT_DATA_LOCATION")
     sensor_id: str = "rofm-n01-0006"
+    subfolder: str = "wf"
     experiment_id: str = "LCU_Foster_Separator_801"
 
 
@@ -111,7 +112,10 @@ def input_storage(context: InitResourceContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the input data path."""
     config = InputStorageConfig.from_context(context)
     data_path = get_joined_path(
-        config.input_base_path, [config.sensor_id, "wf", config.experiment_id]
+        config.input_base_path,
+        [config.sensor_id, config.subfolder, config.experiment_id]
+        if config.subfolder
+        else [config.sensor_id, config.experiment_id],
     )
     storage = create_data_storage(data_path)
     return storage
