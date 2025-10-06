@@ -315,11 +315,10 @@ def test_files(
     required_resource_keys={"dataset_storage", "mlflow_resource"},
     group_name="backbone_training",
 )
-def trained_backbone_model(  # noqa: PLR0913
+def trained_backbone_model(
     context: AssetExecutionContext,
     train_files: list[EmatSensorDataFile],
     val_files: list[EmatSensorDataFile],
-    test_files: list[EmatSensorDataFile],
     dataset_metadata: dict[str, DatasetMetadata],
     config: TrainModelConfig,
 ):
@@ -367,6 +366,26 @@ def trained_backbone_model(  # noqa: PLR0913
         logger=context.log,
     )
 
+    context.log.info("Training finished")
+
+    return encoder
+
+
+@asset(
+    required_resource_keys={"dataset_storage", "mlflow_resource"},
+    group_name="backbone_training",
+)
+def evaluated_backbone_model(
+    context: AssetExecutionContext,
+    test_files: list[EmatSensorDataFile],
+    dataset_metadata: dict[str, DatasetMetadata],
+    trained_backbone_model: BaseAutoEncoder,
+    config: TrainModelConfig,
+):
+    """Asset to train the backbone model for the fingerprint calculation"""
+
+    measurements_to_load = dataset_metadata["train"].config["measurements_to_load"]
+
     test_dataloader = DataLoader(
         BscanDataset(
             dataset_metadata=dataset_metadata["test"],
@@ -374,13 +393,13 @@ def trained_backbone_model(  # noqa: PLR0913
             files=test_files,
             shuffle=False,
         ),
-        batch_size=10,
+        batch_size=1,
         collate_fn=collate_channeled_bscans if config.channeled_bscans else collate_bscans,
     )
 
-    encoder.evaluate(test_dataloader=test_dataloader)
+    trained_backbone_model.evaluate(test_dataloader=test_dataloader)
 
-    return encoder
+    return trained_backbone_model
 
 
 @asset(
