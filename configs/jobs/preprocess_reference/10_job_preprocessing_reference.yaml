@@ -15,11 +15,13 @@ ops:
   reference_time_aligned:
     config:
       time_window:
-        start_time: 2025-09-01 00:00:00
+        start_time: 2025-08-22 00:00:00
         stop_time: 2025-09-30 00:00:00
-  # reference_output:  # For testing purpose. Can be skipped. Default format is '.parquet'.
-  #   config:
-  #     file_extension: csv
+      compute_unix_timestamp:
+        timezone: US/Central
+  reference_output:  # For testing purpose. Can be skipped. Default format is '.parquet'.
+    config:
+      file_extension: csv
 resources:
   reference_storage:
     config:
