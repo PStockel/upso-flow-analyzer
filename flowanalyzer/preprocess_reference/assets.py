@@ -180,7 +180,7 @@ def reference_output(
     save_reference_data(
         data_storage=context.resources.reference_output_storage,
         reference_data_dict=reference_grouped,
-        config=config,
+        file_extension=config.file_extension,
         logger=context.log,
         job_name=context.job_name,
     )

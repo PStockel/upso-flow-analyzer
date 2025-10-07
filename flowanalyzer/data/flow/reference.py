@@ -13,7 +13,6 @@ from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.preprocess_reference.configs import (
-    CleanedReferenceOutputConfig,
     LoadRawReferencesConfig,
 )
 from flowanalyzer.preprocess_reference.constants import PHASE_LIST
@@ -29,6 +28,7 @@ def load_cleaned_reference_from_file(  # noqa: PLR0913
     file_pattern: str,
     time_of_first_measurement: float,
     time_of_last_measurement: float,
+    file_extension: str = ".csv",
     sub_directory: str | Path = "",
     logger: Optional[logging.Logger] = None,
 ) -> dict[str, list[FlowData]]:
@@ -52,7 +52,7 @@ def load_cleaned_reference_from_file(  # noqa: PLR0913
         data_storage=data_storage,
         sub_directory=sub_directory,
         filter_str=file_pattern,
-        file_extension=".csv",
+        file_extension=file_extension,
         logger=logger,
     )
 
@@ -67,6 +67,66 @@ def load_cleaned_reference_from_file(  # noqa: PLR0913
                 start_time=time_of_first_measurement,
                 stop_time=time_of_last_measurement,
             )
+
+    return separator_data
+
+
+def load_cleaned_reference_dataframe_from_file(  # noqa: PLR0913
+    data_storage: DataStorage,
+    file_pattern: str,
+    time_of_first_measurement: float,
+    time_of_last_measurement: float,
+    file_extension: str = ".csv",
+    sub_directory: str | Path = "",
+    logger: Optional[logging.Logger] = None,
+) -> dict[str, pd.DataFrame]:
+    """
+    Load the reference data from a files that were preprocessed by the reference pipeline.
+
+    Args:
+        data_storage (DataStorage): Data storage object to access the files.
+        sub_directory (str): Subdirectory where the reference files are stored.
+        file_pattern (str): Pattern to match the reference files.
+        file_extension (str): File extension of the reference files.
+        time_of_first_measurement (float): Start time for filtering the data (unix).
+        time_of_last_measurement (float): End time for filtering the data (unix).
+        logger (logging.Logger): Logger for logging information.
+
+    Returns:
+        dict[str, pd.DataFrame]: Dictionary containing DataFrames for each phase.
+            The keys are the phase names (e.g., "water", "gas").
+    """
+
+    reference_files = collect_files(
+        data_storage=data_storage,
+        sub_directory=sub_directory,
+        filter_str=file_pattern,
+        file_extension=file_extension,
+        logger=logger,
+    )
+
+    separator_data = {}
+    for phase in PHASE_LIST:
+        phase_file_list = [file for file in reference_files if phase in file.filename]
+        if phase_file_list:
+            filtered_df = pd.DataFrame()
+            for reference_file in phase_file_list:
+                with data_storage.get(reference_file.filepath) as file:
+                    separator_data_df = pd.read_csv(file)
+
+                    # Filter the DataFrame directly using boolean indexing for efficiency
+                    filtered_df = pd.concat(
+                        [
+                            filtered_df,
+                            separator_data_df[
+                                (separator_data_df["unix_timestamp"] >= time_of_first_measurement)
+                                & (separator_data_df["unix_timestamp"] < time_of_last_measurement)
+                            ],
+                        ],
+                        ignore_index=True,
+                    )
+
+            separator_data[phase] = filtered_df
 
     return separator_data
 
@@ -377,8 +437,8 @@ def get_time_range_tag(time_col: pd.Series) -> str:
 def save_reference_data(
     data_storage: DataStorage,
     reference_data_dict: dict[str, pd.DataFrame],
-    config: CleanedReferenceOutputConfig,
-    logger: logging.Logger,
+    file_extension: str = ".csv",
+    logger: logging.Logger | None = None,
     job_name: str = "",
 ):
     """
@@ -395,19 +455,19 @@ def save_reference_data(
             *[
                 job_name,
                 Dirnames.cleaned_reference,
-                f"{data_name}_{time_range_tag}.{config.file_extension}",
+                f"{data_name}_{time_range_tag}.{file_extension}",
             ],
         )
 
         with data_storage.open_write_stream(file_path) as file:
             # Save DataFrame to the specified format
-            ext = config.file_extension.lower().lstrip(".")
+            ext = file_extension.lower().lstrip(".")
             if ext == "csv":
                 data.to_csv(file, index=False)
             elif ext == "parquet":
                 data.to_parquet(file, index=False)
             else:
-                raise ValueError(f"Unsupported file extension: {config.file_extension}")
+                raise ValueError(f"Unsupported file extension: {file_extension}")
 
         logger.info(f"Reference data saved to {file_path}")
 

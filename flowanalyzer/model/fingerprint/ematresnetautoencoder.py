@@ -472,17 +472,17 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
         self.encoder.eval()
         self.decoder.eval()
         criterion = nn.MSELoss()
-
-        loss = 0.0
-        for batch_idx, bscans_batched in enumerate(test_dataloader):
-            bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
-            bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
-            loss += criterion(bscans_batched, bscans_reconstructed)
-            # Only for debugging purposes:
-            mlflow.log_metric("test batch loss", loss.item(), step=batch_idx)
+        with torch.no_grad():
+            loss = 0.0
+            for batch_idx, bscans_batched in enumerate(test_dataloader):
+                bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
+                bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
+                loss += criterion(bscans_batched, bscans_reconstructed).item()
+                # Only for debugging purposes:
+                mlflow.log_metric("test batch loss", loss, step=batch_idx)
 
         loss /= batch_idx + 1
-        mlflow.log_metric("test loss", loss.item())
+        mlflow.log_metric("test loss", loss)
 
     def log_model(
         self,

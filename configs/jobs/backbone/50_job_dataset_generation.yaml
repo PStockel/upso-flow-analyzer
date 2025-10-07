@@ -1,18 +1,22 @@
 ops:
   dataset_normalization_parameters:
     config:
-      reset_parameters: true  # TODO: still needed?
-      update_factor: 100
+      reset_parameters: true
+      update_factor: 1
   dataset_preprocessed:
     config:
       batch_size: 10
-      sub_folder: train
+      sub_folder: test
   dataset_sensor_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-07-01 00:00:00
-      stop_time: 2025-07-01 01:00:00
+      start_time: 2025-09-03 00:00:00
+      stop_time: 2025-09-03 02:00:00
+  test_references:
+    config:
+      file_extension: .csv
+      filter_str: ''
 resources:
   dataset_pipeline_config:
     config:
@@ -21,24 +25,28 @@ resources:
       ascan_stop: 108
       dataset_name: backbone_dataset
       measurements_to_load:
-        - 04F_04F_00
-        - 03F_03F_00
-        - 02F_02F_00
-        - 01F_01F_00
-        - 00F_00F_00
-        - 04F_12B_00
-        - 03F_11B_00
-        - 02F_10B_00
-        - 01F_09B_00
-        - 00F_08B_00
-        - 07F_11B_00
-        - 11B_07F_00
-        - 02F_14B_00
-        - 14B_02F_00
-        - 06F_10B_00
-        - 10B_02F_00
+      - 04F_04F_00
+      - 03F_03F_00
+      - 02F_02F_00
+      - 01F_01F_00
+      - 00F_00F_00
+      - 04F_12B_00
+      - 03F_11B_00
+      - 02F_10B_00
+      - 01F_09B_00
+      - 00F_08B_00
+      - 07F_11B_00
+      - 11B_07F_00
+      - 02F_14B_00
+      - 14B_02F_00
+      - 06F_10B_00
+      - 10B_02F_00
       num_of_partitions: 2
   input_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
-      sensor_id: rofm-n01-0008
+      sensor_id: rofm-n01-0006
+      subfolder: wf
+  reference_output_storage:
+    config:
+      separator_id: LCU_Foster_Separator_801

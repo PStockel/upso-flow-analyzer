@@ -37,6 +37,7 @@ from flowanalyzer.datasets.assets import (
     dataset_normalization_parameters,
     dataset_preprocessed,
     dataset_sensor_files,
+    test_references,
 )
 from flowanalyzer.fingerprint.assets import (
     emat_sensor_data_cleaned,
@@ -209,6 +210,7 @@ def get_assets_list():
         dataset_metadata,
         dataset_normalization_parameters,
         dataset_preprocessed,
+        test_references,
         trained_backbone_model,
         evaluated_backbone_model,
         logged_backbone_model,

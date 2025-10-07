@@ -1,9 +1,9 @@
 import numpy as np
 
-from flowanalyzer.data.flow.flowdata import FlowData
-from flowanalyzer.data.ops.aggregation import (
+from flowanalyzer.autocalibration.ops.aggregation import (
     aggregate_embeddings_to_reference,
 )
+from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 
 

@@ -7,6 +7,7 @@ from dagster import build_op_context
 from flowanalyzer.preprocess_reference import assets
 from flowanalyzer.preprocess_reference.configs import (
     AlignTimeConfig,
+    CleanedReferenceOutputConfig,
     ComputeUnixTimestampConfig,
     LoadRawReferencesConfig,
     TimeWindowConfig,
@@ -124,7 +125,7 @@ def patch_asset_dependencies(monkeypatch, sample_raw_groups):
     # save_reference_data spy
     save_calls = {}
 
-    def _save(data_storage, reference_data_dict, config, logger, job_name):
+    def _save(data_storage, reference_data_dict, file_extension, logger, job_name):
         save_calls["called"] = True
         save_calls["count"] = len(reference_data_dict)
         save_calls["job_name"] = job_name
@@ -207,7 +208,7 @@ def test_reference_output(ctx, patch_asset_dependencies, align_cfg):
     grouped = assets.reference_grouped(ctx, flow)
 
     save_calls = patch_asset_dependencies  # from fixture yield
-    assets.reference_output(ctx, grouped)
+    assets.reference_output(ctx, grouped, CleanedReferenceOutputConfig())
     # Validate save was invoked
     assert save_calls.get("called") is True
     assert save_calls.get("count") == len(grouped)
@@ -233,4 +234,4 @@ def test_empty_pipeline_handles_no_data(ctx, monkeypatch, align_cfg):
     grouped = assets.reference_grouped(ctx, flow)
     assert grouped == {}
     # output should still not error
-    assets.reference_output(ctx, grouped)
+    assets.reference_output(ctx, grouped, CleanedReferenceOutputConfig())

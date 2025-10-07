@@ -9,6 +9,11 @@ from flowanalyzer.autocalibration.configs import (
     LoadModelConfig,
     PreprocessingConfig,
 )
+from flowanalyzer.autocalibration.ops.aggregation import (
+    aggregate_embeddings_to_reference,
+    aggregate_flowdata_to_reference,
+    distribute_embeddings_to_phases,
+)
 from flowanalyzer.autocalibration.ops.evaluation import (
     evaluate_estimations,
     save_evaluation_results,
@@ -24,11 +29,6 @@ from flowanalyzer.autocalibration.ops.preprocessing import (
     preprocess_embeddings,
 )
 from flowanalyzer.data.flow.flowdata import FlowData, save_flowdata_to_hdf5
-from flowanalyzer.data.ops.aggregation import (
-    aggregate_embeddings_to_reference,
-    aggregate_flowdata_to_reference,
-    distribute_embeddings_to_phases,
-)
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
