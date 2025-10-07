@@ -326,6 +326,13 @@ def trained_backbone_model(
 
     measurements_to_load = dataset_metadata["train"].config["measurements_to_load"]
 
+    # TODO: check if fingerprint or autocalibration model_class
+    encoder = get_model_from_class(
+        model_name=config.model_name,
+        model_class=config.model_class,
+        **config.model_params,
+    )
+
     train_dataloader = DataLoader(
         BscanDataset(
             dataset_metadata=dataset_metadata["train"],
@@ -335,7 +342,7 @@ def trained_backbone_model(
             sampling_factor=config.sampling_factor,
         ),
         batch_size=config.batch_size,
-        collate_fn=collate_channeled_bscans if config.channeled_bscans else collate_bscans,
+        collate_fn=collate_channeled_bscans if encoder.combines_channels else collate_bscans,
     )
     val_dataloader = DataLoader(
         BscanDataset(
@@ -346,14 +353,7 @@ def trained_backbone_model(
             sampling_factor=config.sampling_factor,
         ),
         batch_size=config.batch_size,
-        collate_fn=collate_channeled_bscans if config.channeled_bscans else collate_bscans,
-    )
-
-    # TODO: check if fingerprint or autocalibration model_class
-    encoder = get_model_from_class(
-        model_name=config.model_name,
-        model_class=config.model_class,
-        **config.model_params,
+        collate_fn=collate_channeled_bscans if encoder.combines_channels else collate_bscans,
     )
 
     encoder.train(
@@ -380,7 +380,6 @@ def evaluated_backbone_model(
     test_files: list[EmatSensorDataFile],
     dataset_metadata: dict[str, DatasetMetadata],
     trained_backbone_model: BaseAutoEncoder,
-    config: TrainModelConfig,
 ):
     """Asset to train the backbone model for the fingerprint calculation"""
 
@@ -394,7 +393,9 @@ def evaluated_backbone_model(
             shuffle=False,
         ),
         batch_size=1,
-        collate_fn=collate_channeled_bscans if config.channeled_bscans else collate_bscans,
+        collate_fn=(
+            collate_channeled_bscans if trained_backbone_model.combines_channels else collate_bscans
+        ),
     )
 
     trained_backbone_model.evaluate(test_dataloader=test_dataloader)
@@ -452,19 +453,19 @@ def logged_pretrained_resnet(
 def logged_backbone_model(
     context: AssetExecutionContext,
     dataset_metadata: dict[str, DatasetMetadata],
-    trained_backbone_model: BaseAutoEncoder,
+    evaluated_backbone_model: BaseAutoEncoder,
 ):
     """Asset to log the trained backbone model for the fingerprint calculation"""
 
     dataset_config = DatasetPipelineConfig(**dataset_metadata["train"].config)
-    trained_backbone_model.sampling = dataset_config.get_sampling_config().model_dump()
-    trained_backbone_model.cleaning = dataset_config.get_cleaning_config().model_dump()
+    evaluated_backbone_model.sampling = dataset_config.get_sampling_config().model_dump()
+    evaluated_backbone_model.cleaning = dataset_config.get_cleaning_config().model_dump()
 
     run_id = context.resources.mlflow_resource.mlflow_run_id
-    trained_backbone_model.log_abstract_model(
+    evaluated_backbone_model.log_abstract_model(
         run_id=run_id,
-        params=trained_backbone_model.to_params_dict(),
+        params=evaluated_backbone_model.to_params_dict(),
         tags=get_tags(context),
     )
 
-    trained_backbone_model.log_dagster_run(context=context)
+    evaluated_backbone_model.log_dagster_run(context=context)

@@ -23,9 +23,8 @@ class TrainModelConfig(Config):
     epochs: int = 50
     learning_rate: float = 0.001
     batch_size: int = 32
-    channeled_bscans: bool = True  # If True, train model with 2*N channels, else 2 (N real, N imag)
     sampling_factor: float = 1.0  # Factor to reduce the number of samples processed
-    model_name: str = "emat_resnet_autoencoder"  # Name for the trained model
+    model_name: str = "EmatResNetAutoEncoder"  # Name for the trained model
     model_class: str = "EmatResNetAutoEncoder"  # Model class to use
     model_params: dict[str, Any] = {  # noqa RUF012
         "input_size": (128, 103),  # shape of input bscans

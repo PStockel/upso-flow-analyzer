@@ -22,6 +22,7 @@ class CustomAutoEncoder(BaseAutoEncoder):
     encoding_dim: int
     output_dim: int
 
+    combines_channels: bool  # Whether the autoencoder combines measurements from profile
     encoder_cls = CustomEncoder
     decoder_cls = CustomDecoder
     encoder: CustomEncoder
@@ -36,6 +37,7 @@ class CustomAutoEncoder(BaseAutoEncoder):
         self.hidden_dim = int(kwargs.get("hidden_dim"))
         self.encoding_dim = int(kwargs.get("encoding_dim"))
 
+        self.combines_channels = False
         self.encoder = CustomEncoder(
             run_id=self.run_id,
             input_dim=self.input_dim,

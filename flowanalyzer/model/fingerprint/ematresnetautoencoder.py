@@ -344,6 +344,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
     blocks_per_stage: int
     latent_dim: int
 
+    combines_channels: bool  # Whether the autoencoder combines measurements from profile
     encoder_cls = ConfigurableEncoder
     decoder_cls = ConfigurableDecoder
     encoder: ConfigurableEncoder
@@ -364,6 +365,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             latent_dim (int): Number of dimensions in latent space
         """
 
+        self.combines_channels = True
         self.input_size = kwargs.get("input_size")
         self.in_channels = int(kwargs.get("in_channels"))
         self.out_channels = int(kwargs.get("out_channels"))
