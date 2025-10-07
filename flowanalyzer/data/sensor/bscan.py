@@ -167,7 +167,11 @@ def load_bscans_from_file_list(
     Args:
         sensor_files: List of EmatSensorDataFile to be loaded into a list of BScans
         measurements_to_load: List of measurement indices that are loaded
-        random_sampling: If True, the bscans are randomly sampled to achieve a broader coverage
+        sampling_factor: Sampling factor to randomly sample the bscans. sampling_factor = 1 means
+            all bscans are loaded. (eg. sampling_factor = 0.5 means on average every second bscan
+            is loaded).
+        cleaned: If True, load cleaned bscans from the cleaned data group.
+        logger: Logger instance for warnings and infos.
 
     Returns:
         list[BScan]: list of BScan objects.

@@ -1,13 +1,13 @@
 ops:
   dataset_normalization_parameters:
     config:
-      reset_parameters: true
+      reset_parameters: true  # TODO: still needed?
       update_factor: 100
-  preprocessed_dataset:
+  dataset_preprocessed:
     config:
       batch_size: 10
       sub_folder: train
-  registered_raw_sensor_files:
+  dataset_sensor_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config
@@ -41,4 +41,4 @@ resources:
   input_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
-      sensor_id: rofm-emat-n01-0008
+      sensor_id: rofm-n01-0008

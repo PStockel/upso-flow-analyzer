@@ -10,13 +10,6 @@ from flowanalyzer.fingerprint.configs import (
 )
 
 
-class PreprocessingConfig(Config):
-    """Configuration for preprocessing EMAT sensor data files."""
-
-    batch_size: int = 10  # Number of files to process in each batch
-    sub_folder: str = "train"  # "train, test or val "
-
-
 class TrainModelConfig(Config):
     """Configuration for training the backbone model."""
 
@@ -64,15 +57,6 @@ class LoadMeasurementsConfig(Config):
         "06F_10B_00",
         "10B_02F_00",
     ]
-
-
-class LoadEmatSensorFilesConfig(Config):
-    """Configuration for loading EMAT sensor data files."""
-
-    start_time: str = "2025-08-22 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    stop_time: str = "2025-08-23 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    filter_string: str = "mux_config"
-    file_extension: str = ".hdf5"
 
 
 class LoadDatasetConfig(Config):

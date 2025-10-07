@@ -18,13 +18,10 @@ from flowanalyzer.autocalibration.assets import (
 )
 from flowanalyzer.backbone.assets import (
     dataset_metadata,
-    dataset_normalization_parameters,
     evaluated_backbone_model,
     logged_backbone_model,
     logged_pretrained_resnet,
-    preprocessed_dataset,
     pretrained_resnet,
-    registered_raw_sensor_files,
     test_files,
     train_files,
     trained_backbone_model,
@@ -35,6 +32,11 @@ from flowanalyzer.data.assets import (
     embeddings_loaded,
     load_emat_sensor_files,
     references_loaded,
+)
+from flowanalyzer.datasets.assets import (
+    dataset_normalization_parameters,
+    dataset_preprocessed,
+    dataset_sensor_files,
 )
 from flowanalyzer.fingerprint.assets import (
     emat_sensor_data_cleaned,
@@ -200,13 +202,13 @@ def get_assets_list():
     """returns a list of all assets"""
 
     return [
-        registered_raw_sensor_files,
+        dataset_sensor_files,
         test_files,
         val_files,
         train_files,
         dataset_metadata,
         dataset_normalization_parameters,
-        preprocessed_dataset,
+        dataset_preprocessed,
         trained_backbone_model,
         evaluated_backbone_model,
         logged_backbone_model,

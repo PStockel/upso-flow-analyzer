@@ -122,7 +122,7 @@ class NormalizationParameters:
     def update(
         self,
         bscans: list[BScan],
-        update_factor: int = 1.0,
+        update_factor: float = 1.0,
         logger: Optional[logging.Logger] = None,
     ):
         """

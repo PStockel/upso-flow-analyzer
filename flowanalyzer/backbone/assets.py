@@ -1,218 +1,31 @@
-"""Assets for fingerprint generation of EMAT sensor data."""
+"""Assets for fingerprint backbone training of EMAT sensor data."""
 
 from pathlib import Path
 
-import pandas as pd
 from dagster import AssetExecutionContext, asset
 from torch.utils.data import DataLoader
 
 from flowanalyzer.backbone.configs import (
     DatasetPipelineConfig,
     LoadDatasetConfig,
-    LoadEmatSensorFilesConfig,
-    PreprocessingConfig,
     PretrainedResNetConfig,
     TrainModelConfig,
 )
-from flowanalyzer.backbone.ops.dataset import (
+from flowanalyzer.backbone.ops.bscandataset import (
     BscanDataset,
-    DatasetMetadata,
-    collate_bscans,
-    collate_channeled_bscans,
-    get_dataset_config,
-    get_sampling_factor,
-    load_dataset_metadata,
-    load_or_create_dataset_metadata,
-)
-from flowanalyzer.data.sensor.bscan import (
-    load_bscans_from_file_list,
-    save_bscans_to_hdf5,
+    compose_bscans_to_tensor,
+    compose_channeled_bscans_to_tensor,
 )
 from flowanalyzer.data.sensor.file import (
     EmatSensorDataFile,
     collect_all_sensor_files,
-    collect_sensor_files,
 )
-from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.fingerprint.configs import (
-    NormalizationParametersConfig,
-)
-from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
-from flowanalyzer.fingerprint.ops.normalization import (
-    NormalizationParameters,
-    normalize_emat_sensor_data,
-)
-from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
+from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata, load_dataset_metadata
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.fingerprint.resnetencoder import ResNetAutoEncoder
 from flowanalyzer.model.utils import get_model_from_class
 from flowanalyzer.utils.dagsterutils import get_tags
 from flowanalyzer.utils.filenames import Dirnames
-
-
-@asset(
-    required_resource_keys={"input_storage"},
-    group_name="dataset_generation",
-)
-def registered_raw_sensor_files(
-    context: AssetExecutionContext, config: LoadEmatSensorFilesConfig
-) -> list[EmatSensorDataFile]:
-    """Asset to collect and load EMAT sensor files that should be used to for training dataset."""
-
-    input_storage: DataStorage = context.resources.input_storage
-
-    context.log.info(f"Loading EMAT sensor data from {input_storage.base_path} ")
-    emat_sensor_files = collect_sensor_files(
-        data_storage=input_storage,
-        start_time=config.start_time,
-        stop_time=config.stop_time,
-        filter_str=config.filter_string,
-        file_extension=config.file_extension,
-        logger=context.log,
-    )
-
-    context.log.info(f"Registered {len(emat_sensor_files)} files in {input_storage.base_path} ")
-    return emat_sensor_files
-
-
-@asset(
-    required_resource_keys={"dataset_pipeline_config"},
-    group_name="dataset_generation",
-)
-def dataset_normalization_parameters(
-    context: AssetExecutionContext,
-    registered_raw_sensor_files: list[EmatSensorDataFile],
-    config: NormalizationParametersConfig,
-):
-    """Asset to sample EMAT sensor data."""
-
-    cleaning_config = context.resources.dataset_pipeline_config.get_cleaning_config()
-    sampling_config = context.resources.dataset_pipeline_config.get_sampling_config()
-    measurements_config = context.resources.dataset_pipeline_config.get_load_measurements_config()
-
-    sampling_factor = get_sampling_factor(sensor_files=registered_raw_sensor_files)
-
-    bscans_loaded = load_bscans_from_file_list(
-        sensor_files=registered_raw_sensor_files,
-        measurements_to_load=measurements_config.measurements_to_load,
-        sampling_factor=sampling_factor,
-        logger=context.log,
-    )
-
-    bscans_cleaned = clean_emat_sensor_data(
-        logger=context.log,
-        bscans=bscans_loaded,
-        interpolate=cleaning_config.interpolate,
-        interpolation_type=cleaning_config.interpolation_type,
-    )
-
-    bscans_sampled = sample_emat_sensor_data(
-        bscans=bscans_cleaned,
-        ascan_start=sampling_config.ascan_start,
-        ascan_stop=sampling_config.ascan_stop,
-        a_scan_stride=sampling_config.a_scan_stride,
-        num_of_partitions=sampling_config.num_of_partitions,
-    )
-
-    normalization_parameters = NormalizationParameters()
-
-    normalization_parameters.update(
-        bscans=bscans_sampled,
-        update_factor=config.update_factor,
-        logger=context.log,
-    )
-
-    return normalization_parameters
-
-
-@asset(
-    required_resource_keys={"dataset_storage", "dataset_pipeline_config"},
-    group_name="dataset_generation",
-)
-def preprocessed_dataset(
-    context: AssetExecutionContext,
-    registered_raw_sensor_files: list[EmatSensorDataFile],
-    dataset_normalization_parameters: NormalizationParameters,
-    config: PreprocessingConfig,
-):
-    """Asset to sample EMAT sensor data."""
-
-    if config.sub_folder not in ["train", "test", "val"]:
-        raise ValueError("sub_folder must be one of 'train', 'test', or 'val'")
-
-    dataset_name = context.resources.dataset_pipeline_config.get_dataset_name()
-
-    cleaning_config = context.resources.dataset_pipeline_config.get_cleaning_config()
-    sampling_config = context.resources.dataset_pipeline_config.get_sampling_config()
-    measurements_config = context.resources.dataset_pipeline_config.get_load_measurements_config()
-
-    dataset_config = get_dataset_config(
-        sensor_files=registered_raw_sensor_files,
-        dataset_config=context.resources.dataset_pipeline_config,
-    )
-
-    metadata = load_or_create_dataset_metadata(
-        context.resources.dataset_storage,
-        name=dataset_name,
-        sub_dir=config.sub_folder,
-        config=dataset_config,
-        logger=context.log,
-    )
-
-    logged_bscans = pd.DataFrame()
-
-    batch_list = [
-        registered_raw_sensor_files[i : i + config.batch_size]
-        for i in range(0, len(registered_raw_sensor_files), config.batch_size)
-    ]
-    for batch_index, sensor_files in enumerate(batch_list):
-        context.log.info(f"Processing batch {batch_index + 1} of {len(batch_list)}")
-        bscans_loaded = load_bscans_from_file_list(
-            sensor_files=sensor_files,
-            measurements_to_load=measurements_config.measurements_to_load,
-            sampling_factor=1,
-            logger=context.log,
-        )
-
-        bscans_cleaned = clean_emat_sensor_data(
-            logger=context.log,
-            bscans=bscans_loaded,
-            interpolate=cleaning_config.interpolate,
-            interpolation_type=cleaning_config.interpolation_type,
-        )
-
-        bscans_sampled = sample_emat_sensor_data(
-            bscans=bscans_cleaned,
-            ascan_start=sampling_config.ascan_start,
-            ascan_stop=sampling_config.ascan_stop,
-            a_scan_stride=sampling_config.a_scan_stride,
-            num_of_partitions=sampling_config.num_of_partitions,
-        )
-
-        bscans_normalized = normalize_emat_sensor_data(
-            bscans=bscans_sampled,
-            normalization_parameters=dataset_normalization_parameters,
-            logger=context.log,
-        )
-
-        save_bscans_to_hdf5(
-            data_storage=context.resources.dataset_storage,
-            logger=context.log,
-            bscans=bscans_normalized,
-            subdir=Path(*[dataset_name, config.sub_folder]),
-        )
-
-        logged_bscans = pd.concat(
-            [logged_bscans, pd.DataFrame([bscan.to_dict() for bscan in bscans_normalized])],
-            ignore_index=True,
-        )
-
-    metadata.update(
-        logged_bscans=logged_bscans,
-        run_id=context.run_id,
-    )
-
-    metadata.log_dataset(dataset_storage=context.resources.dataset_storage)
 
 
 @asset(
@@ -342,7 +155,9 @@ def trained_backbone_model(
             sampling_factor=config.sampling_factor,
         ),
         batch_size=config.batch_size,
-        collate_fn=collate_channeled_bscans if encoder.combines_channels else collate_bscans,
+        collate_fn=compose_channeled_bscans_to_tensor
+        if encoder.combines_channels
+        else compose_bscans_to_tensor,
     )
     val_dataloader = DataLoader(
         BscanDataset(
@@ -353,7 +168,9 @@ def trained_backbone_model(
             sampling_factor=config.sampling_factor,
         ),
         batch_size=config.batch_size,
-        collate_fn=collate_channeled_bscans if encoder.combines_channels else collate_bscans,
+        collate_fn=compose_channeled_bscans_to_tensor
+        if encoder.combines_channels
+        else compose_bscans_to_tensor,
     )
 
     encoder.train(
@@ -394,7 +211,9 @@ def evaluated_backbone_model(
         ),
         batch_size=1,
         collate_fn=(
-            collate_channeled_bscans if trained_backbone_model.combines_channels else collate_bscans
+            compose_channeled_bscans_to_tensor
+            if trained_backbone_model.combines_channels
+            else compose_bscans_to_tensor
         ),
     )
 
