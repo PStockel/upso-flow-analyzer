@@ -107,7 +107,7 @@ def aggregate_embeddings_to_reference(
 def aggregate_flowdata_to_reference(
     estimations: dict[str, list[FlowData]],
     reference_flowdata: dict[str, list[FlowData]],
-    separator_sampling_time: float,
+    separator_sampling_time: int,
     aligned_timestamps_between_phases: bool,
     combine_to_liquid: bool,
 ) -> tuple[dict[str, list[FlowData]], dict[str, list[FlowData]]]:

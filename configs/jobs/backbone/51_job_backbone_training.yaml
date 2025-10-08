@@ -6,11 +6,10 @@ ops:
   trained_backbone_model:
     config:
       batch_size: 32
-      channeled_bscans: true
-      epochs: 5
+      epochs: 3
       learning_rate: 0.001
-      model_name: emat_resnet_autoencoder
-      model_class: EmatResNetAutoencoder
+      model_class: EmatResNetAutoEncoder
+      model_name: EmatResNetAutoEncoder
       model_params:
         base_channels: 64
         blocks_per_stage: 1

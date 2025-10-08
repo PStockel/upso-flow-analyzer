@@ -18,7 +18,7 @@ class LoadModelConfig(Config):
 class AggregationConfig(Config):
     """Configuration for aggregating fingerprints."""
 
-    separator_sampling_time: float = 15 * 60  # in seconds
+    separator_sampling_time: int = 15 * 60  # in seconds
     aligned_timestamps_between_phases: bool = False
     combine_to_liquid: bool = False
 

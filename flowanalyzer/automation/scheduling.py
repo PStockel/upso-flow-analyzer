@@ -3,6 +3,7 @@ Functions needed for  applying sensors for the purpose of scheduling and trigger
 """
 
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from dagster import (
     AssetExecutionContext,
@@ -21,18 +22,21 @@ from flowanalyzer.utils.storeutils import load_from_json, load_from_yaml, store_
 
 def update_processed_files(context: AssetExecutionContext, files: list[EmatSensorDataFile]):
     """
-    Update list of processed files for a specific job and save to respective json file.
+    Update list of processed files for a specific job and save to the respective json file.
     Args:
         context (AssetExecutionContext): The asset execution context.
         files (list[EmatSensorDataFile]): The list of processed files.
     """
     output_store = context.resources.output_storage
 
-    processed_file_path = f"{context.job_name}/{Filenames.processed_files_json}"
-    if output_store.exists(processed_file_path):
+    processed_file_path = Path(context.job_name, Filenames.processed_files_json)
+    try:
         processed_files = load_from_json(input_storage=output_store, file_path=processed_file_path)
-    else:
-        context.log.warning(f"Processed files file not found: {processed_file_path}")
+    except FileNotFoundError:
+        context.log.warning(
+            f"Processed files file not found: {processed_file_path}. Skipping load"
+            f"and returning empty file list."
+        )
         processed_files = []
 
     for file in files:
@@ -86,13 +90,15 @@ def get_pipeline_configuration(
     Returns:
         configuration_dict (dict): The pipeline configuration dictionary from the loaded yaml file.
     """
-    # List all files in input_storage
     config_file_path = f"{job_name}.yaml"
-    if output_store.exists(config_file_path):
+    try:
         configuration_dict = load_from_yaml(output_store, config_file_path)
         return configuration_dict
-    else:
-        context.log.warning(f"Configuration file not found: {config_file_path}")
+    except FileNotFoundError:
+        context.log.warning(
+            f"Configuration file not found: {config_file_path}. Skipping load and"
+            f" returning empty configuration."
+        )
         return {}
 
 
@@ -116,11 +122,14 @@ def collect_unprocessed_files(
     """
 
     # Load processed files
-    processed_file_path = f"{job_name}/{Filenames.processed_files_json}"
-    if output_store.exists(processed_file_path):
+    processed_file_path = Path(job_name, Filenames.processed_files_json)
+    try:
         processed_files = load_from_json(output_store, processed_file_path)
-    else:
-        context.log.warning(f"Processed windows file not found: {processed_file_path}")
+    except FileNotFoundError:
+        context.log.warning(
+            f"Processed windows file not found: {processed_file_path}."
+            f" Skipping load and returning empty file list."
+        )
         processed_files = []
 
     all_files = collect_sensor_files(

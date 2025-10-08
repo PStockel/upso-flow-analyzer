@@ -432,7 +432,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             self.encoder.train()
             self.decoder.train()
 
-            for batch_idx, bscans_batched in enumerate(train_dataloader):
+            for batch_idx, (bscans_batched, _) in enumerate(train_dataloader):
                 bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
                 bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
 
@@ -446,7 +446,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             self.encoder.eval()
             self.decoder.eval()
             loss = 0.0
-            for batch_idx, bscans_batched in enumerate(val_dataloader):
+            for batch_idx, (bscans_batched, _) in enumerate(val_dataloader):
                 bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
                 bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
                 loss += criterion(bscans_batched, bscans_reconstructed)
@@ -470,17 +470,15 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
         self.encoder.eval()
         self.decoder.eval()
         criterion = nn.MSELoss()
-
-        loss = 0.0
-        for batch_idx, bscans_batched in enumerate(test_dataloader):
-            bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
-            bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
-            loss += criterion(bscans_batched, bscans_reconstructed)
-            # Only for debugging purposes:
-            mlflow.log_metric("test batch loss", loss.item(), step=batch_idx)
+        with torch.no_grad():
+            loss = 0.0
+            for batch_idx, (bscans_batched, _) in enumerate(test_dataloader):
+                bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
+                bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
+                loss += criterion(bscans_batched, bscans_reconstructed).item()
 
         loss /= batch_idx + 1
-        mlflow.log_metric("test loss", loss.item())
+        mlflow.log_metric("test loss", loss)
 
     def log_model(
         self,
@@ -543,3 +541,22 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             source_file=bscan.source_file,
             measurement_names=bscan.measurement_names,
         )
+
+    @staticmethod
+    def compose_bscans_to_tensor(batch: list[list[BScan]]) -> torch.Tensor:
+        """
+        Collate a list of channeled BScan data objects into a batched tensor with two Nx2 channels
+
+        Args:
+            batch: List of lists of BScan objects to collate.
+        Returns:
+            Batched tensor of shape (batch_size, 2*measurements, bscan length, ascan length).
+        """
+        timestamps = [bscan.timestamp for bscan_list in batch for bscan in bscan_list]
+
+        real = np.stack([bscan.scan_data.real for bscan_list in batch for bscan in bscan_list])
+        imag = np.stack([bscan.scan_data.imag for bscan_list in batch for bscan in bscan_list])
+        combined = np.stack([real, imag], axis=2).reshape(
+            real.shape[0], real.shape[1] * 2, real.shape[2], real.shape[3]
+        )
+        return torch.from_numpy(combined).float(), np.array(timestamps)

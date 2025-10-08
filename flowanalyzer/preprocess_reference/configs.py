@@ -31,7 +31,7 @@ class TimeWindowConfig(Config):
 class ComputeUnixTimestampConfig(Config):
     """Configuration class for adding the Unix timestamp columns in a DataFrame."""
 
-    timezone: str | None = "UTC"  # NOTE: DST conversion issue exists
+    timezone: str | None = "America/North_Dakota/Center"  # NOTE: DST conversion issue exists
 
 
 class AlignTimeConfig(Config):

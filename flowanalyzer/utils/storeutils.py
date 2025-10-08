@@ -51,11 +51,8 @@ def load_from_yaml(input_storage: DataStorage, file_path: str | Path) -> dict:
         dict: The data loaded from the YAML file.
     """
 
-    if input_storage.exists(file_path):
-        with input_storage.get(file_path) as file:
-            return yaml.safe_load(file)
-    else:
-        return {}
+    with input_storage.get(file_path) as file:
+        return yaml.safe_load(file)
 
 
 def load_from_json(input_storage: DataStorage, file_path: str | Path) -> dict:
@@ -70,8 +67,5 @@ def load_from_json(input_storage: DataStorage, file_path: str | Path) -> dict:
         dict: The data loaded from the JSON file.
     """
 
-    if input_storage.exists(file_path):
-        with input_storage.get(file_path) as file:
-            return json.load(file)
-    else:
-        return []
+    with input_storage.get(file_path) as file:
+        return json.load(file)

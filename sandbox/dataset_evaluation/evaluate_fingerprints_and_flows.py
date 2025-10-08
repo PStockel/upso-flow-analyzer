@@ -10,15 +10,15 @@ import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 
+from flowanalyzer.autocalibration.ops.aggregation import (
+    aggregate_embeddings_to_reference,
+    aggregate_flowdata_to_reference,
+)
 from flowanalyzer.data.configs import (
     LoadEmbeddingsConfig,
     LoadReferencesConfig,
 )
 from flowanalyzer.data.flow.reference import interpolate_reference_data
-from flowanalyzer.data.ops.aggregation import (
-    aggregate_embeddings_to_reference,
-    aggregate_flowdata_to_reference,
-)
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
 from sandbox.dataset_evaluation.ops.data import (
@@ -74,8 +74,8 @@ if __name__ == "__main__":
     input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
     reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
 
-    start_time = "2025-09-01 12:00:00"
-    stop_time = "2025-09-05 12:00:00"
+    start_time = "2025-08-22 12:00:00"
+    stop_time = "2025-09-30 12:00:00"
 
     data_path = get_joined_path(reference_output_base_path, [separator_id])
     reference_storage = create_data_storage(data_path)
@@ -130,13 +130,15 @@ if __name__ == "__main__":
             ax1.axvline(x=ts, color="r", linestyle="--")
     plt.tight_layout()
 
+    num_phases = len(flowdata.keys())
+
     # aggregate embeddings and flowdata to reference timestamps
     embeddings_aggregated, reference_aggregated = aggregate_embeddings_to_reference(
         copy.deepcopy(embeddings),
         copy.deepcopy(reference_data),
         separator_sampling_time=900,
         aligned_timestamps_between_phases=True,
-        combine_to_liquid=False,
+        combine_to_liquid=("liquid" in list(flowdata.keys())),
     )
     flowdata_aggregated, _ = aggregate_flowdata_to_reference(
         copy.deepcopy(flowdata),
@@ -173,7 +175,7 @@ if __name__ == "__main__":
     # Plot aggregated flowestimations, fingerprints and reference data
     plt.figure()
     for idx, (phase, phase_embeddings) in enumerate(embeddings_aggregated.items()):
-        ax1 = plt.subplot(3, 1, idx + 1)
+        ax1 = plt.subplot(num_phases, 1, idx + 1)
         ax2 = ax1.twinx()
         phase_embedding_timestamps = np.array([emb.timestamp for emb in phase_embeddings])
         phase_embedding_array = np.array([emb.embedding_data for emb in phase_embeddings])
@@ -202,7 +204,7 @@ if __name__ == "__main__":
 
     plt.figure()
     for idx, (phase, phase_flowdata) in enumerate(flowdata_aggregated.items()):
-        ax1 = plt.subplot(3, 1, idx + 1)
+        ax1 = plt.subplot(num_phases, 1, idx + 1)
         ax2 = ax1.twinx()
         phase_flowdata_timestamps = np.squeeze(
             np.array([flow.timestamp for flow in phase_flowdata])
@@ -231,7 +233,7 @@ if __name__ == "__main__":
             well_change_idxs, len(well_change_idxs), len(phase_flowdata_timestamps) - 1
         )
 
-        ax = plt.subplot(3, 1, idx + 1)
+        ax = plt.subplot(num_phases, 1, idx + 1)
         for start_idx, stop_idx in zip(well_change_idxs[:-1], well_change_idxs[1:]):
             well_reference_flowrates = phase_reference_array[start_idx:stop_idx]
             well_flowrates = phase_flowdata_array[start_idx:stop_idx]
@@ -274,7 +276,7 @@ if __name__ == "__main__":
         phase_reference_array = [ref.flowrate for ref in phase_reference]
         phase_reference_timestamps = [ref.timestamp for ref in phase_reference]
 
-        ax1 = plt.subplot(len(reference_data), 1, idx + 1)
+        ax1 = plt.subplot(num_phases, 1, idx + 1)
         ax1.plot(
             get_datetime(phase_reference_timestamps),
             np.squeeze(phase_reference_array),
