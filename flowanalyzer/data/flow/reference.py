@@ -3,7 +3,7 @@
 import io
 import logging
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 
 import numpy as np
 import pandas as pd
@@ -12,6 +12,7 @@ from scipy import interpolate
 from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.preprocess_gaslift.configs import LoadRawGasliftConfig
 from flowanalyzer.preprocess_reference.configs import (
     CleanedReferenceOutputConfig,
     LoadRawReferencesConfig,
@@ -118,8 +119,10 @@ def get_separator_data_in_timerange(
 
 
 def load_raw_reference_files(
-    reference_storage: DataStorage, config: LoadRawReferencesConfig, logger: logging.Logger
-) -> dict[str, ReferenceDataGroup]:
+    reference_storage: DataStorage,
+    config: Union[LoadRawReferencesConfig, LoadRawGasliftConfig],
+    logger: logging.Logger,
+) -> dict[str, Union[ReferenceDataGroup, pd.DataFrame]]:
     """
     Load raw data from a file path or blob storage to a pandas DataFrame dicti.
     """
@@ -141,59 +144,77 @@ def load_raw_reference_files(
 
 
 def get_raw_reference_data_from_files(
-    data_storage: DataStorage, reference_files: list[DataFile], config: LoadRawReferencesConfig
-) -> dict[str, ReferenceDataGroup]:
+    data_storage: DataStorage,
+    reference_files: list[DataFile],
+    config: Union[LoadRawReferencesConfig, LoadRawGasliftConfig],
+) -> dict[str, Union[ReferenceDataGroup, pd.DataFrame]]:
     """
-    Get the reference phase data from the provided files and parse them into DataFrames.
-    This function reads the reference files and extracts the flow data for each phase.
-    It supports both Excel and CSV files, handling multiple sheets in Excel files.
-    It also supports splitting DataFrames based on column groups defined in the input parameters.
-
-    Args:
-        data_storage: DataStorage object to access the files.
-        reference_files: List of DataFile objects representing the reference files to read.
-        config: LoadRawReferenceConfig object containing parameters for parsing.
-
-    Returns:
-        Dict[str, ReferenceDataGroup]: The reference phase data and associated unit.
+    Load raw reference data from CSV or XLSX files, optionally splitting them into logical groups.
+    If an Excel file has only one sheet, the group prefix is the file stem;
+    otherwise, the sheet name is appended.
     """
 
-    ref_data_dict = {}
+    ref_data_dict: dict[str, ReferenceDataGroup] = {}
+
     for reference_file in reference_files:
+        suffix = reference_file.filepath.suffix.lower()
+        group_prefix = reference_file.filepath.stem.lower()
+
         with data_storage.get(reference_file.filepath) as file:
-            if reference_file.filepath.suffix.lower() == ".xlsx":
+            dataframes: dict[str, pd.DataFrame] = {}
+
+            # --- Step 1: Read file into one or more DataFrames ---
+            if suffix == ".xlsx":
                 excel = pd.ExcelFile(file, engine="openpyxl")
                 sheet_names = excel.sheet_names
+
+                if not sheet_names:
+                    raise ValueError(f"No sheets found in {reference_file.filepath}")
+
+                # If only one sheet → use file stem as key
                 if len(sheet_names) == 1:
-                    df = _parse_single_sheet(file, sheet_names[0], config.header)
-                    ref_data_dict[f"{reference_file.filepath.stem.lower()}"] = ReferenceDataGroup(
-                        data=df, unit=config.unit
-                    )
-                elif len(sheet_names) > 1:
-                    ref_data_dict = {
-                        f"{reference_file.filepath.stem.lower()}_{sheet}": ReferenceDataGroup(
-                            data=_parse_single_sheet(file, sheet, config.header), unit=config.unit
-                        )
-                        for sheet in sheet_names
-                    }
+                    sheet_name = sheet_names[0]
+                    df = _parse_single_sheet(file, sheet_name, config.header)
+                    dataframes[group_prefix] = df
+                    print(df.head())
                 else:
-                    raise ValueError("No sheets found in the Excel file.")
+                    for sheet_name in sheet_names:
+                        df = _parse_single_sheet(file, sheet_name, config.header)
+                        dataframes[f"{group_prefix}_{sheet_name.lower()}"] = df
+                        print(df.head())
 
-            elif reference_file.filepath.suffix.lower() == ".csv":
+            elif suffix == ".csv":
                 df = pd.read_csv(file, header=config.header)
+                dataframes[group_prefix] = df
 
-                group_prefix = f"{reference_file.filepath.stem.lower()}"
-                column_groups = _get_ref_column_conversion_dict(config)
+            else:
+                raise ValueError(f"Unsupported file type: {reference_file.filepath}")
+
+            # --- Step 2: Split each DataFrame into logical groups ---
+            if isinstance(config, LoadRawGasliftConfig):
+                column_groups = _get_gaslift_column_conversion_dict(config)
+                extract_misc = True
+            else:
+                column_groups = _get_volume_column_conversion_dict(config)
+                extract_misc = False
+
+            print(column_groups)
+
+            for name, df in dataframes.items():
+                print(f"Processing DataFrame: {name} with shape {df.shape}")
+
                 ref_data_dict.update(
                     split_dataframe(
                         df=df,
-                        group_prefix=group_prefix,
+                        group_prefix=name,
                         column_groups=column_groups,
-                        extract_misc=config.extract_misc,
+                        extract_misc=extract_misc,
                     ),
                 )
-            else:
-                raise ValueError(f"Unsupported file type: {reference_file.filepath}")
+
+            print(f"Total groups in ref_data_dict: {len(ref_data_dict)}")
+            print(ref_data_dict.keys())
+
     return ref_data_dict
 
 
@@ -259,7 +280,29 @@ def _auto_detect_header_rows(
     return header_rows
 
 
-def _get_ref_column_conversion_dict(
+def _get_gaslift_column_conversion_dict(
+    raw_ref_config: LoadRawGasliftConfig,
+) -> dict[str, ReferenceIndicesGroup]:
+    """
+    Get column groups and unit conversions for loading reference data.
+    Args:
+        raw_ref_config (LoadRawGasliftConfig): The raw reference configuration.
+    Returns:
+        dict[str, ReferenceIndicesGroup]: A mapping of reference group names
+        to their column indices and units.
+    """
+
+    column_groups = {}
+
+    column_groups["gaslift"] = ReferenceIndicesGroup(
+        column_indices=(raw_ref_config.time_column, *raw_ref_config.gaslift_columns),
+        unit=None,
+    )
+
+    return column_groups
+
+
+def _get_volume_column_conversion_dict(
     raw_ref_config: LoadRawReferencesConfig,
 ) -> dict[str, ReferenceIndicesGroup]:
     """
@@ -321,31 +364,25 @@ def split_dataframe(
     data_per_group = {}
 
     if column_groups:
-        used_indices = set()
-
-        # for group_name, col_indices in indices_per_group.items():
         for group_name, group_vals in column_groups.items():
+            print(group_name, group_vals)
+            print("============================")
             valid_indices = [i for i in group_vals.column_indices if i < len(df.columns)]
 
             if not valid_indices:
                 continue
 
-            used_indices.update(valid_indices)
+            df_group = df.iloc[:, valid_indices].copy()
 
-            df_group = df.iloc[:, valid_indices].copy().dropna()
+            if extract_misc:
+                df_clean = df_group.dropna(how="all", subset=df_group.columns[1:])
+                print(f"Group '{group_name}' after dropping all-NaN rows: {df_clean.head()}")
+            else:
+                df_clean = df_group.dropna()
+
             data_per_group[f"{group_prefix}_{group_name}"] = ReferenceDataGroup(
-                data=df_group,
+                data=df_clean,
                 unit=group_vals.unit,
-            )
-
-        # misc group = time column + all other columns
-        all_indices = set(range(len(df.columns)))
-        misc_indices = [0, *sorted(all_indices - used_indices)]
-        if extract_misc and misc_indices:
-            df_misc = df.iloc[:, misc_indices].copy()
-            df_misc_clean = df_misc.dropna(how="all", subset=df_misc.columns[1:])
-            data_per_group[f"{group_prefix}_misc"] = ReferenceDataGroup(
-                data=df_misc_clean,
             )
     else:
         data_per_group[group_prefix] = ReferenceDataGroup(

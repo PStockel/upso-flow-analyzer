@@ -3,15 +3,15 @@ ops:
     config:
       file_extension: csv
       filter_string: 09-30
-      gas_data_column: 3
+      gas_data_column: 2
       gas_time_column: 0
       gas_unit: mscf
       oil_data_column: 1
       oil_time_column: 0
       oil_unit: m3
-      water_data_column: 2
+      water_data_column: 3
       water_time_column: 0
-      water_unit: m3
+      water_unit: bbl
   reference_time_aligned:
     config:
       time_window:

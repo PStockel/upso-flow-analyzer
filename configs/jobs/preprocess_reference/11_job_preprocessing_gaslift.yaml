@@ -1,22 +1,13 @@
 ops:
-  reference_raw:
+  gaslift_raw:
     config:
       file_extension: csv
       filter_string: 09-30
       time_column: 0
       gaslift_columns: [7, 8]
-  reference_time_aligned:
+  gaslift_output:  # For testing purpose. Can be skipped. Default format is '.parquet'.
     config:
-      time_window:
-        start_time: 2025-09-01 00:00:00
-        stop_time: 2025-09-30 00:00:00
-  reference_standardized:
-    config:
-      standardize_column_names: ...
-      convert_units: ...
-  # reference_output:  # For testing purpose. Can be skipped. Default format is '.parquet'.
-  #   config:
-  #     file_extension: csv
+      file_extension: csv
 resources:
   reference_storage:
     config:
