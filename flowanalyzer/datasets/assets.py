@@ -86,41 +86,35 @@ def dataset_normalization_parameters(
 
     sampling_factor = get_sampling_factor(number_of_files=len(dataset_sensor_files))
 
+    bscans_loaded = load_bscans_from_file_list(
+        sensor_files=dataset_sensor_files,
+        measurements_to_load=measurements_config.measurements_to_load,
+        sampling_factor=sampling_factor,
+        logger=context.log,
+    )
+
+    bscans_cleaned = clean_emat_sensor_data(
+        logger=context.log,
+        bscans=bscans_loaded,
+        interpolate=cleaning_config.interpolate,
+        interpolation_type=cleaning_config.interpolation_type,
+    )
+
+    bscans_sampled = sample_emat_sensor_data(
+        bscans=bscans_cleaned,
+        ascan_start=sampling_config.ascan_start,
+        ascan_stop=sampling_config.ascan_stop,
+        a_scan_stride=sampling_config.a_scan_stride,
+        num_of_partitions=sampling_config.num_of_partitions,
+    )
+
     normalization_parameters = NormalizationParameters()
 
-    batch_size = 10
-    batch_list = [
-        dataset_sensor_files[i : i + batch_size]
-        for i in range(0, len(dataset_sensor_files), batch_size)
-    ]
-    for batch_index, batch_sensor_files in enumerate(batch_list):
-        batch_bscans_loaded = load_bscans_from_file_list(
-            sensor_files=batch_sensor_files,
-            measurements_to_load=measurements_config.measurements_to_load,
-            sampling_factor=sampling_factor,
-            logger=context.log,
-        )
-
-        batch_bscans_cleaned = clean_emat_sensor_data(
-            logger=context.log,
-            bscans=batch_bscans_loaded,
-            interpolate=cleaning_config.interpolate,
-            interpolation_type=cleaning_config.interpolation_type,
-        )
-
-        batch_bscans_sampled = sample_emat_sensor_data(
-            bscans=batch_bscans_cleaned,
-            ascan_start=sampling_config.ascan_start,
-            ascan_stop=sampling_config.ascan_stop,
-            a_scan_stride=sampling_config.a_scan_stride,
-            num_of_partitions=sampling_config.num_of_partitions,
-        )
-
-        normalization_parameters.update(
-            bscans=batch_bscans_sampled,
-            update_factor=config.update_factor,
-            logger=context.log,
-        )
+    normalization_parameters.update(
+        bscans=bscans_sampled,
+        update_factor=config.update_factor,
+        logger=context.log,
+    )
 
     return normalization_parameters
 
