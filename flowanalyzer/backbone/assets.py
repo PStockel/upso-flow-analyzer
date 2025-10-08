@@ -13,8 +13,11 @@ from flowanalyzer.backbone.configs import (
 )
 from flowanalyzer.backbone.ops.bscandataset import (
     BscanDataset,
-    compose_bscans_to_tensor,
-    compose_channeled_bscans_to_tensor,
+    embed_bscan_dataset,
+)
+from flowanalyzer.backbone.ops.evaluation import evaluate_embeddings
+from flowanalyzer.data.flow.reference import (
+    load_cleaned_reference_from_file,
 )
 from flowanalyzer.data.sensor.file import (
     EmatSensorDataFile,
@@ -140,7 +143,7 @@ def trained_backbone_model(
     measurements_to_load = dataset_metadata["train"].config["measurements_to_load"]
 
     # TODO: check if fingerprint or autocalibration model_class
-    encoder = get_model_from_class(
+    encoder: BaseAutoEncoder = get_model_from_class(
         model_name=config.model_name,
         model_class=config.model_class,
         **config.model_params,
@@ -155,9 +158,7 @@ def trained_backbone_model(
             sampling_factor=config.sampling_factor,
         ),
         batch_size=config.batch_size,
-        collate_fn=compose_channeled_bscans_to_tensor
-        if encoder.combines_channels
-        else compose_bscans_to_tensor,
+        collate_fn=encoder.compose_bscans_to_tensor,
     )
     val_dataloader = DataLoader(
         BscanDataset(
@@ -168,9 +169,7 @@ def trained_backbone_model(
             sampling_factor=config.sampling_factor,
         ),
         batch_size=config.batch_size,
-        collate_fn=compose_channeled_bscans_to_tensor
-        if encoder.combines_channels
-        else compose_bscans_to_tensor,
+        collate_fn=encoder.compose_bscans_to_tensor,
     )
 
     encoder.train(
@@ -210,14 +209,28 @@ def evaluated_backbone_model(
             shuffle=False,
         ),
         batch_size=1,
-        collate_fn=(
-            compose_channeled_bscans_to_tensor
-            if trained_backbone_model.combines_channels
-            else compose_bscans_to_tensor
-        ),
+        collate_fn=trained_backbone_model.compose_bscans_to_tensor,
     )
 
     trained_backbone_model.evaluate(test_dataloader=test_dataloader)
+
+    embeddings = embed_bscan_dataset(
+        dataloader=test_dataloader,
+        model=trained_backbone_model,
+    )
+
+    sub_directory = Path(*[dataset_metadata["test"].name, "test", Dirnames.cleaned_reference])
+    reference_data = load_cleaned_reference_from_file(
+        data_storage=context.resources.dataset_storage,
+        sub_directory=sub_directory,
+        file_pattern="",
+        file_extension=".csv",
+        time_of_first_measurement=embeddings[0].timestamp,
+        time_of_last_measurement=embeddings[-1].timestamp,
+        logger=context.log,
+    )
+
+    evaluate_embeddings(embeddings, reference_data, context.log)
 
     return trained_backbone_model
 

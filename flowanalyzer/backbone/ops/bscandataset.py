@@ -2,13 +2,14 @@
 
 import random
 
-import numpy as np
 import torch
 from torch.utils.data import IterableDataset
 
-from flowanalyzer.data.sensor.bscan import BScan, load_bscans_from_file_list
+from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
+from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata
+from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 
 
 class BscanDataset(IterableDataset):
@@ -50,38 +51,28 @@ class BscanDataset(IterableDataset):
             yield bscans_loaded
 
 
-def compose_bscans_to_tensor(batch: list[list[BScan]]) -> torch.Tensor:
+def embed_bscan_dataset(
+    dataloader: torch.utils.data.DataLoader,
+    model: BaseAutoEncoder,
+) -> list[Embedding]:
     """
-    Collate a list of BScan data objects into a batched tensor with two channels (real, imag).
+    Embeds all BScans in a BscanDataset using the provided model.
 
     Args:
-        batch: List of lists of BScan objects to collate.
+        dataloader (torch.utils.data.DataLoader): The DataLoader providing batches of BScans.
+        model (BaseAutoEncoder): The model used to embed the BScans.
+
     Returns:
-        Batched tensor of shape (batch_size, 2, measurements, bscan length, ascan length).
+        list[tuple[BScan, list[torch.Tensor]]]: A list of tuples, each containing a BScan and its
+        corresponding embeddings.
     """
-    real = torch.from_numpy(
-        np.stack([bscan.scan_data.real for bscan_list in batch for bscan in bscan_list])
-    ).float()
-    real = real.view(real.shape[0] * real.shape[1], 1, real.shape[2], real.shape[3])
-    imag = torch.from_numpy(
-        np.stack([bscan.scan_data.imag for bscan_list in batch for bscan in bscan_list])
-    ).float()
-    imag = imag.view(imag.shape[0] * imag.shape[1], 1, imag.shape[2], imag.shape[3])
-    return torch.stack([real, imag], dim=1)
+    embeddings = []
+    model.encoder.eval()
+    with torch.no_grad():
+        for batch_idx, (bscans_batched, timestamps_batched) in enumerate(dataloader):
+            bscans_batched = bscans_batched.to(model.encoder.device)  # noqa: PLW2901
+            embedding_tensor = model.encoder(bscans_batched).detach().cpu().numpy()
 
-
-def compose_channeled_bscans_to_tensor(batch: list[list[BScan]]) -> torch.Tensor:
-    """
-    Collate a list of channeled BScan data objects into a batched tensor with two Nx2 channels
-
-    Args:
-        batch: List of lists of BScan objects to collate.
-    Returns:
-        Batched tensor of shape (batch_size, 2, measurements, bscan length, ascan length).
-    """
-    real = np.stack([bscan.scan_data.real for bscan_list in batch for bscan in bscan_list])
-    imag = np.stack([bscan.scan_data.imag for bscan_list in batch for bscan in bscan_list])
-    combined = np.stack([real, imag], axis=2).reshape(
-        real.shape[0], real.shape[1] * 2, real.shape[2], real.shape[3]
-    )
-    return torch.from_numpy(combined).float()
+            for embedding_data, timestamp in zip(embedding_tensor, timestamps_batched):
+                embeddings.append(Embedding(timestamp=timestamp, embedding_data=embedding_data))
+    return embeddings

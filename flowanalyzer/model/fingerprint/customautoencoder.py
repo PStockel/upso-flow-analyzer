@@ -22,7 +22,6 @@ class CustomAutoEncoder(BaseAutoEncoder):
     encoding_dim: int
     output_dim: int
 
-    combines_channels: bool  # Whether the autoencoder combines measurements from profile
     encoder_cls = CustomEncoder
     decoder_cls = CustomDecoder
     encoder: CustomEncoder
@@ -37,7 +36,6 @@ class CustomAutoEncoder(BaseAutoEncoder):
         self.hidden_dim = int(kwargs.get("hidden_dim"))
         self.encoding_dim = int(kwargs.get("encoding_dim"))
 
-        self.combines_channels = False
         self.encoder = CustomEncoder(
             run_id=self.run_id,
             input_dim=self.input_dim,
@@ -199,3 +197,23 @@ class CustomAutoEncoder(BaseAutoEncoder):
             source_file=bscan.source_file,
             measurement_names=bscan.measurement_names,
         )
+
+    @staticmethod
+    def compose_bscans_to_tensor(batch: list[list[BScan]]) -> torch.Tensor:
+        """
+        Collate a list of BScan data objects into a batched tensor with two channels (real, imag).
+
+        Args:
+            batch: List of lists of BScan objects to collate.
+        Returns:
+            Batched tensor of shape (batch_size * measurements, 2, bscan length, ascan length).
+        """
+        real = torch.from_numpy(
+            np.stack([bscan.scan_data.real for bscan_list in batch for bscan in bscan_list])
+        ).float()
+        real = real.view(real.shape[0] * real.shape[1], 1, real.shape[2], real.shape[3])
+        imag = torch.from_numpy(
+            np.stack([bscan.scan_data.imag for bscan_list in batch for bscan in bscan_list])
+        ).float()
+        imag = imag.view(imag.shape[0] * imag.shape[1], 1, imag.shape[2], imag.shape[3])
+        return torch.stack([real, imag], dim=1)

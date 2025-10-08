@@ -171,3 +171,17 @@ class BaseAutoEncoder(AbstractFingerprintModel):
             embeddings.append(embedding)
 
         return embeddings
+
+    @staticmethod
+    def compose_bscans_to_tensor(batch: list[list[BScan]]):
+        """
+        Collate function to convert a batch of BScans into a tensor.
+
+        Args:
+            batch: List of lists of BScan objects to collate.
+
+        Returns:
+            Batched tensor .
+        """
+
+        pass
