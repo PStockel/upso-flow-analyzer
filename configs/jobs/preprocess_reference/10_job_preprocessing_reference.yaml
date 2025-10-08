@@ -2,14 +2,14 @@ ops:
   reference_raw:
     config:
       file_extension: csv
-      filter_string: 09-30
-      gas_data_column: 3
+      filter_string: 09-30T0000
+      gas_data_column: 2
       gas_time_column: 0
       gas_unit: mscf
       oil_data_column: 1
       oil_time_column: 0
-      oil_unit: m3
-      water_data_column: 2
+      oil_unit: bbl
+      water_data_column: 3
       water_time_column: 0
       water_unit: m3
   reference_time_aligned:
@@ -17,6 +17,8 @@ ops:
       time_window:
         start_time: 2025-09-01 00:00:00
         stop_time: 2025-09-30 00:00:00
+      compute_unix_timestamp:
+        timezone: America/North_Dakota/Center
   # reference_output:  # For testing purpose. Can be skipped. Default format is '.parquet'.
   #   config:
   #     file_extension: csv

@@ -7,7 +7,7 @@ import logging
 import pandas as pd
 
 from flowanalyzer.preprocess_reference.configs import AlignTimeConfig
-from flowanalyzer.preprocess_reference.constants import CUSTOM_TIMESTAMP_COLUMN
+from flowanalyzer.preprocess_reference.constants import CUSTOM_TIMESTAMP_COLUMN, STANDARD_TIMEZONE
 from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
 
 
@@ -41,7 +41,7 @@ def align_time_reference_data(
         logger.info("Computing Unix timestamps")
         reference_data = compute_unix_timestamp(
             reference_data=reference_data,
-            timezone=align_time_config.compute_unix_timestamp.timezone,
+            source_tz=align_time_config.compute_unix_timestamp.timezone,
         )
 
     return ReferenceDataGroup(data=reference_data, unit=reference_group.unit)
@@ -84,12 +84,12 @@ def _is_time_column(name: str) -> bool:
     return any(keyword in name.lower() for keyword in CUSTOM_TIMESTAMP_COLUMN)
 
 
-def compute_unix_timestamp(reference_data: pd.DataFrame, timezone: str) -> pd.DataFrame:
+def compute_unix_timestamp(reference_data: pd.DataFrame, source_tz: str) -> pd.DataFrame:
     """
     Standardize timestamp columns by converting them to a consistent timezone and format.
     Args:
         reference_data: The DataFrame with timestamp columns.
-        timezone: The timezone to which the timestamps should be converted.
+        source_tz: The timezone of the input timestamps.
     Returns:
         A DataFrame with an additional 'unix_timestamp' column converted from the 'time' column.
     """
@@ -97,14 +97,19 @@ def compute_unix_timestamp(reference_data: pd.DataFrame, timezone: str) -> pd.Da
     time_column = "time"
 
     if not pd.api.types.is_datetime64_any_dtype(ref_df[time_column]):
-        ref_df[time_column] = pd.to_datetime(ref_df[time_column])
+        ref_df[time_column] = pd.to_datetime(ref_df[time_column], errors="coerce")
 
-    if ref_df[time_column].dt.tz:
-        ref_df[time_column] = ref_df[time_column].dt.tz_convert(timezone)
-    else:
-        ref_df[time_column] = (
-            ref_df[time_column].dt.tz_localize(timezone, ambiguous="NaT").dt.tz_convert(timezone)
-        )
+    # Drop completely unparsable rows up front
+    ref_df = ref_df.dropna(subset=[time_column])
+
+    if ref_df[time_column].dt.tz is None:
+        if source_tz is None:
+            raise ValueError("Source timezone must be specified for naive datetime data.")
+        ref_df[time_column] = ref_df[time_column].dt.tz_localize(source_tz, ambiguous="NaT")
+    ref_df[time_column] = ref_df[time_column].dt.tz_convert(STANDARD_TIMEZONE)
+
+    # Drop any NaT created by DST ambiguity before integer conversion
+    ref_df = ref_df.dropna(subset=[time_column])
 
     # ref_df[time_column] = ref_df[time_column] +pd.Timedelta(hours=5)
     ref_df["unix_timestamp"] = ref_df[time_column].astype("int64") // 10**9

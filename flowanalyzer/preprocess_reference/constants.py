@@ -6,6 +6,7 @@ import pandas as pd
 
 PHASE_LIST: list[str] = ["water", "oil", "gas"]
 
+STANDARD_TIMEZONE: str = "utc"
 CUSTOM_TIMESTAMP_COLUMN: list[str] = ["t_stamp", "date", "time", "datetime"]
 
 STANDARD_VOLUME_UNIT: str = "m3"

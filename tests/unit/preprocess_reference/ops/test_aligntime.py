@@ -44,6 +44,6 @@ def test_get_time_windowed_data_start_and_end():
 
 def test_compute_unix_timestamp():
     df = _make_time_df(n=5, start="2025-01-01T00:00:00Z", freq="h")
-    out = mut.compute_unix_timestamp(df, timezone="UTC")
+    out = mut.compute_unix_timestamp(df, source_tz="UTC")
     assert "unix_timestamp" in out.columns
     assert all(out["unix_timestamp"] == (out["time"].astype(np.int64) // 10**9))
