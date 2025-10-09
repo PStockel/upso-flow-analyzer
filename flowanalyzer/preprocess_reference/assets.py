@@ -7,7 +7,6 @@ is designed to be modular and configurable via resource parameters. The pipeline
 dictionaries of pandas DataFrames, supporting flexible multi-table workflows for reference datasets.
 
 Assets:
-    - reference_pipeline_flow: Logs the user-provided reference pipeline configuration.
     - reference_raw: Loads reference data from file(s) into DataFrames.
     - reference_time_aligned: Aligns the loaded data by time windowing and adding unix timestamps.
     - reference_standardized: Optionally standardizes the loaded data.

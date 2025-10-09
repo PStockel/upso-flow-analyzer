@@ -1,20 +1,15 @@
 """
-Assets for the reference data preprocessing pipeline.
+Assets for the gaslift data preprocessing pipeline.
 
-This module defines a sequence of Dagster assets for loading, normalizing, filtering, interpolating,
-grouping, and saving reference data. Each asset represents a step in the preprocessing pipeline and
+This module defines a sequence of Dagster assets for loading, filtering, and saving gaslift data.
+Each asset represents a step in the preprocessing pipeline and
 is designed to be modular and configurable via resource parameters. The pipeline operates on
-dictionaries of pandas DataFrames, supporting flexible multi-table workflows for reference datasets.
+dictionaries of pandas DataFrames, supporting flexible multi-table workflows for gaslift datasets.
 
 Assets:
-    - reference_pipeline_flow: Logs the user-provided reference pipeline configuration.
-    - reference_raw: Loads reference data from file(s) into DataFrames.
-    - reference_time_aligned: Aligns the loaded data by time windowing and adding unix timestamps.
-    - reference_standardized: Optionally standardizes the loaded data.
-    - reference_filtered: Optionally filters the standardized data.
-    - reference_flow_calculated: Optionally calculates flow rate from volume data and interpolates.
-    - reference_grouped: Optionally groups the interpolated data.
-    - reference_output: Saves the processed data to storage.
+    - gaslift_raw: Loads gaslift data from file(s) into DataFrames.
+    - gaslift_time_aligned: Aligns the loaded data by time windowing and adding unix timestamps.
+    - gaslift_output: Saves the processed gaslift data to storage.
 """
 
 from pathlib import Path
