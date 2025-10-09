@@ -182,7 +182,7 @@ def load_raw_reference_files(
     reference_storage: DataStorage,
     config: Union[LoadRawReferencesConfig, LoadRawGasliftConfig],
     logger: logging.Logger,
-) -> dict[str, Union[ReferenceDataGroup, pd.DataFrame]]:
+) -> dict[str, ReferenceDataGroup]:
     """
     Load raw data from a file path or blob storage to a pandas DataFrame dicti.
     """
@@ -207,7 +207,7 @@ def get_raw_reference_data_from_files(
     data_storage: DataStorage,
     reference_files: list[DataFile],
     config: Union[LoadRawReferencesConfig, LoadRawGasliftConfig],
-) -> dict[str, Union[ReferenceDataGroup, pd.DataFrame]]:
+) -> dict[str, ReferenceDataGroup]:
     """
     Load raw reference data from CSV or XLSX files, optionally splitting them into logical groups.
     If an Excel file has only one sheet, the group prefix is the file stem;
@@ -236,12 +236,10 @@ def get_raw_reference_data_from_files(
                     sheet_name = sheet_names[0]
                     df = _parse_single_sheet(file, sheet_name, config.header)
                     dataframes[group_prefix] = df
-                    print(df.head())
                 else:
                     for sheet_name in sheet_names:
                         df = _parse_single_sheet(file, sheet_name, config.header)
                         dataframes[f"{group_prefix}_{sheet_name.lower()}"] = df
-                        print(df.head())
 
             elif suffix == ".csv":
                 df = pd.read_csv(file, header=config.header)
@@ -258,11 +256,7 @@ def get_raw_reference_data_from_files(
                 column_groups = _get_volume_column_conversion_dict(config)
                 extract_misc = False
 
-            print(column_groups)
-
             for name, df in dataframes.items():
-                print(f"Processing DataFrame: {name} with shape {df.shape}")
-
                 ref_data_dict.update(
                     split_dataframe(
                         df=df,
@@ -271,9 +265,6 @@ def get_raw_reference_data_from_files(
                         extract_misc=extract_misc,
                     ),
                 )
-
-            print(f"Total groups in ref_data_dict: {len(ref_data_dict)}")
-            print(ref_data_dict.keys())
 
     return ref_data_dict
 
@@ -425,8 +416,6 @@ def split_dataframe(
 
     if column_groups:
         for group_name, group_vals in column_groups.items():
-            print(group_name, group_vals)
-            print("============================")
             valid_indices = [i for i in group_vals.column_indices if i < len(df.columns)]
 
             if not valid_indices:
@@ -436,7 +425,6 @@ def split_dataframe(
 
             if extract_misc:
                 df_clean = df_group.dropna(how="all", subset=df_group.columns[1:])
-                print(f"Group '{group_name}' after dropping all-NaN rows: {df_clean.head()}")
             else:
                 df_clean = df_group.dropna()
 
@@ -488,6 +476,7 @@ def save_reference_data(
             continue
 
         time_range_tag = get_time_range_tag(data["time"])
+
         file_path = Path(
             *[
                 job_name,

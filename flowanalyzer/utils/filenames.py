@@ -51,6 +51,7 @@ class Jobnames:
     fingerprint_fitting: str = "00_job_fingerprint_fitting"
     fingerprint_inference: str = "01_job_fingerprint_inference"
     preprocess_reference: str = "10_job_preprocess_reference"
+    preprocess_gaslift: str = "11_job_preprocess_gaslift"
     autocalibration_train: str = "20_job_autocalibration_train"
     autocalibration_test: str = "21_job_autocalibration_test"
     autocalibration_inference: str = "22_job_autocalibration_inference"

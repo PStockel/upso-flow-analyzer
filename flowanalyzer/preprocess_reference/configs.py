@@ -24,8 +24,8 @@ class LoadRawReferencesConfig(Config):
 class TimeWindowConfig(Config):
     """Configuration class for selecting data within a time window."""
 
-    start_time: str = "2025-07-01 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    stop_time: str = "2025-08-25 03:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    start_time: str = "2020-01-01 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    stop_time: str = "2030-12-31 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
 
 
 class ComputeUnixTimestampConfig(Config):

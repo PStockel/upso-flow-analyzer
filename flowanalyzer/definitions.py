@@ -61,6 +61,7 @@ from flowanalyzer.monitoring.sensors.jobhistory import (
     run_failure_sensor,
     run_success_sensor,
 )
+from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
     reference_flow_calculated,
@@ -167,6 +168,13 @@ job_preprocess_reference = define_asset_job(
 )
 
 
+job_preprocess_gaslift = define_asset_job(
+    name=Jobnames.preprocess_gaslift,
+    selection=AssetSelection.groups("Preprocessing_Gaslift"),
+    description="Job to preprocess gaslift reference data.",
+)
+
+
 def get_job_list():
     """returns a list of all jobs"""
 
@@ -180,6 +188,7 @@ def get_job_list():
         job_autocalibration_inference,
         job_autocalibration_test,
         job_pretrained_resnet_backbone,
+        job_preprocess_gaslift,
     ]
 
 
@@ -249,6 +258,9 @@ def get_assets_list():
         reference_grouped,
         reference_output,
         reference_time_aligned,
+        gaslift_raw,
+        gaslift_output,
+        gaslift_time_aligned,
     ]
 
 

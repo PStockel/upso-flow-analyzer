@@ -11,4 +11,6 @@ class LoadRawGasliftConfig(Config):
     file_extension: str = "csv"
     header: list[int] | None = Field(default_factory=lambda: [0])
     time_column: int = 0
-    gaslift_columns: list[int] = Field(default_factory=lambda: [7, 8])
+    gaslift_columns: list[int] = Field(
+        ..., description="Indices of gaslift columns (e.g., [1, 2, 3])."
+    )

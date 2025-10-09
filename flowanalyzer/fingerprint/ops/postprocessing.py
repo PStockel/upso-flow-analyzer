@@ -54,9 +54,11 @@ class PostprocessingParameters:
         Returns:
             dict: Dictionary representation of the postprocessing parameters.
         """
-        return {"embedding_list": self.embedding_list,
-                "pca": self.pca,
-                "dims_to_keep": self.dims_to_keep}
+        return {
+            "embedding_list": self.embedding_list,
+            "pca": self.pca,
+            "dims_to_keep": self.dims_to_keep,
+        }
 
     def save(
         self,
