@@ -17,7 +17,7 @@ from pathlib import Path
 import pandas as pd
 from dagster import AssetExecutionContext, asset
 
-from flowanalyzer.data.flow.reference import load_raw_reference_files, save_reference_data
+from flowanalyzer.data.flow.reference import load_raw_gaslift_files, save_reference_data
 from flowanalyzer.preprocess_gaslift.configs import LoadRawGasliftConfig
 from flowanalyzer.preprocess_reference.configs import AlignTimeConfig, CleanedReferenceOutputConfig
 from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
@@ -35,7 +35,7 @@ def gaslift_raw(
     """
     Load gaslift data from raw reference file (CSV, Excel, etc.) into a dictionary of DataFrames.
     """
-    gaslift_raw = load_raw_reference_files(
+    gaslift_raw = load_raw_gaslift_files(
         reference_storage=context.resources.reference_storage,
         config=config,
         logger=context.log,

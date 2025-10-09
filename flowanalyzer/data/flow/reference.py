@@ -3,7 +3,7 @@
 import io
 import logging
 from pathlib import Path
-from typing import Optional, Union
+from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -180,11 +180,11 @@ def get_separator_data_in_timerange(
 
 def load_raw_reference_files(
     reference_storage: DataStorage,
-    config: Union[LoadRawReferencesConfig, LoadRawGasliftConfig],
+    config: LoadRawReferencesConfig,
     logger: logging.Logger,
 ) -> dict[str, ReferenceDataGroup]:
     """
-    Load raw data from a file path or blob storage to a pandas DataFrame dicti.
+    Load raw volume data from a file path or blob storage to a pandas DataFrame dict.
     """
 
     reference_files = collect_files(
@@ -195,7 +195,7 @@ def load_raw_reference_files(
         logger=logger,
     )
 
-    df_dict = get_raw_reference_data_from_files(
+    df_dict = _get_raw_reference_data_from_files(
         data_storage=reference_storage,
         reference_files=reference_files,
         config=config,
@@ -203,10 +203,10 @@ def load_raw_reference_files(
     return df_dict
 
 
-def get_raw_reference_data_from_files(
+def _get_raw_reference_data_from_files(
     data_storage: DataStorage,
     reference_files: list[DataFile],
-    config: Union[LoadRawReferencesConfig, LoadRawGasliftConfig],
+    config: LoadRawReferencesConfig,
 ) -> dict[str, ReferenceDataGroup]:
     """
     Load raw reference data from CSV or XLSX files, optionally splitting them into logical groups.
@@ -217,56 +217,135 @@ def get_raw_reference_data_from_files(
     ref_data_dict: dict[str, ReferenceDataGroup] = {}
 
     for reference_file in reference_files:
-        suffix = reference_file.filepath.suffix.lower()
-        group_prefix = reference_file.filepath.stem.lower()
+        dataframes = _read_raw_file_to_dataframes(
+            data_storage=data_storage,
+            filepath=reference_file.filepath,
+            header=config.header,
+        )
 
-        with data_storage.get(reference_file.filepath) as file:
-            dataframes: dict[str, pd.DataFrame] = {}
+        column_groups = _get_volume_column_conversion_dict(config)
+        extract_misc = False
 
-            # --- Step 1: Read file into one or more DataFrames ---
-            if suffix == ".xlsx":
-                excel = pd.ExcelFile(file, engine="openpyxl")
-                sheet_names = excel.sheet_names
-
-                if not sheet_names:
-                    raise ValueError(f"No sheets found in {reference_file.filepath}")
-
-                # If only one sheet → use file stem as key
-                if len(sheet_names) == 1:
-                    sheet_name = sheet_names[0]
-                    df = _parse_single_sheet(file, sheet_name, config.header)
-                    dataframes[group_prefix] = df
-                else:
-                    for sheet_name in sheet_names:
-                        df = _parse_single_sheet(file, sheet_name, config.header)
-                        dataframes[f"{group_prefix}_{sheet_name.lower()}"] = df
-
-            elif suffix == ".csv":
-                df = pd.read_csv(file, header=config.header)
-                dataframes[group_prefix] = df
-
-            else:
-                raise ValueError(f"Unsupported file type: {reference_file.filepath}")
-
-            # --- Step 2: Split each DataFrame into logical groups ---
-            if isinstance(config, LoadRawGasliftConfig):
-                column_groups = _get_gaslift_column_conversion_dict(config)
-                extract_misc = True
-            else:
-                column_groups = _get_volume_column_conversion_dict(config)
-                extract_misc = False
-
-            for name, df in dataframes.items():
-                ref_data_dict.update(
-                    split_dataframe(
-                        df=df,
-                        group_prefix=name,
-                        column_groups=column_groups,
-                        extract_misc=extract_misc,
-                    ),
-                )
+        for name, df in dataframes.items():
+            ref_data_dict.update(
+                _split_dataframe(
+                    df=df,
+                    group_prefix=name,
+                    column_groups=column_groups,
+                    extract_misc=extract_misc,
+                ),
+            )
 
     return ref_data_dict
+
+
+def load_raw_gaslift_files(
+    reference_storage: DataStorage,
+    config: LoadRawGasliftConfig,
+    logger: logging.Logger,
+) -> dict[str, ReferenceDataGroup]:
+    """
+    Load raw gaslift data from a file path or blob storage to a pandas DataFrame dict.
+    """
+
+    reference_files = collect_files(
+        data_storage=reference_storage,
+        sub_directory="",
+        filter_str=config.filter_string,
+        file_extension=config.file_extension,
+        logger=logger,
+    )
+
+    df_dict = _get_raw_gaslift_data_from_files(
+        data_storage=reference_storage,
+        reference_files=reference_files,
+        config=config,
+    )
+    return df_dict
+
+
+def _get_raw_gaslift_data_from_files(
+    data_storage: DataStorage,
+    reference_files: list[DataFile],
+    config: LoadRawGasliftConfig,
+) -> dict[str, ReferenceDataGroup]:
+    """
+    Load raw gaslift data from CSV or XLSX files.
+    If an Excel file has only one sheet, the group prefix is the file stem;
+    otherwise, the sheet name is appended.
+    """
+
+    ref_data_dict: dict[str, ReferenceDataGroup] = {}
+
+    for reference_file in reference_files:
+        dataframes = _read_raw_file_to_dataframes(
+            data_storage=data_storage,
+            filepath=reference_file.filepath,
+            header=config.header,
+        )
+
+        column_groups = _get_gaslift_column_conversion_dict(config)
+        extract_misc = True
+
+        for name, df in dataframes.items():
+            ref_data_dict.update(
+                _split_dataframe(
+                    df=df,
+                    group_prefix=name,
+                    column_groups=column_groups,
+                    extract_misc=extract_misc,
+                ),
+            )
+
+    return ref_data_dict
+
+
+def _read_raw_file_to_dataframes(
+    data_storage: DataStorage,
+    filepath: Path,
+    header: list[int] | None,
+) -> dict[str, pd.DataFrame]:
+    """
+    Read a CSV or XLSX file from data_storage and return a dict of DataFrames.
+
+    Args:
+        data_storage: Storage handler providing a `.get(path)` context manager.
+        filepath: Path to the file within the storage.
+        header: Header row(s) for pandas read operations.
+
+    Returns:
+        Dict mapping names to pandas DataFrames.
+    """
+    suffix = filepath.suffix.lower()
+    group_prefix = filepath.stem.lower()
+    dataframes: dict[str, pd.DataFrame] = {}
+
+    with data_storage.get(filepath) as file:
+        if suffix == ".xlsx":
+            excel = pd.ExcelFile(file, engine="openpyxl")
+            sheet_names = excel.sheet_names
+
+            if not sheet_names:
+                raise ValueError(f"No sheets found in {filepath}")
+
+            # If only one sheet → use file stem as key
+            if len(sheet_names) == 1:
+                sheet_name = sheet_names[0]
+                df = _parse_single_sheet(file, sheet_name, header)
+                dataframes[group_prefix] = df
+            else:
+                for sheet_name in sheet_names:
+                    df = _parse_single_sheet(file, sheet_name, header)
+                    dataframes[f"{group_prefix}_{sheet_name.lower()}"] = df
+
+        elif suffix == ".csv":
+            df = pd.read_csv(file, header=header)
+            dataframes[group_prefix] = df
+
+        else:
+            raise ValueError(f"Unsupported file type: {filepath}")
+
+    return dataframes
 
 
 def _parse_single_sheet(
@@ -335,12 +414,12 @@ def _get_gaslift_column_conversion_dict(
     raw_ref_config: LoadRawGasliftConfig,
 ) -> dict[str, ReferenceIndicesGroup]:
     """
-    Get column groups and unit conversions for loading reference data.
+    Get column groups for loading gaslift data.
     Args:
-        raw_ref_config (LoadRawGasliftConfig): The raw reference configuration.
+        raw_ref_config (LoadRawGasliftConfig): The raw gaslift configuration.
     Returns:
-        dict[str, ReferenceIndicesGroup]: A mapping of reference group names
-        to their column indices and units.
+        dict[str, ReferenceIndicesGroup]: A mapping of gaslift group names
+        to their column indices.
     """
 
     column_groups = {}
@@ -396,7 +475,7 @@ def _get_volume_column_conversion_dict(
     return column_groups
 
 
-def split_dataframe(
+def _split_dataframe(
     df: pd.DataFrame,
     group_prefix: str,
     column_groups: dict[str, ReferenceIndicesGroup],

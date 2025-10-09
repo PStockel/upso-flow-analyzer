@@ -19,17 +19,15 @@ ops:
         stop_time: 2025-09-30 00:00:00
       compute_unix_timestamp:
         timezone: America/North_Dakota/Center
-  # reference_output:  # For testing purpose. Can be skipped. Default format is '.parquet'.
-  #   config:
-  #     file_extension: csv
+  reference_output:  # For testing purpose. Can be skipped. Default format is '.parquet'.
+    config:
+      file_extension: csv
 resources:
   reference_storage:
     config:
       experiment_id: 03_Continental_ND
-      reference_base_path: ./data/reference
       separator_id: default_separator
   reference_output_storage:
     config:
       # experiment_id: 03_Continental_ND
-      reference_out_base_path: ./data/results
       separator_id: default_separator

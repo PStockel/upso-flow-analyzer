@@ -19,10 +19,8 @@ resources:
   reference_storage:
     config:
       experiment_id: 03_Continental_ND
-      reference_base_path: ./data/reference
       separator_id: default_separator
   reference_output_storage:
     config:
-      # experiment_id: 03_Continental_ND
-      reference_out_base_path: ./data/results
+      # experiment_id: default_experiment
       separator_id: default_separator
