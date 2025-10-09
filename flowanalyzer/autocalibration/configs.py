@@ -36,3 +36,12 @@ class AutoCalibrationConfig(Config):
     model_class: str = "BayesianRidgeModel"
     model_name: str = "BayesianRidgeModel"
     model_params: dict[str, Any] = {"bayes_alpha_1": 1e-3, "bayes_alpha_2": 1e-2}  # noqa: RUF012
+    # model_class: str = "GaussianProcessModel"
+    # model_name: str = "GaussianProcessModel"
+    # model_params: dict[str, Any] = {"groundtruth_noise": 0.1}
+
+
+class EvaluationConfig(Config):
+    """Configuration for evaluation of the autocalibration model."""
+
+    train_test_separation_date: str = "2025-09-16 00:00:00"

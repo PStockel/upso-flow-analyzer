@@ -194,11 +194,12 @@ def test_references(
     context: AssetExecutionContext,
     dataset_preprocessed: DatasetMetadata,
     config: TestReferenceConfig,
-) -> dict[str, pd.DataFrame]:
+) -> dict[str, list[pd.DataFrame]]:
     """Asset to load reference data ans stores it in the test dataset."""
 
     if dataset_preprocessed.sub_dir != "test":
         context.log.info("Skipping loading references for non-test dataset")
+        return {}
     else:
         start_time = dataset_preprocessed.logged_bscans["timestamp"].min()
         stop_time = dataset_preprocessed.logged_bscans["timestamp"].max()

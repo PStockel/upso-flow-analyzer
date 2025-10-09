@@ -217,6 +217,7 @@ def evaluated_backbone_model(
     embeddings = embed_bscan_dataset(
         dataloader=test_dataloader,
         model=trained_backbone_model,
+        logger=context.log,
     )
 
     sub_directory = Path(*[dataset_metadata["test"].name, "test", Dirnames.cleaned_reference])

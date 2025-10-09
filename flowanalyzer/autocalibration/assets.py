@@ -6,6 +6,7 @@ from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 from flowanalyzer.autocalibration.configs import (
     AggregationConfig,
     AutoCalibrationConfig,
+    EvaluationConfig,
     LoadModelConfig,
     PreprocessingConfig,
 )
@@ -505,6 +506,7 @@ def evaluation_results(
     flow_estimations_aggregated: dict[str, list[FlowData]],
     references_aggregated: dict[str, list[FlowData]],
     loaded_autocalibration_model: AbstractAutoCalibrationModel,
+    config: EvaluationConfig,
 ):
     """Asset to evaluate estimation results."""
 
@@ -513,6 +515,8 @@ def evaluation_results(
         flowdata_references=references_aggregated,
         model_run_id=loaded_autocalibration_model.run_id,
         dagster_run_id=context.run_id,
+        train_test_separation_date=config.train_test_separation_date,
+        logger=context.log,
     )
 
     save_evaluation_results(

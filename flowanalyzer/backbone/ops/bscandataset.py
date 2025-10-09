@@ -1,6 +1,7 @@
 """Bscan dataset and collation functions."""
 
 import random
+from logging import Logger
 
 import torch
 from torch.utils.data import IterableDataset
@@ -50,10 +51,15 @@ class BscanDataset(IterableDataset):
             )
             yield bscans_loaded
 
+    def __len__(self):
+        """Return the number of BScans in the dataset."""
+        return len(self.files)
+
 
 def embed_bscan_dataset(
     dataloader: torch.utils.data.DataLoader,
     model: BaseAutoEncoder,
+    logger: Logger | None = None,
 ) -> list[Embedding]:
     """
     Embeds all BScans in a BscanDataset using the provided model.
@@ -71,8 +77,13 @@ def embed_bscan_dataset(
     with torch.no_grad():
         for batch_idx, (bscans_batched, timestamps_batched) in enumerate(dataloader):
             bscans_batched = bscans_batched.to(model.encoder.device)  # noqa: PLW2901
-            embedding_tensor = model.encoder(bscans_batched).detach().cpu().numpy()
+            embedding_array = model.encoder(bscans_batched).detach().cpu().numpy()
 
-            for embedding_data, timestamp in zip(embedding_tensor, timestamps_batched):
+            for embedding_data, timestamp in zip(embedding_array, timestamps_batched):
                 embeddings.append(Embedding(timestamp=timestamp, embedding_data=embedding_data))
+            if logger:
+                logger.info(
+                    f"Generated embeddings for {(batch_idx + 1) * embedding_array.shape[0]}"
+                    f" of {len(dataloader.dataset) * embedding_array.shape[0]} bscans in test set"
+                )
     return embeddings

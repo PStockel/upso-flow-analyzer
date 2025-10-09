@@ -20,7 +20,7 @@ ops:
         latent_dim: 256
         num_stages: 3
         out_channels: 32
-      sampling_factor: 1
+      sampling_factor: 0.1
 resources:
   mlflow_resource:
     config:

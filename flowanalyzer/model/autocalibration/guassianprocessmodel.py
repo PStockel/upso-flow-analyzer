@@ -40,7 +40,7 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
 
         """
 
-        self.groundtruth_noise = float(kwargs.get("groundtruth_noise", 0.0))
+        self.groundtruth_noise = float(kwargs.get("groundtruth_noise", 0.1))
 
         kernel = (
             ConstantKernel(1.0, (1e-3, 1e3))
