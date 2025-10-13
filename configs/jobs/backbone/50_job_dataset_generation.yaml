@@ -6,13 +6,13 @@ ops:
   dataset_preprocessed:
     config:
       batch_size: 10
-      sub_folder: test
+      sub_folder: train
   dataset_sensor_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-09-03 00:00:00
-      stop_time: 2025-09-03 02:00:00
+      start_time: 2025-09-04 00:00:00
+      stop_time: 2025-09-05 00:00:00
   test_references:
     config:
       file_extension: .csv
@@ -23,7 +23,7 @@ resources:
       a_scan_stride: 4
       ascan_start: 5
       ascan_stop: 108
-      dataset_name: backbone_dataset
+      dataset_name: default_dataset
       measurements_to_load:
       - 04F_04F_00
       - 03F_03F_00

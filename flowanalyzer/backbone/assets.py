@@ -231,7 +231,7 @@ def evaluated_backbone_model(
         logger=context.log,
     )
 
-    evaluate_embeddings(embeddings, reference_data, context.log)
+    evaluate_embeddings(embeddings=embeddings, reference_data=reference_data, logger=context.log)
 
     return trained_backbone_model
 

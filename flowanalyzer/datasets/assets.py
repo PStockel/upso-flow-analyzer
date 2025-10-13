@@ -194,7 +194,7 @@ def test_references(
     context: AssetExecutionContext,
     dataset_preprocessed: DatasetMetadata,
     config: TestReferenceConfig,
-) -> dict[str, list[pd.DataFrame]]:
+) -> dict[str, pd.DataFrame]:
     """Asset to load reference data ans stores it in the test dataset."""
 
     if dataset_preprocessed.sub_dir != "test":

@@ -1,12 +1,12 @@
 ops:
   dataset_metadata:
     config:
-      name: backbone_dataset
+      name: default_dataset
       version: 0
   trained_backbone_model:
     config:
       batch_size: 32
-      epochs: 3
+      epochs: 10
       learning_rate: 0.001
       model_class: EmatResNetAutoEncoder
       model_name: EmatResNetAutoEncoder
