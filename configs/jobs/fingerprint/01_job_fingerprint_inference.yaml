@@ -14,9 +14,9 @@ ops:
     config:
       alias: champion
       model_class: ResNetAutoEncoder
-      model_id: ""
       registered_model_name: ResNet18
       version: 3
+      run_id: ""
   load_emat_sensor_files:
     config:
       file_extension: .hdf5

@@ -491,10 +491,18 @@ def interpolate_reference_data(
 
     min_time = -1
     max_time = np.inf
-    for flowdata_list in reference_flowdata.values():
+    # get max and min time over all phases (max time range)
+    for phase, flowdata_list in reference_flowdata.items():
         timestamps = [flowdata.timestamp for flowdata in flowdata_list]
-        min_time = max(min_time, np.min(timestamps))
-        max_time = min(max_time, np.max(timestamps))
+        try:
+            min_time = max(min_time, np.min(timestamps))
+            max_time = min(max_time, np.max(timestamps))
+        except ValueError:
+            raise ValueError(
+                f"No valid timestamps found for phase: {phase}."
+                f"Make sure that reference data of all phases and embedding data "
+                f"overlap in time."
+            )
     common_reference_time = np.arange(min_time, max_time, separator_sampling_time)
 
     # remove sections from common_reference_time that are not covered by all references
@@ -525,12 +533,15 @@ def interpolate_reference_data(
             fill_value="extrapolate",
         )
 
-        reference_time = common_reference_time
         reference_array = f(common_reference_time)
 
         reference_flowdata[phase] = [
-            FlowData(phase_name=phase, timestamp=reference_time[idx], flowrate=reference_array[idx])
-            for idx in range(len(reference_time))
+            FlowData(
+                phase_name=phase,
+                timestamp=common_reference_time[idx],
+                flowrate=reference_array[idx],
+            )
+            for idx in range(len(common_reference_time))
         ]
 
     return reference_flowdata
