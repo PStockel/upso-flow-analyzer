@@ -1,21 +1,15 @@
 """VersionedModel as base class for MLflow model versioning of all models inhereting from it"""
 
 from abc import ABC, abstractmethod
-from contextlib import contextmanager
 from typing import Any, Optional
 
-import mlflow
-import pandas as pd
 import torch
-from dagster import AssetExecutionContext
 
-from flowanalyzer.data.sensor.bscan import BScan
-from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.utils.mlflowutils import get_model_run
 
 
 class VersionedModel(ABC):
-    """Abstract base class for all versionised models."""
+    """Abstract base class for all versioned models."""
 
     run_id: str
     name: str
@@ -38,9 +32,9 @@ class VersionedModel(ABC):
             version (str): Version of the model defaults to 0 for a newly intialised model
         """
         self.run_id = run_id
-        self._set_name(name)
+        self.model_class = self.__class__.__name__
+        self.name = name if name else self.model_class
         self.version = int(version)
-        self.model_class = self.type
         self._initialize_model(**kwargs)
 
     @abstractmethod
@@ -56,6 +50,8 @@ class VersionedModel(ABC):
         Converts all model parameters to a flat dictionary, flattening nested dicts of any depth.
         Args:
             exclude (list[str]): List of parameter names to exclude from the dictionary.
+        Returns:
+            dict: Dictionary of model parameters.
         """
 
         def flatten_dict(subdict: dict, parent_key=""):
@@ -77,63 +73,7 @@ class VersionedModel(ABC):
                     params[key] = value
         return params
 
-    @property
-    def type(self) -> str:
-        """
-        Returns the type of the model.
-        """
-        return self.__class__.__name__
-
-    def _set_name(self, name: Optional[str] = None) -> str:
-        """
-        Builds and returns the model name.
-
-        """
-        if name:
-            self.name = name
-        else:
-            self.name = self.type
-
-    @contextmanager
-    def log_abstract_model(self, run_id: str, params: dict[str, str], tags: dict[str, str]):
-        """Logs the model to MLflow. This is the standard logging which should be extended for
-        special needs of the model
-
-        Args:
-            params: Dictionary of parameters to log. Typically the model hyperparameters
-            tags: Dictionary of tags to log.
-        """
-        params["base_run_id"] = self.run_id
-        self.run_id = run_id
-
-        mlflow.set_tags(tags)
-        mlflow.set_tag("mlflow.source.name", tags["code_version"])
-        mlflow.log_params(params)
-        mlflow.set_experiment_tags(tags)
-        self.log_model_specifics()
-
-    @staticmethod
-    def log_dagster_run(
-        context: AssetExecutionContext,
-    ):
-        """
-        Logs the Dagster run information to MLflow.
-
-        Args:
-            context (AssetExecutionContext): Dagster asset execution context.
-        """
-
-        mlflow.log_params(
-            {
-                "dagster_run_id": context.run_id,
-                "dagster_job_name": context.job_name,
-            }
-        )
-
-        mlflow.log_dict(context.run_config, artifact_file="run_config.yaml")
-
-    @abstractmethod
-    def log_model_specifics(self):
+    def log_model_specifics(self):  # TODO: separate to non-model function?
         """
         Logs model-specific parameters to MLflow at the end of the run.
         Override this method in subclasses if needed.
@@ -141,8 +81,7 @@ class VersionedModel(ABC):
         pass
 
     @classmethod
-    @abstractmethod
-    def get_model_params(
+    def get_model_params(  # TODO: separate to non-model function?
         cls,
         model_name: Optional[str] = None,
         run_id: Optional[str] = None,
@@ -171,7 +110,7 @@ class VersionedModel(ABC):
         return params
 
     @abstractmethod
-    def log_model(
+    def log_model(  # TODO: why subclass specific?
         self,
         input_tensor: Optional[torch.tensor] = None,
         artifact_path: Optional[str] = None,
@@ -179,17 +118,17 @@ class VersionedModel(ABC):
         """Logs the model to MLflow.
 
         Args:
-         input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
-            model signature in mlflow.
-         artifact_path (Optional[str]): Optional path to the model file within
-            the MLflow artifact store.
+            input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
+                model signature in mlflow.
+            artifact_path (Optional[str]): Optional path to the model file within
+                the MLflow artifact store.
 
         """
         raise NotImplementedError("log_model() must be implemented in model subclasses.")
 
     @classmethod
     @abstractmethod
-    def get_model(
+    def get_model(  # TODO: this is very different for every model class->can this be more general?
         cls,
         run_id: Optional[str] = None,
         artifact_path: Optional[str] = None,
@@ -207,68 +146,3 @@ class VersionedModel(ABC):
             version (Optional[int]): Version of the model.
         """
         raise NotImplementedError("get_model() has to be implemented in the models")
-
-    @staticmethod
-    def log_input(
-        # TODO: add input list to log model input
-        input_list: list[BScan] | list[Embedding],
-        name: str = "input_files",
-    ):
-        """
-        Logs the input BScans or Embeddings to MLflow during a training run in a
-        tabular form.
-
-        Args:
-            input_list: List of BScan objects or Embedding objects to log.
-            name: Name for the logged input.
-        """
-
-        # Handle both BScan and Embedding objects
-        if not input_list:
-            return  # Early return for empty list
-
-        # Check the type of the first object to determine how to process the list
-        first_object = input_list[0]
-
-        if isinstance(first_object, BScan):
-            # Process BScan objects (original logic)
-            df = pd.DataFrame([bscan.to_dict() for bscan in input_list])
-            df_reduced = (
-                df.groupby("filepath")
-                .agg(
-                    storage_base_path=("storage_base_path", "first"),
-                    filename=("filename", "first"),
-                    number_BScans=("filepath", "count"),
-                    start_timestamp=("timestamp", "min"),
-                    end_timestamp=("timestamp", "max"),
-                    measurement_names=("measurement_names", "first"),
-                )
-                .reset_index()
-            )
-        elif isinstance(first_object, Embedding):
-            # Process Embedding objects
-            df = pd.DataFrame([embedding.to_dict() for embedding in input_list])
-            # Embeddings might have different aggregation logic
-            df_reduced = (
-                df.groupby("filepath")
-                .agg(
-                    storage_base_path=("storage_base_path", "first"),
-                    filename=("filename", "first"),
-                    number_embeddings=("filepath", "count"),
-                    start_timestamp=("timestamp", "min"),
-                    end_timestamp=("timestamp", "max"),
-                )
-                .reset_index()
-            )
-        else:
-            raise TypeError(
-                f"Unsupported object type: {type(first_object)}. "
-                f"Expected BScan or Embedding objects."
-            )
-
-        # Remove 'timestamp' column if present.
-        if "timestamp" in df_reduced.columns:
-            df_reduced = df_reduced.drop(columns=["timestamp"])
-
-        mlflow.log_input(mlflow.data.from_pandas(df_reduced, name=name))
-        mlflow.log_table(df_reduced, artifact_file=f"input_datasets/{name}.json")

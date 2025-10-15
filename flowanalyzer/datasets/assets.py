@@ -128,7 +128,7 @@ def dataset_preprocessed(
     dataset_sensor_files: list[EmatSensorDataFile],
     dataset_normalization_parameters: NormalizationParameters,
     config: PreprocessingConfig,
-) -> DatasetMetadata:
+) -> Output[DatasetMetadata]:
     """Asset to preprocess EMAT sensor data with given NormalizationParameters."""
 
     if config.sub_folder not in ["train", "test", "val"]:
@@ -183,7 +183,14 @@ def dataset_preprocessed(
         save_dataset_metadata(
             dataset_metadata=metadata, dataset_storage=context.resources.dataset_storage
         )
-    return metadata
+    return Output(
+        metadata,
+        metadata={
+            "dataset_name": dataset_name,
+            "subset": config.sub_folder,
+            "num_bscans": len(metadata.logged_bscans),
+        },
+    )
 
 
 @asset(
@@ -194,8 +201,8 @@ def test_references(
     context: AssetExecutionContext,
     dataset_preprocessed: DatasetMetadata,
     config: TestReferenceConfig,
-) -> dict[str, pd.DataFrame]:
-    """Asset to load reference data ans stores it in the test dataset."""
+) -> dict[str, pd.DataFrame] | None:
+    """Asset to load reference data and stores it in the test dataset."""
 
     if dataset_preprocessed.sub_dir != "test":
         context.log.info("Skipping loading references for non-test dataset")

@@ -3,52 +3,22 @@
 import numpy as np
 import torch
 import torchvision as tv
-from git import Optional
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.model.convertermodels.resnetencoder import ResNetEncoder
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
-from flowanalyzer.model.pytorchmodule.baseencoder import BaseEncoderModel
-
-
-class ResNetEncoder(BaseEncoderModel):
-    """
-    Resnet encoder model that was pretrained on ImageNet.
-    """
-
-    def _initialize_model(self, **kwargs):
-        """
-        Initialize the model. This method is called in the initialization.
-        """
-        resnet_type = kwargs.get(
-            "resnet_type", "resnet18"
-        )  # e.g., "resnet18", "resnet34", "resnet50"
-        weights = kwargs.get("weights", "DEFAULT")  # e.g., "DEFAULT" or None
-
-        resnet_class = getattr(tv.models, resnet_type)
-        resnet = resnet_class(weights=weights)
-        self.model = torch.nn.Sequential(*(list(resnet.children())[:-1]))
-
-    def forward(self, x: torch.tensor) -> torch.tensor:
-        """
-        Forward method of Encoder.
-
-        Args:
-            x: Input tensor
-
-        Returns:
-            x (torch.tensor): Output tensor
-        """
-
-        return self.model(x)
 
 
 class ResNetAutoEncoder(BaseAutoEncoder):
     """Resnet encoder model that was pretrained on ImageNet."""
 
     encoder: ResNetEncoder
+    decoder: None
     encoder_cls = ResNetEncoder
     decoder_cls = None
+
+    transform: torch.nn.Module
 
     """
     Initializes the ResNetEncoder with a ResNet model.
@@ -77,6 +47,7 @@ class ResNetAutoEncoder(BaseAutoEncoder):
         mean = transform_config.get("mean", [0.485, 0.456, 0.406])
         std = transform_config.get("std", [0.229, 0.224, 0.225])
 
+        # QUEST: what is this for?
         self.transform = tv.transforms.Normalize(mean=mean, std=std)
 
     def train(
@@ -140,39 +111,21 @@ class ResNetAutoEncoder(BaseAutoEncoder):
 
         bscan_transformed = self.transform(bscan_transformed)
 
-        embedding_data = self.forward(bscan_transformed)
+        embedding_data = self.encoder(bscan_transformed)
         embedding_data = embedding_data.squeeze(-1).squeeze(-1).detach().cpu().numpy()
 
         return Embedding(
             timestamp=bscan.timestamp, embedding_data=embedding_data, source_file=bscan.source_file
         )
 
-    def log_model(
-        self,
-        input_tensor: Optional[torch.tensor] = None,
-        artifact_path: Optional[str] = None,
-    ):
-        """Logs the model to MLflow.
-
-        Args:
-            input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
-                model signature in mlflow.
-            artifact_path (Optional[str]): Optional path to the model file within
-                the MLflow artifact store.
-
-        """
-        super().log_model(input_tensor=input_tensor, artifact_path=artifact_path)
-
-    def forward(self, x: torch.tensor) -> torch.tensor:
+    def forward(self, input_tensor: torch.tensor) -> torch.tensor:  # TODO: where is this used?
         """
         Forward method of AutoEncoder.
 
         Args:
-            x: Input tensor
+            input_tensor: Input tensor
 
         Returns:
-            x (torch.tensor): Output tensor
+            Model output tensor
         """
-
-        encoded = self.encoder(x)
-        return encoded
+        return self.encoder(input_tensor)

@@ -2,8 +2,8 @@
 
 import json
 import random
-from abc import ABC
 from collections import defaultdict
+from dataclasses import dataclass
 from logging import Logger
 from pathlib import Path
 from typing import Optional
@@ -18,7 +18,8 @@ from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.schema import Measurements
 
 
-class BScan(ABC):
+@dataclass
+class BScan:
     """Class representing a superloop in the EMAT sensor data."""
 
     timestamp: float

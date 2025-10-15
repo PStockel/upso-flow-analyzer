@@ -9,7 +9,7 @@ resources:
 
 images:
 - name: acrbasedevnortheuzm72.azurecr.io/flowmeter-nxt/upso-flow-analyzer
-  newTag: sha-fe9b2e4fc01dbc73c3a75811d2b185780c71c219
+  newTag: sha-a87a6d0f3fd93e5ac65490f0ff3dcf82c363e2f8
 
 replacements:
 - source:

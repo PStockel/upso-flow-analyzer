@@ -17,15 +17,15 @@ from flowanalyzer.autocalibration.assets import (
     normalization_train,
 )
 from flowanalyzer.backbone.assets import (
-    dataset_metadata,
+    backbone_datasets_metadata,
+    backbone_test_files,
+    backbone_train_files,
+    backbone_val_files,
     evaluated_backbone_model,
     logged_backbone_model,
     logged_pretrained_resnet,
     pretrained_resnet,
-    test_files,
-    train_files,
     trained_backbone_model,
-    val_files,
 )
 from flowanalyzer.backbone.configs import DatasetPipelineConfig
 from flowanalyzer.data.assets import (
@@ -204,10 +204,10 @@ def get_assets_list():
 
     return [
         dataset_sensor_files,
-        test_files,
-        val_files,
-        train_files,
-        dataset_metadata,
+        backbone_test_files,
+        backbone_val_files,
+        backbone_train_files,
+        backbone_datasets_metadata,
         dataset_normalization_parameters,
         dataset_preprocessed,
         test_references,

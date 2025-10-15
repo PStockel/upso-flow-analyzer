@@ -439,11 +439,18 @@ def save_reference_data(
     reference_data_dict: dict[str, pd.DataFrame],
     file_extension: str = ".csv",
     logger: logging.Logger | None = None,
-    job_name: str = "",
+    job_name: str | Path = "",
 ):
     """
     Store a DataFrame as a Parquet file in local or Azure Blob Storage.
     Output naming convention: "{well_name}_{time[optional]}.{file_extension}"
+
+    Args:
+        data_storage (DataStorage): Data storage object to save the files.
+        reference_data_dict (dict[str, pd.DataFrame]): Dictionary of DataFrames to save.
+        file_extension (str): File extension for the output files (e.g., ".csv", ".parquet").
+        logger (logging.Logger): Logger for logging information.
+        job_name (str | Path): Job name or path prefix for saving files.
     """
     for data_name, data in reference_data_dict.items():
         if data.empty:

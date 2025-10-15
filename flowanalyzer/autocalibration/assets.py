@@ -36,6 +36,7 @@ from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
     AbstractAutoCalibrationModel,
 )
 from flowanalyzer.model.utils import get_model_from_class
+from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run
 from flowanalyzer.utils.dagsterutils import get_tags
 from flowanalyzer.utils.filenames import Jobnames
 
@@ -241,8 +242,8 @@ def embeddings_preprocessed(
 ) -> dict[str, list[Embedding]]:
     """Asset to preprocess embeddings."""
 
-    if loaded_autocalibration_model.preprocessing:
-        preprocessing_parameters = loaded_autocalibration_model.preprocessing
+    if loaded_autocalibration_model.preprocessing_parameters:
+        preprocessing_parameters = loaded_autocalibration_model.preprocessing_parameters
     else:
         error_msg = (
             "Embeddings could not be preprocessed, as no preprocessing parameters were "
@@ -329,8 +330,8 @@ def embeddings_normalized(
 ) -> dict[str, list[Embedding]]:
     """Asset to normalize embeddings."""
 
-    if loaded_autocalibration_model.normalization:
-        normalization_parameters = loaded_autocalibration_model.normalization
+    if loaded_autocalibration_model.normalization_parameters:
+        normalization_parameters = loaded_autocalibration_model.normalization_parameters
     else:
         error_msg = (
             "Data could not be normalized, as no normalization parameters were "
@@ -367,8 +368,8 @@ def references_normalized(
 ) -> dict[str, list[FlowData]]:
     """Asset to normalized references."""
 
-    if loaded_autocalibration_model.normalization:
-        normalization_parameters = loaded_autocalibration_model.normalization
+    if loaded_autocalibration_model.normalization_parameters:
+        normalization_parameters = loaded_autocalibration_model.normalization_parameters
     else:
         error_msg = (
             "Data could not be normalized, as no normalization parameters were "
@@ -435,19 +436,19 @@ def logged_autocalibration_model(
 ):
     """Asset to log the autocalibration model to mlflow."""
 
-    autocalibration_model.normalization = autocalibration_normalization_parameters
-    autocalibration_model.preprocessing = autocalibration_preprocessing_parameters
+    autocalibration_model.normalization_parameters = autocalibration_normalization_parameters
+    autocalibration_model.preprocessing_parameters = autocalibration_preprocessing_parameters
     autocalibration_model.embeddings_config = embeddings_config_dict
 
     run_id = context.resources.mlflow_resource.mlflow_run_id
 
-    autocalibration_model.log_abstract_model(
+    log_abstract_model(
+        model=autocalibration_model,
         run_id=run_id,
-        params=autocalibration_model.to_params_dict(),
         tags=get_tags(context),
     )
 
-    autocalibration_model.log_dagster_run(context=context)
+    log_dagster_run(context=context)
 
 
 @asset(required_resource_keys={"output_storage", "mlflow_resource"}, group_name="autocalibration")
@@ -459,7 +460,7 @@ def flow_estimations(
 ) -> dict[str, list[FlowData]]:
     """Asset to estimate flows from embeddings using the autocalibration model."""
 
-    normalization_parameters = loaded_autocalibration_model.normalization
+    normalization_parameters = loaded_autocalibration_model.normalization_parameters
 
     estimations = {}
     for phase, embeddings in embeddings_normalized.items():

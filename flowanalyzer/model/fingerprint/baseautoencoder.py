@@ -8,8 +8,9 @@ import torch
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.model.convertermodels.decoder import BaseDecoderModel
+from flowanalyzer.model.convertermodels.encoder import BaseEncoderModel
 from flowanalyzer.model.fingerprint.abstractfingerprintmodel import AbstractFingerprintModel
-from flowanalyzer.model.pytorchmodule.baseencoder import BaseDecoderModel, BaseEncoderModel
 
 
 class BaseAutoEncoder(AbstractFingerprintModel):
@@ -19,10 +20,29 @@ class BaseAutoEncoder(AbstractFingerprintModel):
     format suitable for training models.
     """
 
-    encoder_cls = BaseEncoderModel
+    encoder_cls = BaseEncoderModel  # TODO: why are these class attributes?
     decoder_cls = BaseDecoderModel
     encoder: BaseEncoderModel
     decoder: BaseDecoderModel
+    combines_channels: bool = False  # Whether the autoencoder combines measurements from profile
+
+    def __init__(
+        self,
+        name: Optional[str] = None,
+        run_id: Optional[str] = None,
+        version: Optional[int] = 0,
+        **kwargs,
+    ):
+        """
+        Initializes the base model attributes.
+
+        Args:
+            name (str): Name of the model.
+            run_id (str): Unique identifier of the MLFlow run the model was trained in.
+            version (str): Version of the model defaults to 0 for a newly initialized model
+            **kwargs: Additional parameters for the encoder and decoder model.
+        """
+        super().__init__(name=name, run_id=run_id, version=version, **kwargs)
 
     @abstractmethod
     def _initialize_model(self, **kwargs):
@@ -49,22 +69,129 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         self.encoder.eval()
         self.decoder.eval()
 
-    def forward(self, x: torch.tensor) -> torch.tensor:
+    @abstractmethod
+    def train(
+        self,
+        bscans: list[BScan],
+        epochs: int,
+        batch_size: int,
+        learning_rate: float,
+        tags: dict[str, str],
+    ):
+        """
+        Train the encoder and decoder weights.
+
+        Args:
+            bscans: List of BScan objects to encode.
+            epochs: Number of epochs for training
+            batch_size: Size of each training batch
+            learning_rate: Learning rate of optimizer
+            tags: Tags to associate with the training run
+        """
+
+        raise NotImplementedError("Train method must be implemented in subclasses.")
+
+    def forward(self, input_tensor: torch.tensor) -> torch.tensor:  # TODO: specify in base class?
         """
         Forward method of AutoEncoder.
 
         Args:
-            x: Input tensor
+            input_tensor: Input tensor
 
         Returns:
-            x (torch.tensor): Output tensor
+            Model output tensor
         """
 
-        encoded = self.encoder(x)
-        decoded = self.decoder(encoded)
-        return decoded
+        encoded_tensor = self.encoder(input_tensor)
+        decoded_tensor = self.decoder(encoded_tensor)
+        return decoded_tensor
 
-    def log_model(
+    @abstractmethod
+    def get_bscan_embedding(self, bscan: BScan) -> Embedding:  # TODO: is this model specific?
+        """
+        Creates a single embedding for a BScan using the encoder model.
+
+        Args:
+            bscan: BScan object to encode.
+
+        Returns:
+            Embedding: A single embedding for a BScan using the encoder model.
+        """
+        raise NotImplementedError("'get_bscan_embedding' method must be implemented in subclasses.")
+
+    def embed_bscans(self, bscans: list[BScan]) -> list[Embedding]:
+        """
+        Transforms a list of BScans into a list of embeddings using
+        the encoder model. The modes has to be in eval mode
+
+        Args:
+            bscans: List of BScan objects to encode.
+
+        Returns:
+            List[Embedding]: List of encoded embeddings.
+        """
+        self.encoder.eval()
+        embeddings = []
+
+        for bscan in bscans:
+            embedding = self.get_bscan_embedding(bscan=bscan)
+
+            embeddings.append(embedding)
+
+        return embeddings
+
+    @classmethod
+    def get_model(
+        cls,
+        run_id: Optional[str] = None,
+        artifact_path: Optional[str] = None,
+        registered_model_name: Optional[str] = None,
+        version: Optional[int] = 0,
+        alias: Optional[str] = "",
+    ):
+        """
+        Retrieves a logged or registered model from MLflow. Requires either the run_id the trained
+        model was trained in, the name the model was registered with and an alias or the desired
+        version.
+
+        Args:
+            run_id (Optional[str]): Unique identifier of the MLFlow run the model was trained in.
+            artifact_path (str): Path to the model artifact in the run
+            registered_model_name (Optional[str]): Name of the registered model.
+            version (Optional[int]): Version of the model.
+            alias (Optional[str]): Alias of the registered model version.
+
+        """
+        params = cls.get_model_params(
+            run_id=run_id,
+            model_name=registered_model_name,
+            version=version,
+            alias=alias,
+        )
+
+        instance = cls(**params)
+
+        loaded_encoder = cls.encoder_cls.get_model(  # TODO: why class attribute?
+            run_id=instance.run_id,
+            artifact_path=f"{instance.name}/submodule/{cls.encoder_cls.__name__}",
+        )
+
+        loaded_encoder.run_id = instance.run_id
+        instance.encoder = loaded_encoder
+
+        # Only load decoder if the class has a decoder_cls attribute and it's not None
+        if hasattr(cls, "decoder_cls") and cls.decoder_cls is not None:
+            # TODO: separate this from class
+            loaded_decoder = cls.decoder_cls.get_model(
+                run_id=instance.run_id,
+                artifact_path=f"{instance.name}/submodule/{cls.decoder_cls.__name__}",
+            )
+            loaded_decoder.run_id = instance.run_id
+            instance.decoder = loaded_decoder
+
+        return instance
+
+    def log_model(  # TODO: move to separate function?
         self,
         input_tensor: Optional[torch.tensor] = None,
         artifact_path: Optional[str] = None,
@@ -100,88 +227,3 @@ class BaseAutoEncoder(AbstractFingerprintModel):
                 input_tensor=None if input_tensor is None else self.encoder(input_tensor),
                 artifact_path=f"{artifact_path}/submodule/{self.decoder_cls.__name__}",
             )
-
-    @classmethod
-    def get_model(
-        cls,
-        run_id: Optional[str] = None,
-        artifact_path: Optional[str] = None,
-        registered_model_name: Optional[str] = None,
-        version: Optional[int] = 0,
-        alias: Optional[str] = "",
-    ):
-        """
-        Retrieves a logged or registered model from MLflow. Requires either the run_id the trained
-        model was trained in, the name the model was registered with and an alias or the desired
-        version.
-
-        Args:
-            run_id (Optional[str]): Unique identifier of the MLFlow run the model was trained in.
-            artifact_path (str): Path to the model artifact in the run
-            registered_name (Optional[str]): Name of the registered model.
-            version (Optional[int]): Version of the model.
-            alias (Optional[str]): Alias of the registered model version.
-
-        """
-        params = cls.get_model_params(
-            run_id=run_id,
-            model_name=registered_model_name,
-            version=version,
-            alias=alias,
-        )
-
-        instance = cls(**params)
-
-        loaded_encoder = cls.encoder_cls.get_model(
-            run_id=instance.run_id,
-            artifact_path=f"{instance.name}/submodule/{cls.encoder_cls.__name__}",
-        )
-
-        loaded_encoder.run_id = instance.run_id
-        instance.encoder = loaded_encoder
-
-        # Only load decoder if the class has a decoder_cls attribute and it's not None
-        if hasattr(cls, "decoder_cls") and cls.decoder_cls is not None:
-            loaded_decoder = cls.decoder_cls.get_model(
-                run_id=instance.run_id,
-                artifact_path=f"{instance.name}/submodule/{cls.decoder_cls.__name__}",
-            )
-            loaded_decoder.run_id = instance.run_id
-            instance.decoder = loaded_decoder
-
-        return instance
-
-    def embed_bscans(self, bscans: list[BScan]) -> list[Embedding]:
-        """
-        Transforms a list of BScans into a list of embeddings using
-        the encoder model. The modes has to be in eval mode
-
-        Args:
-            bscans: List of BScan objects to encode.
-
-        Returns:
-            List[Embedding]: List of encoded embeddings.
-        """
-        self.encoder.eval()
-        embeddings = []
-
-        for bscan in bscans:
-            embedding = self.get_bscan_embedding(bscan=bscan)
-
-            embeddings.append(embedding)
-
-        return embeddings
-
-    @staticmethod
-    def compose_bscans_to_tensor(batch: list[list[BScan]]):
-        """
-        Collate function to convert a batch of BScans into a tensor.
-
-        Args:
-            batch: List of lists of BScan objects to collate.
-
-        Returns:
-            Batched tensor .
-        """
-
-        pass

@@ -11,6 +11,7 @@ from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
     AbstractAutoCalibrationModel,
 )
+from flowanalyzer.model.versioning import log_sensor_data
 
 
 class GaussianProcessModel(AbstractAutoCalibrationModel):
@@ -128,7 +129,7 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
             phase_embeddings = embeddings[phase]
             phase_flowdata = flowdata_reference[phase]
 
-            self.log_input(
+            log_sensor_data(
                 input_list=phase_embeddings,
                 name=f"embeddings_{phase}",
             )

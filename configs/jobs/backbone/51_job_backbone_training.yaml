@@ -1,5 +1,5 @@
 ops:
-  dataset_metadata:
+  backbone_datasets_metadata:
     config:
       name: default_dataset
       version: 0
@@ -13,11 +13,11 @@ ops:
       model_params:
         base_channels: 64
         blocks_per_stage: 1
-        in_channels: 32
+        input_channels: 32
         input_size:
           - 128
           - 103
-        latent_dim: 256
+        embedding_size: 256
         num_stages: 3
         out_channels: 32
       sampling_factor: 0.1

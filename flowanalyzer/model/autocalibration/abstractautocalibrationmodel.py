@@ -25,14 +25,18 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
     aggregation: dict | None
     embeddings_config: dict | None
-    normalization: NormalizationParameters | None
-    preprocessing: PreprocessingParameters | None
+    normalization_parameters: NormalizationParameters | None
+    preprocessing_parameters: PreprocessingParameters | None
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         name: Optional[str] = None,
         run_id: Optional[str] = None,
         version: Optional[int] = 0,
+        normalization_parameters: Optional[NormalizationParameters] = None,
+        preprocessing_parameters: Optional[PreprocessingParameters] = None,
+        aggregation: Optional[dict] = None,
+        embeddings_config: Optional[dict] = None,
         **kwargs,
     ):
         """
@@ -49,18 +53,11 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
                     - preprocessing (PreprocessingParameters): Preprocessing parameters.
                     - aggregation (dict): Aggregation configuration.
         """
-        self.normalization = kwargs.get("normalization", None)
-        self.preprocessing = kwargs.get("preprocessing", None)
-        self.aggregation = kwargs.get("aggregation", None)
-        self.embeddings_config = kwargs.get("embeddings_config", None)
+        self.aggregation = aggregation
         super().__init__(name=name, run_id=run_id, version=version, **kwargs)
-
-    @abstractmethod
-    def _initialize_model(self, **kwargs):
-        """
-        Initializes the model consisting of PytorchModules.
-        """
-        raise NotImplementedError("Model initialization must be implemented in subclasses.")
+        self.normalization_parameters = normalization_parameters
+        self.preprocessing_parameters = preprocessing_parameters
+        self.embeddings_config = embeddings_config
 
     @abstractmethod
     def fit(
@@ -111,7 +108,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         normalization.save(data_storage, subdir=self.name)
 
     @classmethod
-    def get_logged_normalization(cls, run_id: str, model_name: str):
+    def get_logged_normalization(cls, run_id: str, model_name: str):  # TODO: same as in fingerprint
         """Retrieves the logged normalization parameters from MLflow.
 
         Args:
@@ -131,7 +128,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         preprocessing.save(data_storage, subdir=self.name)
 
     @classmethod
-    def get_logged_preprocessing(cls, run_id: str, model_name: str):
+    def get_logged_preprocessing(cls, run_id: str, model_name: str):  # TODO: same as in fingerprint
         """Retrieves the logged preprocessing parameters from MLflow.
 
         Args:
@@ -141,12 +138,12 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         data_storage = get_run_artifact_storage(run_id)
         return PreprocessingParameters.load(data_storage, subdir=model_name)
 
-    def log_model_specifics(self):
+    def log_model_specifics(self):  # TODO: same as in fingerprint
         """Logs model-specific parameters to MLflow at the end of the training run."""
-        if hasattr(self, "normalization") and self.normalization is not None:
-            self.log_normalization(self.normalization)
-        if hasattr(self, "preprocessing") and self.preprocessing is not None:
-            self.log_preprocessing(self.preprocessing)
+        if self.normalization_parameters is not None:
+            self.log_normalization(self.normalization_parameters)
+        if self.preprocessing_parameters is not None:
+            self.log_preprocessing(self.preprocessing_parameters)
 
     @classmethod
     def get_model_params(
@@ -188,14 +185,14 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
             params["version"] = version
 
         try:
-            params["normalization"] = cls.get_logged_normalization(
+            params["normalization_parameters"] = cls.get_logged_normalization(
                 run_id=run.info.run_id, model_name=params["name"]
             )
         except FileNotFoundError:
             print("No normalization parameters were logged for this model")
 
         try:
-            params["preprocessing"] = cls.get_logged_preprocessing(
+            params["preprocessing_parameters"] = cls.get_logged_preprocessing(
                 run_id=run.info.run_id, model_name=params["name"]
             )
         except FileNotFoundError:
@@ -203,7 +200,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
         return params
 
-    def log_model(
+    def log_model(  # TODO: move to non-model function?
         self,
         input_tensor: Optional[torch.tensor] = None,
         artifact_path: Optional[str] = None,

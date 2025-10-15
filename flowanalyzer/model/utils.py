@@ -7,12 +7,10 @@ from mlflow.pyfunc import PythonModel
 
 from flowanalyzer.model.autocalibration.bayesianridgemodel import BayesianRidgeModel
 from flowanalyzer.model.autocalibration.guassianprocessmodel import GaussianProcessModel
-from flowanalyzer.model.fingerprint.customautoencoder import CustomAutoEncoder
 from flowanalyzer.model.fingerprint.ematresnetautoencoder import EmatResNetAutoEncoder
 from flowanalyzer.model.fingerprint.resnetencoder import ResNetAutoEncoder
 
 ENCODER_CLASSES = {
-    "customautoencoder": CustomAutoEncoder,
     "resnetautoencoder": ResNetAutoEncoder,
     "bayesianridgemodel": BayesianRidgeModel,
     "gaussianprocessmodel": GaussianProcessModel,
