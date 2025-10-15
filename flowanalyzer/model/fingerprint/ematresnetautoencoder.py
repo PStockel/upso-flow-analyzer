@@ -135,7 +135,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             self.encoder.eval()
             self.decoder.eval()
             loss = 0.0
-			batch_idx = -1
+            batch_idx = -1
             for batch_idx, (bscans_batched, _) in enumerate(val_dataloader):
                 bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
                 bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
