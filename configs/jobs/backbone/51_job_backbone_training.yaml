@@ -19,7 +19,7 @@ ops:
           - 103
         embedding_size: 256
         num_stages: 3
-        out_channels: 32
+        output_channels: 32
       sampling_factor: 0.1
 resources:
   mlflow_resource:

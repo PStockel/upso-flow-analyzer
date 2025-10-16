@@ -16,7 +16,7 @@ from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 class EmatResNetAutoEncoder(BaseAutoEncoder):
     """Configurable ResNet AutoEncoder model for EMAT data."""
 
-    input_size: list[int]
+    input_size: tuple[int, int]
     input_channels: int
     base_channels: int
     num_stages: int
@@ -31,7 +31,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
 
     def _initialize_model(  # noqa: PLR0913
         self,
-        input_size: list[int],
+        input_size: tuple[int, int],
         input_channels: int,
         output_channels: int,
         base_channels: int,
@@ -45,7 +45,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
         encoder and decoder.
 
         Args:
-            input_size (list[int]): Input size of tensor
+            input_size (tuple[int, int]): Input size of tensor
             input_channels (int): Number of input channels
             output_channels (int): Number of output channels
             base_channels (int): Number of base channels
@@ -66,7 +66,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
 
         self.encoder = ConfigurableEncoder(
             input_size=self.input_size,
-            in_channels=self.input_channels,
+            input_channels=self.input_channels,
             base_channels=self.base_channels,
             num_stages=self.num_stages,
             blocks_per_stage=self.blocks_per_stage,
@@ -74,9 +74,10 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
         )
 
         self.decoder = ConfigurableDecoder(
-            h_encoder=self.encoder.image_heights,
-            w_encoder=self.encoder.image_widths,
-            out_channels=self.output_channels,
+            output_size=self.input_size,
+            image_heights=self.encoder.image_heights,
+            image_widths=self.encoder.image_widths,
+            output_channels=self.output_channels,
             base_channels=self.base_channels,
             num_stages=self.num_stages,
             blocks_per_stage=self.blocks_per_stage,
@@ -121,7 +122,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             self.encoder.train()
             self.decoder.train()
 
-            for batch_idx, (bscans_batched, _) in enumerate(train_dataloader):
+            for batch_idx, bscans_batched in enumerate(train_dataloader):
                 bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
                 bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
 
@@ -136,7 +137,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             self.decoder.eval()
             loss = 0.0
             batch_idx = -1
-            for batch_idx, (bscans_batched, _) in enumerate(val_dataloader):
+            for batch_idx, bscans_batched in enumerate(val_dataloader):
                 bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
                 bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
                 loss += criterion(bscans_batched, bscans_reconstructed)

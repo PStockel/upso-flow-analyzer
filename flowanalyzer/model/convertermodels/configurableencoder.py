@@ -1,6 +1,6 @@
 """configurable ResNet encoder model"""
 
-import ast
+from typing import Optional
 
 import numpy as np
 import torch
@@ -17,8 +17,43 @@ class ConfigurableEncoder(BaseEncoderModel):
     blocks_per_stage: int
     activation_fn: nn.ReLU
 
+    def __init__(  # noqa: PLR0913
+        self,
+        input_size: tuple[int, int],
+        input_channels: int,
+        embedding_size: int,
+        base_channels: int,
+        num_stages: int,
+        blocks_per_stage: int,
+        name: Optional[str] = None,
+        run_id: Optional[str] = None,
+        version: Optional[int] = 0,
+        **kwargs,
+    ):
+        """
+        Initializes the configurable encoder model.
+
+        Args:
+            name (str): Name of the model.
+            run_id (str): Unique identifier of the MLFlow run the model was trained in.
+            version (int): Version of the model defaults to 0 for a newly initialized model
+            **kwargs: Additional parameters for the encoder model.
+        """
+        super().__init__(
+            name=name,
+            run_id=run_id,
+            version=version,
+            input_size=input_size,
+            input_channels=input_channels,
+            embedding_size=embedding_size,
+            base_channels=base_channels,
+            num_stages=num_stages,
+            blocks_per_stage=blocks_per_stage,
+            **kwargs,
+        )
+
     def _initialize_model(
-        self, input_size: tuple[int, int], stage_input_channels: int, embedding_size: int, **kwargs
+        self, input_size: tuple[int, int], input_channels: int, embedding_size: int, **kwargs
     ):
         """
         Initialize the encoder model. The Configurable encoder uses sequential
@@ -26,7 +61,7 @@ class ConfigurableEncoder(BaseEncoderModel):
 
         Args:
             input_size (tuple[int, int]): Tuple with input image size
-            stage_input_channels (int): Number of input channels, e.g., real and imaginary part (2).
+            input_channels (int): Number of input channels, e.g., real and imaginary part (2).
             embedding_size (int): Size of the embedding / encoding.
             base_channels (int): Number of base channels (= number of channels after first conv
                 layer)
@@ -34,18 +69,12 @@ class ConfigurableEncoder(BaseEncoderModel):
             blocks_per_stage (int): Number of residual blocks per stage
         """
 
-        self.input_size = (
-            ast.literal_eval(
-                kwargs.get("input_size")
-            )  # TODO: move this to where the model is initialized
-            if isinstance(kwargs.get("input_size"), str)
-            else kwargs.get("input_size")
-        )
-        self.input_channels = stage_input_channels
+        self.input_size = input_size
+        self.input_channels = input_channels
         self.embedding_size = embedding_size
-        self.base_channels = int(kwargs.get("base_channels"))
-        self.num_stages = int(kwargs.get("num_stages"))
-        self.blocks_per_stage = int(kwargs.get("blocks_per_stage"))
+        self.base_channels: int = kwargs.get("base_channels")
+        self.num_stages: int = kwargs.get("num_stages")
+        self.blocks_per_stage: int = kwargs.get("blocks_per_stage")
         self.activation_fn = nn.ReLU(inplace=True)
 
         input_height, input_width = self.input_size
@@ -74,15 +103,15 @@ class ConfigurableEncoder(BaseEncoderModel):
         self.image_heights.append(height)
         self.image_widths.append(width)
 
-        stage_input_channels = self.base_channels
+        input_channels = self.base_channels
         if self.num_stages < 1:
             raise ValueError("Number of stages for Encoder must be at least 1")
         stage_output_channels = 0
         for _ in range(self.num_stages):
-            stage_output_channels = stage_input_channels * 2
+            stage_output_channels = input_channels * 2
             layers.append(
                 nn.Conv2d(
-                    stage_input_channels,
+                    input_channels,
                     stage_output_channels,
                     kernel_size=(3, 3),
                     stride=(2, 2),
@@ -105,7 +134,7 @@ class ConfigurableEncoder(BaseEncoderModel):
 
             for _ in range(self.blocks_per_stage):
                 layers.append(ResidualBlock(stage_output_channels, self.activation_fn))
-            stage_input_channels = stage_output_channels
+            input_channels = stage_output_channels
 
         layers.append(nn.Flatten())
         layers.append(

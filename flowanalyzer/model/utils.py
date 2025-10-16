@@ -47,7 +47,7 @@ def get_model_from_class(  # noqa: PLR0913
     if cls is None:
         raise ValueError(f"Unknown model class: {model_class}")
 
-    if alias or version > 0:
+    if alias or version > 0:  # TODO: make hierarchy explicit
         return cls.get_model(
             registered_model_name=model_name,
             version=version,

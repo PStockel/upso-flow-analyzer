@@ -1,5 +1,7 @@
 """Configurable ResNet decoder model"""
 
+from typing import Optional
+
 from torch import nn
 
 from flowanalyzer.model.convertermodels.configurableencoder import ResidualBlock
@@ -15,6 +17,45 @@ class ConfigurableDecoder(BaseDecoderModel):
     activation_fn: nn.ReLU
     image_heights: list[int]
     image_widths: list[int]
+
+    def __init__(  # noqa: PLR0913
+        self,
+        output_size: tuple[int, int],
+        output_channels: int,
+        embedding_size: int,
+        base_channels: int,
+        num_stages: int,
+        blocks_per_stage: int,
+        image_heights: list[int],
+        image_widths: list[int],
+        name: Optional[str] = None,
+        run_id: Optional[str] = None,
+        version: Optional[int] = 0,
+        **kwargs,
+    ):
+        """
+        Initializes the configurable decoder model.
+
+        Args:
+            name (str): Name of the model.
+            run_id (str): Unique identifier of the MLFlow run the model was trained in.
+            version (int): Version of the model defaults to 0 for a newly initialized model
+            **kwargs: Additional parameters for the encoder model.
+        """
+        super().__init__(
+            name=name,
+            run_id=run_id,
+            version=version,
+            output_size=output_size,
+            output_channels=output_channels,
+            embedding_size=embedding_size,
+            base_channels=base_channels,
+            num_stages=num_stages,
+            blocks_per_stage=blocks_per_stage,
+            image_heights=image_heights,
+            image_widths=image_widths,
+            **kwargs,
+        )
 
     def _initialize_model(
         self, output_size: tuple[int, int], output_channels: int, embedding_size: int, **kwargs

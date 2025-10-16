@@ -1,6 +1,7 @@
 """Functions for logging models and related information to MLflow."""
 
 from contextlib import contextmanager
+from typing import Any
 
 import mlflow
 import pandas as pd
@@ -113,3 +114,34 @@ def log_sensor_data(
 
     mlflow.log_input(mlflow.data.from_pandas(df_reduced, name=name))
     mlflow.log_table(df_reduced, artifact_file=f"input_datasets/{name}.json")
+
+
+def ensure_converter_backwards_compatibility(params: dict[str, Any]) -> dict[str, Any]:
+    """Ensures backwards compatibility for converter models by checking and updating
+    parameter names and types.
+    Args:
+        params (dict): Dictionary of parameters to check and update.
+    Returns:
+        dict: Updated dictionary of parameters.
+    """
+    if "in_channels" in params:
+        params["input_channels"] = params.pop("in_channels")
+    if "out_channels" in params:
+        params["output_channels"] = params.pop("out_channels")
+    if "latent_dim" in params:
+        params["embedding_size"] = params.pop("latent_dim")
+    if "h" in params:
+        params["image_heights"] = params.pop("h")
+    elif "h_encoder" in params:
+        params["image_heights"] = params.pop("h_encoder")
+    if "w" in params:
+        params["image_widths"] = params.pop("w")
+    elif "w_encoder" in params:
+        params["image_widths"] = params.pop("w_encoder")
+    # check if decoder class should be instantiated
+    if "output_size" not in params and "image_heights" in params and "image_widths" in params:
+        if "input_size" in params:
+            params["output_size"] = params["input_size"]
+        else:
+            params["output_size"] = (params["image_heights"][0], params["image_widths"][0])
+    return params

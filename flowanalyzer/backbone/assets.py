@@ -13,6 +13,8 @@ from flowanalyzer.backbone.configs import (
 )
 from flowanalyzer.backbone.ops.bscandataset import (
     BscanDataset,
+    compose_bscans_to_tensor,
+    compose_channeled_bscans_to_tensor,
     embed_bscan_dataset,
 )
 from flowanalyzer.backbone.ops.evaluation import evaluate_embeddings
@@ -228,7 +230,9 @@ def evaluated_backbone_model(
         logger=context.log,
     )
 
-    sub_directory = Path(*[dataset_metadata["test"].name, "test", Dirnames.cleaned_reference])
+    sub_directory = Path(
+        *[backbone_datasets_metadata["test"].name, "test", Dirnames.cleaned_reference]
+    )
     reference_data = load_cleaned_reference_from_file(
         data_storage=context.resources.dataset_storage,
         sub_directory=sub_directory,

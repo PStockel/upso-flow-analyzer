@@ -1,5 +1,6 @@
 """Base module for fingerprint model classes."""
 
+import ast
 from abc import abstractmethod
 from typing import Any, Optional
 
@@ -165,6 +166,20 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
                 cleaning[key.replace("cleaning_", "")] = (
                     str_to_bool(value) if key == "cleaning_interpolate" else value
                 )
+            # to ensure backwards compatibility, the following keys are mapped to the new keys
+            # TODO: remove this mapping in future versions
+            elif key == "input_size":
+                params["input_size"] = tuple(ast.literal_eval(value))
+            elif key == "output_size":
+                params["output_size"] = tuple(ast.literal_eval(value))
+            elif key == "in_channels":
+                params["input_channels"] = int(value)
+            elif key == "out_channels":
+                params["output_channels"] = int(value)
+            elif key == "latent_dim":
+                params["embedding_size"] = int(value)
+            elif "channels" in key or key in ["blocks_per_stage", "version", "num_stages"]:
+                params[key] = int(value)
             else:
                 params[key] = value
 
@@ -172,6 +187,11 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
         params["sampling"] = sampling
         params["cleaning"] = cleaning
         params["name"] = run.data.params["name"]
+
+        if "num_stages" not in params:
+            params["num_stages"] = 2
+        if "output_size" not in params:  # TODO: this is just a temporary fix
+            params["output_size"] = params["input_size"]
 
         try:
             params["normalization_parameters"] = cls.get_logged_normalization(

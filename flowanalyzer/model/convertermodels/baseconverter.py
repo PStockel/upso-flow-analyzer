@@ -105,25 +105,29 @@ class BaseConverterModel(torch.nn.Module, VersionedModel, ABC):
         model_instance.eval()
         return model_instance
 
-    def log_model(  # TODO: do this in function instead? Where is this used?
+    def log_model(
         self,
         input_tensor: Optional[torch.tensor] = None,
+        output_tensor: Optional[torch.tensor] = None,
         artifact_path: Optional[str] = None,
     ):
         """Logs the model to MLflow.
 
         Args:
-         input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
-            model signature in mlflow.
-         artifact_path (Optional[str]): Optional path to the model file within
-            the MLflow artifact store.
+            input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
+                model signature in mlflow.
+            output_tensor (Optional[torch.tensor]): Optional Output tensor to log to provide
+                model signature in mlflow.
+            artifact_path (Optional[str]): Optional path to the model file within
+                the MLflow artifact store.
 
         """
+        # TODO: this is used after the training. Is this necessary to log the model signature?
         signature = None
-        if input_tensor is not None:
+        if input_tensor is not None and output_tensor is not None:
             signature = mlflow.models.infer_signature(
                 model_input=input_tensor.detach().cpu().numpy().astype("float64"),
-                model_output=self.model(input_tensor).detach().cpu().numpy().astype("float64"),
+                model_output=output_tensor.detach().cpu().numpy().astype("float64"),
             )
 
         artifact_path = clean_artifact_path(artifact_path) if artifact_path else None
