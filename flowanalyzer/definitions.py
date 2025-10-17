@@ -110,16 +110,26 @@ job_backbone_training = define_asset_job(
         "dagster-k8s/config": {
             "pod_spec_config": {
                 "automount_service_account_token": True,
-                "nodeSelector": {"sku": "Standard_NV6ads_A10_v5"},
+                "nodeSelector": {"sku": "Standard_NV24s_v3"},
                 "tolerations": [
                     {
                         "key": "sku",
                         "operator": "Equal",
-                        "value": "Standard_NV6ads_A10_v5",
+                        "value": "Standard_NV24s_v3",
                         "effect": "NoSchedule",
                     }
                 ],
-            }
+            },
+            "container_config": {
+                "resources": {
+                    "requests": {"memory": "32Gi", "cpu": "4"},
+                    "limits": {
+                        "memory": "100Gi",
+                        "cpu": "24",
+                        "nvidia.com/gpu": "1",
+                    },
+                }
+            },
         }
     },
 )
