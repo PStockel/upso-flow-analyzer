@@ -106,6 +106,22 @@ job_backbone_training = define_asset_job(
         "backbone_training",
     ),
     description="Job to train the backbone model.",
+    tags={
+        "dagster-k8s/config": {
+            "pod_spec_config": {
+                "automount_service_account_token": True,
+                "nodeSelector": {"sku": "Standard_NV6ads_A10_v5"},
+                "tolerations": [
+                    {
+                        "key": "sku",
+                        "operator": "Equal",
+                        "value": "Standard_NV6ads_A10_v5",
+                        "effect": "NoSchedule",
+                    }
+                ],
+            }
+        }
+    },
 )
 
 job_fingerprint_fitting = define_asset_job(
