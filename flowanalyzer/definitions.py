@@ -106,32 +106,6 @@ job_backbone_training = define_asset_job(
         "backbone_training",
     ),
     description="Job to train the backbone model.",
-    tags={
-        "dagster-k8s/config": {
-            "pod_spec_config": {
-                "automount_service_account_token": True,
-                "nodeSelector": {"sku": "Standard_NV24s_v3"},
-                "tolerations": [
-                    {
-                        "key": "sku",
-                        "operator": "Equal",
-                        "value": "Standard_NV24s_v3",
-                        "effect": "NoSchedule",
-                    }
-                ],
-            },
-            "container_config": {
-                "resources": {
-                    "requests": {"memory": "32Gi", "cpu": "4"},
-                    "limits": {
-                        "memory": "100Gi",
-                        "cpu": "24",
-                        "nvidia.com/gpu": "1",
-                    },
-                }
-            },
-        }
-    },
 )
 
 job_fingerprint_fitting = define_asset_job(

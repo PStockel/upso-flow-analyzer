@@ -122,29 +122,50 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             self.encoder.train()
             self.decoder.train()
 
-            for batch_idx, bscans_batched in enumerate(train_dataloader):
-                bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
-                bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
+            for batch_idx, train_bscans_batched in enumerate(train_dataloader):
+                train_bscans_batched = train_bscans_batched.to(self.encoder.device)  # noqa: PLW2901
+                bscans_reconstructed = self.decoder(self.encoder(train_bscans_batched))
 
-                loss = criterion(bscans_batched, bscans_reconstructed)
+                loss = criterion(train_bscans_batched, bscans_reconstructed)
                 optimizer.zero_grad()
                 loss.backward()
                 optimizer.step()
 
             mlflow.log_metric("loss", loss.item(), step=epoch_idx)
 
-            self.encoder.eval()
-            self.decoder.eval()
-            loss = 0.0
-            batch_idx = -1
-            for batch_idx, bscans_batched in enumerate(val_dataloader):
+            val_loss = self._calculate_loss(data_loader=val_dataloader)
+            mlflow.log_metric("val loss", val_loss, step=epoch_idx)
+
+        train_data_example = train_dataloader.dataset[0]
+        self.log_model(input_tensor=train_data_example, artifact_path=self.name)
+
+    def _calculate_loss(
+        self,
+        data_loader: DataLoader,
+    ):
+        """
+        Calculate the loss over a given data loader.
+
+        Args:
+            data_loader: DataLoader for the dataset.
+
+        Returns:
+            float: The average loss over the dataset.
+        """
+
+        self.encoder.eval()
+        self.decoder.eval()
+        criterion = nn.MSELoss()
+        loss = 0.0
+        batch_idx = -1
+        with torch.no_grad():
+            for batch_idx, bscans_batched in enumerate(data_loader):
                 bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
                 bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
-                loss += criterion(bscans_batched, bscans_reconstructed)
-            loss /= batch_idx + 1
-            mlflow.log_metric("val loss", loss.item(), step=epoch_idx)
+                loss += criterion(bscans_batched, bscans_reconstructed).item()
 
-        self.log_model(input_tensor=bscans_batched, artifact_path=self.name)
+        loss /= batch_idx + 1
+        return loss
 
     def evaluate(  # TODO: move evaluation out of class? or move to base class?
         self,
@@ -158,17 +179,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             test_dataloader: DataLoader for the test dataset.
         """
 
-        self.encoder.eval()
-        self.decoder.eval()
-        criterion = nn.MSELoss()
-        with torch.no_grad():
-            loss = 0.0
-            for batch_idx, (bscans_batched, _) in enumerate(test_dataloader):
-                bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
-                bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
-                loss += criterion(bscans_batched, bscans_reconstructed).item()
-
-        loss /= batch_idx + 1
+        loss = self._calculate_loss(data_loader=test_dataloader)
         mlflow.log_metric("test loss", loss)
 
     def get_bscan_embedding(self, bscan: BScan) -> Embedding:
