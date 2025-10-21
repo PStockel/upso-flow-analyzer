@@ -16,7 +16,6 @@ class TrainModelConfig(Config):
     epochs: int = 50
     learning_rate: float = 0.001
     batch_size: int = 32
-    sampling_factor: float = 0.1  # Factor to reduce the number of samples processed
     model_name: str = "EmatResNetAutoEncoder"  # Name for the trained model
     model_class: str = "EmatResNetAutoEncoder"  # Model class to use
     model_params: dict[str, Any] = {  # noqa RUF012

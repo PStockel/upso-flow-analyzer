@@ -129,3 +129,17 @@ class ResNetAutoEncoder(BaseAutoEncoder):
             Model output tensor
         """
         return self.encoder(input_tensor)
+
+    @staticmethod
+    def compose_bscans_to_two_channel_tensor(
+        batch: list[list[BScan]],
+    ) -> tuple[torch.Tensor, np.ndarray]:
+        """
+        Collate a list of BScan data objects into a batched tensor.
+
+        Raises:
+            NotImplementedError: If this method is not implemented.
+        """
+        raise NotImplementedError(
+            "Training methods of ResNet not implemented; use different model for training."
+        )

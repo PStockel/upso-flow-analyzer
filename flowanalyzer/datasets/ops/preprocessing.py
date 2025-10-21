@@ -48,7 +48,6 @@ def preprocess_sensor_files(  # noqa: PLR0913
     bscans_loaded = load_bscans_from_file_list(
         sensor_files=sensor_files,
         measurements_to_load=measurements_config.measurements_to_load,
-        sampling_factor=1,  # TODO: make configurable?
         logger=logger,
     )
     bscans_cleaned = clean_emat_sensor_data(

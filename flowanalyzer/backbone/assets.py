@@ -14,7 +14,6 @@ from flowanalyzer.backbone.configs import (
 from flowanalyzer.backbone.ops.bscandataset import (
     BscanDataset,
     compose_bscans_to_tensor,
-    compose_channeled_bscans_to_tensor,
     embed_bscan_dataset,
 )
 from flowanalyzer.backbone.ops.evaluation import evaluate_embeddings
@@ -28,7 +27,7 @@ from flowanalyzer.data.sensor.file import (
 from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata, load_dataset_metadata
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.fingerprint.resnetencoder import ResNetAutoEncoder
-from flowanalyzer.model.utils import get_model_from_class
+from flowanalyzer.model.utils import get_max_batch_size, get_model_from_class
 from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run
 from flowanalyzer.utils.dagsterutils import get_tags
 from flowanalyzer.utils.filenames import Dirnames
@@ -43,13 +42,19 @@ def backbone_datasets_metadata(context: AssetExecutionContext, config: LoadDatas
 
     metadata = {
         "train": load_dataset_metadata(
-            dataset_storage=context.resources.dataset_storage, name=config.name, sub_dir="train"
+            dataset_storage=context.resources.dataset_storage,
+            name=config.name,
+            sub_dir="train",
         ),
         "test": load_dataset_metadata(
-            dataset_storage=context.resources.dataset_storage, name=config.name, sub_dir="test"
+            dataset_storage=context.resources.dataset_storage,
+            name=config.name,
+            sub_dir="test",
         ),
         "val": load_dataset_metadata(
-            dataset_storage=context.resources.dataset_storage, name=config.name, sub_dir="val"
+            dataset_storage=context.resources.dataset_storage,
+            name=config.name,
+            sub_dir="val",
         ),
     }
     return metadata
@@ -76,7 +81,7 @@ def backbone_train_files(
     )
 
     context.log.info(
-        f"Registered {len(train_files)} training files for training the backbone model"
+        f"Registered {len(train_files)} training files for training the backbone model",
     )
     return train_files
 
@@ -102,7 +107,7 @@ def backbone_val_files(
     )
 
     context.log.info(
-        f"Registered {len(val_files)} validation files for training the backbone model"
+        f"Registered {len(val_files)} validation files for training the backbone model",
     )
     return val_files
 
@@ -147,25 +152,34 @@ def trained_backbone_model(
     measurements_to_load = backbone_datasets_metadata["train"].config["measurements_to_load"]
 
     # TODO: check if fingerprint or autocalibration model_class
-    encoder: BaseAutoEncoder = get_model_from_class(
+    autoencoder: BaseAutoEncoder = get_model_from_class(
         model_name=config.model_name,
         model_class=config.model_class,
         **config.model_params,
     )
 
+    batch_size = min(
+        config.batch_size,
+        get_max_batch_size(
+            input_size=autoencoder.input_size,
+            input_channels=autoencoder.input_channels,
+            device_type=autoencoder.encoder.device.type,
+        ),
+    )
+    if batch_size < config.batch_size:
+        context.log.warning(
+            f"Reducing batch size from {config.batch_size} to {batch_size} due to memory "
+            f"constraints.",
+        )
     train_dataloader = DataLoader(
         BscanDataset(
             dataset_metadata=backbone_datasets_metadata["train"],
             files=backbone_train_files,
             measurements_to_load=measurements_to_load,
             shuffle=True,
-            sampling_factor=config.sampling_factor,
         ),
-        batch_size=config.batch_size,
-        collate_fn=compose_channeled_bscans_to_tensor
-        if encoder.combines_channels
-        # TODO: specifying the collate_fn overwrites using the batch size
-        else compose_bscans_to_tensor,
+        batch_size=batch_size,
+        collate_fn=autoencoder.compose_bscans_to_tensor,
     )
     val_dataloader = DataLoader(
         BscanDataset(
@@ -173,20 +187,16 @@ def trained_backbone_model(
             files=backbone_val_files,
             measurements_to_load=measurements_to_load,
             shuffle=False,
-            sampling_factor=config.sampling_factor,
         ),
-        batch_size=config.batch_size,
-        collate_fn=compose_channeled_bscans_to_tensor
-        # TODO: specifying the collate_fn overwrites using the batch size
-        if encoder.combines_channels
-        else compose_bscans_to_tensor,
+        batch_size=batch_size,
+        collate_fn=autoencoder.compose_bscans_to_tensor,
     )
 
-    encoder.train(
+    autoencoder.train(
         train_dataloader=train_dataloader,
         val_dataloader=val_dataloader,
         epochs=config.epochs,
-        batch_size=config.batch_size,
+        batch_size=batch_size,
         learning_rate=config.learning_rate,
         tags=get_tags(context),
         logger=context.log,
@@ -194,7 +204,7 @@ def trained_backbone_model(
 
     context.log.info("Training finished")
 
-    return encoder
+    return autoencoder
 
 
 @asset(
@@ -219,7 +229,7 @@ def evaluated_backbone_model(
             shuffle=False,
         ),
         batch_size=1,
-        collate_fn=trained_backbone_model.compose_bscans_to_tensor,
+        collate_fn=compose_bscans_to_tensor,
     )
 
     trained_backbone_model.evaluate(test_dataloader=test_dataloader)
@@ -231,7 +241,7 @@ def evaluated_backbone_model(
     )
 
     sub_directory = Path(
-        *[backbone_datasets_metadata["test"].name, "test", Dirnames.cleaned_reference]
+        *[backbone_datasets_metadata["test"].name, "test", Dirnames.cleaned_reference],
     )
     reference_data = load_cleaned_reference_from_file(
         data_storage=context.resources.dataset_storage,

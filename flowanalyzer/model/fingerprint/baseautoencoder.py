@@ -4,6 +4,7 @@ from abc import abstractmethod
 from typing import Optional
 
 import mlflow
+import numpy as np
 import torch
 
 from flowanalyzer.data.sensor.bscan import BScan
@@ -24,7 +25,6 @@ class BaseAutoEncoder(AbstractFingerprintModel):
     decoder_cls = BaseDecoderModel
     encoder: BaseEncoderModel
     decoder: BaseDecoderModel
-    combines_channels: bool = False  # Whether the autoencoder combines measurements from profile
 
     def __init__(
         self,
@@ -208,6 +208,7 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         if artifact_path is None:
             artifact_path = self.name
 
+        input_tensor = input_tensor.to(self.encoder.device)
         signature = None
         if input_tensor is not None:
             signature = mlflow.models.infer_signature(
@@ -227,3 +228,20 @@ class BaseAutoEncoder(AbstractFingerprintModel):
                 input_tensor=None if input_tensor is None else self.encoder(input_tensor),
                 artifact_path=f"{artifact_path}/submodule/{self.decoder_cls.__name__}",
             )
+
+    @staticmethod
+    @abstractmethod
+    def compose_bscans_to_tensor(
+        batch: list[list[BScan]],
+    ) -> tuple[torch.Tensor, np.ndarray]:
+        """
+        Collate a list of channeled BScan data objects into a batched tensor with two Nx2 channels.
+        Use one of compose_bscans_to_two_channel_tensor or compose_bscans_to_single_channel_tensor.
+
+        Args:
+            batch: List of lists of BScan objects to collate.
+        Returns:
+            Batched tensor of shape (batch_size, 2*measurements, bscan length, ascan length)
+            holding the BScan data and np.ndarray of shape (batch_size) holding the corresponding
+            timestamps.
+        """

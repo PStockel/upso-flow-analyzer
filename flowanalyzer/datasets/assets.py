@@ -24,7 +24,6 @@ from flowanalyzer.datasets.ops.datasetmetadata import (
 from flowanalyzer.datasets.ops.preprocessing import preprocess_sensor_files
 from flowanalyzer.datasets.ops.utils import (
     get_dataset_config,
-    get_sampling_factor,
 )
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.fingerprint.configs import NormalizationParametersConfig
@@ -84,12 +83,9 @@ def dataset_normalization_parameters(
     sampling_config = context.resources.dataset_pipeline_config.get_sampling_config()
     measurements_config = context.resources.dataset_pipeline_config.get_load_measurements_config()
 
-    sampling_factor = get_sampling_factor(number_of_files=len(dataset_sensor_files))
-
     bscans_loaded = load_bscans_from_file_list(
         sensor_files=dataset_sensor_files,
         measurements_to_load=measurements_config.measurements_to_load,
-        sampling_factor=sampling_factor,
         logger=context.log,
     )
 

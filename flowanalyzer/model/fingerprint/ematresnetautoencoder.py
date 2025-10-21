@@ -6,6 +6,9 @@ import torch
 from torch import nn, optim
 from torch.utils.data import DataLoader
 
+from flowanalyzer.backbone.ops.bscandataset import (
+    compose_bscans_to_tensor,
+)
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.model.convertermodels.configurabledecoder import ConfigurableDecoder
@@ -23,7 +26,6 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
     blocks_per_stage: int
     embedding_size: int
 
-    combines_channels: bool = True  # Whether the autoencoder combines measurements from profile
     encoder_cls = ConfigurableEncoder
     decoder_cls = ConfigurableDecoder
     encoder: ConfigurableEncoder
@@ -122,7 +124,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             self.encoder.train()
             self.decoder.train()
 
-            for batch_idx, train_bscans_batched in enumerate(train_dataloader):
+            for _, (train_bscans_batched, _) in enumerate(train_dataloader):
                 train_bscans_batched = train_bscans_batched.to(self.encoder.device)  # noqa: PLW2901
                 bscans_reconstructed = self.decoder(self.encoder(train_bscans_batched))
 
@@ -136,7 +138,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             val_loss = self._calculate_loss(data_loader=val_dataloader)
             mlflow.log_metric("val loss", val_loss, step=epoch_idx)
 
-        train_data_example = train_dataloader.dataset[0]
+        train_data_example = next(iter(train_dataloader))[0]
         self.log_model(input_tensor=train_data_example, artifact_path=self.name)
 
     def _calculate_loss(
@@ -159,7 +161,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
         loss = 0.0
         batch_idx = -1
         with torch.no_grad():
-            for batch_idx, bscans_batched in enumerate(data_loader):
+            for batch_idx, (bscans_batched, _) in enumerate(data_loader):
                 bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
                 bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
                 loss += criterion(bscans_batched, bscans_reconstructed).item()
@@ -229,20 +231,17 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
         )
 
     @staticmethod
-    def compose_bscans_to_tensor(batch: list[list[BScan]]) -> torch.Tensor:
+    def compose_bscans_to_tensor(
+        batch: list[list[BScan]],
+    ) -> tuple[torch.Tensor, np.ndarray]:
         """
         Collate a list of channeled BScan data objects into a batched tensor with two Nx2 channels
 
         Args:
             batch: List of lists of BScan objects to collate.
         Returns:
-            Batched tensor of shape (batch_size, 2*measurements, bscan length, ascan length).
+            Batched tensor of shape (batch_size, 2*measurements, bscan length, ascan length)
+            holding the BScan data and np.ndarray of shape (batch_size) holding the corresponding
+            timestamps.
         """
-        timestamps = [bscan.timestamp for bscan_list in batch for bscan in bscan_list]
-
-        real = np.stack([bscan.scan_data.real for bscan_list in batch for bscan in bscan_list])
-        imag = np.stack([bscan.scan_data.imag for bscan_list in batch for bscan in bscan_list])
-        combined = np.stack([real, imag], axis=2).reshape(
-            real.shape[0], real.shape[1] * 2, real.shape[2], real.shape[3]
-        )
-        return torch.from_numpy(combined).float(), np.array(timestamps)
+        return compose_bscans_to_tensor(batch=batch)
