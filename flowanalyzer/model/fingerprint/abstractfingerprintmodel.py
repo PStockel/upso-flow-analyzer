@@ -190,7 +190,10 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
         if "num_stages" not in params:
             params["num_stages"] = 2
-        if "output_size" not in params:  # TODO: this is just a temporary fix
+
+        if (
+            "output_size" not in params and "input_size" in params
+        ):  # TODO: this is just a temporary fix
             params["output_size"] = params["input_size"]
 
         try:

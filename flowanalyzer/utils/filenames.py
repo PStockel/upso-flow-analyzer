@@ -13,6 +13,7 @@ class Filenames:
     encoder_weights: str = "encoder.pth"
     decoder_weights: str = "decoder.pth"
     autocalibration_model: str = "autocalibration_model.npy"
+    outlier_detection_model: str = "outlier_detection_model.npy"
     evaluation_metrics: str = "evaluation_metrics.hdf5"
     flow_estimations: str = "flow_estimations.hdf5"
     benchmark_results: str = "benchmark_results.hdf5"

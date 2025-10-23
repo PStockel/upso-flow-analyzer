@@ -31,7 +31,7 @@ def calculate_evaluation_metrics(
 
     estimation_results = {}
     for phase, flowdata_estimations_per_phase in estimated_flowrates.items():
-        if len(flowdata_estimations_per_phase) > 0:
+        if len(flowdata_estimations_per_phase) > 1:
             rms = np.sqrt(
                 np.mean(
                     (np.squeeze(flowdata_estimations_per_phase) - references_flowrates[phase]) ** 2
@@ -162,13 +162,30 @@ def log_evaluation_figures(
         references_flowrates = np.array(
             [flowdata.flowrate for flowdata in flowdata_references[phase]]
         )
+        outlier_scores = np.array(
+            [flowdata.outlier_score for flowdata in flowdata_estimations[phase]]
+        )
+        outlier_mask = outlier_scores < 0
+        inlier_mask = ~outlier_mask
+
         ax.plot(
             get_datetime_array(timestamps),
             references_flowrates,
             color="tab:orange",
             label="Reference",
         )
-        ax.plot(get_datetime_array(timestamps), estimated_flowrates, color="b", label="Estimation")
+        ax.plot(
+            get_datetime_array(timestamps[inlier_mask]),
+            estimated_flowrates[inlier_mask],
+            color="b",
+            label="Estimation",
+        )
+        ax.plot(
+            get_datetime_array(timestamps[outlier_mask]),
+            estimated_flowrates[outlier_mask],
+            color="c",
+            label="Estimation (out of trained area)",
+        )
 
         if (
             train_test_separation_date >= get_datetime_array(timestamps)[0]
@@ -276,6 +293,7 @@ def save_evaluation_results(  # noqa PLR0913
             for phase, phase_flowdata in flowdata_estimations.items():
                 timestamps = np.array([flowdata.timestamp for flowdata in phase_flowdata])
                 flow_estimations = np.array([flowdata.flowrate for flowdata in phase_flowdata])
+                outlier_scores = np.array([flowdata.outlier_score for flowdata in phase_flowdata])
                 flow_references = np.array(
                     [flowdata.flowrate for flowdata in flowdata_references[phase]]
                 )
@@ -283,6 +301,7 @@ def save_evaluation_results(  # noqa PLR0913
                 grp.create_dataset("timestamps", data=timestamps)
                 grp.create_dataset("flow_estimations", data=flow_estimations)
                 grp.create_dataset("flow_references", data=flow_references)
+                grp.create_dataset("outlier_scores", data=outlier_scores)
 
     filepath = Path(*[jobname, Filenames.evaluation_metrics])
     with data_storage.open_write_stream(filepath) as file:
@@ -317,13 +336,14 @@ def load_evaluation_results(
     timestamps = {}
     flow_estimations = {}
     flow_references = {}
+    outlier_scores = {}
     with data_storage.get(filepath) as file:
         with h5py.File(file, "r") as hdf5_file:
             for phase, phase_grp in hdf5_file.items():
                 timestamps[phase] = phase_grp["timestamps"][:]
                 flow_estimations[phase] = np.squeeze(phase_grp["flow_estimations"][:])
                 flow_references[phase] = np.squeeze(phase_grp["flow_references"][:])
-
+                outlier_scores[phase] = np.squeeze(phase_grp["outlier_scores"][:])
     filepath = Path(*[Jobnames.autocalibration_test, Filenames.evaluation_metrics])
 
     evaluation_results = {}

@@ -23,12 +23,14 @@ class FlowData:
     timestamp: float
     flowrate: float
     source_file: DataFile | None
+    outlier_score: float
 
     def __init__(
         self,
         phase_name: str,
         timestamp: float,
         flowrate: float,
+        outlier_score: Optional[float] = 0.0,
         source_file: Optional[DataFile] = None,
     ):
         """
@@ -38,12 +40,15 @@ class FlowData:
             phase_name (str): Name of the phase (e.g., "gas", "water", "oil, "liquid").
             timestamp (float): timestamp.
             flowrate (float): flow rate.
+            outlier_flag (float, optional): Outlier flag for the flow rate. Defaults to 0.0.
+                    smaller 0 if embedding was not represented in training set.
             source_file (DataFile, optional): DataFile object representing the source file.
         """
         self.phase = phase_name
         self.timestamp = timestamp
         self.flowrate = flowrate
         self.source_file = source_file
+        self.outlier_score = outlier_score
 
 
 def save_flowdata_to_hdf5(  # noqa: PLR0913
@@ -75,9 +80,11 @@ def save_flowdata_to_hdf5(  # noqa: PLR0913
                 phase_group_in_hdf5 = data_group_in_hdf5.create_group(phase)
                 timestamps = np.array([flowdata.timestamp for flowdata in flowdata_list])
                 flowrates = np.array([flowdata.flowrate for flowdata in flowdata_list])
+                outlier_scores = np.array([flowdata.outlier_score for flowdata in flowdata_list])
 
                 phase_group_in_hdf5.create_dataset("flowrates", data=flowrates)
                 phase_group_in_hdf5.create_dataset("timestamps", data=timestamps)
+                phase_group_in_hdf5.create_dataset("outlier_scores", data=outlier_scores)
 
             config_grp = h5file.create_group("config")
 
@@ -116,6 +123,10 @@ def load_flowdata_from_file(
             for phase, group in data_group_in_hdf5.items():
                 timestamps = group["timestamps"][:]
                 flowrates = group["flowrates"][:]
+                if "outlier_scores" in group:
+                    outlier_scores = group["outlier_scores"][:]
+                else:
+                    outlier_scores = np.zeros_like(timestamps, dtype=np.float16)
                 flowdata[phase] = []
                 for idx in range(len(timestamps)):
                     flowdata[phase].append(
@@ -124,6 +135,7 @@ def load_flowdata_from_file(
                             timestamp=timestamps[idx],
                             flowrate=flowrates[idx],
                             source_file=flowdata_file,
+                            outlier_score=outlier_scores[idx],
                         ),
                     )
 

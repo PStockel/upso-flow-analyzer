@@ -15,6 +15,8 @@ from flowanalyzer.autocalibration.assets import (
     loaded_autocalibration_model,
     logged_autocalibration_model,
     normalization_train,
+    outlier_detection_model,
+    outlier_detections,
 )
 from flowanalyzer.backbone.assets import (
     backbone_datasets_metadata,
@@ -241,6 +243,8 @@ def get_assets_list():
         autocalibration_model,
         logged_autocalibration_model,
         flow_estimations,
+        outlier_detections,
+        outlier_detection_model,
         evaluation_results,
         reference_raw,
         reference_standardized,

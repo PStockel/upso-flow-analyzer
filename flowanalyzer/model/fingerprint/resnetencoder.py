@@ -131,7 +131,7 @@ class ResNetAutoEncoder(BaseAutoEncoder):
         return self.encoder(input_tensor)
 
     @staticmethod
-    def compose_bscans_to_two_channel_tensor(
+    def compose_bscans_to_tensor(
         batch: list[list[BScan]],
     ) -> tuple[torch.Tensor, np.ndarray]:
         """

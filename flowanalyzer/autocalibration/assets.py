@@ -1,13 +1,15 @@
 """Assets for preprocessing EMAT sensor data and reference data."""
 
-import numpy as np
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 
 from flowanalyzer.autocalibration.configs import (
     AggregationConfig,
+    AggregationTestConfig,
     AutoCalibrationConfig,
     EvaluationConfig,
     LoadModelConfig,
+    NormalizationConfig,
+    OutlierDetectionConfig,
     PreprocessingConfig,
 )
 from flowanalyzer.autocalibration.ops.aggregation import (
@@ -25,6 +27,7 @@ from flowanalyzer.autocalibration.ops.normalization import (
     normalize_embeddings,
     normalize_flows,
 )
+from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetection
 from flowanalyzer.autocalibration.ops.preprocessing import (
     PreprocessingParameters,
     preprocess_embeddings,
@@ -61,11 +64,118 @@ def loaded_autocalibration_model(
         != autocalibration_model.embeddings_config["use_full_embeddings"]
     ):
         if autocalibration_model.embeddings_config["use_full_embeddings"]:
-            context.log.error("The model was trained with full embeddings.")
+            error_msg = "The model was trained with full embeddings."
+            context.log.error(error_msg)
+            raise AttributeError(error_msg)
         else:
-            context.log.error("The model was trained with postprocessed embeddings.")
+            error_msg = "The model was trained with postprocessed embeddings."
+            context.log.error(error_msg)
+            raise AttributeError(error_msg)
 
     return autocalibration_model
+
+
+@multi_asset(
+    required_resource_keys={"output_storage"},
+    group_name="autocalibration_train",
+    outs={
+        "embeddings_normalized_train": AssetOut(),
+        "references_normalized_train": AssetOut(),
+        "autocalibration_normalization_parameters": AssetOut(),
+    },
+)
+def normalization_train(
+    context: AssetExecutionContext,
+    embeddings_loaded: list[Embedding],
+    references_loaded: dict[str, list[FlowData]],
+    config: NormalizationConfig,
+):
+    """Asset to fit normalization parameters for reference data and embeddings."""
+
+    normalization_parameters = NormalizationParameters(
+        use_robust_scaler=config.use_robust_scaler, noise_clip_factor=config.noise_clip_factor
+    )
+
+    normalization_parameters.update(
+        embeddings=embeddings_loaded, flowdata_for_phases=references_loaded
+    )
+
+    embeddings_normalized_train = normalize_embeddings(
+        embeddings=embeddings_loaded, normalization_parameters=normalization_parameters
+    )
+    references_normalized_train = normalize_flows(
+        flowdata_for_phases=references_loaded, normalization_parameters=normalization_parameters
+    )
+
+    yield Output(embeddings_normalized_train, output_name="embeddings_normalized_train")
+    yield Output(references_normalized_train, output_name="references_normalized_train")
+    yield Output(normalization_parameters, output_name="autocalibration_normalization_parameters")
+
+
+@asset(required_resource_keys={"output_storage"}, group_name="autocalibration")
+def embeddings_normalized(
+    context: AssetExecutionContext,
+    embeddings_loaded: list[Embedding],
+    loaded_autocalibration_model: AbstractAutoCalibrationModel,
+) -> list[Embedding]:
+    """Asset to normalize embeddings."""
+
+    if loaded_autocalibration_model.normalization_parameters:
+        normalization_parameters = loaded_autocalibration_model.normalization_parameters
+    else:
+        error_msg = (
+            "Data could not be normalized, as no normalization parameters were "
+            "found in the autocalibration model."
+        )
+        context.log.error(error_msg)
+        raise AttributeError(error_msg)
+
+    normalized_embeddings = normalize_embeddings(
+        embeddings=embeddings_loaded, normalization_parameters=normalization_parameters
+    )
+
+    return normalized_embeddings
+
+
+@asset(
+    required_resource_keys={"output_storage"},
+    group_name="autocalibration_train",
+)
+def outlier_detection_model(
+    context: AssetExecutionContext,
+    embeddings_normalized_train: list[Embedding],
+    config: OutlierDetectionConfig,
+):
+    """Asset to fit the outlier detection model."""
+    outlier_detection_model = OutlierDetection(n_neighbors=config.n_neighbors)
+    outlier_detection_model.fit(embeddings=embeddings_normalized_train, logger=context.log)
+
+    return outlier_detection_model
+
+
+@asset(required_resource_keys={"output_storage"}, group_name="autocalibration")
+def outlier_detections(
+    context: AssetExecutionContext,
+    embeddings_normalized: list[Embedding],
+    loaded_autocalibration_model: AbstractAutoCalibrationModel,
+) -> list[float]:
+    """Asset to detect embeddings that were not represented in the training set."""
+
+    if loaded_autocalibration_model.outlier_detection_model is not None:
+        detected_outliers = loaded_autocalibration_model.outlier_detection_model.detect_outliers(
+            embeddings=embeddings_normalized,
+            logger=context.log,
+        )
+
+    else:
+        error_msg = (
+            "Embeddings could not be processed as no outlier detection model was "
+            "found in the autocalibration model."
+        )
+        context.log.error(error_msg)
+        raise AttributeError(error_msg)
+
+    return detected_outliers
 
 
 @multi_asset(
@@ -78,15 +188,15 @@ def loaded_autocalibration_model(
 )
 def embeddings_aggregated_with_reference(
     context: AssetExecutionContext,
-    embeddings_loaded: list[Embedding],
-    references_loaded: dict[str, list[FlowData]],
+    embeddings_normalized_train: list[Embedding],
+    references_normalized_train: dict[str, list[FlowData]],
     config: AggregationConfig,
 ):
     """Asset to aggregate the embeddings according to the reference data timestamps."""
 
     context.log.info(
-        f"Aggregating {len(embeddings_loaded)} embeddings and "
-        f" {len(references_loaded)} reference data items."
+        f"Aggregating {len(embeddings_normalized_train)} embeddings and "
+        f" {len(references_normalized_train)} reference data items."
     )
 
     if config.combine_to_liquid:
@@ -97,8 +207,8 @@ def embeddings_aggregated_with_reference(
 
     embeddings_aggregated_with_reference, references_aggregated_with_reference = (
         aggregate_embeddings_to_reference(
-            embeddings=embeddings_loaded,
-            reference_flowdata=references_loaded,
+            embeddings=embeddings_normalized_train,
+            reference_flowdata=references_normalized_train,
             separator_sampling_time=config.separator_sampling_time,
             aligned_timestamps_between_phases=aligned_timestamps,
             combine_to_liquid=config.combine_to_liquid,
@@ -126,6 +236,7 @@ def flowdata_aggregated_with_reference(
     flow_estimations: dict[str, list[FlowData]],
     references_loaded: dict[str, list[FlowData]],
     loaded_autocalibration_model: AbstractAutoCalibrationModel,
+    config: AggregationTestConfig,
 ):
     """Asset to aggregate the estimated flows to match with the reference data timestamps."""
 
@@ -139,11 +250,17 @@ def flowdata_aggregated_with_reference(
         context.log.error(error_msg)
         raise AttributeError(error_msg)
 
+    if aggregation_dict["combine_to_liquid"]:
+        aligned_timestamps = True
+        context.log.info(" For combining to liquid phase, timestamps have to be aligned.")
+    else:
+        aligned_timestamps = config.aligned_timestamps_between_phases
+
     flow_estimations_aggregated, references_aggregated = aggregate_flowdata_to_reference(
         estimations=flow_estimations,
         reference_flowdata=references_loaded,
-        separator_sampling_time=aggregation_dict["separator_sampling_time"],
-        aligned_timestamps_between_phases=aggregation_dict["aligned_timestamps_between_phases"],
+        separator_sampling_time=config.separator_sampling_time,
+        aligned_timestamps_between_phases=aligned_timestamps,
         combine_to_liquid=aggregation_dict["combine_to_liquid"],
     )
     context.log.info(
@@ -158,7 +275,7 @@ def flowdata_aggregated_with_reference(
 @asset(group_name="autocalibration")
 def embeddings_per_phase(
     context: AssetExecutionContext,
-    embeddings_loaded: list[Embedding],
+    embeddings_normalized: list[Embedding],
     loaded_autocalibration_model: AbstractAutoCalibrationModel,
 ) -> dict[str, list[Embedding]]:
     """Asset to aggregate the embeddings in inference."""
@@ -174,12 +291,12 @@ def embeddings_per_phase(
         raise AttributeError(error_msg)
 
     embeddings_per_phase = distribute_embeddings_to_phases(
-        embeddings=embeddings_loaded,
+        embeddings=embeddings_normalized,
         combine_to_liquid=aggregation_dict["combine_to_liquid"],
     )
 
     context.log.info(
-        f"Aggregated {len(embeddings_loaded)} embeddings into "
+        f"Aggregated {len(embeddings_normalized)} embeddings into "
         f"{len(embeddings_per_phase.keys())} phases "
         f"(f'{[key for key in embeddings_per_phase.keys()]}')."
     )
@@ -267,144 +384,11 @@ def embeddings_preprocessed(
         return preprocessed_embeddings
 
 
-@multi_asset(
-    required_resource_keys={"output_storage"},
-    group_name="autocalibration_train",
-    outs={
-        "embeddings_normalized_train": AssetOut(),
-        "references_normalized_train": AssetOut(),
-        "autocalibration_normalization_parameters": AssetOut(),
-    },
-)
-def normalization_train(
-    context: AssetExecutionContext,
-    embeddings_preprocessed_train: dict[str, list[Embedding]],
-    references_aggregated_with_reference: dict[str, list[FlowData]],
-):
-    """Asset to fit normalization parameters for reference data and embeddings."""
-
-    normalization_parameters = NormalizationParameters()
-
-    for phase, embeddings in embeddings_preprocessed_train.items():
-        embeddings_array = np.array([embedding.embedding_data for embedding in embeddings])
-        reference_array = np.array(
-            [flow_data.flowrate for flow_data in references_aggregated_with_reference[phase]]
-        )
-        normalization_parameters.update(phase, embeddings_array, reference_array)
-
-    references_normalized_train = {}
-    embeddings_normalized_train = {}
-    for phase, embeddings in embeddings_preprocessed_train.items():
-        embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
-        embedding_array = normalize_embeddings(phase, embedding_array, normalization_parameters)
-
-        reference_array = np.array(
-            [flow_data.flowrate for flow_data in references_aggregated_with_reference[phase]]
-        )
-        reference_array = normalize_flows(phase, reference_array, normalization_parameters)
-
-        embeddings_normalized_train[phase] = [
-            Embedding(timestamp=embedding.timestamp, embedding_data=embedding_array[idx])
-            for idx, embedding in enumerate(embeddings)
-        ]
-
-        references_normalized_train[phase] = [
-            FlowData(
-                phase_name=phase,
-                timestamp=references_aggregated_with_reference[phase][idx].timestamp,
-                flowrate=reference_array[idx],
-            )
-            for idx in range(len(reference_array))
-        ]
-
-    yield Output(embeddings_normalized_train, output_name="embeddings_normalized_train")
-    yield Output(references_normalized_train, output_name="references_normalized_train")
-    yield Output(normalization_parameters, output_name="autocalibration_normalization_parameters")
-
-
-@asset(required_resource_keys={"output_storage"}, group_name="autocalibration")
-def embeddings_normalized(
-    context: AssetExecutionContext,
-    embeddings_preprocessed: dict[str, list[Embedding]],
-    loaded_autocalibration_model: AbstractAutoCalibrationModel,
-) -> dict[str, list[Embedding]]:
-    """Asset to normalize embeddings."""
-
-    if loaded_autocalibration_model.normalization_parameters:
-        normalization_parameters = loaded_autocalibration_model.normalization_parameters
-    else:
-        error_msg = (
-            "Data could not be normalized, as no normalization parameters were "
-            "found in the autocalibration model."
-        )
-        context.log.error(error_msg)
-        raise AttributeError(error_msg)
-
-    normalized_embeddings = {}
-    for phase, embeddings in embeddings_preprocessed.items():
-        normalized_embeddings[phase] = []
-
-        embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
-
-        embedding_array = normalize_embeddings(phase, embedding_array, normalization_parameters)
-
-        normalized_embeddings[phase] = [
-            Embedding(
-                timestamp=embedding.timestamp,
-                embedding_data=embedding_array[idx],
-                source_file=embedding.source_file,
-            )
-            for idx, embedding in enumerate(embeddings)
-        ]
-
-    return normalized_embeddings
-
-
-@asset(required_resource_keys={"output_storage"}, group_name="autocalibration_eval")
-def references_normalized(
-    context: AssetExecutionContext,
-    references_aggregated: dict[str, list[FlowData]],
-    loaded_autocalibration_model: AbstractAutoCalibrationModel,
-) -> dict[str, list[FlowData]]:
-    """Asset to normalized references."""
-
-    if loaded_autocalibration_model.normalization_parameters:
-        normalization_parameters = loaded_autocalibration_model.normalization_parameters
-    else:
-        error_msg = (
-            "Data could not be normalized, as no normalization parameters were "
-            "found in the autocalibration model."
-        )
-        context.log.error(error_msg)
-        raise AttributeError(error_msg)
-
-    normalized_references = {}
-    for phase, references in references_aggregated.items():
-        normalized_references[phase] = []
-
-        reference_array = np.array([flow_data.flowrate for flow_data in references])
-
-        reference_array = normalize_flows(
-            phase=phase,
-            flow_data=reference_array,
-            normalization_parameters=normalization_parameters,
-        )
-
-        normalized_references[phase] = [
-            FlowData(
-                phase_name=phase, timestamp=references[idx].timestamp, flowrate=reference_array[idx]
-            )
-            for idx in range(len(reference_array))
-        ]
-
-    return normalized_references
-
-
 @asset(required_resource_keys={"mlflow_resource"}, group_name="autocalibration_train")
 def autocalibration_model(
     context: AssetExecutionContext,
-    embeddings_normalized_train: dict[str, list[Embedding]],
-    references_normalized_train: dict[str, list[FlowData]],
+    embeddings_preprocessed_train: dict[str, list[Embedding]],
+    references_aggregated_with_reference: dict[str, list[FlowData]],
     aggregation_dict: dict,
     config: AutoCalibrationConfig,
 ) -> AbstractAutoCalibrationModel:
@@ -418,8 +402,8 @@ def autocalibration_model(
     )
 
     autocalibration_model.fit(
-        embeddings=embeddings_normalized_train,
-        flowdata_reference=references_normalized_train,
+        embeddings=embeddings_preprocessed_train,
+        flowdata_reference=references_aggregated_with_reference,
         tags=get_tags(context),
     )
 
@@ -427,10 +411,11 @@ def autocalibration_model(
 
 
 @asset(required_resource_keys={"mlflow_resource"}, group_name="autocalibration_train")
-def logged_autocalibration_model(
+def logged_autocalibration_model(  # noqa PLR0913
     context: AssetExecutionContext,
     autocalibration_preprocessing_parameters: PreprocessingParameters,
     autocalibration_normalization_parameters: NormalizationParameters,
+    outlier_detection_model: OutlierDetection,
     autocalibration_model: AbstractAutoCalibrationModel,
     embeddings_config_dict: dict,
 ):
@@ -438,6 +423,7 @@ def logged_autocalibration_model(
 
     autocalibration_model.normalization_parameters = autocalibration_normalization_parameters
     autocalibration_model.preprocessing_parameters = autocalibration_preprocessing_parameters
+    autocalibration_model.outlier_detection_model = outlier_detection_model
     autocalibration_model.embeddings_config = embeddings_config_dict
 
     run_id = context.resources.mlflow_resource.mlflow_run_id
@@ -455,7 +441,8 @@ def logged_autocalibration_model(
 def flow_estimations(
     context: AssetExecutionContext,
     embedding_files: list[EmatSensorDataFile],
-    embeddings_normalized: dict[str, list[Embedding]],
+    embeddings_preprocessed: dict[str, list[Embedding]],
+    outlier_detections: list[float],
     loaded_autocalibration_model: AbstractAutoCalibrationModel,
 ) -> dict[str, list[FlowData]]:
     """Asset to estimate flows from embeddings using the autocalibration model."""
@@ -463,18 +450,25 @@ def flow_estimations(
     normalization_parameters = loaded_autocalibration_model.normalization_parameters
 
     estimations = {}
-    for phase, embeddings in embeddings_normalized.items():
+    for phase, embeddings in embeddings_preprocessed.items():
         estimations[phase] = []
 
-        for embedding in embeddings:
-            estimation = loaded_autocalibration_model.predict_flowrate(phase, embedding)
-            estimation = denormalize_flows(phase, estimation, normalization_parameters)
+        for idx, embedding in enumerate(embeddings):
+            normalized_estimated_flowrate = loaded_autocalibration_model.predict_flowrate(
+                phase=phase, embedding=embedding
+            )
+            estimated_flowrate = denormalize_flows(
+                phase=phase,
+                flow=normalized_estimated_flowrate,
+                normalization_parameters=normalization_parameters,
+            )
             estimations[phase].append(
                 FlowData(
                     phase_name=phase,
                     timestamp=embedding.timestamp,
-                    flowrate=estimation,
+                    flowrate=estimated_flowrate,
                     source_file=embedding.source_file,
+                    outlier_score=outlier_detections[idx],
                 )
             )
 

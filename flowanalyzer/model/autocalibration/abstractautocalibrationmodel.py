@@ -8,6 +8,7 @@ import mlflow
 import torch
 
 from flowanalyzer.autocalibration.ops.normalization import NormalizationParameters
+from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetection
 from flowanalyzer.autocalibration.ops.preprocessing import PreprocessingParameters
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
@@ -27,6 +28,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
     embeddings_config: dict | None
     normalization_parameters: NormalizationParameters | None
     preprocessing_parameters: PreprocessingParameters | None
+    outlier_detection_model: OutlierDetection | None
 
     def __init__(  # noqa: PLR0913
         self,
@@ -35,6 +37,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         version: Optional[int] = 0,
         normalization_parameters: Optional[NormalizationParameters] = None,
         preprocessing_parameters: Optional[PreprocessingParameters] = None,
+        outlier_detection_model: Optional[OutlierDetection] = None,
         aggregation: Optional[dict] = None,
         embeddings_config: Optional[dict] = None,
         **kwargs,
@@ -51,13 +54,16 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
                 Supported kwargs:
                     - normalization (NormalizationParameters): Normalization parameters.
                     - preprocessing (PreprocessingParameters): Preprocessing parameters.
+                    - outlier_detection_model (OutlierDetection): Outlier detection model.
                     - aggregation (dict): Aggregation configuration.
+                    - embeddings_config (dict): Embeddings configuration.
         """
         self.aggregation = aggregation
         super().__init__(name=name, run_id=run_id, version=version, **kwargs)
         self.normalization_parameters = normalization_parameters
         self.preprocessing_parameters = preprocessing_parameters
         self.embeddings_config = embeddings_config
+        self.outlier_detection_model = outlier_detection_model
 
     @abstractmethod
     def fit(
@@ -96,6 +102,27 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         """
 
         raise NotImplementedError("predict_flowrate method must be implemented in subclasses.")
+
+    def log_outlier_detection(self, outlier_detection_model: OutlierDetection):
+        """Logs the outlier detection model to MLflow.
+
+        Args:
+            outlier_detection_model: Outlier detection model to log.
+
+        """
+        data_storage = get_run_artifact_storage(self.run_id)
+        outlier_detection_model.save(data_storage, subdir=self.name)
+
+    @classmethod
+    def get_logged_outlier_detection(cls, run_id: str, model_name: str):
+        """Retrieves the logged outlier detection model from MLflow.
+
+        Args:
+            run_id: Unique identifier of the MLFlow run the model was trained in.
+            model_name: Name of the MLflow model.
+        """
+        data_storage = get_run_artifact_storage(run_id)
+        return OutlierDetection.load(data_storage, subdir=model_name)
 
     def log_normalization(self, normalization: NormalizationParameters):
         """Logs the normalization parameters to MLflow.
@@ -144,6 +171,8 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
             self.log_normalization(self.normalization_parameters)
         if self.preprocessing_parameters is not None:
             self.log_preprocessing(self.preprocessing_parameters)
+        if self.outlier_detection_model is not None:
+            self.log_outlier_detection(self.outlier_detection_model)
 
     @classmethod
     def get_model_params(
@@ -183,6 +212,13 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         params["run_id"] = run.info.run_id
         if version > 0:
             params["version"] = version
+
+        try:
+            params["outlier_detection_model"] = cls.get_logged_outlier_detection(
+                run_id=run.info.run_id, model_name=params["name"]
+            )
+        except FileNotFoundError:
+            print("No outlier detection model were logged for this model")
 
         try:
             params["normalization_parameters"] = cls.get_logged_normalization(

@@ -208,9 +208,9 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         if artifact_path is None:
             artifact_path = self.name
 
-        input_tensor = input_tensor.to(self.encoder.device)
         signature = None
         if input_tensor is not None:
+            input_tensor = input_tensor.to(self.encoder.device)
             signature = mlflow.models.infer_signature(
                 model_input=input_tensor.detach().cpu().numpy().astype("float64"),
                 model_output=self.forward(input_tensor).detach().cpu().numpy().astype("float64"),

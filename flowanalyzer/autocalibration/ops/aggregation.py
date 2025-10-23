@@ -52,6 +52,11 @@ def aggregate_embeddings_to_reference(
             ]
             del reference_flowdata["water"]
             del reference_flowdata["oil"]
+    else:
+        reference_times = np.array(
+            [flowdata.timestamp for flowdata in next(iter(reference_flowdata.values()))]
+        )
+        separator_sampling_time = np.median(np.diff(reference_times))
 
     embeddings_out = {}
 
@@ -143,6 +148,11 @@ def aggregate_flowdata_to_reference(
             ]
             del reference_flowdata["water"]
             del reference_flowdata["oil"]
+    else:
+        reference_times = np.array(
+            [flowdata.timestamp for flowdata in next(iter(reference_flowdata.values()))]
+        )
+        separator_sampling_time = np.median(np.diff(reference_times))
 
     for phase, reference_item in reference_flowdata.items():
         reference_time = np.array(
@@ -158,10 +168,14 @@ def aggregate_flowdata_to_reference(
         estimation_array = np.array(
             [estimations[phase][idx].flowrate for idx in range(len(estimations[phase]))]
         )
+        outlier_array = np.array(
+            [estimations[phase][idx].outlier_score for idx in range(len(estimations[phase]))]
+        )
 
         estimations_aggregated = []
         timestamps_aggregated = []
         reference_aggregated = []
+        outlier_scores_aggregated = []
 
         last_timestamp = reference_time[0] - separator_sampling_time
         for reference_idx, timestamp in enumerate(np.squeeze(reference_time)):
@@ -173,8 +187,12 @@ def aggregate_flowdata_to_reference(
                 estimation_section = estimation_array[
                     np.bitwise_and(estimation_time > last_timestamp, estimation_time <= timestamp)
                 ]
+                outliers_section = outlier_array[
+                    np.bitwise_and(estimation_time > last_timestamp, estimation_time <= timestamp)
+                ]
                 if estimation_section.shape[0] > 0:
                     estimations_aggregated.append(np.mean(estimation_section, axis=0))
+                    outlier_scores_aggregated.append(np.mean(outliers_section, axis=0))
                     timestamps_aggregated.append(timestamp)
                     reference_aggregated.append(reference_array[reference_idx])
 
@@ -193,6 +211,7 @@ def aggregate_flowdata_to_reference(
                 phase_name=phase,
                 timestamp=timestamps_aggregated[idx],
                 flowrate=estimations_aggregated[idx],
+                outlier_score=outlier_scores_aggregated[idx],
             )
             for idx in range(len(timestamps_aggregated))
         ]

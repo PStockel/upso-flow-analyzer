@@ -41,6 +41,26 @@ class AutoCalibrationConfig(Config):
     # model_params: dict[str, Any] = {"groundtruth_noise": 0.1}
 
 
+class AggregationTestConfig(Config):
+    """Configuration for aggregating fingerprints."""
+
+    separator_sampling_time: int = 15 * 60  # in seconds
+    aligned_timestamps_between_phases: bool = False
+
+
+class OutlierDetectionConfig(Config):
+    """Configuration for outlier detection in autocalibration."""
+
+    n_neighbors: int = 20
+
+
+class NormalizationConfig(Config):
+    """Configuration for normalization of embeddings and flow data."""
+
+    use_robust_scaler: bool = False
+    noise_clip_factor: float = 0.1
+
+
 class EvaluationConfig(Config):
     """Configuration for evaluation of the autocalibration model."""
 
