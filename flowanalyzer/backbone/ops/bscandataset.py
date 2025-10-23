@@ -5,7 +5,7 @@ from logging import Logger
 
 import numpy as np
 import torch
-from torch.utils.data import IterableDataset
+from torch.utils.data import Dataset, Sampler
 
 from flowanalyzer.data.sensor.bscan import BScan, load_cleaned_bscans_from_file
 from flowanalyzer.data.sensor.embedding import Embedding
@@ -41,8 +41,8 @@ def get_all_bscans_of_files(emat_sensor_files: list[EmatSensorDataFile]) -> list
     return bscan_list
 
 
-class BscanDataset(IterableDataset):
-    """Iterable dataset for BScans loaded from EMAT sensor data files."""
+class BscanDataset(Dataset):
+    """Dataset for BScans loaded from EMAT sensor data files."""
 
     dataset_metadata: DatasetMetadata
     bscan_list: list[BScanInfo]
@@ -64,19 +64,47 @@ class BscanDataset(IterableDataset):
             random.shuffle(self.bscan_list)
         self.measurements_to_load = measurements_to_load
 
-    def __iter__(self):
-        """Iterate over the BScans in the dataset."""
-        for bscan_info in self.bscan_list:
-            loaded_bscan = load_cleaned_bscans_from_file(
-                sensor_file=bscan_info.file,
-                measurements_to_load=self.measurements_to_load,
-                bscans_to_load=[bscan_info.index],
-            )
-            yield loaded_bscan
+    def __getitem__(self, idx):
+        """Return BScans from the dataset."""
+        bscan_info = self.bscan_list[idx]
+        loaded_bscan = load_cleaned_bscans_from_file(
+            sensor_file=bscan_info.file,
+            measurements_to_load=self.measurements_to_load,
+            bscans_to_load=[bscan_info.index],
+        )
+        return loaded_bscan
 
     def __len__(self):
         """Return the number of BScans in the dataset."""
         return len(self.bscan_list)
+
+
+class BscanSampler(Sampler):
+    """Sampler for BScans loaded from EMAT sensor data files."""
+
+    len_dataset: int
+    len_sampler: int
+    indices: np.ndarray[int]
+
+    def __init__(self, dataset: Dataset, fraction: float):
+        """Initialize the BscanDataset."""
+        self.len_dataset = len(dataset)
+        self.len_sampler = int(self.len_dataset * fraction)
+
+        if self.len_sampler == 0:
+            raise ValueError(
+                f"Fraction {fraction} too small for dataset of size {self.len_dataset}"
+            )
+
+        self.indices = np.sort(np.random.choice(self.len_dataset, self.len_sampler, replace=False))
+
+    def __iter__(self):
+        """Iterate over the indices in the dataset."""
+        return iter(self.indices)
+
+    def __len__(self):
+        """Return the number of BScans in the sampled dataset."""
+        return self.len_sampler
 
 
 def embed_bscan_dataset(
@@ -107,7 +135,7 @@ def embed_bscan_dataset(
             if logger:
                 logger.info(
                     f"Generated embeddings for {(batch_idx + 1) * embedding_array.shape[0]}"
-                    f" of {len(dataloader.dataset) * embedding_array.shape[0]} bscans in test set"
+                    f" of {len(dataloader.sampler) * embedding_array.shape[0]} bscans in test set"
                 )
     return embeddings
 

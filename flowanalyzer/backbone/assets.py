@@ -13,6 +13,7 @@ from flowanalyzer.backbone.configs import (
 )
 from flowanalyzer.backbone.ops.bscandataset import (
     BscanDataset,
+    BscanSampler,
     compose_bscans_to_tensor,
     embed_bscan_dataset,
 )
@@ -171,23 +172,31 @@ def trained_backbone_model(
             f"Reducing batch size from {config.batch_size} to {batch_size} due to memory "
             f"constraints.",
         )
+
+    train_dataset = BscanDataset(
+        dataset_metadata=backbone_datasets_metadata["train"],
+        files=backbone_train_files,
+        measurements_to_load=measurements_to_load,
+        shuffle=True,
+    )
+    train_sampler = BscanSampler(train_dataset, config.train_sampling)
     train_dataloader = DataLoader(
-        BscanDataset(
-            dataset_metadata=backbone_datasets_metadata["train"],
-            files=backbone_train_files,
-            measurements_to_load=measurements_to_load,
-            shuffle=True,
-        ),
+        dataset=train_dataset,
+        sampler=train_sampler,
         batch_size=batch_size,
         collate_fn=autoencoder.compose_bscans_to_tensor,
     )
+
+    val_dataset = BscanDataset(
+        dataset_metadata=backbone_datasets_metadata["val"],
+        files=backbone_val_files,
+        measurements_to_load=measurements_to_load,
+        shuffle=False,
+    )
+    val_sampler = BscanSampler(val_dataset, config.val_sampling)
     val_dataloader = DataLoader(
-        BscanDataset(
-            dataset_metadata=backbone_datasets_metadata["val"],
-            files=backbone_val_files,
-            measurements_to_load=measurements_to_load,
-            shuffle=False,
-        ),
+        dataset=val_dataset,
+        sampler=val_sampler,
         batch_size=batch_size,
         collate_fn=autoencoder.compose_bscans_to_tensor,
     )
@@ -216,18 +225,22 @@ def evaluated_backbone_model(
     backbone_test_files: list[EmatSensorDataFile],
     backbone_datasets_metadata: dict[str, DatasetMetadata],
     trained_backbone_model: BaseAutoEncoder,
+    config: TrainModelConfig,
 ):
     """Asset to train the backbone model for the fingerprint calculation"""
 
     measurements_to_load = backbone_datasets_metadata["train"].config["measurements_to_load"]
 
+    test_dataset = BscanDataset(
+        dataset_metadata=backbone_datasets_metadata["test"],
+        measurements_to_load=measurements_to_load,
+        files=backbone_test_files,
+        shuffle=False,
+    )
+    test_sampler = BscanSampler(test_dataset, config.test_sampling)
     test_dataloader = DataLoader(
-        BscanDataset(
-            dataset_metadata=backbone_datasets_metadata["test"],
-            measurements_to_load=measurements_to_load,
-            files=backbone_test_files,
-            shuffle=False,
-        ),
+        dataset=test_dataset,
+        sampler=test_sampler,
         batch_size=1,
         collate_fn=compose_bscans_to_tensor,
     )

@@ -20,6 +20,11 @@ ops:
         embedding_size: 256
         num_stages: 3
         output_channels: 32
+      train_sampling: 1.0
+      val_sampling: 1.0
+  evaluated_backbone_model:
+    config:
+      test_sampling: 1.0
 resources:
   mlflow_resource:
     config:

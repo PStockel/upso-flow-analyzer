@@ -27,6 +27,9 @@ class TrainModelConfig(Config):
         "blocks_per_stage": 1,  # number of residual blocks per stage
         "embedding_size": 256,  # encoding dimensions
     }
+    train_sampling: float = 1.0
+    val_sampling: float = 1.0
+    test_sampling: float = 1.0
 
 
 class PretrainedResNetConfig(Config):
