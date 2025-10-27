@@ -7,7 +7,7 @@ from datetime import datetime
 
 from dagster import RunRequest, SensorEvaluationContext
 
-from flowanalyzer.automation.scheduling import (
+from flowanalyzer.automation.utils import (
     check_for_active_runs,
     collect_unprocessed_files,
     load_job_configurations,

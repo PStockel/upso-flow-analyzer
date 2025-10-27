@@ -18,17 +18,16 @@ from flowanalyzer.utils.jobhistory import store_error_message, store_job_history
 
 
 @sensor(
-    name="fingerprint_sensor",
+    name="fingerprint_inference_sensor",
     job_name=Jobnames.fingerprint_inference,
     minimum_interval_seconds=60,
     required_resource_keys={"input_storage", "output_storage", "configuration_storage"},
 )
-def fingerprint_sensor(context: SensorEvaluationContext):
+def fingerprint_inference_sensor(context: SensorEvaluationContext):
     """
-    Sensor checks input_storage for files between a start and stop time defined in the configuration
-    file of the correpsoding job (OUTPUT_STORAGE/sensor_configuration/03_job_inference.yaml).
-    If new 1h windows are found, triggers inference job for each window.
-    Only one run is triggered at a time (queueing).
+    Sensor checks input_storage for files between a start time (defined in the configuration) and
+    and current time.
+    If new files are found, the sensor triggers the fingerprint inference job for the new file.
     """
     config_store = context.resources.configuration_storage
     job_name = Jobnames.fingerprint_inference

@@ -19,7 +19,7 @@ from flowanalyzer.autocalibration.assets import (
     outlier_detections,
 )
 from flowanalyzer.automation.sensors import (
-    fingerprint_sensor,
+    fingerprint_inference_sensor,
     run_canceled_sensor,
     run_failure_sensor,
     run_success_sensor,
@@ -260,7 +260,7 @@ def get_sensors_list():
         run_canceled_sensor,
         run_failure_sensor,
         run_success_sensor,
-        fingerprint_sensor,
+        fingerprint_inference_sensor,
     ]
 
 
