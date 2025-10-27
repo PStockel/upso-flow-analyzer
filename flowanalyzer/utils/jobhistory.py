@@ -42,9 +42,15 @@ def rebuild_storage_resources(run_config) -> dict[str, DataStorage]:
     for key in run_config["resources"].keys():
         storage_config = run_config["resources"][key]["config"]
         storage_name_prefix = key.split("_")[0]
+
+        subfolder = storage_config.get("subfolder", "wf") if storage_name_prefix == "input" else ""
         data_path = get_joined_path(
             storage_config.get(f"{storage_name_prefix}_base_path", ""),
-            [storage_config.get("sensor_id", ""), storage_config.get("experiment_id", "")],
+            [
+                storage_config.get("sensor_id", ""),
+                subfolder,
+                storage_config.get("experiment_id", ""),
+            ],
         )
         storages[key] = create_data_storage(data_path)
 

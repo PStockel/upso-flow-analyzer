@@ -8,6 +8,7 @@ from flowanalyzer.utils.storeutils import store_in_json, store_in_yaml
 
 @asset(
     required_resource_keys={
+        "input_storage",
         "output_storage",
         "configuration_storage",
         "set_configuration",
@@ -30,11 +31,16 @@ def saved_sensor_configuration(context: AssetExecutionContext) -> bool:
 
     if context.resources.set_configuration:
         config_store = context.resources.configuration_storage
-        file_path = f"{context.job_name}.yaml"
 
         config = context.run_config
         config["resources"]["set_configuration"]["config"]["set_config"] = False
         config["resources"]["empty_processed"]["config"]["empty_processed"] = False
+
+        sensor_id = config["resources"]["input_storage"]["config"]["sensor_id"]
+        experiment_id = config["resources"]["input_storage"]["config"]["experiment_id"]
+
+        file_path = f"{context.job_name}_sen_{sensor_id}_exp_{experiment_id}.yaml"
+
         store_in_yaml(
             output_storage=config_store,
             file_path=file_path,

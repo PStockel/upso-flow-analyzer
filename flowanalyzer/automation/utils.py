@@ -2,6 +2,7 @@
 Functions needed for  applying sensors for the purpose of scheduling and triggering pipelines.
 """
 
+import os
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -78,34 +79,47 @@ def trigger_pipeline_for_window(
     return RunRequest(run_config=run_config)
 
 
-def get_pipeline_configuration(
-    context: SensorEvaluationContext, output_store: DataStorage, job_name: str
-) -> dict:
+def load_job_configurations(
+    context: SensorEvaluationContext, config_storage: DataStorage, job_name: str
+) -> list[dict]:
     """
     Get the pipeline configuration for the specified job from the configurations folder
     Args:
         context (SensorEvaluationContext): The sensor evaluation context.
-        output_store (DataStorage): The output data storage.
+        config_storage (DataStorage): The configuration data storage.
         job_name (str): The name of the job to get the configuration for.
     Returns:
-        configuration_dict (dict): The pipeline configuration dictionary from the loaded yaml file.
+        configuration_dict (list[dict]): List of job configuration dictionaries
+            from the loaded yaml file.
     """
-    config_file_path = f"{job_name}.yaml"
-    try:
-        configuration_dict = load_from_yaml(output_store, config_file_path)
-        return configuration_dict
-    except FileNotFoundError:
+    job_configurations = []
+    file_paths = os.listdir(config_storage.base_path)
+
+    if not file_paths:
         context.log.warning(
-            f"Configuration file not found: {config_file_path}. Skipping load and"
-            f" returning empty configuration."
+            f"No configuration files found in {config_storage.base_path}."
+            f"Skipping load and returning empty configuration."
         )
-        return {}
+
+    for file_string in file_paths:
+        sensor_id = file_string.split("_sen_")[-1].split("_exp_")[0]
+        experiment_id = file_string.split("_exp_")[-1].split(".")[0]
+
+        config_file_path = f"{job_name}_sen_{sensor_id}_exp_{experiment_id}.yaml"
+
+        try:
+            job_config = load_from_yaml(config_storage, config_file_path)
+            job_configurations.append(job_config)
+        except Exception:
+            context.log.warning("Configuration file either not found or compatible. File skipped")
+
+    return job_configurations
 
 
 def collect_unprocessed_files(
     context: SensorEvaluationContext,
-    input_store: DataStorage,
-    output_store: DataStorage,
+    input_storage: DataStorage,
+    output_storage: DataStorage,
     sensor_config: LoadEmatSensorDataConfig,
     job_name: str,
 ) -> list[str]:
@@ -124,7 +138,7 @@ def collect_unprocessed_files(
     # Load processed files
     processed_file_path = Path(job_name, Filenames.processed_files_json)
     try:
-        processed_files = load_from_json(output_store, processed_file_path)
+        processed_files = load_from_json(output_storage, processed_file_path)
     except FileNotFoundError:
         context.log.warning(
             f"Processed windows file not found: {processed_file_path}."
@@ -133,7 +147,7 @@ def collect_unprocessed_files(
         processed_files = []
 
     all_files = collect_sensor_files(
-        data_storage=input_store,
+        data_storage=input_storage,
         start_time=sensor_config.start_time,  # earliest possible
         stop_time=sensor_config.stop_time,  # latest possible
         filter_str=sensor_config.filter_string,

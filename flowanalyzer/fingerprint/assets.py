@@ -2,7 +2,7 @@
 
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 
-from flowanalyzer.automation.scheduling import update_processed_files
+from flowanalyzer.automation.utils import update_processed_files
 from flowanalyzer.data.sensor.bscan import (
     BScan,
     save_bscans_to_hdf5,

@@ -18,6 +18,12 @@ from flowanalyzer.autocalibration.assets import (
     outlier_detection_model,
     outlier_detections,
 )
+from flowanalyzer.automation.sensors import (
+    fingerprint_sensor,
+    run_canceled_sensor,
+    run_failure_sensor,
+    run_success_sensor,
+)
 from flowanalyzer.backbone.assets import (
     backbone_datasets_metadata,
     backbone_test_files,
@@ -53,16 +59,7 @@ from flowanalyzer.fingerprint.assets import (
     fingerprint_postprocessing_parameters,
     logged_fingerprint_model,
 )
-from flowanalyzer.fingerprint.sensors import (
-    fingerprint_sensor,
-    fingerprint_update_sensor,
-)
 from flowanalyzer.monitoring.assets import saved_sensor_configuration
-from flowanalyzer.monitoring.sensors.jobhistory import (
-    run_canceled_sensor,
-    run_failure_sensor,
-    run_success_sensor,
-)
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
     reference_flow_calculated,
@@ -264,7 +261,6 @@ def get_sensors_list():
         run_failure_sensor,
         run_success_sensor,
         fingerprint_sensor,
-        fingerprint_update_sensor,
     ]
 
 
