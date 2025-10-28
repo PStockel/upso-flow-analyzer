@@ -1,28 +1,31 @@
 ops:
   human_generated_features:
     config:
+      a_scan_stride: 2
+      ascan_start: 5
+      ascan_stop: 108
       measurements_for_doppler_features:
+        - 04F_04F_02
         - 04F_04F_03
         - 04F_04F_04
         - 04F_04F_05
         - 04F_04F_06
         - 04F_04F_07
         - 04F_04F_08
-        - 04F_04F_09
       measurements_for_spectral_features:
         - 04F_12B_00
         - 03F_11B_00
         - 02F_10B_00
         - 01F_09B_00
         - 00F_08B_00
-      window_duration_seconds: 3600
-      window_stride_seconds: 1800
+      num_of_partitions: 2
+      window_duration_seconds: 1800
   sensor_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-09-03 00:00:00
-      stop_time: 2025-09-03 12:00:00
+      start_time: 2025-08-22 00:00:00
+      stop_time: 2025-08-23 00:00:00
 resources:
   input_storage:
     config:

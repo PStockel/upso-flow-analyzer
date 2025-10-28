@@ -72,6 +72,18 @@ def loaded_autocalibration_model(
             context.log.error(error_msg)
             raise AttributeError(error_msg)
 
+    if (
+        embeddings_config_dict["use_features"]
+        != autocalibration_model.embeddings_config["use_features"]
+    ):
+        if autocalibration_model.embeddings_config["use_features"]:
+            error_msg = "The model was trained with embeddings extended with features."
+            context.log.error(error_msg)
+            raise AttributeError(error_msg)
+        else:
+            error_msg = "The model was trained without embeddings extended with features."
+            context.log.error(error_msg)
+            raise AttributeError(error_msg)
     return autocalibration_model
 
 
@@ -97,7 +109,8 @@ def normalization_train(
     )
 
     normalization_parameters.update(
-        embeddings=embeddings_loaded, flowdata_for_phases=references_loaded
+        embeddings=embeddings_loaded,
+        flowdata_for_phases=references_loaded,
     )
 
     embeddings_normalized_train = normalize_embeddings(

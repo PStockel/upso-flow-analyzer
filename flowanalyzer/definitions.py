@@ -136,7 +136,9 @@ job_fingerprint_inference = define_asset_job(
 
 job_autocalibration_train = define_asset_job(
     name=Jobnames.autocalibration_train,
-    selection=AssetSelection.groups("load_embeddings", "load_references", "autocalibration_train"),
+    selection=AssetSelection.groups(
+        "load_embeddings", "load_references", "load_features", "autocalibration_train"
+    ),
     description="Job to train autocalibration.",
 )
 
@@ -147,6 +149,7 @@ job_autocalibration_test = define_asset_job(
         "job_history",
         "load_embeddings",
         "load_references",
+        "load_features",
         "autocalibration",
         "autocalibration_eval",
     ),
@@ -156,7 +159,7 @@ job_autocalibration_test = define_asset_job(
 
 job_autocalibration_inference = define_asset_job(
     name=Jobnames.autocalibration_inference,
-    selection=AssetSelection.groups("load_embeddings", "autocalibration"),
+    selection=AssetSelection.groups("load_embeddings", "load_features", "autocalibration"),
     description="Job to estimate flows from fingerprints.",
 )
 

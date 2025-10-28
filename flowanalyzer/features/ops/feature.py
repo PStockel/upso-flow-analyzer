@@ -11,7 +11,9 @@ import numpy as np
 from git import Repo
 
 from flowanalyzer.data.file import DataFile
+from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.utils.filenames import Jobnames
 
 
 @dataclass
@@ -113,7 +115,7 @@ def save_features_to_hdf5(  # noqa: PLR0913
                 direct_signal_features = group.create_group("direct_signal_features")
                 for key, value in feature.direct_signal_features.items():
                     direct_signal_features.create_dataset(key, data=value)
-                doppler_features = group.create_group("doppler_feature")
+                doppler_features = group.create_group("doppler_features")
                 for key, value in feature.doppler_features.items():
                     doppler_features.create_dataset(key, data=value)
 
@@ -167,9 +169,9 @@ def load_features_from_file(data_storage: DataStorage, feature_file: DataFile) -
                 timestamp = group.attrs["timestamp"]
 
                 doppler_grp = group["doppler_features"]
-                doppler_data = {key: doppler_grp[key][:] for key in doppler_grp.keys()}
+                doppler_data = {key: doppler_grp[key][()] for key in doppler_grp.keys()}
                 direct_signal_grp = group["direct_signal_features"]
-                feature_data = {key: direct_signal_grp[key][:] for key in direct_signal_grp.keys()}
+                feature_data = {key: direct_signal_grp[key][()] for key in direct_signal_grp.keys()}
 
                 features.append(
                     Feature(
@@ -180,3 +182,47 @@ def load_features_from_file(data_storage: DataStorage, feature_file: DataFile) -
                 )
 
     return features
+
+
+def add_features_to_embeddings(
+    embeddings_in_file: list[Embedding], embedding_file: DataFile, data_storage: DataStorage
+) -> list[Embedding]:
+    """Add features from a feature file to the corresponding embeddings.
+    Args:
+        embeddings_in_file (list[Embedding]): List of Embedding objects.
+        embedding_file (DataFile): The DataFile object containing the embeddings.
+        data_storage (DataStorage): The DataStorage instance to read the feature file.
+    Returns:
+        list[Embedding]: List of Embedding objects with added features.
+    """
+    feature_file = DataFile(
+        filepath=Path(*[Jobnames.feature_extraction, embedding_file.filename]),
+        storage=data_storage,
+    )
+    features_in_file = load_features_from_file(data_storage=data_storage, feature_file=feature_file)
+
+    embeddings_timestamps = np.array([emb.timestamp for emb in embeddings_in_file])
+    embeddings_extended = []
+    for feature_in_file in features_in_file:
+        matching_embedding = embeddings_in_file[
+            np.argwhere(np.abs(embeddings_timestamps - feature_in_file.timestamp) < 1)[0][0]
+        ]
+
+        feature_vectorized = np.concatenate(
+            (
+                np.array(list(feature_in_file.direct_signal_features.values())).flatten(),
+                np.array(list(feature_in_file.doppler_features.values())).flatten(),
+            )
+        )
+        embedding_extended = Embedding(
+            embedding_data=np.concatenate(
+                (
+                    np.array(matching_embedding.embedding_data).flatten(),
+                    feature_vectorized,
+                )
+            ),
+            timestamp=feature_in_file.timestamp,
+            source_file=matching_embedding.source_file,
+        )
+        embeddings_extended.append(embedding_extended)
+    return embeddings_extended

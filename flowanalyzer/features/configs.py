@@ -6,8 +6,7 @@ from dagster import Config
 class FeatureConfig(Config):
     """Configuration for training/fitting the parameters for normalization."""
 
-    window_duration_seconds: float = 30 * 60
-    window_stride_seconds: float = 15 * 60
+    window_duration_seconds: float = 30 * 60  # 30 minutes
     measurements_for_spectral_features: list[str] = [  # noqa: RUF012
         "04F_12B_00",
         "03F_11B_00",
@@ -24,3 +23,7 @@ class FeatureConfig(Config):
         "04F_04F_07",
         "04F_04F_08",
     ]
+    ascan_start: int = 5
+    ascan_stop: int = 108
+    a_scan_stride: int = 2
+    num_of_partitions: int = 2

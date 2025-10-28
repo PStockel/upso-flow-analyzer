@@ -4,14 +4,15 @@ ops:
       file_extension: .hdf5
       filter_string: mux_config
       start_time: 2025-08-22 12:00:00
-      stop_time: 2025-08-23 12:00:00
+      stop_time: 2025-09-30 12:00:00
+      use_features: false
       use_full_embeddings: true
   loaded_autocalibration_model:
     config:
-      alias: challenger
+      alias: champion
       model_class: BayesianRidgeModel
       run_id: ''
-      registered_model_name: BayesRidge_PTN06_LCUFosterSeparator801_Sep25
+      registered_model_name: BayesianRidgeModel
       version: 0
 resources:
   mlflow_resource:

@@ -19,6 +19,7 @@ from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.features.ops.feature import add_features_to_embeddings
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
@@ -130,18 +131,28 @@ def embeddings_loaded(
     )
     embeddings = []
     for embedding_file in collected_embedding_files:
-        embeddings.extend(
-            load_embeddings_from_file(data_storage=data_storage, embedding_file=embedding_file)
+        embeddings_in_file = load_embeddings_from_file(
+            data_storage=data_storage, embedding_file=embedding_file
         )
+
+        if config.use_features:
+            try:
+                embeddings_extended = add_features_to_embeddings(
+                    embeddings_in_file, embedding_file, data_storage
+                )
+                embeddings.extend(embeddings_extended)
+            except Exception as e:
+                context.log.info(f"No features found for file {embedding_file.filename}: {e}")
+                continue
+        else:
+            for embedding in embeddings_in_file:
+                embedding.embedding_data = np.array(embedding.embedding_data).reshape(-1)
+                embeddings.append(embedding)
 
     context.log.info(
         f"Loaded {len(embeddings)} Embeddings from {len(collected_embedding_files)} files in "
         f"{Path(*[data_storage.base_path, sub_directory])!s} "
     )
-
-    # reshape embedding data to 1D array
-    for embedding in embeddings:
-        embedding.embedding_data = np.array(embedding.embedding_data).reshape(-1)
 
     yield Output(collected_embedding_files, output_name="embedding_files")
     yield Output(embeddings, output_name="embeddings_loaded")

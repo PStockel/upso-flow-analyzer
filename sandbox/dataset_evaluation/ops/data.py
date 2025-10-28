@@ -19,6 +19,7 @@ from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file
 from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.features.ops.feature import Feature, load_features_from_file
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
@@ -176,6 +177,38 @@ def load_embeddings(data_storage: DataStorage, config: LoadEmbeddingsConfig) -> 
             load_embeddings_from_file(data_storage=data_storage, embedding_file=embedding_file)
         )
     return embeddings
+
+
+def load_features(data_storage: DataStorage, config: LoadEmbeddingsConfig) -> list[Feature]:
+    """function to load embeddings from files.
+    Args:
+        data_storage (DataStorage): The data storage instance to load embeddings from.
+        config (LoadEmbeddingsConfig): The configuration for loading embeddings.
+    Returns:
+        list[Feature]: The loaded features.
+    """
+    sub_directory = Path(
+        *[
+            Jobnames.feature_extraction,
+        ]
+    )
+    print(f"Loading features from {Path(*[data_storage.base_path, sub_directory])!s}")
+
+    collected_feature_files = collect_sensor_files(
+        data_storage=data_storage,
+        sub_directory=sub_directory,
+        start_time=config.start_time,
+        stop_time=config.stop_time,
+        filter_str=config.filter_string,
+        file_extension=config.file_extension,
+    )
+
+    features = []
+    for feature_file in collected_feature_files:
+        features.extend(
+            load_features_from_file(data_storage=data_storage, feature_file=feature_file)
+        )
+    return features
 
 
 def load_flowestimations(

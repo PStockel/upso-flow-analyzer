@@ -5,9 +5,7 @@ import numpy as np
 from flowanalyzer.data.sensor.bscan import BScan
 
 
-def direct_signal_analysis(
-    bscans: list[BScan], focus_idx: int, measurement_indices: list[int]
-) -> np.ndarray:
+def direct_signal_analysis(bscans: list[BScan], measurement_indices: list[int]) -> np.ndarray:
     """
     Perform spectral analysis on the given B-scan data.
 
@@ -23,6 +21,7 @@ def direct_signal_analysis(
         np.mean(abs(bscans[0].scan_data[measurement_indices]), axis=1), axis=1
     )
 
+    direct_signals_bscan = abs(bscans[-1].scan_data[measurement_indices, :, max_magnitude_idx])
     direct_signals_array = np.array(
         [abs(bscan.scan_data[measurement_indices, :, max_magnitude_idx]) for bscan in bscans]
     )
@@ -33,10 +32,7 @@ def direct_signal_analysis(
     window_min = np.min(direct_signals_array, axis=1, keepdims=True)
     window_max = np.max(direct_signals_array, axis=1, keepdims=True)
 
-    direct_signals_array_focused = direct_signals_array[:, focus_idx:]
-    direct_signals_normalized = (direct_signals_array_focused - window_min) / (
-        window_max - window_min
-    )
+    direct_signals_normalized = (direct_signals_bscan - window_min) / (window_max - window_min)
 
     direct_signals_mean = np.mean(direct_signals_normalized, axis=1)
     direct_signals_std = np.std(direct_signals_normalized, axis=1)
@@ -73,36 +69,34 @@ def direct_signal_analysis(
     return features
 
 
-def doppler_analysis(bscans: list[BScan], measurement_indices: list[int]) -> np.ndarray:
+def doppler_analysis(bscan: BScan, measurement_indices: list[int]) -> np.ndarray:
     """
     Perform Doppler analysis on the given B-scan data.
 
     Args:
-        bscans (list[BScan]): List of BScan objects.
+        bscan (BScan): BScan object.
         measurement_indices (list[int]): List of measurement indices to analyze.
     Returns:
         np.ndarray: Doppler features extracted from the B-scan data.
     """
 
-    ascan_start = 5
-    ascan_stop = 30
+    doppler_ascan_start = 0
+    doppler_ascan_stop = 25
     signal_frequency = 190e3  # Hz
     pulse_repetition_frequency = 1 / 0.5e-3  # Hz
     v_ph = 1500  # m/s
 
-    bscan_array = np.array([bscan.scan_data[measurement_indices] for bscan in bscans])
+    bscan_array = bscan.scan_data[measurement_indices]
+    bscan_array = bscan_array - np.mean(bscan_array, axis=1, keepdims=True)
 
-    bscan_array = bscan_array - np.mean(bscan_array, axis=2, keepdims=True)
+    bscan_array_cropped = bscan_array[:, :, doppler_ascan_start:doppler_ascan_stop]
+    rel_magnitude = np.mean(np.abs(bscan_array_cropped), axis=(0, 2)) / np.mean(
+        np.abs(bscan_array), axis=(0, 2)
+    )
 
-    bscan_array_cropped = bscan_array[:, :, :, ascan_start:ascan_stop]
-    rel_magnitude = (
-        np.mean(np.abs(bscan_array_cropped), axis=(1, 3))
-        / np.mean(np.abs(bscan_array), axis=(1, 3))
-    ).reshape((-1, 1))
+    mm01 = bscan_array_cropped[0:-1, :, :] * np.conj(bscan_array_cropped[1::, :, :])
 
-    mm01 = bscan_array_cropped[:, 0:-1, :, :] * np.conj(bscan_array_cropped[:, 1::, :, :])
-
-    mm01 = np.max(mm01, axis=(1, 3)).reshape((-1, 1))
+    mm01 = np.max(mm01, axis=(0, 2))
     real = np.real(mm01)
     imaginary = np.imag(mm01)
 
