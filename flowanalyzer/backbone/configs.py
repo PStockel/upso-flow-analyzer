@@ -29,6 +29,11 @@ class TrainModelConfig(Config):
     }
     train_sampling: float = 1.0
     val_sampling: float = 1.0
+
+
+class EvaluateModelConfig(Config):
+    """Configuration for evaluating the backbone model."""
+
     test_sampling: float = 1.0
 
 

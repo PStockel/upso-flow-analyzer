@@ -7,6 +7,7 @@ from torch.utils.data import DataLoader
 
 from flowanalyzer.backbone.configs import (
     DatasetPipelineConfig,
+    EvaluateModelConfig,
     LoadDatasetConfig,
     PretrainedResNetConfig,
     TrainModelConfig,
@@ -225,7 +226,7 @@ def evaluated_backbone_model(
     backbone_test_files: list[EmatSensorDataFile],
     backbone_datasets_metadata: dict[str, DatasetMetadata],
     trained_backbone_model: BaseAutoEncoder,
-    config: TrainModelConfig,
+    config: EvaluateModelConfig,
 ):
     """Asset to train the backbone model for the fingerprint calculation"""
 
