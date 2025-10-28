@@ -10,9 +10,8 @@ from flowanalyzer.data.flow.reference import (
     save_reference_data,
 )
 from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
-from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
+from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datasets.configs import (
-    LoadEmatSensorFilesConfig,
     PreprocessingConfig,
     TestReferenceConfig,
 )
@@ -25,7 +24,6 @@ from flowanalyzer.datasets.ops.preprocessing import preprocess_sensor_files
 from flowanalyzer.datasets.ops.utils import (
     get_dataset_config,
 )
-from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.fingerprint.configs import NormalizationParametersConfig
 from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
 from flowanalyzer.fingerprint.ops.normalization import (
@@ -36,45 +34,12 @@ from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
 @asset(
-    required_resource_keys={"input_storage"},
-    group_name="dataset_generation",
-)
-def dataset_sensor_files(
-    context: AssetExecutionContext,
-    config: LoadEmatSensorFilesConfig,
-) -> Output[list[EmatSensorDataFile]]:
-    """Asset to collect EMAT sensor files that should be used to for dataset generation."""
-
-    input_storage: DataStorage = context.resources.input_storage
-
-    context.log.info(f"Loading EMAT sensor data from {input_storage.base_path} ")
-    emat_sensor_files = collect_sensor_files(
-        data_storage=input_storage,
-        start_time=config.start_time,
-        stop_time=config.stop_time,
-        filter_str=config.filter_string,
-        file_extension=config.file_extension,
-        logger=context.log,
-    )
-
-    context.log.info(f"Registered {len(emat_sensor_files)} files in {input_storage.base_path} ")
-    return Output(
-        emat_sensor_files,
-        metadata={
-            "num_files": len(emat_sensor_files),
-            "start_time": config.start_time,
-            "stop_time": config.stop_time,
-        },
-    )
-
-
-@asset(
     required_resource_keys={"dataset_pipeline_config"},
     group_name="dataset_generation",
 )
 def dataset_normalization_parameters(
     context: AssetExecutionContext,
-    dataset_sensor_files: list[EmatSensorDataFile],
+    sensor_files: list[EmatSensorDataFile],
     config: NormalizationParametersConfig,
 ):
     """Asset to create normalization parameters for EMAT sensor dataset."""
@@ -84,7 +49,7 @@ def dataset_normalization_parameters(
     measurements_config = context.resources.dataset_pipeline_config.get_load_measurements_config()
 
     bscans_loaded = load_bscans_from_file_list(
-        sensor_files=dataset_sensor_files,
+        sensor_files=sensor_files,
         measurements_to_load=measurements_config.measurements_to_load,
         logger=context.log,
     )
@@ -121,7 +86,7 @@ def dataset_normalization_parameters(
 )
 def dataset_preprocessed(
     context: AssetExecutionContext,
-    dataset_sensor_files: list[EmatSensorDataFile],
+    sensor_files: list[EmatSensorDataFile],
     dataset_normalization_parameters: NormalizationParameters,
     config: PreprocessingConfig,
 ) -> Output[DatasetMetadata]:
@@ -137,7 +102,7 @@ def dataset_preprocessed(
     measurements_config = context.resources.dataset_pipeline_config.get_load_measurements_config()
 
     dataset_config = get_dataset_config(
-        sensor_files=dataset_sensor_files,
+        sensor_files=sensor_files,
         dataset_config=context.resources.dataset_pipeline_config,
     )
 
@@ -150,13 +115,13 @@ def dataset_preprocessed(
     )
 
     batch_list = [
-        dataset_sensor_files[i : i + config.batch_size]
-        for i in range(0, len(dataset_sensor_files), config.batch_size)
+        sensor_files[i : i + config.batch_size]
+        for i in range(0, len(sensor_files), config.batch_size)
     ]
-    for batch_index, sensor_files in enumerate(batch_list):
+    for batch_index, batch_files in enumerate(batch_list):
         context.log.info(f"Processing batch {batch_index + 1} of {len(batch_list)}")
         batch_bscans = preprocess_sensor_files(
-            sensor_files=sensor_files,
+            sensor_files=batch_files,
             dataset_name=dataset_name,
             measurements_config=measurements_config,
             cleaning_config=cleaning_config,

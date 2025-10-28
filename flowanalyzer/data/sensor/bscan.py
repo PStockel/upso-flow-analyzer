@@ -369,3 +369,23 @@ def get_measurement_indices_to_load(bscan_data, measurements_to_load: list[str])
     )
     measurement_indices_to_load = measurement_mapping.get_index_from_names(measurements_to_load)
     return measurement_indices_to_load
+
+
+def get_measurement_indices(bscan: BScan, measurements_to_load: list[str]) -> list[int]:
+    """
+    Get the BScan specific measurement indices to load from the bscan data based on the
+    measurement names.
+
+    Args:
+        bscan_data: Example BScan data group from HDF5 file.
+        measurements_to_load: List of measurement names to be loaded.
+
+    Returns:
+        Measurement indices to load from the bscan data group.
+    """
+    cleaned_measurement_names = bscan.measurement_names
+    measurement_mapping = Measurements().re_init__(
+        name_to_index_dict={name: idx for idx, name in enumerate(cleaned_measurement_names)},
+    )
+    measurement_indices_to_load = measurement_mapping.get_index_from_names(measurements_to_load)
+    return measurement_indices_to_load

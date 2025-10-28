@@ -40,13 +40,14 @@ from flowanalyzer.data.assets import (
     embeddings_loaded,
     load_emat_sensor_files,
     references_loaded,
+    sensor_files,
 )
 from flowanalyzer.datasets.assets import (
     dataset_normalization_parameters,
     dataset_preprocessed,
-    dataset_sensor_files,
     test_references,
 )
+from flowanalyzer.features.assets import human_generated_features
 from flowanalyzer.fingerprint.assets import (
     emat_sensor_data_cleaned,
     emat_sensor_data_normalization_train,
@@ -85,6 +86,7 @@ from flowanalyzer.utils.filenames import Jobnames
 job_generate_dataset = define_asset_job(
     name=Jobnames.dataset_generation,
     selection=AssetSelection.groups(
+        "load_emat_files",
         "dataset_generation",
     ),
     description="Job to generate datasets for backbone training.",
@@ -165,6 +167,12 @@ job_preprocess_reference = define_asset_job(
     description="Job to preprocess reference data.",
 )
 
+job_feature_extraction = define_asset_job(
+    name=Jobnames.feature_extraction,
+    selection=AssetSelection.groups("load_emat_files", "feature_extraction"),
+    description="Job to extract features from the data.",
+)
+
 
 def get_job_list():
     """returns a list of all jobs"""
@@ -179,6 +187,7 @@ def get_job_list():
         job_autocalibration_inference,
         job_autocalibration_test,
         job_pretrained_resnet_backbone,
+        job_feature_extraction,
     ]
 
 
@@ -202,7 +211,7 @@ def get_assets_list():
     """returns a list of all assets"""
 
     return [
-        dataset_sensor_files,
+        sensor_files,
         backbone_test_files,
         backbone_val_files,
         backbone_train_files,
@@ -250,6 +259,7 @@ def get_assets_list():
         reference_grouped,
         reference_output,
         reference_time_aligned,
+        human_generated_features,
     ]
 
 
