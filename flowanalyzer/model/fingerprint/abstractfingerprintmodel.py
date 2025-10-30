@@ -132,7 +132,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
             self.log_postprocessing(self.postprocessing_parameters)
 
     @classmethod
-    def get_model_params(  # TODO: what can be transferred and what not?
+    def get_model_params(  # noqa: PLR0912 C901
         cls,
         model_name: Optional[str] = None,
         run_id: Optional[str] = None,
@@ -176,7 +176,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
                 params["input_channels"] = int(value)
             elif key == "out_channels":
                 params["output_channels"] = int(value)
-            elif key == "latent_dim":
+            elif key in ["embedding_size", "latent_dim"]:
                 params["embedding_size"] = int(value)
             elif "channels" in key or key in ["blocks_per_stage", "version", "num_stages"]:
                 params[key] = int(value)

@@ -11,6 +11,7 @@ from flowanalyzer.autocalibration.configs import (
     NormalizationConfig,
     OutlierDetectionConfig,
     PreprocessingConfig,
+    ReferencePreprocessingConfig,
 )
 from flowanalyzer.autocalibration.ops.aggregation import (
     aggregate_embeddings_to_reference,
@@ -32,7 +33,8 @@ from flowanalyzer.autocalibration.ops.preprocessing import (
     PreprocessingParameters,
     preprocess_embeddings,
 )
-from flowanalyzer.data.flow.flowdata import FlowData, save_flowdata_to_hdf5
+from flowanalyzer.autocalibration.ops.reference_filtering import filter_reference
+from flowanalyzer.data.flow.flowdata import FlowData, save_flowdata_to_files
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
@@ -87,6 +89,31 @@ def loaded_autocalibration_model(
     return autocalibration_model
 
 
+@asset(required_resource_keys={"output_storage"}, group_name="autocalibration_train")
+def references_prefiltered(
+    context: AssetExecutionContext,
+    references_loaded: dict[str, list[FlowData]],
+    config: ReferencePreprocessingConfig,
+) -> dict[str, list[FlowData]]:
+    """Asset to prefilter reference data."""
+
+    prefiltered_references = {}
+    if not config.apply_preprocessing:
+        context.log.info("Reference Prefiltering is disabled. Returning original reference data.")
+        prefiltered_references = references_loaded
+
+    else:
+        context.log.info("Applying prefiltering to reference data.")
+        for phase, flowdata_list in references_loaded.items():
+            prefiltered_references[phase] = filter_reference(
+                flowdata_list=flowdata_list,
+                max_time_diff=config.max_time_diff,
+                window_size=config.median_filter_window_size,
+            )
+
+    return prefiltered_references
+
+
 @multi_asset(
     required_resource_keys={"output_storage"},
     group_name="autocalibration_train",
@@ -99,7 +126,7 @@ def loaded_autocalibration_model(
 def normalization_train(
     context: AssetExecutionContext,
     embeddings_loaded: list[Embedding],
-    references_loaded: dict[str, list[FlowData]],
+    references_prefiltered: dict[str, list[FlowData]],
     config: NormalizationConfig,
 ):
     """Asset to fit normalization parameters for reference data and embeddings."""
@@ -110,14 +137,15 @@ def normalization_train(
 
     normalization_parameters.update(
         embeddings=embeddings_loaded,
-        flowdata_for_phases=references_loaded,
+        flowdata_for_phases=references_prefiltered,
     )
 
     embeddings_normalized_train = normalize_embeddings(
         embeddings=embeddings_loaded, normalization_parameters=normalization_parameters
     )
     references_normalized_train = normalize_flows(
-        flowdata_for_phases=references_loaded, normalization_parameters=normalization_parameters
+        flowdata_for_phases=references_prefiltered,
+        normalization_parameters=normalization_parameters,
     )
 
     yield Output(embeddings_normalized_train, output_name="embeddings_normalized_train")
@@ -494,12 +522,11 @@ def flow_estimations(
                     for flowdata in phase_estimations
                     if flowdata.source_file.filename == embedding_file.filename
                 ]
-            save_flowdata_to_hdf5(
+            save_flowdata_to_files(
                 data_storage=context.resources.output_storage,
                 multiphase_flowdata=flowdata_in_file,
                 filename=embedding_file.filename,
                 logger=context.log,
-                run_id=context.run_id,
                 job_name=context.job_name,
             )
 
@@ -522,7 +549,6 @@ def evaluation_results(
         flowdata_estimations=flow_estimations_aggregated,
         flowdata_references=references_aggregated,
         model_run_id=loaded_autocalibration_model.run_id,
-        dagster_run_id=context.run_id,
         train_test_separation_date=config.train_test_separation_date,
         logger=context.log,
     )
@@ -535,3 +561,5 @@ def evaluation_results(
         jobname=context.job_name,
         logger=context.log,
     )
+
+    log_dagster_run(context=context)

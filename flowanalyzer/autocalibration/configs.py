@@ -15,6 +15,14 @@ class LoadModelConfig(Config):
     alias: str = "champion"
 
 
+class ReferencePreprocessingConfig(Config):
+    """Configuration for preprocessing reference data."""
+
+    apply_preprocessing: bool = True
+    max_time_diff: float = 25 * 60  # in seconds
+    median_filter_window_size: int = 100
+
+
 class AggregationConfig(Config):
     """Configuration for aggregating fingerprints."""
 

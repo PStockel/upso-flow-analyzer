@@ -207,12 +207,11 @@ def log_evaluation_figures(
         mlflow.log_figure(fig, artifact_file=f"flow_estimation_{phase}.png")
 
 
-def evaluate_estimations(  # noqa PLR0913
+def evaluate_estimations(
     flowdata_estimations: dict[str, list[FlowData]],
     flowdata_references: dict[str, list[FlowData]],
     train_test_separation_date: str,
     model_run_id: str,
-    dagster_run_id: str,
     logger: Optional[Logger] = None,
 ) -> dict[str, dict[str, float]]:
     """
@@ -224,7 +223,6 @@ def evaluate_estimations(  # noqa PLR0913
         flowdata_references (FlowData): The reference flow data to compare against.
         train_test_separation_date (str): Date string to separate training and testing data.
         model_run_id (str): The MLflow run ID of the evaluated model.
-        dagster_run_id (str): The Dagster run ID of the current run.
         logger (Optional[Logger]): Logger for logging messages.
     Returns:
         dict: A dictionary containing evaluation metrics such as RMS and correlation.
@@ -260,7 +258,6 @@ def evaluate_estimations(  # noqa PLR0913
     )
 
     mlflow.log_param("evaluated_model_run_id", model_run_id)
-    mlflow.log_param("dagster_run_id", dagster_run_id)
 
     return estimation_results
 

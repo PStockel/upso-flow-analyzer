@@ -3,6 +3,7 @@ functions to load data using the functions from flowanalyzer framework
 """
 
 import io
+from collections import defaultdict
 from pathlib import Path
 
 import h5py
@@ -230,43 +231,37 @@ def load_flowestimations(
         start_time=config.start_time,
         stop_time=config.stop_time,
         filter_str=config.filter_string,
-        file_extension=config.file_extension,
+        file_extension=".parquet",
     )
 
-    flowestimation_data = load_flowdata_from_file(
-        data_storage=data_storage, flowdata_file=collected_flowestimation_files[0]
-    )
-
-    for flowestimation_file in collected_flowestimation_files[1:]:
-        flowdata = load_flowdata_from_file(
-            data_storage=data_storage, flowdata_file=flowestimation_file
+    flowestimation_data = defaultdict(list)
+    for file in collected_flowestimation_files:
+        phase = file.filename.split("_", 1)[0]
+        flowestimation_data[phase].extend(
+            load_flowdata_from_file(data_storage=data_storage, flowdata_file=file)
         )
-        for phase in flowestimation_data.keys():
-            if phase in flowdata:
-                flowestimation_data[phase].extend(flowdata[phase])
-            else:
-                flowestimation_data[phase].extend(FlowData(phase, np.nan, np.nan))
 
     return flowestimation_data
 
 
 def load_reference_data(
-    reference_storage: DataStorage, embeddings_loaded: list[Embedding], config: LoadReferencesConfig
+    reference_storage: DataStorage,
+    start_time: float,
+    stop_time: float,
+    config: LoadReferencesConfig,
 ) -> dict[str, list[FlowData]]:
     """
     Asset to load reference data
 
     Args:
         reference_storage (DataStorage): The data storage instance to load reference data from.
-        embeddings_loaded (list[Embedding]): The list of loaded embeddings.
+        start_time (float): The start time for loading reference data.
+        stop_time (float): The stop time for loading reference data.
         config (LoadReferencesConfig): The configuration for loading reference data.
 
     Returns:
         dict[str, list[FlowData]]: The loaded reference data.
     """
-
-    start_time = embeddings_loaded[0].timestamp
-    stop_time = embeddings_loaded[-1].timestamp
 
     sub_directory = Path(*[Jobnames.preprocess_reference])
 

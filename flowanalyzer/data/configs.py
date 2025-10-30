@@ -49,7 +49,7 @@ class LoadEmbeddingsConfig(Config):
     file_extension: str = ".hdf5"
     filter_string: str = "mux_config"
     use_full_embeddings: bool = True
-    use_features: bool = True
+    use_features: bool = False
 
 
 class LoadReferencesConfig(Config):

@@ -42,8 +42,14 @@ def load_dataset(
     """
     features = load_features(feature_storage, feature_config)
 
+    start_time = features[0].timestamp
+    stop_time = features[-1].timestamp
+
     reference_data = load_reference_data(
-        reference_storage=reference_storage, config=reference_config, embeddings_loaded=features
+        reference_storage=reference_storage,
+        config=reference_config,
+        start_time=start_time,
+        stop_time=stop_time,
     )
 
     return features, reference_data
@@ -57,8 +63,8 @@ if __name__ == "__main__":
     input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
     reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
 
-    start_time = "2025-08-26 12:00:00"
-    stop_time = "2025-09-30 00:00:00"
+    start_time = "2025-09-01 12:00:00"
+    stop_time = "2025-09-10 00:00:00"
 
     data_path = get_joined_path(reference_output_base_path, [separator_id])
     reference_storage = create_data_storage(data_path)

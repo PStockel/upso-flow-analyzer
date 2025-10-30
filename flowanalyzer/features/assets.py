@@ -41,7 +41,7 @@ def human_generated_features(
         raise AttributeError(err_msg)
 
     dummy_bscan = load_bscans_from_file_list(
-        sensor_files=[sensor_files[0]],
+        sensor_files=[sensor_files[1]],
         measurements_to_load=measurement_selection,
         logger=context.log,
     )[0]

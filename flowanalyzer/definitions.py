@@ -17,6 +17,7 @@ from flowanalyzer.autocalibration.assets import (
     normalization_train,
     outlier_detection_model,
     outlier_detections,
+    references_prefiltered,
 )
 from flowanalyzer.automation.sensors import (
     fingerprint_inference_sensor,
@@ -263,6 +264,7 @@ def get_assets_list():
         reference_output,
         reference_time_aligned,
         human_generated_features,
+        references_prefiltered,
     ]
 
 
