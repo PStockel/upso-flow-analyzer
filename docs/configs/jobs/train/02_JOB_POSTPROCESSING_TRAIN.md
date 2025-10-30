@@ -85,10 +85,10 @@ emat_sensor_embeddings:
 #    model_id: custom_encoder_v1
 #    type: custom
 #    model_params:
-#      input_dim: 1141652
-#      hidden_dim: 128
-#      output_dim: 1141652
-#      encoding_dim: 10
+#      input_size: 1141652
+#      output_channels: 128
+#      output_size: 1141652
+#      embedding_size: 10
 ```
 
 Configures the embedding generation step using a trained encoder. You can select the encoder type (e.g., ResNet or Custom) and pass additional model parameters.

@@ -12,6 +12,11 @@ from flowanalyzer.autocalibration.assets import (
     flow_estimations,
     normalization_train,
 )
+from flowanalyzer.automation.sensors import (
+    run_canceled_sensor,
+    run_failure_sensor,
+    run_success_sensor,
+)
 from flowanalyzer.data.assets import (
     data_aggregated_with_reference,
     data_aggregated_without_reference,
@@ -25,11 +30,6 @@ from flowanalyzer.fingerprint.assets import (
     emat_sensor_embeddings_postprocessed,
     encoder_training,
     postprocessing_parameters,
-)
-from flowanalyzer.monitoring.sensors.jobhistory import (
-    run_canceled_sensor,
-    run_failure_sensor,
-    run_success_sensor,
 )
 from flowanalyzer.preprocess_emat.assets import (
     emat_sensor_data_cleaned,

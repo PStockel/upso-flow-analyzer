@@ -1,23 +1,24 @@
-"""Base encoder model class and functionalities"""
+"""Base converter model class and functionalities. A converter model is either an encoder or
+a decoder."""
 
-from abc import ABC, abstractmethod
-from typing import Any, Optional
+from abc import ABC
+from typing import Optional
 
 import mlflow
 import torch
 
 from flowanalyzer.model.versionedmodel import VersionedModel
-from flowanalyzer.utils.mlflowutils import clean_artifact_path, get_model_run, get_model_version
+from flowanalyzer.utils.mlflowutils import clean_artifact_path, get_model_version
 
 
-class BaseConverterModel(torch.nn.Module, VersionedModel):
+class BaseConverterModel(torch.nn.Module, VersionedModel, ABC):
     """
     Base class for pytorch based converter models like encoders and decoders.
     Encoders are used to convert data into a format suitable for training models.
     Decoders are used to convert encoded data back into its original format.
-    These models inherit from torch.nn.Module and VersionedModel.
+    These models are inherited from torch.nn.Module and VersionedModel.
     Any BaseConverterModel can log itself using the mlflow.pytorch flavor. The complete
-    model then can be retreived from the model registry.
+    model then can be retrieved from the model registry.
     """
 
     device: torch.device
@@ -47,26 +48,18 @@ class BaseConverterModel(torch.nn.Module, VersionedModel):
         self.eval()
         self.to(self.device)
 
-    @abstractmethod
-    def _initialize_model(self, **kwargs):
+    def forward(self, input_tensor: torch.tensor) -> torch.tensor:
         """
-        Initializes the model.
-        """
-        raise NotImplementedError("Model initialization must be implemented in subclasses.")
-
-    @abstractmethod
-    def forward(self, x: torch.tensor) -> torch.tensor:
-        """
-        Forward method of Encoder.
+        Applying the model to the input tensor.
 
         Args:
-            x: Input tensor
+            input_tensor: Input tensor
 
         Returns:
-            x (torch.tensor): Output tensor
+            Model output tensor
         """
 
-        raise NotImplementedError("Forward method must be implemented in subclasses.")
+        return self.model(input_tensor)
 
     @classmethod
     def get_model(
@@ -115,73 +108,28 @@ class BaseConverterModel(torch.nn.Module, VersionedModel):
     def log_model(
         self,
         input_tensor: Optional[torch.tensor] = None,
+        output_tensor: Optional[torch.tensor] = None,
         artifact_path: Optional[str] = None,
     ):
         """Logs the model to MLflow.
 
         Args:
-         input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
-            model signature in mlflow.
-         artifact_path (Optional[str]): Optional path to the model file within
-            the MLflow artifact store.
+            input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
+                model signature in mlflow.
+            output_tensor (Optional[torch.tensor]): Optional Output tensor to log to provide
+                model signature in mlflow.
+            artifact_path (Optional[str]): Optional path to the model file within
+                the MLflow artifact store.
 
         """
+        # TODO: this is used after the training. Is this necessary to log the model signature?
         signature = None
-        if input_tensor is not None:
+        if input_tensor is not None and output_tensor is not None:
             signature = mlflow.models.infer_signature(
                 model_input=input_tensor.detach().cpu().numpy().astype("float64"),
-                model_output=self.model(input_tensor).detach().cpu().numpy().astype("float64"),
+                model_output=output_tensor.detach().cpu().numpy().astype("float64"),
             )
 
         artifact_path = clean_artifact_path(artifact_path) if artifact_path else None
 
         mlflow.pytorch.log_model(self, artifact_path or self.name, signature=signature)
-
-    def log_model_specifics(self):
-        """Logs model-specific parameters to MLflow at the end of the run.
-        Override this method in subclasses if needed.
-        """
-        pass
-
-    @classmethod
-    def get_model_params(
-        cls,
-        model_name: Optional[str] = None,
-        run_id: Optional[str] = None,
-        version: Optional[int] = 0,
-    ) -> dict[str, Any]:
-        """Retrieves the model parameters logged during the MLflow run.
-        This method has to be adjusted in submodels to correctly retreive more complex parameter
-        structures
-
-        Args:
-            model_name (str): Name of the model.
-            run_id (str): ID of the MLflow run.
-            version (Optional[int]): Version of the model.
-
-        Returns:
-            dict[str, Any]: Dictionary of model parameters.
-        """
-
-        run = get_model_run(run_id=run_id, model_name=model_name, version=version)
-        params = run.data.params
-
-        params["run_id"] = run.info.run_id
-        if version > 0:
-            params["version"] = version
-
-        return params
-
-
-class BaseEncoderModel(BaseConverterModel, ABC):
-    """
-    Base class for encoder models.
-    Encoders are used to convert data into a format suitable for training models.
-    """
-
-
-class BaseDecoderModel(BaseConverterModel, ABC):
-    """
-    Base class for decoder models.
-    Decoders are used to convert encoded data back into its original format.
-    """

@@ -8,28 +8,36 @@ ops:
         bayes_alpha_2: 0.01
   embeddings_aggregated_with_reference:
     config:
-      aligned_timestamps_between_phases: true
-      combine_to_liquid: true
+      aligned_timestamps_between_phases: false
+      combine_to_liquid: false
       separator_sampling_time: 900
   embeddings_loaded:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-08-22 12:00:00
-      stop_time: 2025-08-30 12:00:00
+      start_time: 2025-08-22 00:00:00
+      stop_time: 2025-09-16 00:00:00
+      use_features: false
       use_full_embeddings: true
   embeddings_preprocessed_train:
     config:
       apply_preprocessing: false
-      number_of_selected_features: 256
+      number_of_selected_features: 100
+  normalization_train:
+    config:
+      noise_clip_factor: 0.1
+      use_robust_scaler: false
+  outlier_detection_model:
+    config:
+      n_neighbors: 20
   references_loaded:
     config:
       file_extension: .csv
 resources:
   mlflow_resource:
     config:
-      experiment_name: autocalibration
-      system_metric_logging: 'True'
+      experiment_name: Default
+      system_metric_logging: "True"
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801

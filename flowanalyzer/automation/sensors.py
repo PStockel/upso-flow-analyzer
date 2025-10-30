@@ -1,13 +1,43 @@
-"""This sensor monitors the job history for all Dagster runs."""
+"""
+Dagster sensor module for job automation.
+"""
 
 from dagster import (
     DagsterRunStatus,
     DefaultSensorStatus,
     RunStatusSensorContext,
+    SensorEvaluationContext,
+    SensorResult,
     run_status_sensor,
+    sensor,
 )
 
+from flowanalyzer.automation.fingerprint import fingerprint_job_sensor
+from flowanalyzer.utils.filenames import Jobnames
 from flowanalyzer.utils.jobhistory import store_error_message, store_job_history
+
+
+@sensor(
+    name="fingerprint_inference_sensor",
+    job_name=Jobnames.fingerprint_inference,
+    minimum_interval_seconds=60,
+    required_resource_keys={"input_storage", "output_storage", "configuration_storage"},
+)
+def fingerprint_inference_sensor(context: SensorEvaluationContext):
+    """
+    Sensor checks input_storage for files between a start time (defined in the configuration) and
+    and current time.
+    If new files are found, the sensor triggers the fingerprint inference job for the new file.
+    """
+    config_store = context.resources.configuration_storage
+    job_name = Jobnames.fingerprint_inference
+
+    run_requests = fingerprint_job_sensor(
+        context,
+        job_name=job_name,
+        config_store=config_store,
+    )
+    return SensorResult(run_requests=run_requests, cursor=context.cursor)
 
 
 @run_status_sensor(

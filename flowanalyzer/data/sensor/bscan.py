@@ -1,9 +1,8 @@
 """Module for BScan for EMAT sensor data and its utility functions."""
 
 import json
-import random
-from abc import ABC
 from collections import defaultdict
+from dataclasses import dataclass
 from logging import Logger
 from pathlib import Path
 from typing import Optional
@@ -18,7 +17,8 @@ from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.schema import Measurements
 
 
-class BScan(ABC):
+@dataclass
+class BScan:
     """Class representing a superloop in the EMAT sensor data."""
 
     timestamp: float
@@ -155,59 +155,35 @@ def save_bscans_to_hdf5(
 def load_bscans_from_file_list(
     sensor_files: list[EmatSensorDataFile],
     measurements_to_load: list[str],
-    sampling_factor: float = 1.0,
     cleaned: bool = False,
     logger: Optional[Logger] = None,
 ) -> list[BScan]:
     """
-    Load bscans from the sensor HDF5 file. When random_sampling is True, the bscans are randomly
-    sampled to achieve a broader coverage. The sampling factor is calculated based on the number
-    of measurements and the total number of bscans.
+    Load all bscans from the sensor HDF5 file. Can load either cleaned or raw bscans.
+    Loads measurements as specified in measurements_to_load.
 
     Args:
         sensor_files: List of EmatSensorDataFile to be loaded into a list of BScans
         measurements_to_load: List of measurement indices that are loaded
-        sampling_factor: Sampling factor to randomly sample the bscans. sampling_factor = 1 means
-            all bscans are loaded. (eg. sampling_factor = 0.5 means on average every second bscan
-            is loaded).
         cleaned: If True, load cleaned bscans from the cleaned data group.
         logger: Logger instance for warnings and infos.
 
     Returns:
         list[BScan]: list of BScan objects.
     """
-    np.random.seed(42)  # For reproducibility
-
     bscans_loaded = []
-    samples_per_file = 10
-    if sampling_factor < 1 / samples_per_file:
-        n_files = len(sensor_files)
-        sensor_files = random.sample(
-            sensor_files, int(n_files * samples_per_file * sampling_factor)
-        )
-        if logger:
-            logger.info(
-                f"Randomly sampled {len(sensor_files)} from {n_files} sensor files with "
-                f"sampling factor {sampling_factor}"
-            )
-        sampling_factor = 1 / samples_per_file
-    elif logger:
-        logger.info(
-            f"Loading all {len(sensor_files)} sensor files with sampling factor {sampling_factor}"
-        )
-
     for sensor_file in sensor_files:
         if cleaned:
-            loaded_bscans = load_cleaned_bscans(
+            loaded_bscans = load_cleaned_bscans_from_file(
                 sensor_file=sensor_file,
                 measurements_to_load=measurements_to_load,
-                sampling_factor=sampling_factor,
+                bscans_to_load=None,
             )
         else:
-            loaded_bscans = load_bscans(
+            loaded_bscans = load_bscans_from_file(
                 sensor_file=sensor_file,
                 measurements_to_load=measurements_to_load,
-                sampling_factor=sampling_factor,
+                bscans_to_load=None,
             )
         if logger:
             logger.info(f"Loaded {len(loaded_bscans)} BScans from file {sensor_file.filepath}")
@@ -257,20 +233,20 @@ def get_sampling_time(sensor_file: h5py._hl.files.File) -> float:
     return sampling_time
 
 
-def load_bscans(
+def load_bscans_from_file(
     sensor_file: EmatSensorDataFile,
     measurements_to_load: list[str],
-    sampling_factor: float = 1.0,
+    bscans_to_load: Optional[list[int]] = None,
 ) -> list[BScan]:
     """
     Load bscans from sensor_file (hdf5). Multiple bscans per sensor_file are possible.
-    If sampling_factor is > 1, only the data is downsampled randomly with the sampling factor.
+    If bscans_to_load is None, all bscans are loaded, otherwise only the specified bscan indices
+    are loaded.
 
     Args:
         sensor_file: EmatSensorDataFile object containing storage and file information.
         measurements_to_load: List of measurement names to be loaded.
-        sampling_factor: Factor to randomly sample the bscans. sampling_factor = 1 means all
-        bscans are loaded. (eg. sampling_factor = 2 means on average every second bscan is loaded).
+        bscans_to_load: List of bscan indices to be loaded. If None, all bscans are loaded.
 
     Returns:
         list[BScan]: List of BScan objects.
@@ -291,49 +267,50 @@ def load_bscans(
 
         ascan_sampling_time = get_sampling_time(sensor_file=h5_file)
 
-        for state_idx, state_name in enumerate(h5_file["state_data"].keys()):
-            # Loads all bscans if sampling_factor is 1. Otherwise, it randomly samples bscans
-            # with a probability of 1/sampling_factor to downsample the dataset.
-            if sampling_factor == 1 or np.random.uniform(0, 1, 1) < sampling_factor:
-                current_state_data = h5_file["state_data"][state_name]
+        # filter for the bscans/state_names which should be loaded
+        state_names = list(h5_file["state_data"].keys())
+        state_names_to_load = (
+            [state_names[i] for i in bscans_to_load] if bscans_to_load else state_names
+        )
+        for state_name in state_names_to_load:
+            current_state_data = h5_file["state_data"][state_name]
 
-                current_scan_data = (
-                    current_state_data[()].view(dtype=">i2").astype(dtype=float).view(dtype=complex)
-                )
+            current_scan_data = (
+                current_state_data[()].view(dtype=">i2").astype(dtype=float).view(dtype=complex)
+            )
 
-                current_scan_data = current_scan_data[indices_to_load]
+            current_scan_data = current_scan_data[indices_to_load]
 
-                current_timestamp = current_state_data.attrs["timestamp"]
+            current_timestamp = current_state_data.attrs["timestamp"]
 
-                current_bscan = BScan(
-                    timestamp=current_timestamp,
-                    scan_data=current_scan_data,
-                    ascan_sampling_time=ascan_sampling_time,
-                    source_file=sensor_file,
-                    measurement_names=measurements_to_load,
-                )
+            current_bscan = BScan(
+                timestamp=current_timestamp,
+                scan_data=current_scan_data,
+                ascan_sampling_time=ascan_sampling_time,
+                source_file=sensor_file,
+                measurement_names=measurements_to_load,
+            )
 
-                bscans.append(current_bscan)
+            bscans.append(current_bscan)
 
     return bscans
 
 
-def load_cleaned_bscans(
+def load_cleaned_bscans_from_file(
     sensor_file: EmatSensorDataFile,
     measurements_to_load: list[str],
-    sampling_factor: float = 1.0,
+    bscans_to_load: Optional[list[int]] = None,
 ) -> list[BScan]:
     """
     Load cleaned bscans from sensor_file (hdf5). Multiple bscans per sensor_file are possible.
-    If sampling_factor is > 1, only the data is downsampled randomly with the sampling factor.
+    If bscans_to_load is None, all bscans are loaded, otherwise only the specified bscan indices
+    are loaded.
     It is assumed that all measurements in the file are desired since they were already processed
 
     Args:
         sensor_file: EmatSensorDataFile object containing storage and file information.
         measurements_to_load: List of measurement names to be loaded.
-        sampling_factor: Factor to randomly sample the bscans. sampling_factor = 1 means all
-        bscans are loaded. (eg. sampling_factor = 2 means on average every second bscan is loaded).
-        normalized: If True, the data is normalized to the range [-1, 1].
+        bscans_to_load: List of bscan indices to be loaded. If None, all bscans are loaded.
 
     Returns:
         list[BScan]: List of BScan objects.
@@ -341,32 +318,74 @@ def load_cleaned_bscans(
 
     if sensor_file.filepath.suffix not in [".hdf5", ".hdf5.keep"]:
         raise ValueError(
-            f"Path must end with '.hdf5' or 'hdf5.keep', got {sensor_file.filepath.suffix}."
+            f"Path must end with '.hdf5' or 'hdf5.keep', got {sensor_file.filepath.suffix}.",
         )
-    cleaned_measuement_names = []
+    measurement_indices_to_load: list[int] = []
     with sensor_file.open_hdf5() as h5_file:
         data_group = h5_file["data"]
 
         bscans: list[BScan] = []
-        for bscan_data in data_group.values():
-            if not cleaned_measuement_names:
-                cleaned_measuement_names = bscan_data["measurement_names"][()].astype(str).tolist()
-                measurement_mapping = Measurements().re_init__(
-                    name_to_index_dict={
-                        name: idx for idx, name in enumerate(cleaned_measuement_names)
-                    }
+        if not bscans_to_load:
+            # load all bscans if no specific indices are provided
+            bscans_to_load = data_group.keys()
+        for bscan_idx in bscans_to_load:
+            bscan_data = (
+                data_group[f"bscan_{bscan_idx:03d}"]
+                if isinstance(bscan_idx, int)
+                else data_group[bscan_idx]
+            )
+            if not measurement_indices_to_load:
+                measurement_indices_to_load = get_measurement_indices_to_load(
+                    bscan_data, measurements_to_load
                 )
-                indices_to_load = measurement_mapping.get_index_from_names(measurements_to_load)
-
-            if sampling_factor == 1 or np.random.uniform(0, 1, 1) < sampling_factor:
-                scan_data = bscan_data["data"][()][indices_to_load]
-                bscan = BScan(
-                    timestamp=bscan_data.attrs["timestamp"],
-                    scan_data=scan_data,
-                    ascan_sampling_time=bscan_data.attrs["ascan_sampling_time"],
-                    source_file=sensor_file,
-                    measurement_names=measurements_to_load,
-                )
-                bscans.append(bscan)
+            scan_data = bscan_data["data"][()][measurement_indices_to_load]
+            bscan = BScan(
+                timestamp=bscan_data.attrs["timestamp"],
+                scan_data=scan_data,
+                ascan_sampling_time=bscan_data.attrs["ascan_sampling_time"],
+                source_file=sensor_file,
+                measurement_names=measurements_to_load,
+            )
+            bscans.append(bscan)
 
     return bscans
+
+
+def get_measurement_indices_to_load(bscan_data, measurements_to_load: list[str]) -> list[int]:
+    """
+    Get the BScan specific measurement indices to load from the bscan data based on the
+    measurement names.
+
+    Args:
+        bscan_data: Example BScan data group from HDF5 file.
+        measurements_to_load: List of measurement names to be loaded.
+
+    Returns:
+        Measurement indices to load from the bscan data group.
+    """
+    cleaned_measurement_names = bscan_data["measurement_names"][()].astype(str).tolist()
+    measurement_mapping = Measurements().re_init__(
+        name_to_index_dict={name: idx for idx, name in enumerate(cleaned_measurement_names)},
+    )
+    measurement_indices_to_load = measurement_mapping.get_index_from_names(measurements_to_load)
+    return measurement_indices_to_load
+
+
+def get_measurement_indices(bscan: BScan, measurements_to_load: list[str]) -> list[int]:
+    """
+    Get the BScan specific measurement indices to load from the bscan data based on the
+    measurement names.
+
+    Args:
+        bscan_data: Example BScan data group from HDF5 file.
+        measurements_to_load: List of measurement names to be loaded.
+
+    Returns:
+        Measurement indices to load from the bscan data group.
+    """
+    cleaned_measurement_names = bscan.measurement_names
+    measurement_mapping = Measurements().re_init__(
+        name_to_index_dict={name: idx for idx, name in enumerate(cleaned_measurement_names)},
+    )
+    measurement_indices_to_load = measurement_mapping.get_index_from_names(measurements_to_load)
+    return measurement_indices_to_load

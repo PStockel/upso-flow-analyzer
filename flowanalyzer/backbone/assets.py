@@ -7,12 +7,15 @@ from torch.utils.data import DataLoader
 
 from flowanalyzer.backbone.configs import (
     DatasetPipelineConfig,
+    EvaluateModelConfig,
     LoadDatasetConfig,
     PretrainedResNetConfig,
     TrainModelConfig,
 )
 from flowanalyzer.backbone.ops.bscandataset import (
     BscanDataset,
+    BscanSampler,
+    compose_bscans_to_tensor,
     embed_bscan_dataset,
 )
 from flowanalyzer.backbone.ops.evaluation import evaluate_embeddings
@@ -26,7 +29,8 @@ from flowanalyzer.data.sensor.file import (
 from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata, load_dataset_metadata
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.fingerprint.resnetencoder import ResNetAutoEncoder
-from flowanalyzer.model.utils import get_model_from_class
+from flowanalyzer.model.utils import get_max_batch_size, get_model_from_class
+from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run
 from flowanalyzer.utils.dagsterutils import get_tags
 from flowanalyzer.utils.filenames import Dirnames
 
@@ -35,19 +39,26 @@ from flowanalyzer.utils.filenames import Dirnames
     required_resource_keys={"dataset_storage"},
     group_name="backbone_training",
 )
-def dataset_metadata(context: AssetExecutionContext, config: LoadDatasetConfig):
-    """Asset to load metadata for train, test and val folder for the given dataset name."""
+def backbone_datasets_metadata(context: AssetExecutionContext, config: LoadDatasetConfig):
+    """Asset to load metadata for train, test and val datasets for backbone model training."""
 
-    metadata = {}
-    metadata["train"] = load_dataset_metadata(
-        dataset_storage=context.resources.dataset_storage, name=config.name, sub_dir="train"
-    )
-    metadata["test"] = load_dataset_metadata(
-        dataset_storage=context.resources.dataset_storage, name=config.name, sub_dir="test"
-    )
-    metadata["val"] = load_dataset_metadata(
-        dataset_storage=context.resources.dataset_storage, name=config.name, sub_dir="val"
-    )
+    metadata = {
+        "train": load_dataset_metadata(
+            dataset_storage=context.resources.dataset_storage,
+            name=config.name,
+            sub_dir="train",
+        ),
+        "test": load_dataset_metadata(
+            dataset_storage=context.resources.dataset_storage,
+            name=config.name,
+            sub_dir="test",
+        ),
+        "val": load_dataset_metadata(
+            dataset_storage=context.resources.dataset_storage,
+            name=config.name,
+            sub_dir="val",
+        ),
+    }
     return metadata
 
 
@@ -55,13 +66,13 @@ def dataset_metadata(context: AssetExecutionContext, config: LoadDatasetConfig):
     required_resource_keys={"dataset_storage"},
     group_name="backbone_training",
 )
-def train_files(
+def backbone_train_files(
     context: AssetExecutionContext,
-    dataset_metadata: dict[str, DatasetMetadata],
+    backbone_datasets_metadata: dict[str, DatasetMetadata],
 ):
-    """Asset to collect and load EMAT sensor files for training of backbone model."""
+    """Asset to collect and load training EMAT dataset files of the backbone model."""
 
-    train_metadata = dataset_metadata["train"]
+    train_metadata = backbone_datasets_metadata["train"]
     context.log.info(f"Config for train dataset: {train_metadata.config}")
     train_files = collect_all_sensor_files(
         data_storage=context.resources.dataset_storage,
@@ -72,7 +83,7 @@ def train_files(
     )
 
     context.log.info(
-        f"Registered {len(train_files)} training files for training the backbone model"
+        f"Registered {len(train_files)} training files for training the backbone model",
     )
     return train_files
 
@@ -81,13 +92,13 @@ def train_files(
     required_resource_keys={"dataset_storage"},
     group_name="backbone_training",
 )
-def val_files(
+def backbone_val_files(
     context: AssetExecutionContext,
-    dataset_metadata: dict[str, DatasetMetadata],
+    backbone_datasets_metadata: dict[str, DatasetMetadata],
 ):
-    """Asset to collect and load EMAT sensor files for validation of backbone model."""
+    """Asset to collect and load validation EMAT dataset files of the backbone model."""
 
-    val_metadata = dataset_metadata["val"]
+    val_metadata = backbone_datasets_metadata["val"]
     context.log.info(f"Config for val dataset: {val_metadata.config}")
     val_files = collect_all_sensor_files(
         data_storage=context.resources.dataset_storage,
@@ -98,7 +109,7 @@ def val_files(
     )
 
     context.log.info(
-        f"Registered {len(val_files)} validation files for training the backbone model"
+        f"Registered {len(val_files)} validation files for training the backbone model",
     )
     return val_files
 
@@ -107,13 +118,13 @@ def val_files(
     required_resource_keys={"dataset_storage"},
     group_name="backbone_training",
 )
-def test_files(
+def backbone_test_files(
     context: AssetExecutionContext,
-    dataset_metadata: dict[str, DatasetMetadata],
+    backbone_datasets_metadata: dict[str, DatasetMetadata],
 ):
-    """Asset to collect and load EMAT sensor files for testing of backbone model."""
+    """Asset to collect and load test EMAT dataset files of the backbone model."""
 
-    test_metadata = dataset_metadata["test"]
+    test_metadata = backbone_datasets_metadata["test"]
     context.log.info(f"Config for val dataset: {test_metadata.config}")
     test_files = collect_all_sensor_files(
         data_storage=context.resources.dataset_storage,
@@ -133,50 +144,69 @@ def test_files(
 )
 def trained_backbone_model(
     context: AssetExecutionContext,
-    train_files: list[EmatSensorDataFile],
-    val_files: list[EmatSensorDataFile],
-    dataset_metadata: dict[str, DatasetMetadata],
+    backbone_train_files: list[EmatSensorDataFile],
+    backbone_val_files: list[EmatSensorDataFile],
+    backbone_datasets_metadata: dict[str, DatasetMetadata],
     config: TrainModelConfig,
 ):
     """Asset to train the backbone model for the fingerprint calculation"""
 
-    measurements_to_load = dataset_metadata["train"].config["measurements_to_load"]
+    measurements_to_load = backbone_datasets_metadata["train"].config["measurements_to_load"]
 
     # TODO: check if fingerprint or autocalibration model_class
-    encoder: BaseAutoEncoder = get_model_from_class(
+    autoencoder: BaseAutoEncoder = get_model_from_class(
         model_name=config.model_name,
         model_class=config.model_class,
         **config.model_params,
     )
 
-    train_dataloader = DataLoader(
-        BscanDataset(
-            dataset_metadata=dataset_metadata["train"],
-            files=train_files,
-            measurements_to_load=measurements_to_load,
-            shuffle=True,
-            sampling_factor=config.sampling_factor,
+    batch_size = min(
+        config.batch_size,
+        get_max_batch_size(
+            input_size=autoencoder.input_size,
+            input_channels=autoencoder.input_channels,
+            device_type=autoencoder.encoder.device.type,
         ),
-        batch_size=config.batch_size,
-        collate_fn=encoder.compose_bscans_to_tensor,
     )
-    val_dataloader = DataLoader(
-        BscanDataset(
-            dataset_metadata=dataset_metadata["val"],
-            files=val_files,
-            measurements_to_load=measurements_to_load,
-            shuffle=False,
-            sampling_factor=config.sampling_factor,
-        ),
-        batch_size=config.batch_size,
-        collate_fn=encoder.compose_bscans_to_tensor,
+    if batch_size < config.batch_size:
+        context.log.warning(
+            f"Reducing batch size from {config.batch_size} to {batch_size} due to memory "
+            f"constraints.",
+        )
+
+    train_dataset = BscanDataset(
+        dataset_metadata=backbone_datasets_metadata["train"],
+        files=backbone_train_files,
+        measurements_to_load=measurements_to_load,
+        shuffle=True,
+    )
+    train_sampler = BscanSampler(train_dataset, config.train_sampling)
+    train_dataloader = DataLoader(
+        dataset=train_dataset,
+        sampler=train_sampler,
+        batch_size=batch_size,
+        collate_fn=autoencoder.compose_bscans_to_tensor,
     )
 
-    encoder.train(
+    val_dataset = BscanDataset(
+        dataset_metadata=backbone_datasets_metadata["val"],
+        files=backbone_val_files,
+        measurements_to_load=measurements_to_load,
+        shuffle=False,
+    )
+    val_sampler = BscanSampler(val_dataset, config.val_sampling)
+    val_dataloader = DataLoader(
+        dataset=val_dataset,
+        sampler=val_sampler,
+        batch_size=batch_size,
+        collate_fn=autoencoder.compose_bscans_to_tensor,
+    )
+
+    autoencoder.train(
         train_dataloader=train_dataloader,
         val_dataloader=val_dataloader,
         epochs=config.epochs,
-        batch_size=config.batch_size,
+        batch_size=batch_size,
         learning_rate=config.learning_rate,
         tags=get_tags(context),
         logger=context.log,
@@ -184,7 +214,7 @@ def trained_backbone_model(
 
     context.log.info("Training finished")
 
-    return encoder
+    return autoencoder
 
 
 @asset(
@@ -193,23 +223,27 @@ def trained_backbone_model(
 )
 def evaluated_backbone_model(
     context: AssetExecutionContext,
-    test_files: list[EmatSensorDataFile],
-    dataset_metadata: dict[str, DatasetMetadata],
+    backbone_test_files: list[EmatSensorDataFile],
+    backbone_datasets_metadata: dict[str, DatasetMetadata],
     trained_backbone_model: BaseAutoEncoder,
+    config: EvaluateModelConfig,
 ):
     """Asset to train the backbone model for the fingerprint calculation"""
 
-    measurements_to_load = dataset_metadata["train"].config["measurements_to_load"]
+    measurements_to_load = backbone_datasets_metadata["train"].config["measurements_to_load"]
 
+    test_dataset = BscanDataset(
+        dataset_metadata=backbone_datasets_metadata["test"],
+        measurements_to_load=measurements_to_load,
+        files=backbone_test_files,
+        shuffle=False,
+    )
+    test_sampler = BscanSampler(test_dataset, config.test_sampling)
     test_dataloader = DataLoader(
-        BscanDataset(
-            dataset_metadata=dataset_metadata["test"],
-            measurements_to_load=measurements_to_load,
-            files=test_files,
-            shuffle=False,
-        ),
+        dataset=test_dataset,
+        sampler=test_sampler,
         batch_size=1,
-        collate_fn=trained_backbone_model.compose_bscans_to_tensor,
+        collate_fn=compose_bscans_to_tensor,
     )
 
     trained_backbone_model.evaluate(test_dataloader=test_dataloader)
@@ -217,9 +251,12 @@ def evaluated_backbone_model(
     embeddings = embed_bscan_dataset(
         dataloader=test_dataloader,
         model=trained_backbone_model,
+        logger=context.log,
     )
 
-    sub_directory = Path(*[dataset_metadata["test"].name, "test", Dirnames.cleaned_reference])
+    sub_directory = Path(
+        *[backbone_datasets_metadata["test"].name, "test", Dirnames.cleaned_reference],
+    )
     reference_data = load_cleaned_reference_from_file(
         data_storage=context.resources.dataset_storage,
         sub_directory=sub_directory,
@@ -230,7 +267,7 @@ def evaluated_backbone_model(
         logger=context.log,
     )
 
-    evaluate_embeddings(embeddings, reference_data, context.log)
+    evaluate_embeddings(embeddings=embeddings, reference_data=reference_data, logger=context.log)
 
     return trained_backbone_model
 
@@ -269,13 +306,13 @@ def logged_pretrained_resnet(
 
     context.log.info("Logging pretrained ResNet model to MLflow")
     run_id = context.resources.mlflow_resource.mlflow_run_id
-    pretrained_resnet.log_abstract_model(
+    log_abstract_model(
+        model=pretrained_resnet,
         run_id=run_id,
-        params=pretrained_resnet.to_params_dict(),
         tags=get_tags(context),
     )
 
-    pretrained_resnet.log_dagster_run(context=context)
+    log_dagster_run(context=context)
 
 
 @asset(
@@ -284,20 +321,20 @@ def logged_pretrained_resnet(
 )
 def logged_backbone_model(
     context: AssetExecutionContext,
-    dataset_metadata: dict[str, DatasetMetadata],
+    backbone_datasets_metadata: dict[str, DatasetMetadata],
     evaluated_backbone_model: BaseAutoEncoder,
 ):
     """Asset to log the trained backbone model for the fingerprint calculation"""
 
-    dataset_config = DatasetPipelineConfig(**dataset_metadata["train"].config)
+    dataset_config = DatasetPipelineConfig(**backbone_datasets_metadata["train"].config)
     evaluated_backbone_model.sampling = dataset_config.get_sampling_config().model_dump()
     evaluated_backbone_model.cleaning = dataset_config.get_cleaning_config().model_dump()
 
     run_id = context.resources.mlflow_resource.mlflow_run_id
-    evaluated_backbone_model.log_abstract_model(
+    log_abstract_model(
+        model=evaluated_backbone_model,
         run_id=run_id,
-        params=evaluated_backbone_model.to_params_dict(),
         tags=get_tags(context),
     )
 
-    evaluated_backbone_model.log_dagster_run(context=context)
+    log_dagster_run(context=context)

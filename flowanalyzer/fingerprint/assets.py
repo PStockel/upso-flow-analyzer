@@ -2,7 +2,7 @@
 
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 
-from flowanalyzer.automation.scheduling import update_processed_files
+from flowanalyzer.automation.utils import update_processed_files
 from flowanalyzer.data.sensor.bscan import (
     BScan,
     save_bscans_to_hdf5,
@@ -28,6 +28,11 @@ from flowanalyzer.fingerprint.ops.postprocessing import (
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.utils import get_model_from_class
+from flowanalyzer.model.versioning import (
+    log_abstract_model,
+    log_dagster_run,
+    log_sensor_data,
+)
 from flowanalyzer.utils.dagsterutils import get_tags
 from flowanalyzer.utils.filenames import Jobnames
 
@@ -126,7 +131,7 @@ def emat_sensor_data_normalized(
 
     bscans_normalized = normalize_emat_sensor_data(
         bscans=emat_sensor_data_sampled,
-        normalization_parameters=fingerprint_model.normalization,
+        normalization_parameters=fingerprint_model.normalization_parameters,
         logger=context.log,
     )
 
@@ -150,10 +155,10 @@ def emat_sensor_data_normalization_train(
     """Asset to calculate normalization parameters and normalize sampled EMAT sensor data in
     fingerprint fitting pipeline."""
 
-    if fingerprint_model.normalization is None or config.reset_parameters:
+    if fingerprint_model.normalization_parameters is None or config.reset_parameters:
         normalization_parameters = NormalizationParameters()
     else:
-        normalization_parameters = fingerprint_model.normalization
+        normalization_parameters = fingerprint_model.normalization_parameters
 
     normalization_parameters.update(
         bscans=emat_sensor_data_sampled,
@@ -237,7 +242,7 @@ def emat_sensor_embeddings_postprocessed(
 
     embeddings_postprocessed = reduce_embeddings(
         embeddings=emat_sensor_embeddings,
-        postprocessing_parameters=fingerprint_model.postprocessing,
+        postprocessing_parameters=fingerprint_model.postprocessing_parameters,
         logger=context.log,
     )
 
@@ -269,10 +274,10 @@ def fingerprint_postprocessing_parameters(
 ):
     """Asset to calculate postprocessing parameters from EMAT sensor data."""
 
-    if fingerprint_model.postprocessing is None or config.reset_parameters:
+    if fingerprint_model.postprocessing_parameters is None or config.reset_parameters:
         postprocessing_parameters = PostprocessingParameters(dims_to_keep=config.dims_to_keep)
     else:
-        postprocessing_parameters = fingerprint_model.postprocessing
+        postprocessing_parameters = fingerprint_model.postprocessing_parameters
 
     postprocessing_parameters.update(
         embeddings=emat_sensor_embeddings_train,
@@ -303,19 +308,19 @@ def logged_fingerprint_model(  # noqa: PLR0913
 ):
     """Asset to save the encoder."""
 
-    fingerprint_model.normalization = fingerprint_normalization_parameters
-    fingerprint_model.postprocessing = fingerprint_postprocessing_parameters
+    fingerprint_model.normalization_parameters = fingerprint_normalization_parameters
+    fingerprint_model.postprocessing_parameters = fingerprint_postprocessing_parameters
     fingerprint_model.sampling = sampling_dict
     fingerprint_model.cleaning = cleaning_dict
     run_id = context.resources.mlflow_resource.mlflow_run_id
 
-    fingerprint_model.log_abstract_model(
+    log_abstract_model(
+        model=fingerprint_model,
         run_id=run_id,
-        params=fingerprint_model.to_params_dict(),
         tags=get_tags(context),
     )
 
-    fingerprint_model.log_dagster_run(context=context)
+    log_dagster_run(context=context)
 
-    fingerprint_model.log_input(input_list=emat_sensor_data_cleaned)
+    log_sensor_data(input_list=emat_sensor_data_cleaned)
     fingerprint_model.log_model()

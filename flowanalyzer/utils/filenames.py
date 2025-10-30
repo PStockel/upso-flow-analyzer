@@ -13,6 +13,7 @@ class Filenames:
     encoder_weights: str = "encoder.pth"
     decoder_weights: str = "decoder.pth"
     autocalibration_model: str = "autocalibration_model.npy"
+    outlier_detection_model: str = "outlier_detection_model.npy"
     evaluation_metrics: str = "evaluation_metrics.hdf5"
     flow_estimations: str = "flow_estimations.hdf5"
     benchmark_results: str = "benchmark_results.hdf5"
@@ -59,3 +60,4 @@ class Jobnames:
     dataset_generation: str = "50_job_dataset_generation"
     backbone_training: str = "51_job_backbone_training"
     pretrained_resnet_backbone: str = "52_job_pretrained_resnet_backbone"
+    feature_extraction: str = "60_job_feature_extraction"

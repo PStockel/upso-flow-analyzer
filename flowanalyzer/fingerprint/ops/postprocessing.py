@@ -178,7 +178,15 @@ def reduce_embeddings(
 
     for embedding in embeddings:
         current_embedding_data = embedding.embedding_data.reshape(1, -1)
-        current_embedding_data = postprocessing_parameters.pca.transform(current_embedding_data)
+        try:
+            current_embedding_data = postprocessing_parameters.pca.transform(current_embedding_data)
+        except AttributeError:
+            error_msg = (
+                "Could not perform PCA transform. Make sure the postprocessing parameters "
+                "have been fitted and could be loaded."
+            )
+            logger.error(error_msg) if logger else print(error_msg)
+            raise Exception(error_msg)
 
         current_embedding_data = current_embedding_data[:, : postprocessing_parameters.dims_to_keep]
 

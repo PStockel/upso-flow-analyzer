@@ -18,7 +18,7 @@ ops:
     config:
       alias: champion
       model_class: ResNetAutoEncoder
-      model_id: ""
+      run_id: ""
       registered_model_name: ResNet18
       version: 3
   load_emat_sensor_files:
@@ -43,8 +43,8 @@ ops:
         - 06F_10B_00
         - 10B_02F_00
       start_time: 2025-08-23 00:00:00
-      stop_time: 2025-08-23 01:00:00
-  postprocessing_parameters:
+      stop_time: 2025-08-23 02:00:00
+  fingerprint_postprocessing_parameters:
     config:
       dims_to_keep: 100
       reset_parameters: true

@@ -1,12 +1,12 @@
-# Dagster Sensor: fingerprint_sensor
+# Dagster Sensor: fingerprint_inference_sensor
 
 ## 1. Description
 
-In the current setup, the amount of data that can be processed with one pipeline run is limited by the mashines RAM, meaning only a few hours can be processed with one run. The `fingerprint_sensor` sensor as well as the `fingerprint_update_sensor` sensor are designed to automate the fingerprint inference for larger datasets as well as for incoming new measurements. A detailed description of the corresponding pipeline automation can be found on the loop page (Flow Performance Analytics/Documentation of Frameworks/Work packages/Fingerprint/Pipeline).
+In the current setup, the amount of data that can be processed with one pipeline run is limited by the mashines RAM, meaning only a few hours can be processed with one run. The `fingerprint_inference_sensor` sensor as well as the `fingerprint_update_sensor` sensor are designed to automate the fingerprint inference for larger datasets as well as for incoming new measurements. A detailed description of the corresponding pipeline automation can be found on the loop page (Flow Performance Analytics/Documentation of Frameworks/Work packages/Fingerprint/Pipeline).
 
 ## 2. Prerequisites
 
-Before activating the sensor `fingerprint_sensor` job, ensure the following steps are completed:
+Before activating the sensor `fingerprint_inference_sensor` job, ensure the following steps are completed:
 
 - **(Project Setup:)**
   - Ensure you have a working project environment with Dagster installed (Define the `INPUT_DATA_LOCATION` and `OUTPUT_DATA_LOCATION` environment variables according to your setup.) or you use the rosen-nxt Upstream-Optimization instance working on the kubernetes cluster.

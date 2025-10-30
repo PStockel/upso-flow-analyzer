@@ -16,18 +16,25 @@ class TrainModelConfig(Config):
     epochs: int = 50
     learning_rate: float = 0.001
     batch_size: int = 32
-    sampling_factor: float = 1.0  # Factor to reduce the number of samples processed
     model_name: str = "EmatResNetAutoEncoder"  # Name for the trained model
     model_class: str = "EmatResNetAutoEncoder"  # Model class to use
     model_params: dict[str, Any] = {  # noqa RUF012
         "input_size": (128, 103),  # shape of input bscans
-        "in_channels": 16 * 2,  # num_of_measurements x 2 (real + complex)
-        "out_channels": 16 * 2,  # num_of_measurements x 2 (real + complex),
+        "input_channels": 16 * 2,  # num_of_measurements x 2 (real + complex)
+        "output_channels": 16 * 2,  # num_of_measurements x 2 (real + complex),
         "base_channels": 64,  # number of base channels after first conv
         "num_stages": 3,  # number of stages
         "blocks_per_stage": 1,  # number of residual blocks per stage
-        "latent_dim": 256,  # encoding dimensions
+        "embedding_size": 256,  # encoding dimensions
     }
+    train_sampling: float = 1.0
+    val_sampling: float = 1.0
+
+
+class EvaluateModelConfig(Config):
+    """Configuration for evaluating the backbone model."""
+
+    test_sampling: float = 1.0
 
 
 class PretrainedResNetConfig(Config):

@@ -3,6 +3,7 @@ functions to load data using the functions from flowanalyzer framework
 """
 
 import io
+from collections import defaultdict
 from pathlib import Path
 
 import h5py
@@ -19,6 +20,7 @@ from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file
 from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.features.ops.feature import Feature, load_features_from_file
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
@@ -178,6 +180,38 @@ def load_embeddings(data_storage: DataStorage, config: LoadEmbeddingsConfig) -> 
     return embeddings
 
 
+def load_features(data_storage: DataStorage, config: LoadEmbeddingsConfig) -> list[Feature]:
+    """function to load embeddings from files.
+    Args:
+        data_storage (DataStorage): The data storage instance to load embeddings from.
+        config (LoadEmbeddingsConfig): The configuration for loading embeddings.
+    Returns:
+        list[Feature]: The loaded features.
+    """
+    sub_directory = Path(
+        *[
+            Jobnames.feature_extraction,
+        ]
+    )
+    print(f"Loading features from {Path(*[data_storage.base_path, sub_directory])!s}")
+
+    collected_feature_files = collect_sensor_files(
+        data_storage=data_storage,
+        sub_directory=sub_directory,
+        start_time=config.start_time,
+        stop_time=config.stop_time,
+        filter_str=config.filter_string,
+        file_extension=config.file_extension,
+    )
+
+    features = []
+    for feature_file in collected_feature_files:
+        features.extend(
+            load_features_from_file(data_storage=data_storage, feature_file=feature_file)
+        )
+    return features
+
+
 def load_flowestimations(
     data_storage: DataStorage, config: LoadEmbeddingsConfig
 ) -> dict[str, list[FlowData]]:
@@ -197,43 +231,37 @@ def load_flowestimations(
         start_time=config.start_time,
         stop_time=config.stop_time,
         filter_str=config.filter_string,
-        file_extension=config.file_extension,
+        file_extension=".parquet",
     )
 
-    flowestimation_data = load_flowdata_from_file(
-        data_storage=data_storage, flowdata_file=collected_flowestimation_files[0]
-    )
-
-    for flowestimation_file in collected_flowestimation_files[1:]:
-        flowdata = load_flowdata_from_file(
-            data_storage=data_storage, flowdata_file=flowestimation_file
+    flowestimation_data = defaultdict(list)
+    for file in collected_flowestimation_files:
+        phase = file.filename.split("_", 1)[0]
+        flowestimation_data[phase].extend(
+            load_flowdata_from_file(data_storage=data_storage, flowdata_file=file)
         )
-        for phase in flowestimation_data.keys():
-            if phase in flowdata:
-                flowestimation_data[phase].extend(flowdata[phase])
-            else:
-                flowestimation_data[phase].extend(FlowData(phase, np.nan, np.nan))
 
     return flowestimation_data
 
 
 def load_reference_data(
-    reference_storage: DataStorage, embeddings_loaded: list[Embedding], config: LoadReferencesConfig
+    reference_storage: DataStorage,
+    start_time: float,
+    stop_time: float,
+    config: LoadReferencesConfig,
 ) -> dict[str, list[FlowData]]:
     """
     Asset to load reference data
 
     Args:
         reference_storage (DataStorage): The data storage instance to load reference data from.
-        embeddings_loaded (list[Embedding]): The list of loaded embeddings.
+        start_time (float): The start time for loading reference data.
+        stop_time (float): The stop time for loading reference data.
         config (LoadReferencesConfig): The configuration for loading reference data.
 
     Returns:
         dict[str, list[FlowData]]: The loaded reference data.
     """
-
-    start_time = embeddings_loaded[0].timestamp
-    stop_time = embeddings_loaded[-1].timestamp
 
     sub_directory = Path(*[Jobnames.preprocess_reference])
 

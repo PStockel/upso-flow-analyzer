@@ -7,6 +7,7 @@ from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 
 from flowanalyzer.data.configs import (
     LoadEmatSensorDataConfig,
+    LoadEmatSensorFilesConfig,
     LoadEmbeddingsConfig,
     LoadReferencesConfig,
 )
@@ -16,9 +17,43 @@ from flowanalyzer.data.flow.reference import (
 )
 from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file
-from flowanalyzer.data.sensor.file import collect_sensor_files
+from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.features.ops.feature import add_features_to_embeddings
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
+
+
+@asset(
+    required_resource_keys={"input_storage"},
+    group_name="load_emat_files",
+)
+def sensor_files(
+    context: AssetExecutionContext,
+    config: LoadEmatSensorFilesConfig,
+) -> Output[list[EmatSensorDataFile]]:
+    """Asset to collect EMAT sensor files that should be used to for dataset generation."""
+
+    input_storage: DataStorage = context.resources.input_storage
+
+    context.log.info(f"Loading EMAT sensor data from {input_storage.base_path} ")
+    emat_sensor_files = collect_sensor_files(
+        data_storage=input_storage,
+        start_time=config.start_time,
+        stop_time=config.stop_time,
+        filter_str=config.filter_string,
+        file_extension=config.file_extension,
+        logger=context.log,
+    )
+
+    context.log.info(f"Registered {len(emat_sensor_files)} files in {input_storage.base_path} ")
+    return Output(
+        emat_sensor_files,
+        metadata={
+            "num_files": len(emat_sensor_files),
+            "start_time": config.start_time,
+            "stop_time": config.stop_time,
+        },
+    )
 
 
 @multi_asset(
@@ -37,11 +72,6 @@ def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSenso
     else:
         stop_time = config.stop_time
 
-    if context.job_name == Jobnames.fingerprint_fitting:
-        random_sampling = True
-    else:
-        random_sampling = False
-
     input_storage: DataStorage = context.resources.input_storage
 
     context.log.info(f"Loading EMAT sensor data from {input_storage.base_path} ")
@@ -54,17 +84,9 @@ def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSenso
         logger=context.log,
     )
 
-    if random_sampling:
-        max_meas_num = 2.0 * 3600 / 66
-        meas_num = len(emat_sensor_files) * 10
-        sampling_factor = min(1.0, max_meas_num / meas_num)
-    else:
-        sampling_factor = 1.0
-
     bscans_loaded = load_bscans_from_file_list(
         sensor_files=emat_sensor_files,
         measurements_to_load=config.measurements_to_load,
-        sampling_factor=sampling_factor,
         logger=context.log,
     )
     context.log.info(
@@ -109,18 +131,28 @@ def embeddings_loaded(
     )
     embeddings = []
     for embedding_file in collected_embedding_files:
-        embeddings.extend(
-            load_embeddings_from_file(data_storage=data_storage, embedding_file=embedding_file)
+        embeddings_in_file = load_embeddings_from_file(
+            data_storage=data_storage, embedding_file=embedding_file
         )
+
+        if config.use_features:
+            try:
+                embeddings_extended = add_features_to_embeddings(
+                    embeddings_in_file, embedding_file, data_storage
+                )
+                embeddings.extend(embeddings_extended)
+            except Exception as e:
+                context.log.info(f"No features found for file {embedding_file.filename}: {e}")
+                continue
+        else:
+            for embedding in embeddings_in_file:
+                embedding.embedding_data = np.array(embedding.embedding_data).reshape(-1)
+                embeddings.append(embedding)
 
     context.log.info(
         f"Loaded {len(embeddings)} Embeddings from {len(collected_embedding_files)} files in "
         f"{Path(*[data_storage.base_path, sub_directory])!s} "
     )
-
-    # reshape embedding data to 1D array
-    for embedding in embeddings:
-        embedding.embedding_data = np.array(embedding.embedding_data).reshape(-1)
 
     yield Output(collected_embedding_files, output_name="embedding_files")
     yield Output(embeddings, output_name="embeddings_loaded")

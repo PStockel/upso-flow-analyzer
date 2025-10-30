@@ -57,8 +57,14 @@ def load_dataset(
 
     flowestimations = load_flowestimations(embedding_storage, embedding_config)
 
+    start_time = embeddings[0].timestamp
+    stop_time = embeddings[-1].timestamp
+
     reference_data = load_reference_data(
-        reference_storage=reference_storage, config=reference_config, embeddings_loaded=embeddings
+        reference_storage=reference_storage,
+        config=reference_config,
+        start_time=start_time,
+        stop_time=stop_time,
     )
 
     return embeddings, reference_data, flowestimations
@@ -66,7 +72,7 @@ def load_dataset(
 
 if __name__ == "__main__":
     # decider if CSV output files for incubation are generated
-    GENERATE_CSV_OUTPUT = False
+    GENERATE_CSV_OUTPUT = True
 
     sensor_id = "rofm-n01-0006"
     separator_id = "LCU_Foster_Separator_801"
@@ -74,8 +80,8 @@ if __name__ == "__main__":
     input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
     reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
 
-    start_time = "2025-08-22 12:00:00"
-    stop_time = "2025-09-30 12:00:00"
+    start_time = "2025-08-22 00:00:00"
+    stop_time = "2025-08-23 12:00:00"
 
     data_path = get_joined_path(reference_output_base_path, [separator_id])
     reference_storage = create_data_storage(data_path)
@@ -99,7 +105,7 @@ if __name__ == "__main__":
 
     # train test separation timestamps (red dashed lines in plots)
     separation_timestamps = [
-        datetime.strptime("2025-09-16 01:00:00", "%Y-%m-%d %H:%M:%S"),
+        datetime.strptime("2025-09-14 01:00:00", "%Y-%m-%d %H:%M:%S"),
         # datetime.strptime("2025-07-23 18:00:00", "%Y-%m-%d %H:%M:%S"),
     ]
 
@@ -202,7 +208,8 @@ if __name__ == "__main__":
         for ts in separation_timestamps:
             ax1.axvline(x=ts, color="r", linestyle="--")
 
-    plt.figure()
+    fig_vol = plt.figure()
+    fig_flow = plt.figure()
     for idx, (phase, phase_flowdata) in enumerate(flowdata_aggregated.items()):
         ax1 = plt.subplot(num_phases, 1, idx + 1)
         ax2 = ax1.twinx()
@@ -233,7 +240,8 @@ if __name__ == "__main__":
             well_change_idxs, len(well_change_idxs), len(phase_flowdata_timestamps) - 1
         )
 
-        ax = plt.subplot(num_phases, 1, idx + 1)
+        ax_vol = fig_vol.add_subplot(num_phases, 1, idx + 1)
+        ax_flow = fig_flow.add_subplot(num_phases, 1, idx + 1)
         for start_idx, stop_idx in zip(well_change_idxs[:-1], well_change_idxs[1:]):
             well_reference_flowrates = phase_reference_array[start_idx:stop_idx]
             well_flowrates = phase_flowdata_array[start_idx:stop_idx]
@@ -248,17 +256,29 @@ if __name__ == "__main__":
                 well_flowrates * np.diff(well_timestamps, prepend=well_timestamps[0]) / 3600
             )
 
-            ax.plot(get_datetime(well_timestamps), well_reference_volume, "tab:orange")
-            ax.plot(get_datetime(well_timestamps), well_volume, "b")
+            ax_flow.plot(get_datetime(well_timestamps), well_reference_flowrates, "tab:orange")
+            ax_flow.plot(get_datetime(well_timestamps), well_flowrates, "b")
 
-        ax.xaxis.set_major_formatter(date_format)
-        ax.set_ylabel("Estimated Volume [m³]", color="g")
-        ax.set_ylabel("Reference Volume [m³]", color="tab:orange")
-        ax.set_title(f"Phase {phase}")
-        ax.set_xlabel("Time")
+            ax_vol.plot(get_datetime(well_timestamps), well_reference_volume, "tab:orange")
+            ax_vol.plot(get_datetime(well_timestamps), well_volume, "b")
+
+        ax_flow.xaxis.set_major_formatter(date_format)
+        ax_flow.set_ylabel("Estimated Flowrate [m³/h]", color="g")
+        ax_flow.set_ylabel("Reference Flowrate [m³/h]", color="tab:orange")
+        ax_flow.set_title(f"Phase {phase}")
+        ax_flow.set_xlabel("Time")
+
+        ax_vol.xaxis.set_major_formatter(date_format)
+        ax_vol.set_ylabel("Estimated Volume [m³]", color="g")
+        ax_vol.set_ylabel("Reference Volume [m³]", color="tab:orange")
+        ax_vol.set_title(f"Phase {phase}")
+        ax_vol.set_xlabel("Time")
         for ts in separation_timestamps:
-            ax.axvline(x=ts, color="r", linestyle="--")
-    plt.tight_layout()
+            ax_vol.axvline(x=ts, color="r", linestyle="--")
+            ax_flow.axvline(x=ts, color="r", linestyle="--")
+
+    fig_flow.tight_layout()
+    fig_vol.tight_layout()
 
     # Plot complete flowestimations and reference data
     if "liquid" in list(flowdata.keys()):

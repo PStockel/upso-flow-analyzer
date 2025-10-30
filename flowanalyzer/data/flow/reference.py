@@ -543,11 +543,18 @@ def save_reference_data(
     reference_data_dict: dict[str, pd.DataFrame],
     file_extension: str = ".csv",
     logger: logging.Logger | None = None,
-    job_name: str = "",
+    job_name: str | Path = "",
 ):
     """
     Store a DataFrame as a Parquet file in local or Azure Blob Storage.
     Output naming convention: "{well_name}_{time[optional]}.{file_extension}"
+
+    Args:
+        data_storage (DataStorage): Data storage object to save the files.
+        reference_data_dict (dict[str, pd.DataFrame]): Dictionary of DataFrames to save.
+        file_extension (str): File extension for the output files (e.g., ".csv", ".parquet").
+        logger (logging.Logger): Logger for logging information.
+        job_name (str | Path): Job name or path prefix for saving files.
     """
     for data_name, data in reference_data_dict.items():
         if data.empty:
@@ -596,10 +603,18 @@ def interpolate_reference_data(
 
     min_time = -1
     max_time = np.inf
-    for flowdata_list in reference_flowdata.values():
+    # get max and min time over all phases (max time range)
+    for phase, flowdata_list in reference_flowdata.items():
         timestamps = [flowdata.timestamp for flowdata in flowdata_list]
-        min_time = max(min_time, np.min(timestamps))
-        max_time = min(max_time, np.max(timestamps))
+        try:
+            min_time = max(min_time, np.min(timestamps))
+            max_time = min(max_time, np.max(timestamps))
+        except ValueError:
+            raise ValueError(
+                f"No valid timestamps found for phase: {phase}."
+                f"Make sure that reference data of all phases and embedding data "
+                f"overlap in time."
+            )
     common_reference_time = np.arange(min_time, max_time, separator_sampling_time)
 
     # remove sections from common_reference_time that are not covered by all references
@@ -630,12 +645,15 @@ def interpolate_reference_data(
             fill_value="extrapolate",
         )
 
-        reference_time = common_reference_time
         reference_array = f(common_reference_time)
 
         reference_flowdata[phase] = [
-            FlowData(phase_name=phase, timestamp=reference_time[idx], flowrate=reference_array[idx])
-            for idx in range(len(reference_time))
+            FlowData(
+                phase_name=phase,
+                timestamp=common_reference_time[idx],
+                flowrate=reference_array[idx],
+            )
+            for idx in range(len(common_reference_time))
         ]
 
     return reference_flowdata

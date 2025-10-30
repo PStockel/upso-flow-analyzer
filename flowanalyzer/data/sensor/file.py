@@ -60,6 +60,26 @@ class EmatSensorDataFile(DataFile):
         with h5py.File(file_obj, "r") as hdf5_file:
             yield hdf5_file
 
+    def get_bscan_count(self) -> int:
+        """
+        Get the number of BScans in the EMAT sensor data file.
+        Only valid for cleaned EmatSensorData files.
+
+        Returns:
+            int: Number of BScans in the file.
+        """
+        try:
+            with self.open_hdf5() as hdf5_file:
+                bscan_count = len(hdf5_file["data"])
+        except KeyError as e:
+            raise KeyError(
+                "The HDF5 file does not contain 'data' group."
+                "This function is only valid for cleaned EmatSensorData."
+                "Functionality is not implemented for raw EmatSensorData."
+                "Implement if needed."
+            ) from e
+        return bscan_count
+
 
 class UnknownStateError(Exception):
     """Custom exception for unknown state errors."""
