@@ -5,12 +5,14 @@ from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 from flowanalyzer.automation.utils import update_processed_files
 from flowanalyzer.data.sensor.bscan import (
     BScan,
+    load_bscans_from_file_list,
     save_bscans_to_hdf5,
 )
 from flowanalyzer.data.sensor.embedding import Embedding, save_embeddings_to_hdf5
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.fingerprint.configs import (
     CleaningConfig,
+    FingerprintProcessingConfig,
     ModelConfig,
     NormalizationParametersConfig,
     PostprocessingConfig,
@@ -26,6 +28,7 @@ from flowanalyzer.fingerprint.ops.postprocessing import (
     reduce_embeddings,
 )
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
+from flowanalyzer.fingerprint.ops.utils import check_batch_size
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.utils import get_model_from_class
 from flowanalyzer.model.versioning import (
@@ -37,7 +40,7 @@ from flowanalyzer.utils.dagsterutils import get_tags
 from flowanalyzer.utils.filenames import Jobnames
 
 
-@asset(required_resource_keys={"mlflow_resource"}, group_name="fingerprint")
+@asset(required_resource_keys={"mlflow_resource"}, group_name="fingerprint_model")
 def fingerprint_model(context: AssetExecutionContext, config: ModelConfig) -> BaseAutoEncoder:
     """Asset to create embeddings from sampled EMAT sensor data."""
 
@@ -58,7 +61,7 @@ def fingerprint_model(context: AssetExecutionContext, config: ModelConfig) -> Ba
 
 
 @multi_asset(
-    group_name="fingerprint",
+    group_name="fingerprint_fitting",
     outs={"emat_sensor_data_cleaned": AssetOut(), "cleaning_dict": AssetOut()},
 )
 def emat_sensor_data_cleaned(
@@ -87,7 +90,7 @@ def emat_sensor_data_cleaned(
 
 @multi_asset(
     required_resource_keys={"output_storage"},
-    group_name="fingerprint",
+    group_name="fingerprint_fitting",
     outs={"emat_sensor_data_sampled": AssetOut(), "sampling_dict": AssetOut()},
 )
 def emat_sensor_data_sampled(
@@ -121,21 +124,6 @@ def emat_sensor_data_sampled(
 
     yield Output(bscans_sampled, output_name="emat_sensor_data_sampled")
     yield Output(sampling_dict, output_name="sampling_dict")
-
-
-@asset(required_resource_keys={"output_storage"}, group_name="fingerprint_inference")
-def emat_sensor_data_normalized(
-    context: AssetExecutionContext, emat_sensor_data_sampled, fingerprint_model: BaseAutoEncoder
-) -> list[BScan]:
-    """Asset to normalize sampled EMAT sensor data in inference."""
-
-    bscans_normalized = normalize_emat_sensor_data(
-        bscans=emat_sensor_data_sampled,
-        normalization_parameters=fingerprint_model.normalization_parameters,
-        logger=context.log,
-    )
-
-    return bscans_normalized
 
 
 @multi_asset(
@@ -178,43 +166,6 @@ def emat_sensor_data_normalization_train(
 
 @asset(
     required_resource_keys={"output_storage", "mlflow_resource"},
-    group_name="fingerprint_inference",
-)
-def emat_sensor_embeddings(
-    context: AssetExecutionContext,
-    emat_sensor_data_normalized: list[BScan],
-    emat_sensor_files: list[EmatSensorDataFile],
-    fingerprint_model: BaseAutoEncoder,
-) -> list[Embedding]:
-    """Asset to create embeddings from sampled EMAT sensor data."""
-
-    bscans_channeled = fingerprint_model.channel_bscans(emat_sensor_data_normalized)
-
-    embeddings = fingerprint_model.embed_bscans(bscans_channeled)
-
-    for sensor_file in emat_sensor_files:
-        embeddings_in_file = [
-            embedding
-            for embedding in embeddings
-            if embedding.source_file.filename == sensor_file.filename
-        ]
-
-        save_embeddings_to_hdf5(
-            logger=context.log,
-            data_storage=context.resources.output_storage,
-            file_embeddings=embeddings_in_file,
-            filename=sensor_file.filename,
-            run_id=context.run_id,
-            job_name=context.job_name,
-            postprocessed=False,
-        )
-    update_processed_files(context, emat_sensor_files)
-
-    return embeddings
-
-
-@asset(
-    required_resource_keys={"output_storage", "mlflow_resource"},
     group_name="fingerprint_fitting",
 )
 def emat_sensor_embeddings_train(
@@ -231,40 +182,6 @@ def emat_sensor_embeddings_train(
     return embeddings
 
 
-@asset(required_resource_keys={"output_storage"}, group_name="fingerprint_inference")
-def emat_sensor_embeddings_postprocessed(
-    context: AssetExecutionContext,
-    emat_sensor_embeddings,
-    emat_sensor_files,
-    fingerprint_model: BaseAutoEncoder,
-) -> list[Embedding]:
-    """Asset to postprocess embeddings from EMAT sensor data."""
-
-    embeddings_postprocessed = reduce_embeddings(
-        embeddings=emat_sensor_embeddings,
-        postprocessing_parameters=fingerprint_model.postprocessing_parameters,
-        logger=context.log,
-    )
-
-    for sensor_file in emat_sensor_files:
-        embeddings_in_file = [
-            embedding
-            for embedding in embeddings_postprocessed
-            if embedding.source_file.filename == sensor_file.filename
-        ]
-
-        save_embeddings_to_hdf5(
-            data_storage=context.resources.output_storage,
-            logger=context.log,
-            file_embeddings=embeddings_in_file,
-            filename=sensor_file.filename,
-            run_id=context.run_id,
-            job_name=context.job_name,
-        )
-
-    return embeddings_postprocessed
-
-
 @asset(required_resource_keys={"output_storage"}, group_name="fingerprint_fitting")
 def fingerprint_postprocessing_parameters(
     context: AssetExecutionContext,
@@ -278,6 +195,12 @@ def fingerprint_postprocessing_parameters(
         postprocessing_parameters = PostprocessingParameters(dims_to_keep=config.dims_to_keep)
     else:
         postprocessing_parameters = fingerprint_model.postprocessing_parameters
+
+    if not config.fit_postprocessing:
+        context.log.info(
+            "Skipping postprocessing parameter fitting as fit_postprocessing is set to False."
+        )
+        return postprocessing_parameters
 
     postprocessing_parameters.update(
         embeddings=emat_sensor_embeddings_train,
@@ -303,8 +226,9 @@ def logged_fingerprint_model(  # noqa: PLR0913
     fingerprint_normalization_parameters: NormalizationParameters,
     fingerprint_model: BaseAutoEncoder,
     fingerprint_postprocessing_parameters: PostprocessingParameters,
-    cleaning_dict,
-    sampling_dict,
+    cleaning_dict: dict,
+    sampling_dict: dict,
+    emat_loading_dict: dict,
 ):
     """Asset to save the encoder."""
 
@@ -312,6 +236,7 @@ def logged_fingerprint_model(  # noqa: PLR0913
     fingerprint_model.postprocessing_parameters = fingerprint_postprocessing_parameters
     fingerprint_model.sampling = sampling_dict
     fingerprint_model.cleaning = cleaning_dict
+    fingerprint_model.emat_loading = emat_loading_dict
     run_id = context.resources.mlflow_resource.mlflow_run_id
 
     log_abstract_model(
@@ -324,3 +249,99 @@ def logged_fingerprint_model(  # noqa: PLR0913
 
     log_sensor_data(input_list=emat_sensor_data_cleaned)
     fingerprint_model.log_model()
+
+
+@asset(
+    required_resource_keys={"output_storage", "mlflow_resource", "input_storage"},
+    group_name="fingerprint_inference",
+)
+def generated_fingerprints(
+    context: AssetExecutionContext,
+    sensor_files: list[EmatSensorDataFile],
+    fingerprint_model: BaseAutoEncoder,
+    config: FingerprintProcessingConfig,
+):
+    """Asset to generate fingerprints from EMAT sensor data batchwise."""
+
+    batch_size = check_batch_size(
+        sensor_file=sensor_files[1],
+        measurements_to_load=fingerprint_model.emat_loading["measurements_to_load"],
+        batch_size_in=config.batch_size,
+        logger=context.log,
+    )
+
+    batch_list = [sensor_files[i : i + batch_size] for i in range(0, len(sensor_files), batch_size)]
+    for batch_index, batch_files in enumerate(batch_list):
+        context.log.info(f"Processing batch {batch_index + 1} of {len(batch_list)}")
+
+        bscans_loaded = load_bscans_from_file_list(
+            sensor_files=batch_files,
+            measurements_to_load=fingerprint_model.emat_loading["measurements_to_load"],
+            logger=context.log,
+        )
+        bscans_cleaned = clean_emat_sensor_data(
+            logger=context.log,
+            bscans=bscans_loaded,
+            interpolate=fingerprint_model.cleaning["interpolate"],
+            interpolation_type=fingerprint_model.cleaning["interpolation_type"],
+        )
+        bscans_sampled = sample_emat_sensor_data(
+            bscans=bscans_cleaned,
+            ascan_start=fingerprint_model.sampling["ascan_start"],
+            ascan_stop=fingerprint_model.sampling["ascan_stop"],
+            a_scan_stride=fingerprint_model.sampling["a_scan_stride"],
+            num_of_partitions=fingerprint_model.sampling["num_of_partitions"],
+        )
+        bscans_normalized = normalize_emat_sensor_data(
+            bscans=bscans_sampled,
+            normalization_parameters=fingerprint_model.normalization_parameters,
+            logger=context.log,
+        )
+
+        bscans_channeled = fingerprint_model.channel_bscans(bscans_normalized)
+
+        embeddings = fingerprint_model.embed_bscans(bscans_channeled)
+
+        for sensor_file in batch_files:
+            embeddings_in_file = [
+                embedding
+                for embedding in embeddings
+                if embedding.source_file.filename == sensor_file.filename
+            ]
+
+            save_embeddings_to_hdf5(
+                logger=context.log,
+                data_storage=context.resources.output_storage,
+                file_embeddings=embeddings_in_file,
+                filename=sensor_file.filename,
+                run_id=context.run_id,
+                job_name=context.job_name,
+                postprocessed=False,
+            )
+        update_processed_files(context, batch_files)
+
+        if config.apply_postprocessing:
+            embeddings_postprocessed = reduce_embeddings(
+                embeddings=embeddings,
+                postprocessing_parameters=fingerprint_model.postprocessing_parameters,
+                logger=context.log,
+            )
+
+            for sensor_file in batch_files:
+                embeddings_in_file = [
+                    embedding
+                    for embedding in embeddings_postprocessed
+                    if embedding.source_file.filename == sensor_file.filename
+                ]
+
+                save_embeddings_to_hdf5(
+                    data_storage=context.resources.output_storage,
+                    logger=context.log,
+                    file_embeddings=embeddings_in_file,
+                    filename=sensor_file.filename,
+                    run_id=context.run_id,
+                    job_name=context.job_name,
+                )
+
+        context.log.info(f"Finished processing batch {batch_index + 1} of {len(batch_list)}")
+    context.log.info("Finished processing all batches.")

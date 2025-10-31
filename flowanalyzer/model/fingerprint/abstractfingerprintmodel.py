@@ -19,6 +19,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
     cleaning: dict | None
     sampling: dict | None
+    emat_loading: dict | None
     normalization_parameters: NormalizationParameters | None
     postprocessing_parameters: PostprocessingParameters | None
 
@@ -31,6 +32,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
         postprocessing_parameters: Optional[PostprocessingParameters] = None,
         cleaning: Optional[dict] = None,
         sampling: Optional[dict] = None,
+        emat_loading: Optional[dict] = None,
         **kwargs,
     ):
         """
@@ -51,6 +53,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
         self.normalization_parameters = normalization_parameters
         self.cleaning = cleaning
         self.sampling = sampling
+        self.emat_loading = emat_loading
         self.postprocessing_parameters = postprocessing_parameters
 
     @abstractmethod
@@ -154,6 +157,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
         params = {}
         sampling = {}
         cleaning = {}
+        emat_loading = {}
 
         run = get_model_run(run_id=run_id, model_name=model_name, version=version, alias=alias)
 
@@ -165,6 +169,12 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
             elif key.startswith("cleaning_"):
                 cleaning[key.replace("cleaning_", "")] = (
                     str_to_bool(value) if key == "cleaning_interpolate" else value
+                )
+            elif key.startswith("emat_loading_"):
+                emat_loading[key.replace("emat_loading_", "")] = (
+                    list(ast.literal_eval(value))
+                    if key == "emat_loading_measurements_to_load"
+                    else value
                 )
             # to ensure backwards compatibility, the following keys are mapped to the new keys
             # TODO: remove this mapping in future versions
@@ -186,6 +196,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
         params["run_id"] = run.info.run_id
         params["sampling"] = sampling
         params["cleaning"] = cleaning
+        params["emat_loading"] = emat_loading
         params["name"] = run.data.params["name"]
 
         if "num_stages" not in params:

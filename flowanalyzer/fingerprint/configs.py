@@ -40,5 +40,13 @@ class ModelConfig(Config):
 class PostprocessingConfig(Config):
     """Configuration class for post-processing."""
 
+    fit_postprocessing: bool = True
     reset_parameters: bool = True
     dims_to_keep: int = 100
+
+
+class FingerprintProcessingConfig(Config):
+    """Configuration class for fingerprint post-processing."""
+
+    apply_postprocessing: bool = True
+    batch_size: int = 5

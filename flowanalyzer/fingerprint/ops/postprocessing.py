@@ -21,11 +21,17 @@ class PostprocessingParameters:
     pca: PCA
     dims_to_keep: int
 
-    def __init__(self, embedding_list=None, pca: PCA = PCA(), dims_to_keep: int = 2):
+    def __init__(
+        self,
+        embedding_list=None,
+        pca: PCA = PCA(),
+        dims_to_keep: int = 2,
+    ):
         """
         Initialize the PostprocessingParameters instance.
 
         Args:
+            dims_to_keep: Number of dimensions to keep after PCA.
             embedding_list: List of embeddings to be used for postprocessing.
             pca: PCA instance for dimensionality reduction.
         """
