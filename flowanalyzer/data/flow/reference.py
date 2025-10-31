@@ -575,7 +575,6 @@ def save_reference_data(
             continue
 
         time_range_tag = get_time_range_tag(data["time"])
-
         file_path = Path(
             *[
                 job_name,
