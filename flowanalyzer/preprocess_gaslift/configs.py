@@ -1,11 +1,11 @@
-"""This module defines configuration classes for preprocessing reference data."""
+"""This module defines configuration classes for preprocessing gaslift data."""
 
 from dagster import Config
 from pydantic import Field
 
 
 class LoadRawGasliftConfig(Config):
-    """Configuration class for loading selected data from raw reference files."""
+    """Configuration class for loading selected data from raw gaslift files."""
 
     filter_string: str = "Foster"
     file_extension: str = "csv"

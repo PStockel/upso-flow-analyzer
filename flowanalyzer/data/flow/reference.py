@@ -195,7 +195,7 @@ def load_raw_reference_files(
         logger=logger,
     )
 
-    df_dict = _get_raw_reference_data_from_files(
+    df_dict = load_raw_reference_data_from_files(
         data_storage=reference_storage,
         reference_files=reference_files,
         config=config,
@@ -203,13 +203,14 @@ def load_raw_reference_files(
     return df_dict
 
 
-def _get_raw_reference_data_from_files(
+def load_raw_reference_data_from_files(
     data_storage: DataStorage,
     reference_files: list[DataFile],
     config: LoadRawReferencesConfig,
 ) -> dict[str, ReferenceDataGroup]:
     """
-    Load raw reference data from CSV or XLSX files, optionally splitting them into logical groups.
+    Load raw reference data from tabular files (CSV or XLSX), optionally
+    splitting them into logical groups.
     If an Excel file has only one sheet, the group prefix is the file stem;
     otherwise, the sheet name is appended.
     """
@@ -217,25 +218,18 @@ def _get_raw_reference_data_from_files(
     ref_data_dict: dict[str, ReferenceDataGroup] = {}
 
     for reference_file in reference_files:
-        dataframes = _read_raw_file_to_dataframes(
-            data_storage=data_storage,
-            filepath=reference_file.filepath,
-            header=config.header,
-        )
-
         column_groups = _get_volume_column_conversion_dict(config)
         extract_misc = False
 
-        for name, df in dataframes.items():
-            ref_data_dict.update(
-                _split_dataframe(
-                    df=df,
-                    group_prefix=name,
-                    column_groups=column_groups,
-                    extract_misc=extract_misc,
-                ),
+        ref_data_dict.update(
+            _load_and_split_tabular_file(
+                data_storage=data_storage,
+                file_path=reference_file.filepath,
+                header=config.header,
+                column_groups=column_groups,
+                extract_misc=extract_misc,
             )
-
+        )
     return ref_data_dict
 
 
@@ -256,7 +250,7 @@ def load_raw_gaslift_files(
         logger=logger,
     )
 
-    df_dict = _get_raw_gaslift_data_from_files(
+    df_dict = load_raw_gaslift_data_from_files(
         data_storage=reference_storage,
         reference_files=reference_files,
         config=config,
@@ -264,13 +258,13 @@ def load_raw_gaslift_files(
     return df_dict
 
 
-def _get_raw_gaslift_data_from_files(
+def load_raw_gaslift_data_from_files(
     data_storage: DataStorage,
     reference_files: list[DataFile],
     config: LoadRawGasliftConfig,
 ) -> dict[str, ReferenceDataGroup]:
     """
-    Load raw gaslift data from CSV or XLSX files.
+    Load raw gaslift data from tabular files (CSV or XLSX).
     If an Excel file has only one sheet, the group prefix is the file stem;
     otherwise, the sheet name is appended.
     """
@@ -278,29 +272,113 @@ def _get_raw_gaslift_data_from_files(
     ref_data_dict: dict[str, ReferenceDataGroup] = {}
 
     for reference_file in reference_files:
-        dataframes = _read_raw_file_to_dataframes(
-            data_storage=data_storage,
-            filepath=reference_file.filepath,
-            header=config.header,
-        )
-
         column_groups = _get_gaslift_column_conversion_dict(config)
         extract_misc = True
 
-        for name, df in dataframes.items():
-            ref_data_dict.update(
-                _split_dataframe(
-                    df=df,
-                    group_prefix=name,
-                    column_groups=column_groups,
-                    extract_misc=extract_misc,
-                ),
+        ref_data_dict.update(
+            _load_and_split_tabular_file(
+                data_storage=data_storage,
+                file_path=reference_file.filepath,
+                header=config.header,
+                column_groups=column_groups,
+                extract_misc=extract_misc,
             )
-
+        )
     return ref_data_dict
 
 
-def _read_raw_file_to_dataframes(
+def _get_gaslift_column_conversion_dict(
+    raw_ref_config: LoadRawGasliftConfig,
+) -> dict[str, ReferenceIndicesGroup]:
+    """
+    Get column groups for loading gaslift data.
+    Args:
+        raw_ref_config (LoadRawGasliftConfig): The raw gaslift configuration.
+    Returns:
+        dict[str, ReferenceIndicesGroup]: A mapping of gaslift group names
+        to their column indices.
+    """
+
+    column_groups = {}
+
+    column_groups["gaslift"] = ReferenceIndicesGroup(
+        column_indices=(raw_ref_config.time_column, *raw_ref_config.gaslift_columns),
+        unit=None,
+    )
+
+    return column_groups
+
+
+def _get_volume_column_conversion_dict(
+    raw_ref_config: LoadRawReferencesConfig,
+) -> dict[str, ReferenceIndicesGroup]:
+    """
+    Get column groups and unit conversions for loading reference data.
+    Args:
+        raw_ref_config (LoadRawReferencesConfig): The raw reference configuration.
+    Returns:
+        dict[str, ReferenceIndicesGroup]: A mapping of reference group names
+        to their column indices and units.
+    """
+
+    column_groups: dict[str, ReferenceIndicesGroup] = {}
+
+    specs = {
+        "water": (
+            raw_ref_config.water_unit.lower(),
+            raw_ref_config.water_time_column,
+            raw_ref_config.water_data_column,
+        ),
+        "oil": (
+            raw_ref_config.oil_unit.lower(),
+            raw_ref_config.oil_time_column,
+            raw_ref_config.oil_data_column,
+        ),
+        "gas": (
+            raw_ref_config.gas_unit.lower(),
+            raw_ref_config.gas_time_column,
+            raw_ref_config.gas_data_column,
+        ),
+    }
+
+    for group_name, (unit_raw, t_col, d_col) in specs.items():
+        unit = (unit_raw or "").lower()
+
+        column_groups[group_name] = ReferenceIndicesGroup(
+            column_indices=(t_col, d_col),
+            unit=unit,
+        )
+
+    return column_groups
+
+
+def _load_and_split_tabular_file(
+    data_storage: DataStorage,
+    file_path: Path,
+    header: list[int],
+    column_groups: dict[str, ReferenceIndicesGroup],
+    extract_misc: bool,
+) -> dict[str, ReferenceDataGroup]:
+    dataframes = _load_tabular_file_to_dataframes(
+        data_storage=data_storage,
+        filepath=file_path,
+        header=header,
+    )
+
+    split_dict = {}
+    for name, df in dataframes.items():
+        split_dict.update(
+            _split_dataframe_by_column_group(
+                df=df,
+                group_prefix=name,
+                column_groups=column_groups,
+                extract_misc=extract_misc,
+            ),
+        )
+    return split_dict
+
+
+def _load_tabular_file_to_dataframes(
     data_storage: DataStorage,
     filepath: Path,
     header: list[int] | None,
@@ -310,7 +388,7 @@ def _read_raw_file_to_dataframes(
 
     Args:
         data_storage: Storage handler providing a `.get(path)` context manager.
-        filepath: Path to the file within the storage.
+        filepath: Full path to the file containing suffix. e.g. "path_to_file/reference.csv"
         header: Header row(s) for pandas read operations.
 
     Returns:
@@ -410,72 +488,7 @@ def _auto_detect_header_rows(
     return header_rows
 
 
-def _get_gaslift_column_conversion_dict(
-    raw_ref_config: LoadRawGasliftConfig,
-) -> dict[str, ReferenceIndicesGroup]:
-    """
-    Get column groups for loading gaslift data.
-    Args:
-        raw_ref_config (LoadRawGasliftConfig): The raw gaslift configuration.
-    Returns:
-        dict[str, ReferenceIndicesGroup]: A mapping of gaslift group names
-        to their column indices.
-    """
-
-    column_groups = {}
-
-    column_groups["gaslift"] = ReferenceIndicesGroup(
-        column_indices=(raw_ref_config.time_column, *raw_ref_config.gaslift_columns),
-        unit=None,
-    )
-
-    return column_groups
-
-
-def _get_volume_column_conversion_dict(
-    raw_ref_config: LoadRawReferencesConfig,
-) -> dict[str, ReferenceIndicesGroup]:
-    """
-    Get column groups and unit conversions for loading reference data.
-    Args:
-        raw_ref_config (LoadRawReferencesConfig): The raw reference configuration.
-    Returns:
-        dict[str, ReferenceIndicesGroup]: A mapping of reference group names
-        to their column indices and units.
-    """
-
-    column_groups: dict[str, ReferenceIndicesGroup] = {}
-
-    specs = {
-        "water": (
-            raw_ref_config.water_unit.lower(),
-            raw_ref_config.water_time_column,
-            raw_ref_config.water_data_column,
-        ),
-        "oil": (
-            raw_ref_config.oil_unit.lower(),
-            raw_ref_config.oil_time_column,
-            raw_ref_config.oil_data_column,
-        ),
-        "gas": (
-            raw_ref_config.gas_unit.lower(),
-            raw_ref_config.gas_time_column,
-            raw_ref_config.gas_data_column,
-        ),
-    }
-
-    for group_name, (unit_raw, t_col, d_col) in specs.items():
-        unit = (unit_raw or "").lower()
-
-        column_groups[group_name] = ReferenceIndicesGroup(
-            column_indices=(t_col, d_col),
-            unit=unit,
-        )
-
-    return column_groups
-
-
-def _split_dataframe(
+def _split_dataframe_by_column_group(
     df: pd.DataFrame,
     group_prefix: str,
     column_groups: dict[str, ReferenceIndicesGroup],
