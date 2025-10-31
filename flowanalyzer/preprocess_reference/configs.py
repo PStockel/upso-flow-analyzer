@@ -9,7 +9,7 @@ class LoadRawReferencesConfig(Config):
 
     filter_string: str = "Foster"
     file_extension: str = "csv"
-    header: list[int] | None = Field(default_factory=lambda: [0])
+    header: list[int] = [0]  # noqa: RUF012
     water_data_column: int = 1
     water_time_column: int = 0
     water_unit: str = "bbl"

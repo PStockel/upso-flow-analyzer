@@ -1,7 +1,6 @@
 """This module defines configuration classes for preprocessing gaslift data."""
 
 from dagster import Config
-from pydantic import Field
 
 
 class LoadRawGasliftConfig(Config):
@@ -9,8 +8,6 @@ class LoadRawGasliftConfig(Config):
 
     filter_string: str = "Foster"
     file_extension: str = "csv"
-    header: list[int] | None = Field(default_factory=lambda: [0])
+    header: list[int] = [0]  # noqa: RUF012
     time_column: int = 0
-    gaslift_columns: list[int] = Field(
-        ..., description="Indices of gaslift columns (e.g., [1, 2, 3])."
-    )
+    gaslift_columns: list[int] = [4, 5, 6]  # noqa: RUF012

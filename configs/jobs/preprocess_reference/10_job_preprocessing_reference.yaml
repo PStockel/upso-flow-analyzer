@@ -21,7 +21,7 @@ ops:
         timezone: America/North_Dakota/Center
   reference_output:
     config:
-      file_extension: csv
+      file_extension: parquet
 resources:
   reference_storage:
     config:
