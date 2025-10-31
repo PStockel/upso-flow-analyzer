@@ -52,13 +52,11 @@ from flowanalyzer.features.assets import human_generated_features
 from flowanalyzer.fingerprint.assets import (
     emat_sensor_data_cleaned,
     emat_sensor_data_normalization_train,
-    emat_sensor_data_normalized,
     emat_sensor_data_sampled,
-    emat_sensor_embeddings,
-    emat_sensor_embeddings_postprocessed,
     emat_sensor_embeddings_train,
     fingerprint_model,
     fingerprint_postprocessing_parameters,
+    generated_fingerprints,
     logged_fingerprint_model,
 )
 from flowanalyzer.monitoring.assets import saved_sensor_configuration
@@ -116,24 +114,23 @@ job_fingerprint_fitting = define_asset_job(
         "scheduling",
         "load_emat_data",
         "fingerprint",
+        "fingerprint_model",
         "fingerprint_fitting",
     ),
     description="Job to fit the parameters of the fingerprint pipeline to the sensor.",
 )
-
 
 job_fingerprint_inference = define_asset_job(
     name=Jobnames.fingerprint_inference,
     selection=AssetSelection.groups(
         "scheduling",
         "job_history",
-        "load_emat_data",
-        "fingerprint",
+        "load_emat_files",
+        "fingerprint_model",
         "fingerprint_inference",
     ),
     description="Job to calculate fingerprints from EMAT sensor input data.",
 )
-
 
 job_autocalibration_train = define_asset_job(
     name=Jobnames.autocalibration_train,
@@ -233,11 +230,8 @@ def get_assets_list():
         fingerprint_model,
         emat_sensor_data_cleaned,
         emat_sensor_data_sampled,
-        emat_sensor_data_normalized,
         emat_sensor_data_normalization_train,
-        emat_sensor_embeddings,
         emat_sensor_embeddings_train,
-        emat_sensor_embeddings_postprocessed,
         fingerprint_postprocessing_parameters,
         logged_fingerprint_model,
         embeddings_loaded,
@@ -265,6 +259,7 @@ def get_assets_list():
         reference_time_aligned,
         human_generated_features,
         references_prefiltered,
+        generated_fingerprints,
     ]
 
 

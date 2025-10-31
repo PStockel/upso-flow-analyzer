@@ -62,6 +62,7 @@ def sensor_files(
     outs={
         "emat_sensor_files": AssetOut(),
         "emat_sensor_data_loaded": AssetOut(),
+        "emat_loading_dict": AssetOut(),
     },
 )
 def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSensorDataConfig):
@@ -95,6 +96,7 @@ def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSenso
     )
     yield Output(emat_sensor_files, output_name="emat_sensor_files")
     yield Output(bscans_loaded, output_name="emat_sensor_data_loaded")
+    yield Output(config.model_dump(), output_name="emat_loading_dict")
 
 
 @multi_asset(
