@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import numpy as np
 from dagster import AssetExecutionContext, asset
 from torch.utils.data import DataLoader
 
@@ -29,10 +30,11 @@ from flowanalyzer.data.sensor.file import (
 from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata, load_dataset_metadata
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.fingerprint.resnetencoder import ResNetAutoEncoder
-from flowanalyzer.model.utils import get_max_batch_size, get_model_from_class
+from flowanalyzer.model.utils import get_model_from_class
 from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run
 from flowanalyzer.utils.dagsterutils import get_tags
 from flowanalyzer.utils.filenames import Dirnames
+from flowanalyzer.utils.ioutils import get_max_batch_size
 
 
 @asset(
@@ -159,12 +161,14 @@ def trained_backbone_model(
         model_class=config.model_class,
         **config.model_params,
     )
+    bscan_memory = (
+        int(np.prod(autoencoder.input_size)) * autoencoder.input_channels * 4
+    )  # 4 bytes for float32
 
     batch_size = min(
         config.batch_size,
         get_max_batch_size(
-            input_size=autoencoder.input_size,
-            input_channels=autoencoder.input_channels,
+            bscan_memory=bscan_memory,
             device_type=autoencoder.encoder.device.type,
         ),
     )

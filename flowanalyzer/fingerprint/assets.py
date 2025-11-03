@@ -28,7 +28,6 @@ from flowanalyzer.fingerprint.ops.postprocessing import (
     reduce_embeddings,
 )
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
-from flowanalyzer.fingerprint.ops.utils import check_batch_size
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.utils import get_model_from_class
 from flowanalyzer.model.versioning import (
@@ -38,6 +37,7 @@ from flowanalyzer.model.versioning import (
 )
 from flowanalyzer.utils.dagsterutils import get_tags
 from flowanalyzer.utils.filenames import Jobnames
+from flowanalyzer.utils.ioutils import check_batch_size
 
 
 @asset(required_resource_keys={"mlflow_resource"}, group_name="fingerprint_model")
