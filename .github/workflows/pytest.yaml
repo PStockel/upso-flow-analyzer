@@ -2,7 +2,14 @@ name: 🧪 pytest
 
 on:
   pull_request:
+    # branches:
+    #   - develop
     types: [opened, reopened, synchronize]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   test:
@@ -17,22 +24,37 @@ jobs:
 
     steps:
       - name: ⬇️ Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: 🐍 Setup Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      # install poetry before running setup-python:
+      # https://github.com/actions/setup-python/blob/main/docs/advanced-usage.md#caching-packages
+      - name: Install poetry
+        run: pipx install poetry
+
+      - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: poetry
 
-      - name: 🔨 Setup Poetry
-        uses: abatilo/actions-poetry@v3
+      - name: Azure login
+        uses: azure/login@v2
         with:
-          poetry-version: "2.1.2"
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: get Azure CLI access token
+        id: get_access_token
+        shell: bash
+        run: |
+          AZ_TOKEN=$(az account get-access-token --query accessToken -o tsv)
+          echo "::add-mask::$AZ_TOKEN"
+          echo "AZ_TOKEN=$AZ_TOKEN" >> "$GITHUB_OUTPUT"
 
       - name: 🔨 Install dependencies
         env:
-          POETRY_HTTP_BASIC_AZ_SLID_USERNAME: ${{ secrets.POETRY_HTTP_BASIC_AZ_SLID_USERNAME }}
-          POETRY_HTTP_BASIC_AZ_SLID_PASSWORD: ${{ secrets.POETRY_HTTP_BASIC_AZ_SLID_PASSWORD }}
+          POETRY_HTTP_BASIC_AZ_SLID_USERNAME: user
+          POETRY_HTTP_BASIC_AZ_SLID_PASSWORD: ${{ steps.get_access_token.outputs.AZ_TOKEN }}
         run: |
           poetry config virtualenvs.create false
           poetry install --with dev
