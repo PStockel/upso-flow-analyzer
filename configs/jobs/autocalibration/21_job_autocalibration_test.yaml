@@ -1,26 +1,38 @@
 ops:
   embeddings_loaded:
     config:
-      filter_string: single_state
       file_extension: .hdf5
-      start_time: 2025-06-11 12:00:00
-      stop_time: 2025-06-11 17:00:00
+      filter_string: mux_config
+      start_time: 2025-08-22 00:00:00
+      stop_time: 2025-09-30 00:00:00
+      use_features: false
       use_full_embeddings: true
-  embeddings_preprocessed:
+  evaluation_results:
     config:
-      apply_preprocessing: true
-      number_of_selected_features: 100
-  data_aggregated_without_reference:
+      train_test_separation_date: 2025-09-22 00:00:00
+  flowdata_aggregated_with_reference:
     config:
-      combine_to_liquid: true
-      aligned_timestamps_between_phases: true
+      aligned_timestamps_between_phases: false
       separator_sampling_time: 900
+  loaded_autocalibration_model:
+    config:
+      alias: champion
+      model_class: BayesianRidgeModel
+      registered_model_name: BayesianRidgeModel
+      run_id: ''
+      version: 0
+  references_loaded:
+    config:
+      file_extension: .csv
 resources:
+  mlflow_resource:
+    config:
+      experiment_name: Default
+      system_metric_logging: 'false'
   output_storage:
     config:
-      experiment_id: default_experiment
-      sensor_id: default_sensor
-  reference_storage:
+      experiment_id: LCU_Foster_Separator_801
+      sensor_id: rofm-n01-0006
+  reference_output_storage:
     config:
-      experiment_id: default_experiment
-      separator_id: default_separator
+      separator_id: LCU_Foster_Separator_801

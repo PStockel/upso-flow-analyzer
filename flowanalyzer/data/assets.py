@@ -3,29 +3,57 @@
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 
-from flowanalyzer.autocalibration.configs import AggregationConfig
 from flowanalyzer.data.configs import (
     LoadEmatSensorDataConfig,
+    LoadEmatSensorFilesConfig,
     LoadEmbeddingsConfig,
     LoadReferencesConfig,
 )
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.flow.reference import (
     load_cleaned_reference_from_file,
-    load_raw_reference_files,
-)
-from flowanalyzer.data.ops.aggregation import (
-    aggregate_fingerprint_to_reference,
-    aggregate_flowdata_to_reference,
 )
 from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file
-from flowanalyzer.data.sensor.file import collect_sensor_files
+from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.features.ops.feature import add_features_to_embeddings
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
+
+
+@asset(
+    required_resource_keys={"input_storage"},
+    group_name="load_emat_files",
+)
+def sensor_files(
+    context: AssetExecutionContext,
+    config: LoadEmatSensorFilesConfig,
+) -> Output[list[EmatSensorDataFile]]:
+    """Asset to collect EMAT sensor files that should be used to for dataset generation."""
+
+    input_storage: DataStorage = context.resources.input_storage
+
+    context.log.info(f"Loading EMAT sensor data from {input_storage.base_path} ")
+    emat_sensor_files = collect_sensor_files(
+        data_storage=input_storage,
+        start_time=config.start_time,
+        stop_time=config.stop_time,
+        filter_str=config.filter_string,
+        file_extension=config.file_extension,
+        logger=context.log,
+    )
+
+    context.log.info(f"Registered {len(emat_sensor_files)} files in {input_storage.base_path} ")
+    return Output(
+        emat_sensor_files,
+        metadata={
+            "num_files": len(emat_sensor_files),
+            "start_time": config.start_time,
+            "stop_time": config.stop_time,
+        },
+    )
 
 
 @multi_asset(
@@ -34,6 +62,7 @@ from flowanalyzer.utils.filenames import Dirnames, Jobnames
     outs={
         "emat_sensor_files": AssetOut(),
         "emat_sensor_data_loaded": AssetOut(),
+        "emat_loading_dict": AssetOut(),
     },
 )
 def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSensorDataConfig):
@@ -43,11 +72,6 @@ def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSenso
         stop_time = config.start_time
     else:
         stop_time = config.stop_time
-
-    if context.job_name == Jobnames.fingerprint_fitting:
-        random_sampling = True
-    else:
-        random_sampling = False
 
     input_storage: DataStorage = context.resources.input_storage
 
@@ -64,7 +88,7 @@ def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSenso
     bscans_loaded = load_bscans_from_file_list(
         sensor_files=emat_sensor_files,
         measurements_to_load=config.measurements_to_load,
-        random_sampling=random_sampling,
+        logger=context.log,
     )
     context.log.info(
         f"Loaded {len(bscans_loaded)} BScans from {len(emat_sensor_files)} files in "
@@ -72,6 +96,7 @@ def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSenso
     )
     yield Output(emat_sensor_files, output_name="emat_sensor_files")
     yield Output(bscans_loaded, output_name="emat_sensor_data_loaded")
+    yield Output(config.model_dump(), output_name="emat_loading_dict")
 
 
 @multi_asset(
@@ -80,6 +105,7 @@ def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSenso
     outs={
         "embedding_files": AssetOut(),
         "embeddings_loaded": AssetOut(),
+        "embeddings_config_dict": AssetOut(),
     },
 )
 def embeddings_loaded(
@@ -90,7 +116,7 @@ def embeddings_loaded(
     data_storage = context.resources.output_storage
     sub_directory = Path(
         *[
-            Jobnames.inference,
+            Jobnames.fingerprint_inference,
             Dirnames.embedding if config.use_full_embeddings else Dirnames.embedding_postprocessed,
         ]
     )
@@ -107,45 +133,32 @@ def embeddings_loaded(
     )
     embeddings = []
     for embedding_file in collected_embedding_files:
-        embeddings.extend(
-            load_embeddings_from_file(data_storage=data_storage, embedding_file=embedding_file)
+        embeddings_in_file = load_embeddings_from_file(
+            data_storage=data_storage, embedding_file=embedding_file
         )
+
+        if config.use_features:
+            try:
+                embeddings_extended = add_features_to_embeddings(
+                    embeddings_in_file, embedding_file, data_storage
+                )
+                embeddings.extend(embeddings_extended)
+            except Exception as e:
+                context.log.info(f"No features found for file {embedding_file.filename}: {e}")
+                continue
+        else:
+            for embedding in embeddings_in_file:
+                embedding.embedding_data = np.array(embedding.embedding_data).reshape(-1)
+                embeddings.append(embedding)
 
     context.log.info(
         f"Loaded {len(embeddings)} Embeddings from {len(collected_embedding_files)} files in "
         f"{Path(*[data_storage.base_path, sub_directory])!s} "
     )
 
-    # reshape embedding data to 1D array
-    for embedding in embeddings:
-        embedding.embedding_data = np.array(embedding.embedding_data).reshape(-1)
-
     yield Output(collected_embedding_files, output_name="embedding_files")
     yield Output(embeddings, output_name="embeddings_loaded")
-
-
-@asset(
-    group_name="Preprocessing_Reference",
-    required_resource_keys={"reference_storage", "reference_pipeline"},
-)
-def reference_raw(
-    context: AssetExecutionContext,
-) -> dict[str, pd.DataFrame]:
-    """
-    Load reference data from file (CSV, Excel, etc.) into a dictionary of DataFrames.
-    """
-    config = context.resources.reference_pipeline.get_load_raw_references_config()
-    reference_data = load_raw_reference_files(
-        reference_storage=context.resources.reference_storage,
-        logger=context.log,
-        config=config,
-    )
-    context.log.info(
-        f"Loaded {len(reference_data)} reference data from "
-        f"{Path(*[context.resources.reference_storage.base_path])!s} "
-        f"with filter string {config.filter_str}."
-    )
-    return reference_data
+    yield Output(config.model_dump(), output_name="embeddings_config_dict")
 
 
 @asset(
@@ -162,12 +175,13 @@ def references_loaded(
     start_time = embeddings_loaded[0].timestamp
     stop_time = embeddings_loaded[-1].timestamp
 
-    sub_directory = Path(*[Jobnames.preprocess_reference])
+    sub_directory = Path(*[Jobnames.preprocess_reference, Dirnames.cleaned_reference])
 
     phase_reference = load_cleaned_reference_from_file(
         data_storage=context.resources.reference_output_storage,
         sub_directory=sub_directory,
         file_pattern=config.filter_str,
+        file_extension=config.file_extension,
         time_of_first_measurement=start_time,
         time_of_last_measurement=stop_time,
         logger=context.log,
@@ -176,72 +190,6 @@ def references_loaded(
         f"Loaded {len(phase_reference)} reference data for time range"
         f" {start_time} to {stop_time} from "
         f"{Path(*[context.resources.reference_output_storage.base_path, sub_directory])!s} "
-        f"with file pattern {config.reference_file_pattern}."
+        f"with file pattern {config.filter_str}."
     )
     return phase_reference
-
-
-@multi_asset(
-    group_name="aggregation_with_reference",
-    outs={
-        "embeddings_aggregated_with_reference": AssetOut(),
-        "references_aggregated_with_reference": AssetOut(),
-    },
-)
-def data_aggregated_with_reference(
-    context: AssetExecutionContext,
-    embeddings_loaded: list[Embedding],
-    references_loaded: dict[str, list[FlowData]],
-    config: AggregationConfig,
-):
-    """Asset to aggregate the embeddings and according to the reference data timestamps."""
-
-    context.log.info(
-        f"Aggregating {len(embeddings_loaded)} embeddings and "
-        f" {len(references_loaded)} reference data items."
-    )
-
-    embeddings_aggregated_with_reference, references_aggregated_with_reference = (
-        aggregate_fingerprint_to_reference(
-            embeddings=embeddings_loaded,
-            reference_flowdata=references_loaded,
-            separator_sampling_time=config.separator_sampling_time,
-            aligned_timestamps_between_phases=config.aligned_timestamps_between_phases,
-            combine_to_liquid=config.combine_to_liquid,
-        )
-    )
-
-    yield Output(
-        embeddings_aggregated_with_reference, output_name="embeddings_aggregated_with_reference"
-    )
-    yield Output(
-        references_aggregated_with_reference, output_name="references_aggregated_with_reference"
-    )
-
-
-@multi_asset(
-    group_name="autocalibration_eval",
-    outs={"flow_estimations_aggregated": AssetOut(), "references_aggregated": AssetOut()},
-)
-def data_aggregated_without_reference(
-    context: AssetExecutionContext,
-    flow_estimations: dict[str, list[FlowData]],
-    references_loaded: dict[str, list[FlowData]],
-    config: AggregationConfig,
-):
-    """Asset to aggregate the estimated flows to match with the reference data timestamps."""
-
-    flow_estimations_aggregated, references_aggregated = aggregate_flowdata_to_reference(
-        estimations=flow_estimations,
-        reference_flowdata=references_loaded,
-        separator_sampling_time=config.separator_sampling_time,
-        aligned_timestamps_between_phases=config.aligned_timestamps_between_phases,
-        combine_to_liquid=config.combine_to_liquid,
-    )
-    context.log.info(
-        f"Aggregated {len(flow_estimations)} flow estimations and "
-        f"{len(references_loaded)} reference data items."
-    )
-
-    yield Output(flow_estimations_aggregated, output_name="flow_estimations_aggregated")
-    yield Output(references_aggregated, output_name="references_aggregated")

@@ -1,59 +1,67 @@
 """Model utility functions."""
 
+from logging import Logger
 from typing import Optional
 
-from flowanalyzer.model.baseautoencoder import BaseAutoEncoder
-from flowanalyzer.model.customencoder import CustomAutoEncoder
-from flowanalyzer.model.resnetencoder import ResNetAutoEncoder
+from mlflow.pyfunc import PythonModel
+
+from flowanalyzer.model.autocalibration.bayesianridgemodel import BayesianRidgeModel
+from flowanalyzer.model.autocalibration.guassianprocessmodel import GaussianProcessModel
+from flowanalyzer.model.autocalibration.randomforestmodel import RandomForestModel
+from flowanalyzer.model.fingerprint.ematresnetautoencoder import EmatResNetAutoEncoder
+from flowanalyzer.model.fingerprint.resnetencoder import ResNetAutoEncoder
 
 ENCODER_CLASSES = {
-    "customautoencoder": CustomAutoEncoder,
     "resnetautoencoder": ResNetAutoEncoder,
+    "bayesianridgemodel": BayesianRidgeModel,
+    "gaussianprocessmodel": GaussianProcessModel,
+    "randomforestmodel": RandomForestModel,
+    "ematresnetautoencoder": EmatResNetAutoEncoder,
     # Add more types as needed
 }
 
 
-def get_encoder_from_type(
-    mlflow_resource,
+def get_model_from_class(  # noqa: PLR0913
     model_class: str,
     model_name: Optional[str] = None,
-    model_id: Optional[str] = "",
+    run_id: Optional[str] = "",
     version: Optional[int] = 0,
+    alias: Optional[str] = "",
+    logger: Logger | None = None,
     **kwargs,
-) -> BaseAutoEncoder:
+) -> PythonModel:
     """
     Factory function to get an encoder based on the model type.
 
     Args:
-        encoder_id (str): Unique identifier for the encoder.
-        encoder_type (str): Type of the model (e.g. "resnet" or "custom").
-        model_storage (DataStorage): Storage instance for the model.
-                **kwargs: Additional parameters for custom encoders, such as:
-            - input_dim (int): Dimensions of encoder input.
-            - hidden_dim (int): Dimensions of hidden layer.
-            - encoding_dim (int): Dimensions of encoding.
-            - output_dim (int): Dimensions of decoder output.
+        model_class: Type of the model (e.g., 'customautoencoder', 'resnetautoencoder').
+        model_name: Name of the model (ventually the name the model was registered with).
+        run_id: Unique identifier of the MLFlow run the model was trained in.
+        version: Version of the model. Defaults to 0 for a newly initialized model.
+        alias: Alias for the model.
+        **kwargs: Additional parameters specific to the model type.
 
     Returns:
         Encoder instance corresponding to the model type.
     """
-
+    # TODO: find model class based on name
     cls = ENCODER_CLASSES.get(model_class.lower())
     if cls is None:
         raise ValueError(f"Unknown model class: {model_class}")
 
-    if version > 0:
+    if alias or version > 0:  # TODO: make hierarchy explicit
         return cls.get_model(
-            mlflow_resource=mlflow_resource,
-            registered_name=model_name,
+            registered_model_name=model_name,
             version=version,
+            alias=alias,
         )
-    elif model_id:
+    elif run_id:
         return cls.get_model(
-            mlflow_resource=mlflow_resource,
-            run_id=model_id,
+            run_id=run_id,
         )
     else:
+        if logger:
+            logger.info(f"Initializing new model of class {model_class} with name {model_name}.")
         return cls(
             name=model_name,
             **kwargs,

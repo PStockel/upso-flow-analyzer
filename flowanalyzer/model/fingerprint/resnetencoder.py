@@ -1,0 +1,145 @@
+"""Resnet encoder model that was pretrained on ImageNet."""
+
+import numpy as np
+import torch
+import torchvision as tv
+
+from flowanalyzer.data.sensor.bscan import BScan
+from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.model.convertermodels.resnetencoder import ResNetEncoder
+from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
+
+
+class ResNetAutoEncoder(BaseAutoEncoder):
+    """Resnet encoder model that was pretrained on ImageNet."""
+
+    encoder: ResNetEncoder
+    decoder: None
+    encoder_cls = ResNetEncoder
+    decoder_cls = None
+
+    transform: torch.nn.Module
+
+    """
+    Initializes the ResNetEncoder with a ResNet model.
+    ResNet is a pretrained model, so no training is required.
+    Only encoders are used, no decoders.
+
+    Args:
+        storage (DataStorage): Storage instance for the model.
+        run_id (str): Unique identifier for the model.
+    """
+
+    def _initialize_model(self, **kwargs):
+        """
+        Initialize the encoder model. This method is called in the initialization.
+        Note: ResNet does not use a decoder, so decoder_weights_path is not used.
+        """
+
+        self.encoder = ResNetEncoder(
+            version=self.version,
+            run_id=self.run_id,
+            **kwargs,
+        )
+
+        # Get normalization config from kwargs if present
+        transform_config = kwargs.get("transform_normalisation", {})
+        mean = transform_config.get("mean", [0.485, 0.456, 0.406])
+        std = transform_config.get("std", [0.229, 0.224, 0.225])
+
+        # QUEST: what is this for?
+        self.transform = tv.transforms.Normalize(mean=mean, std=std)
+
+    def train(
+        self,
+        bscans: list[BScan],
+        epochs: int,
+        batch_size: int,
+        learning_rate: float,
+        tags: dict[str, str],
+    ):
+        """
+        In case of pretrained ResNet, no training is required and the downloaded weights are saved.
+
+        Args:
+            bscans: List of BScan objects to encode.
+            epochs: Number of epochs for training
+            batch_size: Size of each training batch
+            learning_rate: Learning rate of optimizer
+            tags: Tags to associate with the training run
+        """
+
+        raise Exception("Training of ResNet not implemented; use different model for training.")
+
+    def get_channeled_bscan(self, bscan: BScan) -> BScan:
+        """
+        Creates a single-channeled BScan.
+        Args:
+            bscan: BScan object to encode.
+        Returns:
+            BScan: A single channeled BScan.
+        """
+        bscan_shape = bscan.scan_data.shape
+
+        current_scan_data = np.empty((bscan_shape[0], 3, bscan_shape[1], bscan_shape[2]))
+
+        current_scan_data[:, 0, :, :] = np.abs(bscan.scan_data)
+        current_scan_data[:, 1, :, :] = np.real(bscan.scan_data)
+        current_scan_data[:, 2, :, :] = np.imag(bscan.scan_data)
+
+        return BScan(
+            timestamp=bscan.timestamp,
+            scan_data=current_scan_data,
+            ascan_sampling_time=bscan.ascan_sampling_time,
+            source_file=bscan.source_file,
+            measurement_names=bscan.measurement_names,
+        )
+
+    def get_bscan_embedding(self, bscan: BScan) -> Embedding:
+        """
+        Creates a single embedding for a BScan using the encoder model.
+
+        Args:
+            bscan: BScan object to encode.
+
+        Returns:
+            Embedding: A single embedding for a BScan using the encoder model.
+        """
+        bscan_transformed = torch.tensor(
+            bscan.scan_data, dtype=torch.float, device=self.encoder.device
+        )
+
+        bscan_transformed = self.transform(bscan_transformed)
+
+        embedding_data = self.encoder(bscan_transformed)
+        embedding_data = embedding_data.squeeze(-1).squeeze(-1).detach().cpu().numpy()
+
+        return Embedding(
+            timestamp=bscan.timestamp, embedding_data=embedding_data, source_file=bscan.source_file
+        )
+
+    def forward(self, input_tensor: torch.tensor) -> torch.tensor:  # TODO: where is this used?
+        """
+        Forward method of AutoEncoder.
+
+        Args:
+            input_tensor: Input tensor
+
+        Returns:
+            Model output tensor
+        """
+        return self.encoder(input_tensor)
+
+    @staticmethod
+    def compose_bscans_to_tensor(
+        batch: list[list[BScan]],
+    ) -> tuple[torch.Tensor, np.ndarray]:
+        """
+        Collate a list of BScan data objects into a batched tensor.
+
+        Raises:
+            NotImplementedError: If this method is not implemented.
+        """
+        raise NotImplementedError(
+            "Training methods of ResNet not implemented; use different model for training."
+        )

@@ -1,8 +1,8 @@
 """Module for Embedding and its utility functions."""
 
-import io
 import logging
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
 import h5py
@@ -14,6 +14,7 @@ from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames
 
 
+@dataclass
 class Embedding:
     """
     Class representing an embedding.
@@ -37,6 +38,17 @@ class Embedding:
         self.embedding_data = embedding_data
         self.timestamp = timestamp
         self.source_file = source_file
+
+    def to_dict(self) -> dict:
+        """Convert the Embedding instance to a dictionary."""
+        return {
+            "timestamp": self.timestamp,
+            "filepath": str(self.source_file.filepath) if self.source_file else None,
+            "storage_base_path": str(self.source_file.storage.base_path)
+            if self.source_file
+            else None,
+            "filename": self.source_file.filename if self.source_file else None,
+        }
 
 
 def get_embeddings_in_time(
@@ -92,7 +104,7 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
     else:
         filepath = Path(*[job_name, Dirnames.embedding, filename])
 
-    with io.BytesIO() as file:
+    with data_storage.open_write_stream(filepath) as file:
         with h5py.File(file, "w") as h5file:
             data_group_in_hdf5 = h5file.create_group("data")
 
@@ -100,7 +112,7 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
                 group_name = f"embedding_{embedding_idx:03d}"
                 group = data_group_in_hdf5.create_group(group_name)
                 group.attrs["timestamp"] = embedding.timestamp
-                group.create_dataset("data", data=embedding.embedding_data)
+                group.create_dataset("data", data=embedding.embedding_data, compression="gzip")
 
             config_grp = h5file.create_group("config")
 
@@ -109,8 +121,6 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
                 "code_version", data=image_name if image_name else Repo(".").head.commit.hexsha[:7]
             )
             config_grp.create_dataset("dagster_run_id", data=run_id)
-        file.seek(0)
-        data_storage.put(filepath, file)
 
     logger.info(f"Saving {len(file_embeddings)} Embedding objects to {filepath}")
 

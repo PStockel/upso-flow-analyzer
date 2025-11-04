@@ -6,8 +6,10 @@ from typing import Optional, Union
 
 import numpy as np
 
+from flowanalyzer.data.flow.flowdata import FlowData
+from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.utils.arrayutils import denorm_from_min_to_max, norm_from_min_to_max
+from flowanalyzer.utils.arrayutils import denorm_from_standard, norm_to_standard
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 
 
@@ -16,35 +18,47 @@ class NormalizationParameters:
     Class to hold normalization parameters for different phases.
     """
 
-    embedding_min: dict[str, np.ndarray]
-    embedding_max: dict[str, np.ndarray]
-    flow_min: dict[str, np.ndarray]
-    flow_max: dict[str, np.ndarray]
+    embedding_shift: np.ndarray
+    embedding_scale: np.ndarray
+    embedding_clip_idx: np.ndarray
+    flow_shift: dict[str, np.ndarray]
+    flow_scale: dict[str, np.ndarray]
+    use_robust_scaler: bool
+    noise_clip_factor: float
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
-        embedding_min: Optional[dict[str, np.ndarray]] = {},
-        embedding_max: Optional[dict[str, np.ndarray]] = {},
-        flow_min: Optional[dict[str, Union[np.ndarray, float]]] = {},
-        flow_max: Optional[dict[str, Union[np.ndarray, float]]] = {},
+        embedding_shift: Optional[np.ndarray] = np.array([[0.0]]),
+        embedding_scale: Optional[np.ndarray] = np.array([[1.0]]),
+        embedding_clip_idx: Optional[np.ndarray] = np.array([[]]),
+        flow_shift: Optional[dict[str, Union[np.ndarray, float]]] = {},
+        flow_scale: Optional[dict[str, Union[np.ndarray, float]]] = {},
+        use_robust_scaler: bool = False,
+        noise_clip_factor: float = 0.1,
     ):
         """
         Initialize the NormalizationParameters instance.
 
         Args:
-            embedding_min: Min value for embedding normalization, as a NumPy array.
-                Default to a 1x1 zero array.
-            embedding_max: Max value for embedding normalization, as a NumPy array.
-                Default to a 1x1 zero array.
-            flow_min: Min value for flow normalization, as a NumPy array or float.
-                Default to a 1x1 zero array.
-            flow_max: Max value for flow normalization, as a NumPy array or float.
-                Default to a 1x1 zero array.
+            embedding_shift: Shift value (e.g., mean or median) for embedding normalization,
+                as a NumPy array. Default to a 1x1 zero array.
+            embedding_scale: Scale value (e.g., std or IQR) for embedding normalization,
+                as a NumPy array. Default to a 1x1 zero array.
+            embedding_clip_idx: Indices to clip embedding values, as a NumPy array.
+                Default to an empty array.
+            flow_shift: Shift value (e.g., mean or median) for flow normalization,
+                as a dict of NumPy arrays or floats per phase. Default empty dict.
+            flow_scale: Scale value (e.g., std or IQR) for flow normalization,
+                as a dict of NumPy arrays or floats per phase. Default empty dict.
+            use_robust_scaler: Whether to use robust scaling for normalization.
         """
-        self.embedding_min = embedding_min
-        self.embedding_max = embedding_max
-        self.flow_min = flow_min
-        self.flow_max = flow_max
+        self.embedding_shift = embedding_shift
+        self.embedding_scale = embedding_scale
+        self.embedding_clip_idx = embedding_clip_idx
+        self.flow_shift = flow_shift
+        self.flow_scale = flow_scale
+        self.use_robust_scaler = use_robust_scaler
+        self.noise_clip_factor = noise_clip_factor
 
     @classmethod
     def _get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
@@ -75,10 +89,13 @@ class NormalizationParameters:
             dict: Dictionary representation of the normalization parameters.
         """
         return {
-            "embedding_min": self.embedding_min,
-            "embedding_max": self.embedding_max,
-            "flow_min": self.flow_min,
-            "flow_max": self.flow_max,
+            "embedding_shift": self.embedding_shift,
+            "embedding_scale": self.embedding_scale,
+            "embedding_clip_idx": self.embedding_clip_idx,
+            "flow_shift": self.flow_shift,
+            "flow_scale": self.flow_scale,
+            "use_robust_scaler": self.use_robust_scaler,
+            "noise_clip_factor": self.noise_clip_factor,
         }
 
     def save(
@@ -164,7 +181,7 @@ class NormalizationParameters:
         log_msg = f"Normalization parameters reset to default values: {self.as_dict()}"
         logger.info(log_msg) if logger else print(log_msg)
 
-    def update(self, phase: str, embedding_data: np.ndarray, flow_data: np.ndarray):
+    def update(self, embeddings: list[Embedding], flowdata_for_phases: dict[str, list[FlowData]]):
         """
         Fit the normalization parameters for the considered phase based on the provided embeddings.
 
@@ -175,100 +192,129 @@ class NormalizationParameters:
             flow_data: FlowData object containing the flow data to use for fitting.
         """
 
-        if phase in self.embedding_min:
-            self.embedding_min[phase] = np.minimum(
-                self.embedding_min[phase], np.min(embedding_data, axis=0, keepdims=True)
-            )
-            self.embedding_max[phase] = np.maximum(
-                self.embedding_max[phase], np.max(embedding_data, axis=0, keepdims=True)
-            )
-            self.flow_min[phase] = np.minimum(
-                self.flow_min[phase], np.min(flow_data, axis=0, keepdims=True)
-            )
-            self.flow_max[phase] = np.maximum(
-                self.flow_max[phase], np.max(flow_data, axis=0, keepdims=True)
-            )
+        embeddings_array = np.array([embedding.embedding_data for embedding in embeddings])
+
+        if self.use_robust_scaler:
+            self.embedding_shift = np.median(embeddings_array, axis=0, keepdims=True)
+            self.embedding_scale = np.percentile(
+                embeddings_array, 75, axis=0, keepdims=True
+            ) - np.percentile(embeddings_array, 25, axis=0, keepdims=True)
         else:
-            self.embedding_min[phase] = np.min(embedding_data, axis=0, keepdims=True)
-            self.embedding_max[phase] = np.max(embedding_data, axis=0, keepdims=True)
-            self.flow_min[phase] = np.min(flow_data, axis=0, keepdims=True)
-            self.flow_max[phase] = np.max(flow_data, axis=0, keepdims=True)
+            self.embedding_shift = np.mean(embeddings_array, axis=0, keepdims=True)
+            self.embedding_scale = np.std(embeddings_array, axis=0, keepdims=True)
+
+        mean_scale = np.mean(self.embedding_scale)
+
+        self.embedding_clip_idx = np.argwhere(
+            np.squeeze(self.embedding_scale) < mean_scale * self.noise_clip_factor
+        )
+
+        for phase, flowdata_per_phase in flowdata_for_phases.items():
+            flow_array = np.array([flowdata.flowrate for flowdata in flowdata_per_phase])
+            if self.use_robust_scaler:
+                self.flow_shift[phase] = np.median(flow_array, axis=0, keepdims=True)
+                self.flow_scale[phase] = np.percentile(
+                    flow_array, 75, axis=0, keepdims=True
+                ) - np.percentile(flow_array, 25, axis=0, keepdims=True)
+            else:
+                self.flow_shift[phase] = np.mean(flow_array, axis=0, keepdims=True)
+                self.flow_scale[phase] = np.std(flow_array, axis=0, keepdims=True)
 
 
 def normalize_flows(
-    phase: str,
-    flow_data: np.ndarray,
+    flowdata_for_phases: dict[str, list[FlowData]],
     normalization_parameters: NormalizationParameters,
-) -> np.ndarray:
+) -> dict[str, list[FlowData]]:
     """
-    Normalize the flow data using the min and max values from the normalization parameters.
+    Normalize the flow data using the shift and scale values from the normalization parameters.
 
     Args:
-        phase: The phase for which to normalize the data.
-        flow_data: The input flow data to normalize.
+        flow_data: The flow data to normaalize.
         normalization_parameters: NormalizationParameters object containing the
-            normalization parameters (min and max).
+            normalization parameters (shift and scale).
 
     Returns:
-        np.ndarray: The normalized flow data.
+        dict[str, list[FlowData]]: The normalized data.
     """
-    # Apply min-max normalization
 
-    normalized_flow = norm_from_min_to_max(
-        flow_data,
-        normalization_parameters.flow_min[phase],
-        normalization_parameters.flow_max[phase],
-    )
-    return normalized_flow
+    normalized_flowdata = {}
+    for phase, flowdata_per_phase in flowdata_for_phases.items():
+        flowdata_array = np.array([flow.flowrate for flow in flowdata_per_phase])
+        normalized_flow_array = norm_to_standard(
+            array=flowdata_array,
+            mean=normalization_parameters.flow_shift[phase],
+            std=normalization_parameters.flow_scale[phase],
+        )
+        normalized_flowdata[phase] = [
+            FlowData(
+                phase_name=phase,
+                timestamp=flowdata.timestamp,
+                flowrate=normalized_flow_array[idx],
+                outlier_score=flowdata.outlier_score,
+                source_file=flowdata.source_file,
+            )
+            for idx, flowdata in enumerate(flowdata_per_phase)
+        ]
+    return normalized_flowdata
 
 
 def denormalize_flows(
     phase: str,
-    flow_data: Union[float, np.ndarray],
+    flow: Union[float, np.ndarray],
     normalization_parameters: NormalizationParameters,
-) -> np.ndarray:
+) -> Union[float, np.ndarray]:
     """
-    Denormalize the flow data using the min and max values from the normalization parameters.
+    Denormalize the flow data using the shift and scale values from the normalization parameters.
 
     Args:
         phase: The phase for which to denormalize the data.
-        flow_data: The normalized flow data to denormalize.
+        flow: The normalized flow data to denormalize.
         normalization_parameters: NormalizationParameters object containing the
-            normalization parameters (min and max).
-
+            normalization parameters (shift and scale).
     Returns:
-        np.ndarray: The denormalized data.
+        Union[float, np.ndarray]: The denormalized flow
     """
-    # Apply inverse min-max normalization
 
-    denormalized_flow = denorm_from_min_to_max(
-        flow_data,
-        normalization_parameters.flow_min[phase],
-        normalization_parameters.flow_max[phase],
+    denormalized_flow = denorm_from_standard(
+        array=flow,
+        mean=normalization_parameters.flow_shift[phase],
+        std=normalization_parameters.flow_scale[phase],
     )
     return denormalized_flow
 
 
 def normalize_embeddings(
-    phase: str,
-    embedding_data: np.ndarray,
+    embeddings: list[Embedding],
     normalization_parameters: NormalizationParameters,
-) -> np.ndarray:
+) -> list[Embedding]:
     """
-    Normalize the embedding data using the min and max values from the normalization parameters.
+    Normalize the embedding data using the shift and scale values from the normalization parameters.
 
     Args:
-        phase: The phase for which to normalize the data.
-        embedding_data: The embedding data to normalize.
+        embeddings: The embedding data to normalize.
         normalization_parameters: NormalizationParameters object containing the
-            normalization parameters (min and max).
+            normalization parameters (shift and scale).
 
     Returns:
-        np.ndarray: The normalized data.
+        list[Embedding]: The normalized data.
     """
-    normalized_embedding = norm_from_min_to_max(
-        embedding_data,
-        normalization_parameters.embedding_min[phase],
-        normalization_parameters.embedding_max[phase],
+
+    embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
+    embedding_array = norm_to_standard(
+        array=embedding_array,
+        mean=normalization_parameters.embedding_shift,
+        std=normalization_parameters.embedding_scale,
     )
-    return np.nan_to_num(normalized_embedding, nan=0.0)
+    embedding_array[:, normalization_parameters.embedding_clip_idx] = 0.0
+    embedding_array = np.nan_to_num(embedding_array, nan=0.0)
+
+    normalized_embeddings = [
+        Embedding(
+            timestamp=embedding.timestamp,
+            embedding_data=embedding_array[idx],
+            source_file=embedding.source_file,
+        )
+        for idx, embedding in enumerate(embeddings)
+    ]
+
+    return normalized_embeddings

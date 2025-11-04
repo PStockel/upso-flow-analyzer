@@ -21,8 +21,11 @@ class PreprocessingParameters:
     """
 
     feature_indices: dict[str, list[int]]
+    apply_preprocessing: bool
 
-    def __init__(self, feature_indices: Optional[dict[str, list[int]]] = None):
+    def __init__(
+        self, apply_preprocessing: bool, feature_indices: Optional[dict[str, list[int]]] = None
+    ):
         """
         Initialize the Autocalibration Preprocessing Parameters instance.
 
@@ -30,6 +33,7 @@ class PreprocessingParameters:
             feature_indices: indexes of features to extract.
         """
         self.feature_indices = feature_indices if feature_indices is not None else {}
+        self.apply_preprocessing = apply_preprocessing
 
     @classmethod
     def _get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
@@ -59,7 +63,10 @@ class PreprocessingParameters:
         Returns:
             dict: Dictionary representation of the preprocessing parameters.
         """
-        return {"feature_indices": self.feature_indices}
+        return {
+            "apply_preprocessing": self.apply_preprocessing,
+            "feature_indices": self.feature_indices,
+        }
 
     def save(
         self,
@@ -201,12 +208,17 @@ def preprocess_embeddings(
     Returns:
         Embedding: A new Embedding object with preprocessed data.
     """
-    preprocessed_data = embedding.embedding_data[preprocessing_parameters.feature_indices[phase]]
-    return Embedding(
-        timestamp=embedding.timestamp,
-        embedding_data=preprocessed_data,
-        source_file=embedding.source_file,
-    )
+    if preprocessing_parameters.apply_preprocessing:
+        preprocessed_data = embedding.embedding_data[
+            preprocessing_parameters.feature_indices[phase]
+        ]
+        return Embedding(
+            timestamp=embedding.timestamp,
+            embedding_data=preprocessed_data,
+            source_file=embedding.source_file,
+        )
+    else:
+        return embedding
 
 
 def get_corr(v1, v2):

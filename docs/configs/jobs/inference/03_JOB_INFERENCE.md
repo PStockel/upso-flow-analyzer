@@ -85,7 +85,7 @@ emat_sensor_embeddings:
       input_dim: 1141652
       hidden_dim: 128
       output_dim: 1141652
-      encoding_dim: 10
+      embedding_size: 10
 # Alternative for pretrained ResNet encoder:
 #   id: resnet_encoder_v1
 #   type: resnet

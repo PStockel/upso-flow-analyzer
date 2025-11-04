@@ -1,0 +1,32 @@
+ops:
+  backbone_datasets_metadata:
+    config:
+      name: default_dataset
+      version: 0
+  trained_backbone_model:
+    config:
+      batch_size: 32
+      epochs: 10
+      learning_rate: 0.001
+      model_class: EmatResNetAutoEncoder
+      model_name: EmatResNetAutoEncoder
+      model_params:
+        base_channels: 64
+        blocks_per_stage: 1
+        input_channels: 32
+        input_size:
+          - 128
+          - 103
+        embedding_size: 256
+        num_stages: 3
+        output_channels: 32
+      train_sampling: 1.0
+      val_sampling: 1.0
+  evaluated_backbone_model:
+    config:
+      test_sampling: 1.0
+resources:
+  mlflow_resource:
+    config:
+      experiment_name: backbone
+      system_metric_logging: "True"

@@ -2,8 +2,11 @@
 functions to load data using the functions from flowanalyzer framework
 """
 
+import io
+from collections import defaultdict
 from pathlib import Path
 
+import h5py
 import numpy as np
 import pandas as pd
 
@@ -17,6 +20,7 @@ from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file
 from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.features.ops.feature import Feature, load_features_from_file
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
@@ -25,10 +29,10 @@ class MiscData:
     Class to hold flow data of a phase.
     """
 
-    timestamp: float
-    flowrate: float
+    timestamp: np.ndarray
+    values: np.ndarray
 
-    def __init__(self, timestamps: float, values: float):
+    def __init__(self, timestamps: np.ndarray, values: np.ndarray):
         """
         Initialize the data object with values and corresponding timestamps.
 
@@ -41,6 +45,108 @@ class MiscData:
         self.values = values
 
 
+def save_misc_to_hdf5(
+    data_storage: DataStorage,
+    filename: str,
+    misc_data: MiscData,
+):
+    """
+    Save the misc data object to a hdf5 file.
+
+    Args:
+        data_storage (DataStorage): The data storage instance to save the data to.
+        filename (str): The name of the file to save the data to.
+        misc_data (MiscData): The misc data object to save.
+    """
+    with io.BytesIO() as buffer:
+        with h5py.File(buffer, "w") as file:
+            file.create_dataset("timestamps", data=misc_data.timestamps)
+            file.create_dataset("values", data=misc_data.values)
+
+        buffer.seek(0)
+        data_storage.put(filename, buffer)
+
+
+def load_embedding_timestamps(
+    data_storage: DataStorage, config: LoadEmbeddingsConfig
+) -> list[Embedding]:
+    """function to load embeddings from files.
+    Args:
+        data_storage (DataStorage): The data storage instance to load embeddings from.
+        config (LoadEmbeddingsConfig): The configuration for loading embeddings.
+    Returns:
+        list[Embedding]: The loaded embeddings.
+    """
+    sub_directory = Path(
+        *[
+            Jobnames.fingerprint_inference,
+            Dirnames.embedding_postprocessed,
+        ]
+    )
+    print(f"Loading embeddings timestamps from {Path(*[data_storage.base_path, sub_directory])!s}")
+
+    collected_embedding_files = collect_sensor_files(
+        data_storage=data_storage,
+        sub_directory=sub_directory,
+        start_time=config.start_time,
+        stop_time=config.stop_time,
+        filter_str=config.filter_string,
+        file_extension=config.file_extension,
+    )
+
+    embedding_timestamps = []
+    for embedding_file in collected_embedding_files:
+        with data_storage.get(embedding_file.filepath) as file:
+            with h5py.File(file, "r") as hdf5_file:
+                data_group_in_hdf5 = hdf5_file["data"]
+                for group_name in data_group_in_hdf5.keys():
+                    group = data_group_in_hdf5[group_name]
+                    timestamp = group.attrs["timestamp"]
+                    embedding_timestamps.append(timestamp)
+
+    print(f"Loaded {len(embedding_timestamps)} embeddings timestamps from files.")
+    return embedding_timestamps
+
+
+def load_bscan_timestamps(
+    data_storage: DataStorage, config: LoadEmbeddingsConfig
+) -> list[Embedding]:
+    """function to load embeddings from files.
+    Args:
+        data_storage (DataStorage): The data storage instance to load embeddings from.
+        config (LoadEmbeddingsConfig): The configuration for loading embeddings.
+    Returns:
+        list[Embedding]: The loaded embeddings.
+    """
+
+    collected_sensor_files = collect_sensor_files(
+        data_storage=data_storage,
+        start_time=config.start_time,
+        stop_time=config.stop_time,
+        filter_str=config.filter_string,
+        file_extension=config.file_extension,
+    )
+
+    print(f"Loading bscan timestamps from {Path(*[data_storage.base_path])!s}")
+
+    bscan_timestamps = []
+    for sensor_file in collected_sensor_files:
+        with data_storage.get(sensor_file.filepath) as file:
+            with h5py.File(file, "r") as iq_file:
+                state_data = iq_file["state_data"]
+
+                for state_idx, state_name in enumerate(state_data.keys()):
+                    current_state_data = state_data[state_name]
+
+                    current_timestamp = current_state_data.attrs["timestamp"]
+
+                    bscan_timestamps.append(current_timestamp)
+
+    print(f"Loaded {len(bscan_timestamps)} bscan timestamps from files.")
+
+    return bscan_timestamps
+
+
 def load_embeddings(data_storage: DataStorage, config: LoadEmbeddingsConfig) -> list[Embedding]:
     """function to load embeddings from files.
     Args:
@@ -51,7 +157,7 @@ def load_embeddings(data_storage: DataStorage, config: LoadEmbeddingsConfig) -> 
     """
     sub_directory = Path(
         *[
-            Jobnames.inference,
+            Jobnames.fingerprint_inference,
             Dirnames.embedding if config.use_full_embeddings else Dirnames.embedding_postprocessed,
         ]
     )
@@ -74,6 +180,38 @@ def load_embeddings(data_storage: DataStorage, config: LoadEmbeddingsConfig) -> 
     return embeddings
 
 
+def load_features(data_storage: DataStorage, config: LoadEmbeddingsConfig) -> list[Feature]:
+    """function to load embeddings from files.
+    Args:
+        data_storage (DataStorage): The data storage instance to load embeddings from.
+        config (LoadEmbeddingsConfig): The configuration for loading embeddings.
+    Returns:
+        list[Feature]: The loaded features.
+    """
+    sub_directory = Path(
+        *[
+            Jobnames.feature_extraction,
+        ]
+    )
+    print(f"Loading features from {Path(*[data_storage.base_path, sub_directory])!s}")
+
+    collected_feature_files = collect_sensor_files(
+        data_storage=data_storage,
+        sub_directory=sub_directory,
+        start_time=config.start_time,
+        stop_time=config.stop_time,
+        filter_str=config.filter_string,
+        file_extension=config.file_extension,
+    )
+
+    features = []
+    for feature_file in collected_feature_files:
+        features.extend(
+            load_features_from_file(data_storage=data_storage, feature_file=feature_file)
+        )
+    return features
+
+
 def load_flowestimations(
     data_storage: DataStorage, config: LoadEmbeddingsConfig
 ) -> dict[str, list[FlowData]]:
@@ -93,47 +231,44 @@ def load_flowestimations(
         start_time=config.start_time,
         stop_time=config.stop_time,
         filter_str=config.filter_string,
-        file_extension=config.file_extension,
+        file_extension=".parquet",
     )
 
-    flowestimation_data = load_flowdata_from_file(
-        data_storage=data_storage, flowdata_file=collected_flowestimation_files[0]
-    )
-
-    for flowestimation_file in collected_flowestimation_files[1:]:
-        flowdata = load_flowdata_from_file(
-            data_storage=data_storage, flowdata_file=flowestimation_file
+    flowestimation_data = defaultdict(list)
+    for file in collected_flowestimation_files:
+        phase = file.filename.split("_", 1)[0]
+        flowestimation_data[phase].extend(
+            load_flowdata_from_file(data_storage=data_storage, flowdata_file=file)
         )
-        for phase in flowestimation_data.keys():
-            flowestimation_data[phase].extend(flowdata[phase])
 
     return flowestimation_data
 
 
 def load_reference_data(
-    reference_storage: DataStorage, embeddings_loaded: list[Embedding], config: LoadReferencesConfig
+    reference_storage: DataStorage,
+    start_time: float,
+    stop_time: float,
+    config: LoadReferencesConfig,
 ) -> dict[str, list[FlowData]]:
     """
     Asset to load reference data
 
     Args:
         reference_storage (DataStorage): The data storage instance to load reference data from.
-        embeddings_loaded (list[Embedding]): The list of loaded embeddings.
+        start_time (float): The start time for loading reference data.
+        stop_time (float): The stop time for loading reference data.
         config (LoadReferencesConfig): The configuration for loading reference data.
 
     Returns:
         dict[str, list[FlowData]]: The loaded reference data.
     """
 
-    start_time = embeddings_loaded[0].timestamp
-    stop_time = embeddings_loaded[-1].timestamp
-
     sub_directory = Path(*[Jobnames.preprocess_reference])
 
     phase_reference = load_cleaned_reference_from_file(
         data_storage=reference_storage,
         sub_directory=sub_directory,
-        file_pattern=config.reference_file_pattern,
+        file_pattern=config.filter_str,
         time_of_first_measurement=start_time,
         time_of_last_measurement=stop_time,
     )
@@ -141,7 +276,7 @@ def load_reference_data(
         f"Loaded {len(phase_reference)} reference data for time range"
         f" {start_time} to {stop_time} from "
         f"{Path(*[reference_storage.base_path, sub_directory])!s} "
-        f"with file pattern {config.reference_file_pattern}."
+        f"with file pattern {config.filter_str!r}."
     )
     return phase_reference
 
@@ -170,7 +305,7 @@ def load_environment_data(
     environment_data = load_injection_data_from_file(
         data_storage=data_storage,
         sub_directory=sub_directory,
-        file_pattern=config.reference_file_pattern,
+        file_pattern=config.filter_str,
         start_time=start_time,
         stop_time=stop_time,
     )

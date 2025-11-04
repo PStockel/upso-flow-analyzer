@@ -12,11 +12,17 @@ from flowanalyzer.autocalibration.assets import (
     flow_estimations,
     normalization_train,
 )
+from flowanalyzer.automation.sensors import (
+    run_canceled_sensor,
+    run_failure_sensor,
+    run_success_sensor,
+)
 from flowanalyzer.data.assets import (
     data_aggregated_with_reference,
     data_aggregated_without_reference,
     embeddings_loaded,
     load_emat_sensor_files,
+    reference_raw,
     references_loaded,
 )
 from flowanalyzer.fingerprint.assets import (
@@ -24,11 +30,6 @@ from flowanalyzer.fingerprint.assets import (
     emat_sensor_embeddings_postprocessed,
     encoder_training,
     postprocessing_parameters,
-)
-from flowanalyzer.monitoring.sensors.jobhistory import (
-    run_canceled_sensor,
-    run_failure_sensor,
-    run_success_sensor,
 )
 from flowanalyzer.preprocess_emat.assets import (
     emat_sensor_data_cleaned,
@@ -38,10 +39,9 @@ from flowanalyzer.preprocess_emat.assets import (
 )
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
+    reference_flow_calculated,
     reference_grouped,
-    reference_interpolated,
     reference_output,
-    reference_raw,
     reference_standardized,
 )
 from flowanalyzer.resources import (
@@ -85,7 +85,6 @@ def get_resources():
         "model_storage": model_storage,
         "set_configuration": set_configuration,
         "empty_processed": empty_processed,
-        # "mlflow_resource": MyMlflowResource(),
     }
 
 
@@ -117,7 +116,7 @@ def get_assets_list():
         reference_raw,
         reference_standardized,
         reference_filtered,
-        reference_interpolated,
+        reference_flow_calculated,
         reference_grouped,
         reference_output,
         model_benchmark,

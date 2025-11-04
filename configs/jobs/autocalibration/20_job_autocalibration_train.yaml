@@ -1,30 +1,47 @@
 ops:
   autocalibration_model:
     config:
-      bayes_alpha_1: 0.001
-      bayes_alpha_2: 0.01
+      model_class: BayesianRidgeModel
+      model_name: BayesianRidgeModel
+      model_params:
+        bayes_alpha_1: 0.001
+        bayes_alpha_2: 0.01
+  embeddings_aggregated_with_reference:
+    config:
+      aligned_timestamps_between_phases: false
+      combine_to_liquid: false
+      separator_sampling_time: 900
   embeddings_loaded:
     config:
-      filter_string: single_state
       file_extension: .hdf5
-      start_time: 2025-06-11 12:00:00
-      stop_time: 2025-06-11 17:00:00
+      filter_string: mux_config
+      start_time: 2025-08-22 00:00:00
+      stop_time: 2025-09-16 00:00:00
+      use_features: false
       use_full_embeddings: true
   embeddings_preprocessed_train:
     config:
-      apply_preprocessing: true
+      apply_preprocessing: false
       number_of_selected_features: 100
-  data_aggregated_with_reference:
+  normalization_train:
     config:
-      combine_to_liquid: true
-      aligned_timestamps_between_phases: true
-      separator_sampling_time: 900
+      noise_clip_factor: 0.1
+      use_robust_scaler: false
+  outlier_detection_model:
+    config:
+      n_neighbors: 20
+  references_loaded:
+    config:
+      file_extension: .csv
 resources:
+  mlflow_resource:
+    config:
+      experiment_name: Default
+      system_metric_logging: "True"
   output_storage:
     config:
-      experiment_id: default_experiment
-      sensor_id: default_sensor
-  reference_storage:
+      experiment_id: LCU_Foster_Separator_801
+      sensor_id: rofm-n01-0006
+  reference_output_storage:
     config:
-      experiment_id: default_experiment
-      separator_id: default_separator
+      separator_id: LCU_Foster_Separator_801

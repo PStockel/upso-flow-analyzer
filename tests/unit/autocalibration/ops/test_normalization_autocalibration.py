@@ -48,8 +48,8 @@ def test_normalization():
         )
 
     mock_flow_data = mock_data(num_of_embeddings)
-    references = np.array(
-        [
+    references = {
+        phase: [
             FlowData(
                 phase_name=phase,
                 timestamp=np.random.rand(),
@@ -57,38 +57,35 @@ def test_normalization():
             )
             for idx in range(num_of_embeddings)
         ]
-    )
+    }
 
     normalization_parameters = NormalizationParameters(
-        embedding_min={phase: np.zeros((num_of_embeddings, 1))},
-        embedding_max={phase: np.ones((num_of_embeddings, 1))},
-        flow_max={phase: 1.0},
-        flow_min={phase: 0.0},
+        embedding_shift=np.zeros((num_of_embeddings, 1)),
+        embedding_scale=np.ones((num_of_embeddings, 1)),
+        embedding_clip_idx=np.array([], dtype=int),
+        flow_shift={phase: 0.0},
+        flow_scale={phase: 1.0},
     )
 
-    embeddings_array = np.array([embedding.embedding_data for embedding in embeddings])
     embeddings_normalized = normalize_embeddings(
-        phase=phase,
-        embedding_data=embeddings_array,
+        embeddings=embeddings,
         normalization_parameters=normalization_parameters,
     )
-    flow_data_array = np.array([reference.flowrate for reference in references])
-    reference_normalized = normalize_flows(
-        phase=phase, flow_data=flow_data_array, normalization_parameters=normalization_parameters
+    embeddings_normalized = np.array(
+        [embedding.embedding_data for embedding in embeddings_normalized]
     )
 
-    assert np.min(reference_normalized) >= normalization_parameters.flow_min[phase], (
-        "flow rate normalization failed (minimum)."
+    reference_normalized = normalize_flows(
+        flowdata_for_phases=references, normalization_parameters=normalization_parameters
     )
-    assert np.max(reference_normalized) <= normalization_parameters.flow_max[phase], (
-        "flow rate normalization failed (maximum)."
+    reference_normalized = np.array(
+        [reference.flowrate for reference in reference_normalized[phase]]
     )
-    assert np.all(np.min(embeddings_normalized) >= normalization_parameters.embedding_min[phase]), (
-        "embedding normalization failed (minimum)."
-    )
-    assert np.all(np.max(embeddings_normalized) <= normalization_parameters.embedding_max[phase]), (
-        "embedding normalization failed (maximum)."
-    )
+
+    assert abs(np.mean(reference_normalized)) < 1, "flow rate normalization failed (mean)."
+    assert abs(np.std(reference_normalized) - 1) < 1, "flow rate normalization failed (std)."
+    assert np.all(np.mean(embeddings_normalized) < 1), "embedding normalization failed (mean)."
+    assert np.all((np.std(embeddings_normalized) - 1) < 1), "embedding normalization failed (std)."
 
 
 if __name__ == "__main__":
