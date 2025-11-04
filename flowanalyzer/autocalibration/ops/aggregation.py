@@ -219,27 +219,15 @@ def aggregate_flowdata_to_reference(
     return estimations, reference_flowdata
 
 
-def distribute_embeddings_to_phases(
-    embeddings: list[Embedding],
-    combine_to_liquid: bool,
-) -> dict[str, Embedding]:
+def get_phase_list(combine_to_liquid: bool) -> list[str]:
     """
-    Distribute embeddings to their phases defined in the configuration.
-
+    Get the list of phases used in the aggregation.
     Args:
-        embeddings (list[Embedding]): List of Embedding objects containing the embedding data.
-        config (AggregationConfig): Configuration object for aggregation.
+        combine_to_liquid (bool): Whether to combine water and oil phases into liquid.
     Returns:
-        dict: A dictionary containing embeddings for each phase.
+        list[str]: List of phase names.
     """
-
     if combine_to_liquid:
-        phases = ["liquid", "gas"]
+        return ["liquid", "gas"]
     else:
-        phases = ["water", "oil", "gas"]
-
-    embeddings_per_phase = {}
-    for phase in phases:
-        embeddings_per_phase[phase] = embeddings.copy()
-
-    return embeddings_per_phase
+        return ["water", "oil", "gas"]

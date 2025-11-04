@@ -16,7 +16,7 @@ from flowanalyzer.autocalibration.configs import (
 from flowanalyzer.autocalibration.ops.aggregation import (
     aggregate_embeddings_to_reference,
     aggregate_flowdata_to_reference,
-    distribute_embeddings_to_phases,
+    get_phase_list,
 )
 from flowanalyzer.autocalibration.ops.evaluation import (
     evaluate_estimations,
@@ -41,7 +41,12 @@ from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
     AbstractAutoCalibrationModel,
 )
 from flowanalyzer.model.utils import get_model_from_class
-from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run
+from flowanalyzer.model.versioning import (
+    log_abstract_model,
+    log_dagster_run,
+    log_eval_run_to_model,
+    log_model_to_eval_run,
+)
 from flowanalyzer.utils.dagsterutils import get_tags
 from flowanalyzer.utils.filenames import Jobnames
 
@@ -171,11 +176,11 @@ def embeddings_normalized(
         context.log.error(error_msg)
         raise AttributeError(error_msg)
 
-    normalized_embeddings = normalize_embeddings(
+    embeddings_loaded = normalize_embeddings(
         embeddings=embeddings_loaded, normalization_parameters=normalization_parameters
     )
 
-    return normalized_embeddings
+    return embeddings_loaded
 
 
 @asset(
@@ -313,38 +318,6 @@ def flowdata_aggregated_with_reference(
     yield Output(references_aggregated, output_name="references_aggregated")
 
 
-@asset(group_name="autocalibration")
-def embeddings_per_phase(
-    context: AssetExecutionContext,
-    embeddings_normalized: list[Embedding],
-    loaded_autocalibration_model: AbstractAutoCalibrationModel,
-) -> dict[str, list[Embedding]]:
-    """Asset to aggregate the embeddings in inference."""
-
-    if loaded_autocalibration_model.aggregation:
-        aggregation_dict = loaded_autocalibration_model.aggregation
-    else:
-        error_msg = (
-            "Embeddings could not be aggregated, as no aggregation dictionary found in "
-            "autocalibration model."
-        )
-        context.log.error(error_msg)
-        raise AttributeError(error_msg)
-
-    embeddings_per_phase = distribute_embeddings_to_phases(
-        embeddings=embeddings_normalized,
-        combine_to_liquid=aggregation_dict["combine_to_liquid"],
-    )
-
-    context.log.info(
-        f"Aggregated {len(embeddings_normalized)} embeddings into "
-        f"{len(embeddings_per_phase.keys())} phases "
-        f"(f'{[key for key in embeddings_per_phase.keys()]}')."
-    )
-
-    return embeddings_per_phase
-
-
 @multi_asset(
     required_resource_keys={"output_storage"},
     group_name="autocalibration_train",
@@ -395,10 +368,20 @@ def embeddings_preprocessed_train(
 @asset(required_resource_keys={"output_storage"}, group_name="autocalibration")
 def embeddings_preprocessed(
     context: AssetExecutionContext,
-    embeddings_per_phase: dict[str, list[Embedding]],
+    embeddings_normalized: list[Embedding],
     loaded_autocalibration_model: AbstractAutoCalibrationModel,
 ) -> dict[str, list[Embedding]]:
     """Asset to preprocess embeddings."""
+
+    if loaded_autocalibration_model.aggregation:
+        aggregation_dict = loaded_autocalibration_model.aggregation
+    else:
+        error_msg = (
+            "Embeddings could not be aggregated, as no aggregation dictionary found in "
+            "autocalibration model."
+        )
+        context.log.error(error_msg)
+        raise AttributeError(error_msg)
 
     if loaded_autocalibration_model.preprocessing_parameters:
         preprocessing_parameters = loaded_autocalibration_model.preprocessing_parameters
@@ -410,15 +393,17 @@ def embeddings_preprocessed(
         context.log.error(error_msg)
         raise AttributeError(error_msg)
 
+    phases = get_phase_list(aggregation_dict["combine_to_liquid"])
+
     if not preprocessing_parameters.apply_preprocessing:
         context.log.info("Preprocessing is disabled. Returning original embeddings.")
+        embeddings_per_phase = {phase: embeddings_normalized.copy() for phase in phases}
         return embeddings_per_phase
     else:
         preprocessed_embeddings = {}
-        for phase, embeddings in embeddings_per_phase.items():
-            # Apply preprocessing logic here
+        for phase in phases:
             preprocessed_embeddings[phase] = []
-            for embedding in embeddings:
+            for embedding in embeddings_normalized:
                 preprocessed_embeddings[phase].append(
                     preprocess_embeddings(phase, embedding, preprocessing_parameters)
                 )
@@ -529,6 +514,7 @@ def flow_estimations(
                 logger=context.log,
                 job_name=context.job_name,
             )
+        log_model_to_eval_run(model_run_id=loaded_autocalibration_model.run_id)
 
     return estimations
 
@@ -548,7 +534,6 @@ def evaluation_results(
     evaluated_estimations = evaluate_estimations(
         flowdata_estimations=flow_estimations_aggregated,
         flowdata_references=references_aggregated,
-        model_run_id=loaded_autocalibration_model.run_id,
         train_test_separation_date=config.train_test_separation_date,
         logger=context.log,
     )
@@ -561,5 +546,7 @@ def evaluation_results(
         jobname=context.job_name,
         logger=context.log,
     )
-
     log_dagster_run(context=context)
+
+    log_model_to_eval_run(model_run_id=loaded_autocalibration_model.run_id)
+    log_eval_run_to_model(model_run_id=loaded_autocalibration_model.run_id)

@@ -512,12 +512,15 @@ def interpolate_reference_data(
             )
     common_reference_time = np.arange(min_time, max_time, separator_sampling_time)
 
+    flowdata_timestamps_per_phase = {
+        phase: np.array([flowdata.timestamp for flowdata in flowdata_list])
+        for phase, flowdata_list in reference_flowdata.items()
+    }
     # remove sections from common_reference_time that are not covered by all references
     delete_list = []
     for timestamp in common_reference_time:
         check_valid = True
-        for flowdata_list in reference_flowdata.values():
-            flowdata_timestamps = [flowdata.timestamp for flowdata in flowdata_list]
+        for flowdata_timestamps in flowdata_timestamps_per_phase.values():
             check_valid = check_valid and np.any(
                 abs(flowdata_timestamps - timestamp) < 1.5 * separator_sampling_time,
             )
