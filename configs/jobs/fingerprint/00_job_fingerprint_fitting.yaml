@@ -67,4 +67,4 @@ resources:
       sensor_id: rofm-n01-0006
   set_configuration:
     config:
-      set_config: false
+      save_as_sensor_config: false

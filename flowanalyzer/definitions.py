@@ -19,6 +19,7 @@ from flowanalyzer.autocalibration.assets import (
     references_prefiltered,
 )
 from flowanalyzer.automation.sensors import (
+    autocalibration_inference_sensor,
     fingerprint_inference_sensor,
     run_canceled_sensor,
     run_failure_sensor,
@@ -58,7 +59,7 @@ from flowanalyzer.fingerprint.assets import (
     generated_fingerprints,
     logged_fingerprint_model,
 )
-from flowanalyzer.monitoring.assets import saved_sensor_configuration
+from flowanalyzer.monitoring.assets import sensor_configuration
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
     reference_flow_calculated,
@@ -110,9 +111,7 @@ job_backbone_training = define_asset_job(
 job_fingerprint_fitting = define_asset_job(
     name=Jobnames.fingerprint_fitting,
     selection=AssetSelection.groups(
-        "scheduling",
         "load_emat_data",
-        "fingerprint",
         "fingerprint_model",
         "fingerprint_fitting",
     ),
@@ -123,7 +122,6 @@ job_fingerprint_inference = define_asset_job(
     name=Jobnames.fingerprint_inference,
     selection=AssetSelection.groups(
         "scheduling",
-        "job_history",
         "load_emat_files",
         "fingerprint_model",
         "fingerprint_inference",
@@ -143,7 +141,6 @@ job_autocalibration_train = define_asset_job(
 job_autocalibration_test = define_asset_job(
     name=Jobnames.autocalibration_test,
     selection=AssetSelection.groups(
-        "job_history",
         "load_embeddings",
         "load_references",
         "load_features",
@@ -156,7 +153,9 @@ job_autocalibration_test = define_asset_job(
 
 job_autocalibration_inference = define_asset_job(
     name=Jobnames.autocalibration_inference,
-    selection=AssetSelection.groups("load_embeddings", "load_features", "autocalibration"),
+    selection=AssetSelection.groups(
+        "scheduling", "load_embeddings", "load_features", "autocalibration"
+    ),
     description="Job to estimate flows from fingerprints.",
 )
 
@@ -224,7 +223,7 @@ def get_assets_list():
         logged_backbone_model,
         logged_pretrained_resnet,
         pretrained_resnet,
-        saved_sensor_configuration,
+        sensor_configuration,
         load_emat_sensor_files,
         fingerprint_model,
         emat_sensor_data_cleaned,
@@ -269,6 +268,7 @@ def get_sensors_list():
         run_failure_sensor,
         run_success_sensor,
         fingerprint_inference_sensor,
+        autocalibration_inference_sensor,
     ]
 
 

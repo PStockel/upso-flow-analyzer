@@ -36,6 +36,7 @@ class Dirnames:
     embedding_parameters: str = "embedding_parameters"
     embedding: str = "embeddings"
     embedding_postprocessed: str = "postprocessed_embeddings"
+    flows: str = "flows"
     full_embedding: str = "full_embeddings"
     autocalibration_parameters: str = "autocalibration_parameters"
     sensor_configurations: str = "sensor_configurations"

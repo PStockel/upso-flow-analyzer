@@ -1,9 +1,7 @@
 """Model utility functions."""
 
 from logging import Logger
-from typing import Optional
-
-from mlflow.pyfunc import PythonModel
+from typing import Optional, Union
 
 from flowanalyzer.model.autocalibration.bayesianridgemodel import BayesianRidgeModel
 from flowanalyzer.model.autocalibration.guassianprocessmodel import GaussianProcessModel
@@ -29,7 +27,13 @@ def get_model_from_class(  # noqa: PLR0913
     alias: Optional[str] = "",
     logger: Logger | None = None,
     **kwargs,
-) -> PythonModel:
+) -> Union[
+    ResNetAutoEncoder,
+    BayesianRidgeModel,
+    GaussianProcessModel,
+    RandomForestModel,
+    EmatResNetAutoEncoder,
+]:
     """
     Factory function to get an encoder based on the model type.
 
