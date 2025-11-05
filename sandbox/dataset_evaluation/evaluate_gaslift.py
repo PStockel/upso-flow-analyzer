@@ -65,7 +65,7 @@ def plot_gaslift_data(gaslift_data: dict[str, tuple[pd.Series, pd.Series]]) -> N
         axes = [axes]  # Ensure iterable when there's only one subplot
 
     for ax, (attr, (times, values)) in zip(axes, gaslift_data.items()):
-        ax.plot(times, values, marker="o", linestyle="-")
+        ax.plot(times, values, marker="o", linestyle="-", ms=3)
         ax.set_title(f"{attr} vs Time")
         ax.grid(True)
 
