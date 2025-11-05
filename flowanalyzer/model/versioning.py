@@ -32,6 +32,52 @@ def log_abstract_model(model, run_id: str, tags: dict[str, str]):
     model.log_model_specifics()
 
 
+def log_model_to_eval_run(model_run_id: str):
+    """Links the evaluation run to the model run in MLflow by logging url and run_id to the
+        evaluation run.
+    Args:
+        model_run_id: The MLflow run ID of the model being evaluated.
+    """
+
+    mlflow_tracking_uri = mlflow.get_tracking_uri()
+
+    active_run = mlflow.active_run()
+
+    experiment_id = active_run.info.experiment_id
+
+    model_run_url = f"{mlflow_tracking_uri}/#/experiments/{experiment_id}/runs/{model_run_id}"
+
+    mlflow.set_tag("model_run_id", model_run_id)
+    mlflow.log_param("model_run_url", model_run_url)
+
+
+def log_eval_run_to_model(model_run_id: str):
+    """Links the model run to the evaluation run in MLflow by logging url and run_id to the
+        model run.
+    Args:
+        model_run_id: The MLflow run ID of the model being evaluated.
+    """
+    active_run = mlflow.active_run()
+    eval_run_id = active_run.info.run_id
+    mlflow_tracking_uri = mlflow.get_tracking_uri()
+    mlflow.end_run()
+
+    model_run = mlflow.get_run(run_id=model_run_id)
+    experiment_id = model_run.info.experiment_id
+    eval_run_url = f"{mlflow_tracking_uri}/#/experiments/{experiment_id}/runs/{eval_run_id}"
+
+    mlflow.start_run(run_id=model_run_id)
+    evaluation_runs = [
+        param_key
+        for param_key in model_run.data.params.keys()
+        if param_key.startswith("evaluation_run_id_")
+    ]
+    mlflow.log_param(f"evaluation_run_id_{len(evaluation_runs) + 1}", eval_run_id)
+    mlflow.log_param(f"evaluation_run_url_{len(evaluation_runs) + 1}", eval_run_url)
+    mlflow.end_run()
+    mlflow.start_run(run_id=eval_run_id)
+
+
 def log_dagster_run(  # TODO: is this needed or already in dagster-mlflow?
     context: AssetExecutionContext,
 ):

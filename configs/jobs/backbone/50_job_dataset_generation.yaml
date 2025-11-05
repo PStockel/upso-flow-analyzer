@@ -50,3 +50,6 @@ resources:
   reference_output_storage:
     config:
       separator_id: LCU_Foster_Separator_801
+  set_configuration:
+    config:
+      save_as_sensor_config: false

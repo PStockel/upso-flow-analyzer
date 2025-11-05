@@ -1,7 +1,9 @@
 """Assets for dataset generation pipeline."""
 
+import random
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from dagster import AssetExecutionContext, Output, asset
 
@@ -31,6 +33,7 @@ from flowanalyzer.fingerprint.ops.normalization import (
 )
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
+from flowanalyzer.utils.ioutils import get_max_batch_size
 
 
 @asset(
@@ -48,8 +51,26 @@ def dataset_normalization_parameters(
     sampling_config = context.resources.dataset_pipeline_config.get_sampling_config()
     measurements_config = context.resources.dataset_pipeline_config.get_load_measurements_config()
 
+    with sensor_files[-1].open_hdf5() as file:
+        keys = list(file["state_data"].keys())
+        bscan = file["state_data"][keys[0]]
+        bscan_memory = int(np.prod(bscan.shape)) * len(keys) * 32  # 32 bytes for complex
+
+    batch_size = get_max_batch_size(
+        bscan_memory=bscan_memory,
+        device_type="cpu",
+    )
+
+    if batch_size < len(sensor_files):
+        context.log.warning(
+            f"Reducing batch size from {len(sensor_files)} to {batch_size} due to memory "
+            f"constraints.",
+        )
+
+    sensor_files_sampled = random.sample(sensor_files, batch_size)  # TODO Replace this fix
+
     bscans_loaded = load_bscans_from_file_list(
-        sensor_files=sensor_files,
+        sensor_files=sensor_files_sampled,
         measurements_to_load=measurements_config.measurements_to_load,
         logger=context.log,
     )

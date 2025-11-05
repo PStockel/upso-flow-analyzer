@@ -24,7 +24,7 @@ from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
 @asset(
-    required_resource_keys={"input_storage"},
+    required_resource_keys={"input_storage", "set_configuration"},
     group_name="load_emat_files",
 )
 def sensor_files(
@@ -32,75 +32,68 @@ def sensor_files(
     config: LoadEmatSensorFilesConfig,
 ) -> Output[list[EmatSensorDataFile]]:
     """Asset to collect EMAT sensor files that should be used to for dataset generation."""
+    if context.resources.set_configuration:
+        emat_sensor_files = []
+        metadata = {"sensor_config_run": "true"}
+    else:
+        input_storage: DataStorage = context.resources.input_storage
 
-    input_storage: DataStorage = context.resources.input_storage
-
-    context.log.info(f"Loading EMAT sensor data from {input_storage.base_path} ")
-    emat_sensor_files = collect_sensor_files(
-        data_storage=input_storage,
-        start_time=config.start_time,
-        stop_time=config.stop_time,
-        filter_str=config.filter_string,
-        file_extension=config.file_extension,
-        logger=context.log,
-    )
-
-    context.log.info(f"Registered {len(emat_sensor_files)} files in {input_storage.base_path} ")
-    return Output(
-        emat_sensor_files,
-        metadata={
+        context.log.info(f"Looking for EMAT sensor data at {input_storage.base_path}.")
+        emat_sensor_files = collect_sensor_files(
+            data_storage=input_storage,
+            start_time=config.start_time,
+            stop_time=config.stop_time,
+            filter_str=config.filter_string,
+            file_extension=config.file_extension,
+            logger=context.log,
+        )
+        metadata = {
             "num_files": len(emat_sensor_files),
             "start_time": config.start_time,
             "stop_time": config.stop_time,
-        },
+        }
+        context.log.info(f"Registered {len(emat_sensor_files)} files in {input_storage.base_path}.")
+    return Output(
+        emat_sensor_files,
+        metadata=metadata,
     )
 
 
 @multi_asset(
-    required_resource_keys={"input_storage", "set_configuration"},
+    required_resource_keys={"input_storage"},
     group_name="load_emat_data",
     outs={
-        "emat_sensor_files": AssetOut(),
         "emat_sensor_data_loaded": AssetOut(),
         "emat_loading_dict": AssetOut(),
     },
 )
-def load_emat_sensor_files(context: AssetExecutionContext, config: LoadEmatSensorDataConfig):
+def load_emat_sensor_files(
+    context: AssetExecutionContext,
+    config: LoadEmatSensorDataConfig,
+    sensor_files: list[EmatSensorDataFile],
+):
     """Asset to collect and load EMAT sensor files."""
-
-    if context.resources.set_configuration:
-        stop_time = config.start_time
-    else:
-        stop_time = config.stop_time
-
     input_storage: DataStorage = context.resources.input_storage
 
-    context.log.info(f"Loading EMAT sensor data from {input_storage.base_path} ")
-    emat_sensor_files = collect_sensor_files(
-        data_storage=input_storage,
-        start_time=config.start_time,
-        stop_time=stop_time,
-        filter_str=config.filter_string,
-        file_extension=config.file_extension,
-        logger=context.log,
+    context.log.info(
+        f"Loading EMAT sensor data from {len(sensor_files)} files in {input_storage.base_path} "
     )
 
     bscans_loaded = load_bscans_from_file_list(
-        sensor_files=emat_sensor_files,
+        sensor_files=sensor_files,
         measurements_to_load=config.measurements_to_load,
         logger=context.log,
     )
     context.log.info(
-        f"Loaded {len(bscans_loaded)} BScans from {len(emat_sensor_files)} files in "
-        f"{input_storage.base_path} "
+        f"Loaded {len(bscans_loaded)} BScans from {len(sensor_files)} files in "
+        f"{input_storage.base_path} ",
     )
-    yield Output(emat_sensor_files, output_name="emat_sensor_files")
     yield Output(bscans_loaded, output_name="emat_sensor_data_loaded")
     yield Output(config.model_dump(), output_name="emat_loading_dict")
 
 
 @multi_asset(
-    required_resource_keys={"output_storage"},
+    required_resource_keys={"output_storage", "set_configuration"},
     group_name="load_embeddings",
     outs={
         "embedding_files": AssetOut(),
@@ -113,52 +106,65 @@ def embeddings_loaded(
     config: LoadEmbeddingsConfig,
 ):
     """Asset to collect sensor files."""
-    data_storage = context.resources.output_storage
-    sub_directory = Path(
-        *[
-            Jobnames.fingerprint_inference,
-            Dirnames.embedding if config.use_full_embeddings else Dirnames.embedding_postprocessed,
-        ]
-    )
-    context.log.info(f"Loading embeddings from {Path(*[data_storage.base_path, sub_directory])!s}")
-
-    collected_embedding_files = collect_sensor_files(
-        data_storage=data_storage,
-        sub_directory=sub_directory,
-        start_time=config.start_time,
-        stop_time=config.stop_time,
-        filter_str=config.filter_string,
-        file_extension=config.file_extension,
-        logger=context.log,
-    )
-    embeddings = []
-    for embedding_file in collected_embedding_files:
-        embeddings_in_file = load_embeddings_from_file(
-            data_storage=data_storage, embedding_file=embedding_file
+    if context.resources.set_configuration:
+        collected_embedding_files = []
+        embeddings = []
+        metadata = {"sensor_config_run": "true"}
+    else:
+        metadata = None
+        data_storage = context.resources.output_storage
+        sub_directory = Path(
+            *[
+                Jobnames.fingerprint_inference,
+                Dirnames.embedding
+                if config.use_full_embeddings
+                else Dirnames.embedding_postprocessed,
+            ],
+        )
+        context.log.info(
+            f"Loading embeddings from {Path(*[data_storage.base_path, sub_directory])!s}"
         )
 
-        if config.use_features:
-            try:
-                embeddings_extended = add_features_to_embeddings(
-                    embeddings_in_file, embedding_file, data_storage
-                )
-                embeddings.extend(embeddings_extended)
-            except Exception as e:
-                context.log.info(f"No features found for file {embedding_file.filename}: {e}")
-                continue
-        else:
-            for embedding in embeddings_in_file:
-                embedding.embedding_data = np.array(embedding.embedding_data).reshape(-1)
-                embeddings.append(embedding)
+        collected_embedding_files = collect_sensor_files(
+            data_storage=data_storage,
+            sub_directory=sub_directory,
+            start_time=config.start_time,
+            stop_time=config.stop_time,
+            filter_str=config.filter_string,
+            file_extension=config.file_extension,
+            logger=context.log,
+        )
+        embeddings = []
+        for embedding_file in collected_embedding_files:
+            embeddings_in_file = load_embeddings_from_file(
+                data_storage=data_storage,
+                embedding_file=embedding_file,
+            )
 
-    context.log.info(
-        f"Loaded {len(embeddings)} Embeddings from {len(collected_embedding_files)} files in "
-        f"{Path(*[data_storage.base_path, sub_directory])!s} "
-    )
+            if config.use_features:
+                try:
+                    embeddings_extended = add_features_to_embeddings(
+                        embeddings_in_file,
+                        embedding_file,
+                        data_storage,
+                    )
+                    embeddings.extend(embeddings_extended)
+                except Exception as e:
+                    context.log.info(f"No features found for file {embedding_file.filename}: {e}")
+                    continue
+            else:
+                for embedding in embeddings_in_file:
+                    embedding.embedding_data = np.array(embedding.embedding_data).reshape(-1)
+                    embeddings.append(embedding)
 
-    yield Output(collected_embedding_files, output_name="embedding_files")
-    yield Output(embeddings, output_name="embeddings_loaded")
-    yield Output(config.model_dump(), output_name="embeddings_config_dict")
+        context.log.info(
+            f"Loaded {len(embeddings)} Embeddings from {len(collected_embedding_files)} files in "
+            f"{Path(*[data_storage.base_path, sub_directory])!s} ",
+        )
+
+    yield Output(collected_embedding_files, output_name="embedding_files", metadata=metadata)
+    yield Output(embeddings, output_name="embeddings_loaded", metadata=metadata)
+    yield Output(config.model_dump(), output_name="embeddings_config_dict", metadata=metadata)
 
 
 @asset(
@@ -190,6 +196,6 @@ def references_loaded(
         f"Loaded {len(phase_reference)} reference data for time range"
         f" {start_time} to {stop_time} from "
         f"{Path(*[context.resources.reference_output_storage.base_path, sub_directory])!s} "
-        f"with file pattern {config.filter_str}."
+        f"with file pattern {config.filter_str}.",
     )
     return phase_reference

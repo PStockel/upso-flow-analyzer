@@ -3,13 +3,13 @@ ops:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-08-22 12:00:00
-      stop_time: 2025-09-16 00:00:00
+      start_time: 2025-08-22 00:00:00
+      stop_time: 2025-09-30 00:00:00
       use_features: false
       use_full_embeddings: true
   evaluation_results:
     config:
-      train_test_separation_date: 2025-09-16 00:00:00
+      train_test_separation_date: 2025-09-22 00:00:00
   flowdata_aggregated_with_reference:
     config:
       aligned_timestamps_between_phases: false
@@ -19,7 +19,7 @@ ops:
       alias: champion
       model_class: BayesianRidgeModel
       registered_model_name: BayesianRidgeModel
-      run_id: ""
+      run_id: ''
       version: 0
   references_loaded:
     config:
@@ -28,7 +28,7 @@ resources:
   mlflow_resource:
     config:
       experiment_name: Default
-      system_metric_logging: "True"
+      system_metric_logging: 'false'
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801

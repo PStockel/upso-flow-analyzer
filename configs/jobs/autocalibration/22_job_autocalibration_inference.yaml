@@ -22,3 +22,6 @@ resources:
     config:
       experiment_id: LCU_Foster_Separator_801
       sensor_id: rofm-n01-0006
+  set_configuration:
+    config:
+      save_as_sensor_config: false

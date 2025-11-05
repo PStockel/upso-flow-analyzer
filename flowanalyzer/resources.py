@@ -37,7 +37,7 @@ class ConfigurationStorageConfig(ResourceConfig):
 class SetJobConfigurationConfig(ResourceConfig):
     """Configuration for setting the job configuration."""
 
-    set_config: bool = False
+    save_as_sensor_config: bool = False
 
 
 class EmptyProcessedConfig(ResourceConfig):
@@ -89,7 +89,7 @@ class ReferenceOutputStorageConfig(ResourceConfig):
 def set_configuration(context: InitResourceContext) -> bool:
     """Asset to create a data storage instance pointing to the input data path."""
     config = SetJobConfigurationConfig.from_context(context)
-    return config.set_config
+    return config.save_as_sensor_config
 
 
 @resource(config_schema=EmptyProcessedConfig.to_config_schema())

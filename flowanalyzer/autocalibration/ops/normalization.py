@@ -300,20 +300,21 @@ def normalize_embeddings(
     """
 
     embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
-    normalized_embedding_array = norm_to_standard(
+    embedding_array = norm_to_standard(
         array=embedding_array,
         mean=normalization_parameters.embedding_shift,
         std=normalization_parameters.embedding_scale,
     )
-    normalized_embedding_array[:, normalization_parameters.embedding_clip_idx] = 0.0
-    normalized_embedding_array = np.nan_to_num(normalized_embedding_array, nan=0.0)
+    embedding_array[:, normalization_parameters.embedding_clip_idx] = 0.0
+    embedding_array = np.nan_to_num(embedding_array, nan=0.0)
 
-    embeddings_normalized = [
+    normalized_embeddings = [
         Embedding(
             timestamp=embedding.timestamp,
-            embedding_data=normalized_embedding_array[idx],
+            embedding_data=embedding_array[idx],
             source_file=embedding.source_file,
         )
         for idx, embedding in enumerate(embeddings)
     ]
-    return embeddings_normalized
+
+    return normalized_embeddings

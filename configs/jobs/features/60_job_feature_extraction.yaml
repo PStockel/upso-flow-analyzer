@@ -36,3 +36,6 @@ resources:
     config:
       experiment_id: LCU_Foster_Federal_2_28H
       sensor_id: rofm-n01-0008
+  set_configuration:
+    config:
+      save_as_sensor_config: false

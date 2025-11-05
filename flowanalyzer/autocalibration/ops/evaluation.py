@@ -211,7 +211,6 @@ def evaluate_estimations(
     flowdata_estimations: dict[str, list[FlowData]],
     flowdata_references: dict[str, list[FlowData]],
     train_test_separation_date: str,
-    model_run_id: str,
     logger: Optional[Logger] = None,
 ) -> dict[str, dict[str, float]]:
     """
@@ -256,8 +255,6 @@ def evaluate_estimations(
         flowdata_references=flowdata_references,
         train_test_separation_date=train_test_separation_date,
     )
-
-    mlflow.log_param("evaluated_model_run_id", model_run_id)
 
     return estimation_results
 

@@ -8,6 +8,7 @@ import pandas as pd
 
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.utils.filenames import Dirnames
 
 
 class FlowData:
@@ -65,7 +66,7 @@ def save_flowdata_to_files(
         job_name (str): Name of the Dagster job to store the flow data in.
     """
     for phase, flowdata_list in multiphase_flowdata.items():
-        filepath = Path(*[job_name, f"{phase}_{filename}"]).with_suffix(".parquet")
+        filepath = Path(*[job_name, Dirnames.flows, f"{phase}_{filename}"]).with_suffix(".parquet")
 
         df = pd.DataFrame(
             {

@@ -75,15 +75,17 @@ if __name__ == "__main__":
     GENERATE_CSV_OUTPUT = True
 
     sensor_id = "rofm-n01-0006"
-    separator_id = "LCU_Foster_Separator_801"
+    separator_id = "LCU_Foster_Separator_801__1"
+
+    reference_id = "LCU_Foster_Separator_801"
 
     input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
     reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
 
     start_time = "2025-08-22 00:00:00"
-    stop_time = "2025-08-23 12:00:00"
+    stop_time = "2025-09-30 12:00:00"
 
-    data_path = get_joined_path(reference_output_base_path, [separator_id])
+    data_path = get_joined_path(reference_output_base_path, [reference_id])
     reference_storage = create_data_storage(data_path)
     reference_config = LoadReferencesConfig(
         reference_file_pattern="Foster",
@@ -96,7 +98,7 @@ if __name__ == "__main__":
         stop_time=stop_time,
         filter_string="mux_config",
         file_extension=".hdf5",
-        use_full_embeddings=False,
+        use_full_embeddings=True,
     )
 
     embeddings, reference_data, flowdata = load_dataset(
@@ -105,7 +107,7 @@ if __name__ == "__main__":
 
     # train test separation timestamps (red dashed lines in plots)
     separation_timestamps = [
-        datetime.strptime("2025-09-14 01:00:00", "%Y-%m-%d %H:%M:%S"),
+        datetime.strptime("2025-09-22 01:00:00", "%Y-%m-%d %H:%M:%S"),
         # datetime.strptime("2025-07-23 18:00:00", "%Y-%m-%d %H:%M:%S"),
     ]
 
@@ -211,8 +213,6 @@ if __name__ == "__main__":
     fig_vol = plt.figure()
     fig_flow = plt.figure()
     for idx, (phase, phase_flowdata) in enumerate(flowdata_aggregated.items()):
-        ax1 = plt.subplot(num_phases, 1, idx + 1)
-        ax2 = ax1.twinx()
         phase_flowdata_timestamps = np.squeeze(
             np.array([flow.timestamp for flow in phase_flowdata])
         )
@@ -256,23 +256,38 @@ if __name__ == "__main__":
                 well_flowrates * np.diff(well_timestamps, prepend=well_timestamps[0]) / 3600
             )
 
-            ax_flow.plot(get_datetime(well_timestamps), well_reference_flowrates, "tab:orange")
-            ax_flow.plot(get_datetime(well_timestamps), well_flowrates, "b")
+            ax_flow.plot(
+                get_datetime(well_timestamps),
+                np.squeeze(well_reference_flowrates),
+                "tab:orange",
+                label="Reference",
+            )
+            ax_flow.plot(
+                get_datetime(well_timestamps), np.squeeze(well_flowrates), "b", label="Estimation"
+            )
 
-            ax_vol.plot(get_datetime(well_timestamps), well_reference_volume, "tab:orange")
-            ax_vol.plot(get_datetime(well_timestamps), well_volume, "b")
+            ax_vol.plot(
+                get_datetime(well_timestamps),
+                np.squeeze(well_reference_volume),
+                "tab:orange",
+                label="Reference",
+            )
+            ax_vol.plot(
+                get_datetime(well_timestamps), np.squeeze(well_volume), "b", label="Estimation"
+            )
 
         ax_flow.xaxis.set_major_formatter(date_format)
-        ax_flow.set_ylabel("Estimated Flowrate [m³/h]", color="g")
-        ax_flow.set_ylabel("Reference Flowrate [m³/h]", color="tab:orange")
+        ax_flow.set_ylabel("Flowrate [m³/h]")
         ax_flow.set_title(f"Phase {phase}")
         ax_flow.set_xlabel("Time")
+        ax_flow.legend()
 
         ax_vol.xaxis.set_major_formatter(date_format)
-        ax_vol.set_ylabel("Estimated Volume [m³]", color="g")
-        ax_vol.set_ylabel("Reference Volume [m³]", color="tab:orange")
+        ax_vol.set_ylabel("Volume [m³]")
         ax_vol.set_title(f"Phase {phase}")
         ax_vol.set_xlabel("Time")
+        ax_vol.legend()
+
         for ts in separation_timestamps:
             ax_vol.axvline(x=ts, color="r", linestyle="--")
             ax_flow.axvline(x=ts, color="r", linestyle="--")
@@ -296,27 +311,28 @@ if __name__ == "__main__":
         phase_reference_array = [ref.flowrate for ref in phase_reference]
         phase_reference_timestamps = [ref.timestamp for ref in phase_reference]
 
-        ax1 = plt.subplot(num_phases, 1, idx + 1)
-        ax1.plot(
-            get_datetime(phase_reference_timestamps),
-            np.squeeze(phase_reference_array),
-            "tab:orange",
-            label="Reference",
-        )
-        ax1.plot(
+        ax = plt.subplot(num_phases, 1, idx + 1)
+        ax.plot(
             get_datetime(flowestimation_timestamps),
             np.squeeze(flowestimation_array),
             "b",
             label="Flowestimation",
         )
+        ax.plot(
+            get_datetime(phase_reference_timestamps),
+            np.squeeze(phase_reference_array),
+            "tab:orange",
+            label="Reference",
+        )
+
         date_format = mdates.DateFormatter("%Y-%m-%d %H")
-        ax1.xaxis.set_major_formatter(date_format)
-        ax1.set_ylabel("Flowrate [m³/h]")
-        ax1.set_title(f"Phase {phase}")
-        ax1.set_xlabel("Time")
+        ax.xaxis.set_major_formatter(date_format)
+        ax.set_ylabel("Flowrate [m³/h]")
+        ax.set_title(f"Phase {phase}")
+        ax.set_xlabel("Time")
         for ts in separation_timestamps:
-            ax1.axvline(x=ts, color="r", linestyle="--")
-        ax1.legend()
+            ax.axvline(x=ts, color="r", linestyle="--")
+        ax.legend()
 
     plt.tight_layout()
     plt.show()
