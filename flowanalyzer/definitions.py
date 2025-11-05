@@ -112,6 +112,7 @@ job_fingerprint_fitting = define_asset_job(
     name=Jobnames.fingerprint_fitting,
     selection=AssetSelection.groups(
         "load_emat_data",
+        "load_emat_files",
         "fingerprint_model",
         "fingerprint_fitting",
     ),
