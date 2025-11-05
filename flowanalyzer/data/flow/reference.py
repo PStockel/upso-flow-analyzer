@@ -20,7 +20,7 @@ from flowanalyzer.preprocess_reference.dataclasses import (
     ReferenceIndicesGroup,
 )
 from flowanalyzer.utils.filenames import Dirnames
-from flowanalyzer.utils.tabularutils import load_and_split_tabular_file
+from flowanalyzer.utils.tabularutils import get_time_range_tag, load_and_split_tabular_file
 
 
 def load_cleaned_reference_from_file(  # noqa: PLR0913
@@ -272,25 +272,6 @@ def _get_volume_column_conversion_dict(
         )
 
     return column_groups
-
-
-def get_time_range_tag(time_col: pd.Series) -> str:
-    """
-    Get the time range of a DataFrame from its time column.
-    """
-    time_col = pd.to_datetime(time_col, errors="coerce").dropna()
-
-    if not time_col.empty:
-        first_ts = time_col.iloc[0]
-        last_ts = time_col.iloc[-1]
-
-        first_str = first_ts.strftime("%Y-%m-%dT%H%M")
-        last_str = last_ts.strftime("%Y-%m-%dT%H%M")
-
-        time_range_tag = f"{first_str}-{last_str}"
-    else:
-        time_range_tag = "no_valid_timestamps"
-    return time_range_tag
 
 
 def save_reference_data(

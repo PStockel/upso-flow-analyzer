@@ -2,7 +2,7 @@ ops:
   reference_raw:
     config:
       file_extension: csv
-      filter_string: 09-30T0000
+      filter_string: Foster
       gas_data_column: 2
       gas_time_column: 0
       gas_unit: mscf
@@ -15,7 +15,7 @@ ops:
   reference_time_aligned:
     config:
       time_window:
-        start_time: 2025-08-22 00:00:00
+        start_time: 2025-06-22 00:00:00
         stop_time: 2025-09-30 00:00:00
       compute_unix_timestamp:
         timezone: America/North_Dakota/Center

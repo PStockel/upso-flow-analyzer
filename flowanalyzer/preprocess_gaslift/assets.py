@@ -17,8 +17,7 @@ from pathlib import Path
 import pandas as pd
 from dagster import AssetExecutionContext, asset
 
-from flowanalyzer.data.flow.gaslift import load_raw_gaslift_files
-from flowanalyzer.data.flow.reference import save_reference_data
+from flowanalyzer.data.flow.gaslift import load_raw_gaslift_files, save_gaslift_data
 from flowanalyzer.preprocess_gaslift.configs import LoadRawGasliftConfig
 from flowanalyzer.preprocess_reference.configs import AlignTimeConfig, CleanedReferenceOutputConfig
 from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
@@ -87,9 +86,9 @@ def gaslift_output(
     Save grouped gaslift data to storage.
     """
     context.log.info(f"Saving grouped gaslift data to storage with parameters: {config}")
-    save_reference_data(
+    save_gaslift_data(
         data_storage=context.resources.reference_output_storage,
-        reference_data_dict=gaslift_time_aligned,
+        gaslift_data_dict=gaslift_time_aligned,
         file_extension=config.file_extension,
         logger=context.log,
         job_name=context.job_name,

@@ -1,6 +1,5 @@
 """
-This module contains utility functions for loading and splitting
-tabular reference data (CSV, XLSX) into multiple groups (ReferenceDataGroup).
+This module contains utility functions for processing tabular reference data (CSV, XLSX).
 """
 
 import io
@@ -200,3 +199,26 @@ def _split_dataframe_by_column_group(
         )
 
     return data_per_group
+
+
+def get_time_range_tag(time_col: pd.Series) -> str:
+    """
+    Get the time range of a DataFrame from its time column.
+    Args:
+        time_col (pd.Series): The time column of the DataFrame.
+    Returns:
+        str: A string representing the time range in the format "YYYY-MM-DDTHHMM-YYYY-MM-DDTHHMM".
+    """
+    time_col = pd.to_datetime(time_col, errors="coerce").dropna()
+
+    if not time_col.empty:
+        first_ts = time_col.iloc[0]
+        last_ts = time_col.iloc[-1]
+
+        first_str = first_ts.strftime("%Y-%m-%dT%H%M")
+        last_str = last_ts.strftime("%Y-%m-%dT%H%M")
+
+        time_range_tag = f"{first_str}-{last_str}"
+    else:
+        time_range_tag = "no_valid_timestamps"
+    return time_range_tag
