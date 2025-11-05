@@ -14,7 +14,7 @@ ops:
         timezone: America/North_Dakota/Center
   gaslift_output:
     config:
-      file_extension: csv
+      file_extension: parquet
 resources:
   reference_storage:
     config:
