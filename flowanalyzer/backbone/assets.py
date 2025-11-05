@@ -232,7 +232,7 @@ def evaluated_backbone_model(
     trained_backbone_model: BaseAutoEncoder,
     config: EvaluateModelConfig,
 ):
-    """Asset to train the backbone model for the fingerprint calculation"""
+    """Asset to evaluate the backbone model for the fingerprint calculation"""
 
     measurements_to_load = backbone_datasets_metadata["train"].config["measurements_to_load"]
 
@@ -261,15 +261,22 @@ def evaluated_backbone_model(
     sub_directory = Path(
         *[backbone_datasets_metadata["test"].name, "test", Dirnames.cleaned_reference],
     )
-    reference_data = load_cleaned_reference_from_file(
-        data_storage=context.resources.dataset_storage,
-        sub_directory=sub_directory,
-        file_pattern="",
-        file_extension=".csv",
-        time_of_first_measurement=embeddings[0].timestamp,
-        time_of_last_measurement=embeddings[-1].timestamp,
-        logger=context.log,
-    )
+    try:
+        reference_data = load_cleaned_reference_from_file(
+            data_storage=context.resources.dataset_storage,
+            sub_directory=sub_directory,
+            file_pattern="",
+            file_extension=".csv",
+            time_of_first_measurement=embeddings[0].timestamp,
+            time_of_last_measurement=embeddings[-1].timestamp,
+            logger=context.log,
+        )
+    except FileNotFoundError:
+        context.log.warning(
+            f"Reference data could not be loaded for time domain {embeddings[0].timestamp} "
+            f"to {embeddings[-1].timestamp}. Evaluation is skipped."
+        )
+        return trained_backbone_model
 
     evaluate_embeddings(embeddings=embeddings, reference_data=reference_data, logger=context.log)
 

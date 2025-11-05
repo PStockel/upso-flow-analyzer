@@ -39,9 +39,9 @@ from flowanalyzer.backbone.assets import (
 from flowanalyzer.backbone.configs import DatasetPipelineConfig
 from flowanalyzer.data.assets import (
     embeddings_loaded,
-    load_emat_sensor_files,
+    load_emat_sensor_data,
+    load_sensor_files,
     references_loaded,
-    sensor_files,
 )
 from flowanalyzer.datasets.assets import (
     dataset_normalization_parameters,
@@ -113,6 +113,7 @@ job_fingerprint_fitting = define_asset_job(
     name=Jobnames.fingerprint_fitting,
     selection=AssetSelection.groups(
         "load_emat_data",
+        "load_emat_files",
         "fingerprint_model",
         "fingerprint_fitting",
     ),
@@ -219,7 +220,7 @@ def get_assets_list():
     """returns a list of all assets"""
 
     return [
-        sensor_files,
+        load_sensor_files,
         backbone_test_files,
         backbone_val_files,
         backbone_train_files,
@@ -233,7 +234,7 @@ def get_assets_list():
         logged_pretrained_resnet,
         pretrained_resnet,
         sensor_configuration,
-        load_emat_sensor_files,
+        load_emat_sensor_data,
         fingerprint_model,
         emat_sensor_data_cleaned,
         emat_sensor_data_sampled,
