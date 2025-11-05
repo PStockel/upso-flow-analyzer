@@ -23,14 +23,18 @@ from flowanalyzer.features.ops.feature import add_features_to_embeddings
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
-@asset(
+@multi_asset(
     required_resource_keys={"input_storage", "set_configuration"},
     group_name="load_emat_files",
+    outs={
+        "sensor_files": AssetOut(),
+        "emat_files_dict": AssetOut(),
+    },
 )
-def sensor_files(
+def load_sensor_files(
     context: AssetExecutionContext,
     config: LoadEmatSensorFilesConfig,
-) -> Output[list[EmatSensorDataFile]]:
+):
     """Asset to collect EMAT sensor files that should be used to for dataset generation."""
     if context.resources.set_configuration:
         emat_sensor_files = []
@@ -53,10 +57,9 @@ def sensor_files(
             "stop_time": config.stop_time,
         }
         context.log.info(f"Registered {len(emat_sensor_files)} files in {input_storage.base_path}.")
-    return Output(
-        emat_sensor_files,
-        metadata=metadata,
-    )
+
+    yield Output(emat_sensor_files, metadata=metadata, output_name="sensor_files")
+    yield Output(config.model_dump(), output_name="emat_files_dict")
 
 
 @multi_asset(
@@ -67,10 +70,11 @@ def sensor_files(
         "emat_loading_dict": AssetOut(),
     },
 )
-def load_emat_sensor_files(
+def load_emat_sensor_data(
     context: AssetExecutionContext,
-    config: LoadEmatSensorDataConfig,
     sensor_files: list[EmatSensorDataFile],
+    emat_files_dict: dict,
+    config: LoadEmatSensorDataConfig,
 ):
     """Asset to collect and load EMAT sensor files."""
     input_storage: DataStorage = context.resources.input_storage
@@ -88,8 +92,9 @@ def load_emat_sensor_files(
         f"Loaded {len(bscans_loaded)} BScans from {len(sensor_files)} files in "
         f"{input_storage.base_path} ",
     )
+    emat_loading_dict = {**emat_files_dict, **config.model_dump()}
     yield Output(bscans_loaded, output_name="emat_sensor_data_loaded")
-    yield Output(config.model_dump(), output_name="emat_loading_dict")
+    yield Output(emat_loading_dict, output_name="emat_loading_dict")
 
 
 @multi_asset(

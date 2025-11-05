@@ -16,7 +16,7 @@ from flowanalyzer.automation.utils import (
     get_output_storage_from_job_config,
     load_job_configurations,
 )
-from flowanalyzer.data.configs import LoadEmatSensorDataConfig
+from flowanalyzer.data.configs import LoadEmatSensorFilesConfig
 from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 
@@ -56,12 +56,12 @@ def fingerprint_job_sensor(
     current_time = datetime.now(tz=timezone.utc)
     run_requests = []
     for job_config in job_configurations:
-        job_config["ops"]["sensor_files"]["config"]["stop_time"] = current_time.strftime(
+        job_config["ops"]["load_sensor_files"]["config"]["stop_time"] = current_time.strftime(
             "%Y-%m-%d %H:%M:%S"
         )
 
-        sensor_config = LoadEmatSensorDataConfig(
-            **job_config["ops"]["sensor_files"]["config"],
+        sensor_config = LoadEmatSensorFilesConfig(
+            **job_config["ops"]["load_sensor_files"]["config"],
         )
 
         input_storage = get_input_storage_from_job_config(job_config)
@@ -125,8 +125,8 @@ def trigger_fp_inference_job_from_start_time(
     Returns:
         RunRequest: The run request for the triggered pipeline.
     """
-    job_config["ops"]["sensor_files"]["config"]["start_time"] = start_time
-    job_config["ops"]["sensor_files"]["config"]["stop_time"] = stop_time
+    job_config["ops"]["load_sensor_files"]["config"]["start_time"] = start_time
+    job_config["ops"]["load_sensor_files"]["config"]["stop_time"] = stop_time
 
     logger.info(f"Triggering {job_name} for window {start_time} - {stop_time}.")
     return RunRequest(run_config=job_config)
