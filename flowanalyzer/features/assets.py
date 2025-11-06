@@ -1,17 +1,11 @@
-"""Assets for fingerprint generation of EMAT sensor data."""
+"""Assets feature extraction from EMAT sensor data."""
 
 from dagster import AssetExecutionContext, asset
 
-from flowanalyzer.data.sensor.bscan import (
-    get_measurement_indices,
-    load_bscans_from_file_list,
-)
+from flowanalyzer.data.sensor.bscan import get_measurement_indices, load_bscans_from_file_list
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.features.configs import FeatureConfig
-from flowanalyzer.features.ops.feature import (
-    Feature,
-    save_features_to_hdf5,
-)
+from flowanalyzer.features.ops.feature import Feature, save_features_to_hdf5
 from flowanalyzer.features.ops.human_generated_features import (
     direct_signal_analysis,
     doppler_analysis,
@@ -21,14 +15,14 @@ from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
 
 @asset(
     required_resource_keys={"output_storage"},
-    group_name="feature_extraction",
+    group_name="features",
 )
 def human_generated_features(
     context: AssetExecutionContext,
     sensor_files: list[EmatSensorDataFile],
     config: FeatureConfig,
 ):
-    """Asset to preprocess EMAT sensor data with given NormalizationParameters."""
+    """Asset to extract human generated features from sensor files."""
 
     measurement_selection = [
         *config.measurements_for_spectral_features,

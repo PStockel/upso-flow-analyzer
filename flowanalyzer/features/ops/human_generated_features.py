@@ -5,7 +5,9 @@ import numpy as np
 from flowanalyzer.data.sensor.bscan import BScan
 
 
-def direct_signal_analysis(bscans: list[BScan], measurement_indices: list[int]) -> np.ndarray:
+def direct_signal_analysis(
+    bscans: list[BScan], measurement_indices: list[int]
+) -> dict[str, np.ndarray]:
     """
     Perform spectral analysis on the given B-scan data.
 
@@ -14,16 +16,17 @@ def direct_signal_analysis(bscans: list[BScan], measurement_indices: list[int]) 
         measurement_indices (list[int]): List of measurement indices to analyze.
 
     Returns:
-        np.ndarray: Spectral features extracted from the B-scan data.
+        Spectral features extracted from the B-scan data.
     """
 
     max_magnitude_idx = np.argmax(
-        np.mean(abs(bscans[0].scan_data[measurement_indices]), axis=1), axis=1
+        np.mean(abs(bscans[0].scan_data[measurement_indices]), axis=1),
+        axis=1,
     )
 
     direct_signals_bscan = abs(bscans[-1].scan_data[measurement_indices, :, max_magnitude_idx])
     direct_signals_array = np.array(
-        [abs(bscan.scan_data[measurement_indices, :, max_magnitude_idx]) for bscan in bscans]
+        [abs(bscan.scan_data[measurement_indices, :, max_magnitude_idx]) for bscan in bscans],
     )
     direct_signals_array = np.transpose(direct_signals_array, (1, 0, 2))
     direct_signals_array = direct_signals_array.reshape((direct_signals_array.shape[0], -1))
@@ -39,7 +42,9 @@ def direct_signal_analysis(bscans: list[BScan], measurement_indices: list[int]) 
 
     # spectral analysis
     direct_signals_dc_blocked = direct_signals_array - np.mean(
-        direct_signals_array, axis=1, keepdims=True
+        direct_signals_array,
+        axis=1,
+        keepdims=True,
     )
 
     nfft = 2 ** (direct_signals_array.shape[1] - 1).bit_length()  # Next power of 2
@@ -69,7 +74,7 @@ def direct_signal_analysis(bscans: list[BScan], measurement_indices: list[int]) 
     return features
 
 
-def doppler_analysis(bscan: BScan, measurement_indices: list[int]) -> np.ndarray:
+def doppler_analysis(bscan: BScan, measurement_indices: list[int]) -> dict[str, np.ndarray]:
     """
     Perform Doppler analysis on the given B-scan data.
 
@@ -77,7 +82,7 @@ def doppler_analysis(bscan: BScan, measurement_indices: list[int]) -> np.ndarray
         bscan (BScan): BScan object.
         measurement_indices (list[int]): List of measurement indices to analyze.
     Returns:
-        np.ndarray: Doppler features extracted from the B-scan data.
+        Doppler features extracted from the B-scan data.
     """
 
     doppler_ascan_start = 0
@@ -91,7 +96,8 @@ def doppler_analysis(bscan: BScan, measurement_indices: list[int]) -> np.ndarray
 
     bscan_array_cropped = bscan_array[:, :, doppler_ascan_start:doppler_ascan_stop]
     rel_magnitude = np.mean(np.abs(bscan_array_cropped), axis=(0, 2)) / np.mean(
-        np.abs(bscan_array), axis=(0, 2)
+        np.abs(bscan_array),
+        axis=(0, 2),
     )
 
     mm01 = bscan_array_cropped[0:-1, :, :] * np.conj(bscan_array_cropped[1::, :, :])

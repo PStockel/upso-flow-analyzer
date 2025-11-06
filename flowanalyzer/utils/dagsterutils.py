@@ -114,16 +114,17 @@ def get_tags(context: AssetExecutionContext) -> dict:
     tags["dagster_job_name"] = run.job_name
 
     run_config = run.run_config or {}
-    try:
+    if "input_storage" in run_config["resources"]:
         tags["sensor_id"] = run_config["resources"]["input_storage"]["config"]["sensor_id"]
         tags["experiment_id"] = run_config["resources"]["input_storage"]["config"]["experiment_id"]
-    except KeyError as e:
-        # Handle missing sensor_id or experiment_id configuration
-        # Set default values or skip if the configuration is not available
-        missing_key = str(e).strip("'\"")
+    if "dataset_storage" in run_config["resources"]:
+        tags["dataset_name"] = run_config["ops"]["backbone_datasets_metadata"]["config"]["name"]
+        tags["dataset_version"] = run_config["ops"]["backbone_datasets_metadata"]["config"][
+            "version"
+        ]
+    else:
         context.log.warning(
-            f"Missing configuration key {missing_key} in run_config. "
-            f"Skipping sensor_id/experiment_id tags."
+            "No storage input storage resource found in run_config. Skip data tags."
         )
 
     return tags

@@ -37,12 +37,6 @@ class EvaluateModelConfig(Config):
     test_sampling: float = 1.0
 
 
-class PretrainedResNetConfig(Config):
-    """Configuration for using a pretrained ResNet model."""
-
-    model_name: str = "Pretrained_ResNet18"  # Name of the ResNet model, e.g., "ResNet18"
-
-
 class LoadMeasurementsConfig(Config):
     """Configuration for loading EMAT sensor data files."""
 

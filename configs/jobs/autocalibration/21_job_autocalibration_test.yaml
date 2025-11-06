@@ -1,5 +1,5 @@
 ops:
-  embeddings_loaded:
+  ac_load_embeddings:
     config:
       file_extension: .hdf5
       filter_string: mux_config
@@ -7,21 +7,21 @@ ops:
       stop_time: 2025-09-30 00:00:00
       use_features: false
       use_full_embeddings: true
-  evaluation_results:
+  ac_evaluation_results:
     config:
       train_test_separation_date: 2025-09-22 00:00:00
   flowdata_aggregated_with_reference:
     config:
       aligned_timestamps_between_phases: false
       separator_sampling_time: 900
-  loaded_autocalibration_model:
+  ac_loaded_model:
     config:
       alias: champion
       model_class: BayesianRidgeModel
       registered_model_name: BayesianRidgeModel
       run_id: ''
       version: 0
-  references_loaded:
+  ac_embedding_references_filtered:
     config:
       file_extension: .csv
 resources:

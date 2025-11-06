@@ -3,14 +3,20 @@
 from dagster import AssetSelection, Definitions, define_asset_job
 
 from flowanalyzer.autocalibration.assets import (
-    autocalibration_model,
-    embeddings_normalized,
+    ac_embedding_references,
+    ac_load_embeddings,
     embeddings_per_phase,
-    embeddings_preprocessed,
-    embeddings_preprocessed_train,
-    evaluation_results,
-    flow_estimations,
-    normalization_train,
+)
+from flowanalyzer.autocalibration.assets_eval import ac_evaluation_results
+from flowanalyzer.autocalibration.assets_inference import (
+    ac_embeddings_normalized,
+    ac_embeddings_preprocessed,
+    ac_flow_estimations,
+)
+from flowanalyzer.autocalibration.assets_train import (
+    ac_model,
+    ac_preprocess_embeddings_train,
+    ac_train_normalization,
 )
 from flowanalyzer.automation.sensors import (
     run_canceled_sensor,
@@ -20,15 +26,13 @@ from flowanalyzer.automation.sensors import (
 from flowanalyzer.data.assets import (
     data_aggregated_with_reference,
     data_aggregated_without_reference,
-    embeddings_loaded,
-    load_emat_sensor_files,
     reference_raw,
-    references_loaded,
 )
 from flowanalyzer.fingerprint.assets import (
     emat_sensor_embeddings,
     emat_sensor_embeddings_postprocessed,
     encoder_training,
+    fp_load_bscans,
     postprocessing_parameters,
 )
 from flowanalyzer.preprocess_emat.assets import (
@@ -92,7 +96,7 @@ def get_assets_list():
     """returns a list of all assets"""
 
     return [
-        load_emat_sensor_files,
+        fp_load_bscans,
         emat_sensor_data_cleaned,
         emat_sensor_data_sampled,
         emat_sensor_data_normalized,
@@ -101,18 +105,18 @@ def get_assets_list():
         emat_sensor_embeddings,
         emat_sensor_embeddings_postprocessed,
         postprocessing_parameters,
-        embeddings_loaded,
-        references_loaded,
+        ac_load_embeddings,
+        ac_embedding_references,
         data_aggregated_with_reference,
         data_aggregated_without_reference,
         embeddings_per_phase,
-        embeddings_preprocessed,
-        embeddings_preprocessed_train,
-        embeddings_normalized,
-        normalization_train,
-        autocalibration_model,
-        flow_estimations,
-        evaluation_results,
+        ac_embeddings_preprocessed,
+        ac_preprocess_embeddings_train,
+        ac_embeddings_normalized,
+        ac_train_normalization,
+        ac_model,
+        ac_flow_estimations,
+        ac_evaluation_results,
         reference_raw,
         reference_standardized,
         reference_filtered,

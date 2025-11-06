@@ -313,16 +313,18 @@ def save_evaluation_results(  # noqa PLR0913
 def load_evaluation_results(
     data_storage: DataStorage,
     logger: Optional[Logger] = None,
-):
+) -> tuple[dict[str, float], dict[str, float], dict[str, float], dict[str, dict[str, float]]]:
     """
-    Save the flow evaluation results to a file.
+    Load the flow evaluation results from a file.
 
     Args:
-        evaluation_results (dict): Dictionary containing the evaluation results to save.
         data_storage (DataStorage): DataStorage object to handle the saving of the results.
-        subdir (Optional[str | Path]): Subdirectory where the results should be saved.
-              E.G. Job_name of dagster run. Optional defaults to empty string.
         logger: A logger object to use for logging messages.
+    Returns:
+        timestamps: Dictionary containing the flow evaluation timestamps per phase.
+        flow_estimations: Dictionary containing the flow estimations per phase.
+        flow_references: Dictionary containing the flow references per phase.
+        evaluation_results: Dictionary containing the evaluation metrics per phase.
     """
 
     filepath = Path(*[Jobnames.autocalibration_test, Filenames.flow_estimations])

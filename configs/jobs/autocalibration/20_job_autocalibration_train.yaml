@@ -1,17 +1,17 @@
 ops:
-  autocalibration_model:
+  ac_model:
     config:
       model_class: BayesianRidgeModel
       model_name: BayesianRidgeModel
       model_params:
         bayes_alpha_1: 0.001
         bayes_alpha_2: 0.01
-  embeddings_aggregated_with_reference:
+  ac_aggregate_embeddings_with_reference:
     config:
       aligned_timestamps_between_phases: false
       combine_to_liquid: false
       separator_sampling_time: 900
-  embeddings_loaded:
+  ac_load_embeddings:
     config:
       file_extension: .hdf5
       filter_string: mux_config
@@ -19,20 +19,22 @@ ops:
       stop_time: 2025-09-16 00:00:00
       use_features: false
       use_full_embeddings: true
-  embeddings_preprocessed_train:
+  ac_preprocess_embeddings_train:
     config:
       apply_preprocessing: false
       number_of_selected_features: 100
-  normalization_train:
+  ac_train_normalization:
     config:
       noise_clip_factor: 0.1
       use_robust_scaler: false
-  outlier_detection_model:
+  ac_outlier_detection_model:
     config:
       n_neighbors: 20
-  references_loaded:
+  ac_embedding_references_filtered:
     config:
-      file_extension: .csv
+      apply_preprocessing: true
+      max_time_diff: 1500
+      median_filter_window_size: 100
 resources:
   mlflow_resource:
     config:

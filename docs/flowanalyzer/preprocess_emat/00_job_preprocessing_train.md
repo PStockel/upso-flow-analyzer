@@ -19,15 +19,15 @@ The `00_job_preprocess_train` job leverages several configurable assets. These c
 
 Here are the key configuration options:
 
-- **`load_emat_sensor_files`**:
+- **`fp_load_bscans`**:
   - `start_time` (str): Start time as labelled in .hdf5 file name in the format YYYY-MM-DD hh:mm:ss.
   - `stop_time` (str): Stop time as labelled in .hdf5 file name in the format YYYY-MM-DD hh:mm:ss.
   - `filter_string` (str): String to filter file names.
   - `measurements_to_load` (list[str]): List of strings, e.g., "04F_04F_01" (Sensor 04, F, first measurement)
-- **`emat_sensor_data_cleaned`**:
+- **`fp_bscans_cleaned`**:
   - `interpolate` (bool): Flag if corrupted B-scan entries are interpolated.
   - `interpolation_type` (str): Type of applied interpolation.
-- **`emat_sensor_data_sampled`**:
+- **`fb_bscans_sampled`**:
   - `a_scan_stride` (int): Stride in A-scan direction.
   - `ascan_start` (int): Start index where A-scan is cropped.
   - `ascan_stop` (int): Stop index where A-scan is cropped.

@@ -20,7 +20,7 @@ ops:
         - 00F_08B_00
       num_of_partitions: 2
       window_duration_seconds: 1800
-  sensor_files:
+  get_sensor_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config

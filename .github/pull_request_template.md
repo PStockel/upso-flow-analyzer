@@ -13,16 +13,3 @@ Please make sure you've completed the following tasks before submitting this pul
 - [ ] All merge conflicts are resolved
 - [ ] Optional: Documentation has been updated to reflect the changes
 
-## 📌 Related Issues
-
-If this pull request is related to an existing issue, please reference it here.
-
-## 🔗 Links
-
-Please provide any relevant links (e.g. documentation, external resources) that support your changes.
-
-## 📷 Screenshots
-
-If applicable, please include screenshots of the before and after effects of your changes.
-
-Thank you for your contribution! 🎉

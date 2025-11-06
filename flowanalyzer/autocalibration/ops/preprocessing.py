@@ -40,7 +40,7 @@ class PreprocessingParameters:
         """
         Helper class method to get the common save/load file path.
         File path is defined as subdir/Dirnames.autocalibration_parameters/Filenames.
-        autocalibration_preprocessing_parameters.
+        preprocessing_parameters.
 
         Args:
             subdir: Subdirectory where the parameters should be saved or loaded from.
@@ -77,7 +77,7 @@ class PreprocessingParameters:
         """
         Save the preprocessing parameters to a file.
         Output path is defined as subdir/Dirnames.autocalibration_parameters/Filenames.
-        autocalibration_preprocessing_parameters.
+        preprocessing_parameters.
 
         Args:
             data_storage: DataStorage object to use for saving the parameters.

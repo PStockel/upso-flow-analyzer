@@ -1,30 +1,28 @@
 ops:
-  emat_sensor_data_cleaned:
+  fp_clean_bscans:
     config:
       interpolate: true
       interpolation_type: nearest
-  emat_sensor_data_normalization_train:
+  fp_normalize_bscans_train:
     config:
       reset_parameters: true
       update_factor: 1
-  emat_sensor_data_sampled:
+  fb_sample_bscans:
     config:
       a_scan_stride: 4
       ascan_start: 5
       ascan_stop: 108
       num_of_partitions: 2
       save: false
-  fingerprint_model:
+  fp_model:
     config:
       alias: champion
       model_class: ResNetAutoEncoder
       run_id: ""
       registered_model_name: ResNet18
       version: 3
-  load_emat_sensor_files:
+  fp_load_bscans:
     config:
-      file_extension: .hdf5
-      filter_string: mux_config
       measurements_to_load:
         - 04F_04F_00
         - 03F_03F_00
@@ -42,16 +40,19 @@ ops:
         - 14B_02F_00
         - 06F_10B_00
         - 10B_02F_00
-      start_time: 2025-08-23 00:00:00
-      stop_time: 2025-08-23 02:00:00
-  fingerprint_postprocessing_parameters:
+  fp_postprocessing_parameters:
     config:
       dims_to_keep: 100
+      fit_postprocessing: true
       reset_parameters: true
+  get_sensor_files:
+    config:
+      file_extension: .hdf5
+      filter_string: mux_config
+      start_time: 2025-08-22 00:00:00
+      stop_time: 2025-08-23 00:00:00
 resources:
   empty_processed:
-    config:
-      empty_processed: false
   input_storage:
     config:
       experiment_id: LCU_Foster_Separator_801

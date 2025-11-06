@@ -33,10 +33,10 @@ ______________________________________________________________________
 
 Defines the operations (assets) and their parameters.
 
-#### **emat_sensor_data_cleaned**
+#### **fp_bscans_cleaned**
 
 ```yaml
-emat_sensor_data_cleaned:
+fp_bscans_cleaned:
   config:
     interpolate: true
     interpolation_type: nearest
@@ -54,10 +54,10 @@ EMAT sensor data is cleaned of possible NaN values, which can optionally be inte
   - 'cubic'
   - 'quintic'
 
-#### **emat_sensor_data_sampled**
+#### **fb_bscans_sampled**
 
 ```yaml
-emat_sensor_data_sampled:
+fb_bscans_sampled:
   config:
     a_scan_stride: 4
     ascan_start: 5
@@ -97,10 +97,10 @@ Configures the embedding generation step using a trained encoder. You can select
 - **type (`str`)**: Encoder type (`resnet` or `custom`).
 - **model_params (`dict`)**: Dictionary of additional model parameters (for custom models).
 
-#### **load_emat_sensor_files**
+#### **fp_load_bscans**
 
 ```yaml
-load_emat_sensor_files:
+fp_load_bscans:
   config:
     filter_string: state_config
     file_extension: .hdf5

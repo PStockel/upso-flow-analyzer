@@ -131,7 +131,7 @@ def evaluate_correlations(
     """
 
     # Extract flowrate information from reference data
-    embeddings_aggregated_with_reference, references_aggregated_with_reference = (
+    embeddings_aggregated_with_reference, references_aggregated_to_embeddings = (
         aggregate_embeddings_to_reference(
             embeddings=embeddings,
             reference_flowdata=references,
@@ -144,7 +144,7 @@ def evaluate_correlations(
     pval_threshold = 0.05
     correlation_dict = {}
 
-    for phase, phase_reference in references_aggregated_with_reference.items():
+    for phase, phase_reference in references_aggregated_to_embeddings.items():
         embeddings_array = np.array(
             [emb.embedding_data for emb in embeddings_aggregated_with_reference[phase]]
         )

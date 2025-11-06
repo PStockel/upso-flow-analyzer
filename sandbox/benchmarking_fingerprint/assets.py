@@ -24,27 +24,27 @@ from sandbox.benchmarking_fingerprint.ops.visualize import visualize_benchmark_r
 @multi_asset(
     group_name="aggregation_with_reference",
     outs={
-        "embeddings_aggregated_with_reference": AssetOut(),
-        "references_aggregated_with_reference": AssetOut(),
+        "ac_embeddings_aggregated_with_reference": AssetOut(),
+        "ac_references_aggregated_to_embeddings": AssetOut(),
     },
 )
-def embeddings_aggregated_with_reference(
+def ac_aggregate_embeddings_with_reference(
     context: AssetExecutionContext,
     embeddings_loaded: list[Embedding],
-    references_loaded: dict[str, list[FlowData]],
+    ac_embedding_references_filtered: dict[str, list[FlowData]],
     config: AggregationConfig,
 ):
     """Asset to aggregate the embeddings and according to the reference data timestamps."""
 
     context.log.info(
         f"Aggregating {len(embeddings_loaded)} embeddings and "
-        f" {len(references_loaded)} reference data items."
+        f" {len(ac_embedding_references_filtered)} reference data items."
     )
 
-    embeddings_aggregated_with_reference, references_aggregated_with_reference = (
+    embeddings_aggregated_with_reference, references_aggregated_to_embeddings = (
         aggregate_embeddings_to_reference(
             embeddings=embeddings_loaded,
-            reference_flowdata=references_loaded,
+            reference_flowdata=ac_embedding_references_filtered,
             separator_sampling_time=config.separator_sampling_time,
             aligned_timestamps_between_phases=config.aligned_timestamps_between_phases,
             combine_to_liquid=config.combine_to_liquid,
@@ -52,10 +52,10 @@ def embeddings_aggregated_with_reference(
     )
 
     yield Output(
-        embeddings_aggregated_with_reference, output_name="embeddings_aggregated_with_reference"
+        embeddings_aggregated_with_reference, output_name="ac_embeddings_aggregated_with_reference"
     )
     yield Output(
-        references_aggregated_with_reference, output_name="references_aggregated_with_reference"
+        references_aggregated_to_embeddings, output_name="ac_references_aggregated_to_embeddings"
     )
 
 
@@ -69,9 +69,9 @@ def model_benchmark(  # noqa: PLR0913
     context: AssetExecutionContext,
     config: ModelBenchmarkingConfig,
     embeddings_loaded,
-    references_loaded,
-    embeddings_aggregated_with_reference,
-    references_aggregated_with_reference,
+    ac_embedding_references_filtered,
+    ac_embeddings_aggregated_with_reference,
+    ac_references_aggregated_to_embeddings,
 ):
     """
     Evaluates the quality of the fingerprint as of described in the Loop document under
@@ -80,17 +80,17 @@ def model_benchmark(  # noqa: PLR0913
     Args:
         context: The execution context for logging.
         embeddings_loaded: Loaded embedding assets
-        references_loaded: Loaded reference assets
+        ac_embedding_references_filtered: Loaded reference assets
         embeddings_aggregated_train: Aggregated embedding assets
             from autocalibration_train group
         references_aggregated_train: Aggregated references assets
             from autocalibration_train group
     """
 
-    # Check whether timestamps of embeddings_loaded and references_loaded are matching
+    # Check whether timestamps of ac_load_embeddings and ac_embedding_references are matching
     if not check_timestamp_alignment(
         embeddings=embeddings_loaded,
-        references=references_loaded,
+        references=ac_embedding_references_filtered,
         allowed_delta=config.allowed_delta,
     ):
         raise Exception(
@@ -103,7 +103,7 @@ def model_benchmark(  # noqa: PLR0913
     context.log.info(f"Subsequent embedding distance compared to mean variance: {stepsize_score}.")
 
     cluster_score, embedding_labels, reference_labels = get_cluster_score(
-        embeddings_loaded, references_loaded
+        embeddings_loaded, ac_embedding_references_filtered
     )
     context.log.info(f"Number of clusters in embedding and reference: {cluster_score}.")
 
@@ -114,7 +114,7 @@ def model_benchmark(  # noqa: PLR0913
 
     # Add correlation with reference
     correlation_dict = correlation_benchmark(
-        context.log, embeddings_aggregated_with_reference, references_aggregated_with_reference
+        context.log, ac_embeddings_aggregated_with_reference, ac_references_aggregated_to_embeddings
     )
     context.log.info(f"Correlation between embeddings and references: {correlation_dict}.")
 
@@ -138,7 +138,7 @@ def model_benchmark(  # noqa: PLR0913
         embedding_labels=embedding_labels,
         explained_var_ratio=explained_var_ratio,
         weighted_sum=weighted_sum,
-        references=references_loaded,
+        references=ac_embedding_references_filtered,
         data_storage=context.resources.output_storage,
         subdir=context.job_name,
         logger=context.log,
