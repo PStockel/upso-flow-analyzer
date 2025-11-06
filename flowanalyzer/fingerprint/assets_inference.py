@@ -1,0 +1,123 @@
+"""Assets specific for fingerprint inference"""
+
+from dagster import AssetExecutionContext, asset
+
+from flowanalyzer.automation.utils import update_processed_timestamps
+from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
+from flowanalyzer.data.sensor.embedding import save_embeddings_to_hdf5
+from flowanalyzer.data.sensor.file import EmatSensorDataFile
+from flowanalyzer.fingerprint.configs import FingerprintProcessingConfig
+from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
+from flowanalyzer.fingerprint.ops.normalization import normalize_emat_sensor_data
+from flowanalyzer.fingerprint.ops.postprocessing import reduce_embeddings
+from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
+from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
+from flowanalyzer.utils.ioutils import check_batch_size
+
+
+@asset(
+    required_resource_keys={
+        "output_storage",
+        "mlflow_resource",
+        "input_storage",
+        "set_configuration",
+    },
+    group_name="fingerprints",
+)
+def fp_fingerprints(
+    context: AssetExecutionContext,
+    sensor_files: list[EmatSensorDataFile],
+    fp_model: BaseAutoEncoder | None,
+    config: FingerprintProcessingConfig,
+):
+    """Asset to generate fingerprints from EMAT sensor data batchwise."""
+    if not context.resources.set_configuration:
+        batch_size = check_batch_size(
+            sensor_file=sensor_files[1],
+            measurements_to_load=fp_model.emat_loading["measurements_to_load"],
+            batch_size_in=config.batch_size,
+            logger=context.log,
+        )
+
+        batch_list = [
+            sensor_files[i : i + batch_size] for i in range(0, len(sensor_files), batch_size)
+        ]
+        for batch_index, batch_files in enumerate(batch_list):
+            context.log.info(f"Processing batch {batch_index + 1} of {len(batch_list)}")
+
+            bscans_loaded = load_bscans_from_file_list(
+                sensor_files=batch_files,
+                measurements_to_load=fp_model.emat_loading["measurements_to_load"],
+                logger=context.log,
+            )
+            bscans_cleaned = clean_emat_sensor_data(
+                logger=context.log,
+                bscans=bscans_loaded,
+                interpolate=fp_model.cleaning["interpolate"],
+                interpolation_type=fp_model.cleaning["interpolation_type"],
+            )
+            bscans_sampled = sample_emat_sensor_data(
+                bscans=bscans_cleaned,
+                ascan_start=fp_model.sampling["ascan_start"],
+                ascan_stop=fp_model.sampling["ascan_stop"],
+                a_scan_stride=fp_model.sampling["a_scan_stride"],
+                num_of_partitions=fp_model.sampling["num_of_partitions"],
+            )
+            bscans_normalized = normalize_emat_sensor_data(
+                bscans=bscans_sampled,
+                normalization_parameters=fp_model.normalization_parameters,
+                logger=context.log,
+            )
+
+            bscans_channeled = fp_model.channel_bscans(bscans_normalized)
+
+            embeddings = fp_model.embed_bscans(bscans_channeled)
+
+            for sensor_file in batch_files:
+                embeddings_in_file = [
+                    embedding
+                    for embedding in embeddings
+                    if embedding.source_file.filename == sensor_file.filename
+                ]
+
+                save_embeddings_to_hdf5(
+                    logger=context.log,
+                    data_storage=context.resources.output_storage,
+                    file_embeddings=embeddings_in_file,
+                    filename=sensor_file.filename,
+                    run_id=context.run_id,
+                    job_name=context.job_name,
+                    postprocessed=False,
+                )
+            update_processed_timestamps(
+                files=batch_files,
+                logger=context.log,
+                job_name=context.job_name,
+                output_storage=context.resources.output_storage,
+            )
+
+            if config.apply_postprocessing:
+                embeddings_postprocessed = reduce_embeddings(
+                    embeddings=embeddings,
+                    postprocessing_parameters=fp_model.postprocessing_parameters,
+                    logger=context.log,
+                )
+
+                for sensor_file in batch_files:
+                    embeddings_in_file = [
+                        embedding
+                        for embedding in embeddings_postprocessed
+                        if embedding.source_file.filename == sensor_file.filename
+                    ]
+
+                    save_embeddings_to_hdf5(
+                        data_storage=context.resources.output_storage,
+                        logger=context.log,
+                        file_embeddings=embeddings_in_file,
+                        filename=sensor_file.filename,
+                        run_id=context.run_id,
+                        job_name=context.job_name,
+                    )
+
+            context.log.info(f"Finished processing batch {batch_index + 1} of {len(batch_list)}")
+    context.log.info("Finished processing all batches.")

@@ -3,7 +3,7 @@
 from dagster import Config
 
 
-class LoadEmatSensorFilesConfig(Config):
+class EmatSensorFilesConfig(Config):
     """Configuration for loading EMAT sensor data files."""
 
     start_time: str = "2025-08-22 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"

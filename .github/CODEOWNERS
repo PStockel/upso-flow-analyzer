@@ -2,7 +2,7 @@
 #
 # These owners will be the default owners for everything in
 # the repo.
-*                       @flowmeter-nxt/upso
+*                       @flowmeter-nxt/upso-flowanalytics
 
 # protect CODEOWNERS file
 /.github/CODEOWNERS     @flowmeter-nxt/upso-repo-admin

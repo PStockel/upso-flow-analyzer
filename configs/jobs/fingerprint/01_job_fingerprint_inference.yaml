@@ -1,15 +1,15 @@
 ops:
-  fingerprint_model:
+  fp_model:
     config:
       alias: champion
       model_class: ResNetAutoEncoder
       registered_model_name: ResNet18
       run_id: ''
       version: 3
-  fingerprints:
+  fp_fingerprints:
     config:
       batch_size: 5
-  sensor_files:
+  get_sensor_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config

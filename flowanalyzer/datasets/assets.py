@@ -13,24 +13,17 @@ from flowanalyzer.data.flow.reference import (
 )
 from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
-from flowanalyzer.datasets.configs import (
-    PreprocessingConfig,
-    TestReferenceConfig,
-)
+from flowanalyzer.datasets.configs import PreprocessingConfig, TestReferenceConfig
 from flowanalyzer.datasets.ops.datasetmetadata import (
     DatasetMetadata,
     load_or_create_dataset_metadata,
     save_dataset_metadata,
 )
 from flowanalyzer.datasets.ops.preprocessing import preprocess_sensor_files
-from flowanalyzer.datasets.ops.utils import (
-    get_dataset_config,
-)
+from flowanalyzer.datasets.ops.utils import get_dataset_config
 from flowanalyzer.fingerprint.configs import NormalizationParametersConfig
 from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
-from flowanalyzer.fingerprint.ops.normalization import (
-    NormalizationParameters,
-)
+from flowanalyzer.fingerprint.ops.normalization import NormalizationParameters
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 from flowanalyzer.utils.ioutils import get_max_batch_size
@@ -103,7 +96,7 @@ def dataset_normalization_parameters(
 
 @asset(
     required_resource_keys={"dataset_storage", "dataset_pipeline_config"},
-    group_name="dataset_generation",
+    group_name="dataset",
 )
 def dataset_preprocessed(
     context: AssetExecutionContext,
@@ -177,9 +170,9 @@ def dataset_preprocessed(
 
 @asset(
     required_resource_keys={"reference_output_storage", "dataset_storage"},
-    group_name="dataset_generation",
+    group_name="dataset",
 )
-def test_references(
+def dataset_test_references(
     context: AssetExecutionContext,
     dataset_preprocessed: DatasetMetadata,
     config: TestReferenceConfig,

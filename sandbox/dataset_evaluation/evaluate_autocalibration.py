@@ -79,8 +79,10 @@ if __name__ == "__main__":
         # if estimation_confidences[phase] is not None:
         #     plt.fill_between(
         #         get_datetime(timestamps[phase]),
-        #         np.squeeze(flow_estimations[phase]) - np.squeeze(estimation_confidences[phase]),
-        #         np.squeeze(flow_estimations[phase]) + np.squeeze(estimation_confidences[phase]),
+        #         np.squeeze(ac_flow_estimations[phase]) - np.squeeze(
+        #           estimation_confidences[phase]),
+        #         np.squeeze(ac_flow_estimations[phase]) + np.squeeze(
+        #           estimation_confidences[phase]),
         #         color="tab:blue",
         #         alpha=0.2,
         #     )
