@@ -128,6 +128,7 @@ job_fingerprint_fitting = define_asset_job(
         fp_embeddings_train,
         fp_postprocessing_parameters,
         fp_model,
+        fp_model_logged,
     ],
     description="Job to fit the parameters of the fingerprint pipeline to the sensor.",
 )
