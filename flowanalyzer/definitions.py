@@ -224,12 +224,12 @@ def get_job_list():
         job_fingerprint_fitting,
         job_fingerprint_inference,
         job_preprocess_reference,
+        job_preprocess_gaslift,
         job_autocalibration_train,
         job_autocalibration_inference,
         job_autocalibration_test,
         job_pretrained_resnet_backbone,
         job_feature_extraction,
-        job_preprocess_gaslift,
     ]
 
 
