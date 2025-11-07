@@ -47,7 +47,6 @@ class ResNetAutoEncoder(BaseAutoEncoder):
         mean = transform_config.get("mean", [0.485, 0.456, 0.406])
         std = transform_config.get("std", [0.229, 0.224, 0.225])
 
-        # QUEST: what is this for?
         self.transform = tv.transforms.Normalize(mean=mean, std=std)
 
     def train(
@@ -118,7 +117,7 @@ class ResNetAutoEncoder(BaseAutoEncoder):
             timestamp=bscan.timestamp, embedding_data=embedding_data, source_file=bscan.source_file
         )
 
-    def forward(self, input_tensor: torch.tensor) -> torch.tensor:  # TODO: where is this used?
+    def forward(self, input_tensor: torch.tensor) -> torch.tensor:
         """
         Forward method of AutoEncoder.
 

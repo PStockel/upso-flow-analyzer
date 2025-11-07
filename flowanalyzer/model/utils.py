@@ -8,9 +8,11 @@ from flowanalyzer.model.autocalibration.guassianprocessmodel import GaussianProc
 from flowanalyzer.model.autocalibration.randomforestmodel import RandomForestModel
 from flowanalyzer.model.fingerprint.ematresnetautoencoder import EmatResNetAutoEncoder
 from flowanalyzer.model.fingerprint.resnetencoder import ResNetAutoEncoder
+from flowanalyzer.model.fingerprint.vitencoder import ViTAutoEncoder
 
 ENCODER_CLASSES = {
     "resnetautoencoder": ResNetAutoEncoder,
+    "vitautoencoder": ViTAutoEncoder,
     "bayesianridgemodel": BayesianRidgeModel,
     "gaussianprocessmodel": GaussianProcessModel,
     "randomforestmodel": RandomForestModel,
@@ -29,6 +31,7 @@ def get_model_from_class(  # noqa: PLR0913
     **kwargs,
 ) -> Union[
     ResNetAutoEncoder,
+    ViTAutoEncoder,
     BayesianRidgeModel,
     GaussianProcessModel,
     RandomForestModel,
