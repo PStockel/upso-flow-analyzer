@@ -4,17 +4,17 @@ import logging
 from pathlib import Path
 from typing import Optional
 
-from flowanalyzer.backbone.configs import LoadMeasurementsConfig
 from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list, save_bscans_to_hdf5
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.fingerprint.configs import CleaningConfig, SamplingConfig
+from flowanalyzer.fingerprint.configs import CleaningConfig, LoadMeasurementsConfig, SamplingConfig
 from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
 from flowanalyzer.fingerprint.ops.normalization import (
     NormalizationParameters,
     normalize_emat_sensor_data,
 )
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
+from flowanalyzer.utils.filenames import Dirnames
 
 
 def preprocess_sensor_files(  # noqa: PLR0913
@@ -72,6 +72,6 @@ def preprocess_sensor_files(  # noqa: PLR0913
         data_storage=output_storage,
         logger=logger,
         bscans=bscans_normalized,
-        subdir=Path(*[dataset_name, sub_folder]),
+        subdir=Path(*[dataset_name, sub_folder, Dirnames.iq_cleaned]),
     )
     return bscans_normalized

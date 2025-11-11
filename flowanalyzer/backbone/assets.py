@@ -13,13 +13,12 @@ from flowanalyzer.backbone.configs import (
     TrainModelConfig,
 )
 from flowanalyzer.backbone.ops.bscandataset import (
-    BscanDataset,
-    BscanSampler,
     compose_bscans_to_tensor,
     embed_bscan_dataset,
 )
 from flowanalyzer.backbone.ops.evaluation import evaluate_embeddings
 from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
+from flowanalyzer.data.sensor.bscan import BscanDataset, BscanSampler
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_all_sensor_files
 from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata, load_dataset_metadata
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
@@ -116,7 +115,7 @@ def backbone_val_files(
 def backbone_test_files(
     context: AssetExecutionContext,
     backbone_datasets_metadata: dict[str, DatasetMetadata],
-):
+) -> list[EmatSensorDataFile]:
     """Asset to collect and load test EMAT dataset files of the backbone model."""
 
     test_metadata = backbone_datasets_metadata["test"]
@@ -177,7 +176,7 @@ def backbone_trained_model(
         measurements_to_load=measurements_to_load,
         shuffle=True,
     )
-    train_sampler = BscanSampler(train_dataset, config.train_sampling)
+    train_sampler = BscanSampler(dataset=train_dataset, fraction=config.train_sampling)
     train_dataloader = DataLoader(
         dataset=train_dataset,
         sampler=train_sampler,

@@ -36,7 +36,11 @@ def get_max_batch_size(bscan_memory: int, device_type: str = "cuda") -> int:
 
 
 def check_batch_size(
-    sensor_file: EmatSensorDataFile, measurements_to_load: int, batch_size_in: int, logger: Logger
+    sensor_file: EmatSensorDataFile,
+    measurements_to_load: list[str],
+    batch_size_in: int,
+    logger: Logger,
+    cleaned_file: bool = False,
 ) -> int:
     """
     Check and adjust the batch size based on available memory.
@@ -46,6 +50,7 @@ def check_batch_size(
         measurements_to_load (int): The number of measurements to load.
         batch_size_in (int): The initial batch size.
         logger (Logger): The logger to use for warnings.
+        cleaned_file (bool, optional): Whether to clean the data. Defaults to False.
 
     Returns:
         int: The adjusted batch size.
@@ -54,6 +59,7 @@ def check_batch_size(
     bscans = load_bscans_from_file_list(
         sensor_files=[sensor_file],
         measurements_to_load=measurements_to_load,
+        cleaned=cleaned_file,
     )
 
     bscan_memory = (

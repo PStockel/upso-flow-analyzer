@@ -32,6 +32,7 @@ class Dirnames:
     mlflow_artifact_data: str = "data"
     job_history: str = "_job_history"
     iq_cleaned: str = "cleaned_iq"
+    sensor_cleaned: str = "cleaned_sensor_data"
     cleaned_reference: str = "cleaned_reference"
     embedding_parameters: str = "embedding_parameters"
     embedding: str = "embeddings"

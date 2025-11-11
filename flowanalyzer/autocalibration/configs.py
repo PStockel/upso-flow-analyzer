@@ -31,14 +31,14 @@ class AggregationConfig(Config):
     combine_to_liquid: bool = False
 
 
-class PreprocessingConfig(Config):
+class AcPreprocessingConfig(Config):
     """Configuration for preprocessing fingerprints."""
 
     apply_preprocessing: bool = False
     number_of_selected_features: int = 100
 
 
-class AutoCalibrationConfig(Config):
+class AcModelConfig(Config):
     """Configuration for autocalibration."""
 
     model_class: str = "BayesianRidgeModel"

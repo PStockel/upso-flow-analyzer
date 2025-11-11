@@ -3,15 +3,14 @@
 from dagster import Config
 
 
-class PreprocessingConfig(Config):
-    """Configuration for preprocessing EMAT sensor data files."""
+class BatchDatasetConfig(Config):
+    """Configuration for batch processing of EMAT sensor data files."""
 
-    batch_size: int = 10  # Number of files to process in each batch
     sub_folder: str = "train"  # "train, test or val"
 
 
 class TestReferenceConfig(Config):
-    """Configuration for preprocessing EMAT sensor data files."""
+    """Configuration for generating test reference data files for dataset."""
 
     filter_str: str = ""
     file_extension: str = ".csv"

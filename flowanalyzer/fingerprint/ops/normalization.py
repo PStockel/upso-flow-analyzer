@@ -18,6 +18,7 @@ class NormalizationParameters:
 
     mean: np.ndarray
     max: np.ndarray
+    total_bscans_seen: int
 
     def __init__(self, mean: np.ndarray | None = None, max: np.ndarray | None = None):
         """
@@ -26,10 +27,11 @@ class NormalizationParameters:
         Args:
             mean: Mean value for normalization, as a NumPy array. Defaults to a 1x1 zero array.
             max: Max value for normalization, as a NumPy array. Defaults to a 1x1 zero array.
-            num: Number of iterations for normalization. Defaults to 0.
+            total_bscans_seen: Number of iterations for normalization. Defaults to 0.
         """
         self.mean = mean if mean is not None else np.zeros((1, 1), dtype=np.float64)
         self.max = max if max is not None else np.zeros((1, 1), dtype=np.float64)
+        self.total_bscans_seen = 0
 
     @classmethod
     def _get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
@@ -122,39 +124,50 @@ class NormalizationParameters:
     def update(
         self,
         bscans: list[BScan],
-        update_factor: float = 1.0,
         logger: Optional[logging.Logger] = None,
     ):
         """
-        Update the normalization parameters (exponential-moving-average of mean
-        and max as well as number of iterations) from a file.
+        Update the normalization parameters from a file.
 
         This function updates the normalization parameters of the instance
-        with the provided BScan data using an exponential moving average (EMA), and
-        then saves the updated parameters back to the file.
+        with the provided BScan data.
 
         Args:
-            data_storage: The data storage backend to use for saving the parameters.
-            subdir: Subdirectory where the parameters should be saved or loaded from.
-                    E.G. Job_name of dagster run. Optional defaults to empty string.
             bscans: List of BScan objects containing the scan data to use for updating.
-            update_factor: factor describing how much the new data should influence
-                           the normalization parameters. 1.0 means only the new data
             logger: A logger object to use for logging messages.
         """
+        current_max, current_mean = self._get_max_and_mean(bscans)
 
-        scan_data_array = np.array([bscan.scan_data for bscan in bscans])
-
-        current_mean = np.mean(np.mean(scan_data_array, axis=0), axis=1, keepdims=True)
-        current_max = np.max(
-            np.max(np.abs(scan_data_array - current_mean), axis=0), axis=(1, 2), keepdims=True
+        current_bscan_cnt = len(bscans)
+        self.mean = ((self.mean * self.total_bscans_seen) + (current_mean * current_bscan_cnt)) / (
+            self.total_bscans_seen + current_bscan_cnt
         )
+        self.max = np.maximum(self.max, current_max)
 
-        self.mean = update_factor * current_mean + (1 - update_factor) * self.mean
-        self.max = update_factor * current_max + (1 - update_factor) * self.max
-
-        log_msg = f"Normalization parameters updated for {len(bscans)} BScans."
+        self.total_bscans_seen += current_bscan_cnt
+        log_msg = f"Normalization parameters updated for {current_bscan_cnt} BScans."
         logger.info(log_msg) if logger else print(log_msg)
+
+    @staticmethod
+    def _get_max_and_mean(bscans: list[BScan]) -> tuple[np.ndarray, np.ndarray]:
+        """
+        Get the max and mean values of each BScan scan data.
+
+        Args:
+            bscans: List of BScan objects
+
+        Returns:
+            max and mean values of each BScan scan data.
+        """
+        scan_data_array = np.array([bscan.scan_data for bscan in bscans])
+        mean_values = np.mean(np.mean(scan_data_array, axis=0), axis=1, keepdims=True)
+
+        max_values = np.max(
+            np.max(np.abs(scan_data_array - mean_values), axis=0),
+            axis=(1, 2),
+            keepdims=True,
+        )
+        return max_values, mean_values
 
 
 def normalize_emat_sensor_data(
