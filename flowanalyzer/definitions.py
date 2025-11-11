@@ -57,6 +57,7 @@ from flowanalyzer.fingerprint.assets import (
 from flowanalyzer.fingerprint.assets_inference import fp_fingerprints
 from flowanalyzer.fingerprint.configs import FPPreprocessingConfig
 from flowanalyzer.model.assets_pretrained import pretrained_resnet, pretrained_vit
+from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
     reference_flow_calculated,
@@ -196,6 +197,15 @@ job_preprocess_reference = define_asset_job(
     description="Job to preprocess reference data.",
 )
 
+
+# GASLIFT
+job_preprocess_gaslift = define_asset_job(
+    name=Jobnames.preprocess_gaslift,
+    selection=AssetSelection.groups("Preprocessing_Gaslift"),
+    description="Job to preprocess gaslift reference data.",
+)
+
+
 # FEATURE EXTRACTION
 job_feature_extraction = define_asset_job(
     name=Jobnames.feature_extraction,
@@ -213,6 +223,7 @@ def get_job_list():
         job_fingerprint_fitting,
         job_fingerprint_inference,
         job_preprocess_reference,
+        job_preprocess_gaslift,
         job_autocalibration_train,
         job_autocalibration_inference,
         job_autocalibration_test,
@@ -251,6 +262,10 @@ def get_assets_list():
         reference_grouped,
         reference_output,
         reference_time_aligned,
+        # GASLIFT ASSETS
+        gaslift_raw,
+        gaslift_output,
+        gaslift_time_aligned,
         # DATASET ASSETS
         dataset_normalization_parameters,
         dataset_preprocessed,

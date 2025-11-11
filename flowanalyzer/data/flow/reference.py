@@ -1,6 +1,5 @@
-"""This module contains functions to load reference data from files."""
+"""This module contains functions to load reference data (raw and cleaned) from files."""
 
-import io
 import logging
 from pathlib import Path
 from typing import Optional
@@ -21,6 +20,7 @@ from flowanalyzer.preprocess_reference.dataclasses import (
     ReferenceIndicesGroup,
 )
 from flowanalyzer.utils.filenames import Dirnames
+from flowanalyzer.utils.tabularutils import get_time_range_tag, load_and_split_tabular_file
 
 
 def load_cleaned_reference_from_file(  # noqa: PLR0913
@@ -178,10 +178,13 @@ def get_separator_data_in_timerange(
 
 
 def load_raw_reference_files(
-    reference_storage: DataStorage, config: LoadRawReferencesConfig, logger: logging.Logger
+    reference_storage: DataStorage,
+    config: LoadRawReferencesConfig,
+    logger: logging.Logger,
 ) -> dict[str, ReferenceDataGroup]:
     """
-    Load raw data from a file path or blob storage to a pandas DataFrame dicti.
+    Load raw volume data from a file path or blob storage
+    and parse the files to a pandas DataFrame dict.
     """
 
     reference_files = collect_files(
@@ -192,7 +195,7 @@ def load_raw_reference_files(
         logger=logger,
     )
 
-    df_dict = get_raw_reference_data_from_files(
+    df_dict = load_raw_reference_data_from_files(
         data_storage=reference_storage,
         reference_files=reference_files,
         config=config,
@@ -200,126 +203,35 @@ def load_raw_reference_files(
     return df_dict
 
 
-def get_raw_reference_data_from_files(
-    data_storage: DataStorage, reference_files: list[DataFile], config: LoadRawReferencesConfig
+def load_raw_reference_data_from_files(
+    data_storage: DataStorage,
+    reference_files: list[DataFile],
+    config: LoadRawReferencesConfig,
 ) -> dict[str, ReferenceDataGroup]:
     """
-    Get the reference phase data from the provided files and parse them into DataFrames.
-    This function reads the reference files and extracts the flow data for each phase.
-    It supports both Excel and CSV files, handling multiple sheets in Excel files.
-    It also supports splitting DataFrames based on column groups defined in the input parameters.
-
-    Args:
-        data_storage: DataStorage object to access the files.
-        reference_files: List of DataFile objects representing the reference files to read.
-        config: LoadRawReferenceConfig object containing parameters for parsing.
-
-    Returns:
-        Dict[str, ReferenceDataGroup]: The reference phase data and associated unit.
+    Load raw reference data from tabular files (CSV or XLSX), optionally
+    splitting them into logical groups.
+    If an Excel file has only one sheet, the group prefix is the file stem;
+    otherwise, the sheet name is appended.
     """
 
-    ref_data_dict = {}
+    ref_data_dict: dict[str, ReferenceDataGroup] = {}
+
     for reference_file in reference_files:
-        with data_storage.get(reference_file.filepath) as file:
-            if reference_file.filepath.suffix.lower() == ".xlsx":
-                excel = pd.ExcelFile(file, engine="openpyxl")
-                sheet_names = excel.sheet_names
-                if len(sheet_names) == 1:
-                    df = _parse_single_sheet(file, sheet_names[0], config.header)
-                    ref_data_dict[f"{reference_file.filepath.stem.lower()}"] = ReferenceDataGroup(
-                        data=df, unit=config.unit
-                    )
-                elif len(sheet_names) > 1:
-                    ref_data_dict = {
-                        f"{reference_file.filepath.stem.lower()}_{sheet}": ReferenceDataGroup(
-                            data=_parse_single_sheet(file, sheet, config.header), unit=config.unit
-                        )
-                        for sheet in sheet_names
-                    }
-                else:
-                    raise ValueError("No sheets found in the Excel file.")
+        column_groups = _get_volume_column_conversion_dict(config)
 
-            elif reference_file.filepath.suffix.lower() == ".csv":
-                df = pd.read_csv(file, header=config.header)
-
-                group_prefix = f"{reference_file.filepath.stem.lower()}"
-                column_groups = _get_ref_column_conversion_dict(config)
-                ref_data_dict.update(
-                    split_dataframe(
-                        df=df,
-                        group_prefix=group_prefix,
-                        column_groups=column_groups,
-                        extract_misc=config.extract_misc,
-                    ),
-                )
-            else:
-                raise ValueError(f"Unsupported file type: {reference_file.filepath}")
+        ref_data_dict.update(
+            load_and_split_tabular_file(
+                data_storage=data_storage,
+                file_path=reference_file.filepath,
+                header=config.header,
+                column_groups=column_groups,
+            )
+        )
     return ref_data_dict
 
 
-def _parse_single_sheet(
-    bio: io.BytesIO,
-    sheet_name: str,
-    header: list[int],
-) -> pd.DataFrame:
-    """
-    Reads a specific sheet from an Excel file with header detection if header is not provided.
-    """
-    # Reset the buffer to the beginning for each read
-    bio.seek(0)
-
-    if header is not None:
-        df = pd.read_excel(bio, sheet_name=sheet_name, header=header, engine="openpyxl")
-    else:
-        raw_df = pd.read_excel(bio, sheet_name=sheet_name, header=None, engine="openpyxl")
-        detected = _auto_detect_header_rows(raw_df)
-
-        if detected:
-            bio.seek(0)
-            df = pd.read_excel(bio, sheet_name=sheet_name, header=detected, engine="openpyxl")
-        else:
-            df = raw_df
-
-    # Flatten MultiIndex if present
-    if isinstance(df.columns, pd.MultiIndex):
-        df.columns = [": ".join([str(c) for c in col if pd.notna(c)]) for col in df.columns.values]
-
-    return df
-
-
-def _auto_detect_header_rows(
-    df: pd.DataFrame,
-    max_rows_to_check=5,
-    str_like_threshold: float = 0.7,
-    num_like_threshold: float = 0.3,
-) -> list[int]:
-    """
-    Detect likely header rows in a raw DataFrame by inspecting first N rows.
-    Returns the row indices (0-based) that likely make up the header.
-
-    NOTE: This is a preliminary approach and needs to be improved for better accuracy.
-    Suggest to use header parameter if known.
-    """
-    header_rows = []
-
-    for i in range(min(max_rows_to_check, len(df))):
-        row = df.iloc[i]
-
-        # Check 1: % of string-like cells
-        str_like_ratio = row.apply(lambda x: isinstance(x, str) or pd.isna(x)).mean()
-
-        # Check 2: % of numeric-like cells
-        num_like_ratio = row.apply(lambda x: isinstance(x, (int, float)) and not pd.isna(x)).mean()
-
-        if str_like_ratio > str_like_threshold and num_like_ratio < num_like_threshold:
-            header_rows.append(i)
-        else:
-            break  # stop at first data-like row
-
-    return header_rows
-
-
-def _get_ref_column_conversion_dict(
+def _get_volume_column_conversion_dict(
     raw_ref_config: LoadRawReferencesConfig,
 ) -> dict[str, ReferenceIndicesGroup]:
     """
@@ -360,78 +272,6 @@ def _get_ref_column_conversion_dict(
         )
 
     return column_groups
-
-
-def split_dataframe(
-    df: pd.DataFrame,
-    group_prefix: str,
-    column_groups: dict[str, ReferenceIndicesGroup],
-    extract_misc: bool,
-) -> dict[str, ReferenceDataGroup]:
-    """
-    Split a DataFrame into multiple DataFrames based on specified column groups.
-    Args:
-        df (pd.DataFrame): The input DataFrame to split.
-        group_prefix (str): The prefix to use for naming the output groups.
-        column_groups (dict[str, ReferenceIndicesGroup]): The column groups to use for splitting.
-        extract_misc (bool): Whether to extract miscellaneous columns.
-    Returns:
-        dict[str, ReferenceDataGroup]: A mapping of group names to their corresponding DataFrames.
-    """
-    data_per_group = {}
-
-    if column_groups:
-        used_indices = set()
-
-        # for group_name, col_indices in indices_per_group.items():
-        for group_name, group_vals in column_groups.items():
-            valid_indices = [i for i in group_vals.column_indices if i < len(df.columns)]
-
-            if not valid_indices:
-                continue
-
-            used_indices.update(valid_indices)
-
-            df_group = df.iloc[:, valid_indices].copy().dropna()
-            data_per_group[f"{group_prefix}_{group_name}"] = ReferenceDataGroup(
-                data=df_group,
-                unit=group_vals.unit,
-            )
-
-        # misc group = time column + all other columns
-        all_indices = set(range(len(df.columns)))
-        misc_indices = [0, *sorted(all_indices - used_indices)]
-        if extract_misc and misc_indices:
-            df_misc = df.iloc[:, misc_indices].copy()
-            df_misc_clean = df_misc.dropna(how="all", subset=df_misc.columns[1:])
-            data_per_group[f"{group_prefix}_misc"] = ReferenceDataGroup(
-                data=df_misc_clean,
-            )
-    else:
-        data_per_group[group_prefix] = ReferenceDataGroup(
-            data=df,
-        )
-
-    return data_per_group
-
-
-def get_time_range_tag(time_col: pd.Series) -> str:
-    """
-    Get the time range of a DataFrame from its time column.
-    """
-    time_col = pd.to_datetime(time_col, errors="coerce").dropna()
-
-    if not time_col.empty:
-        first_ts = time_col.iloc[0]
-        last_ts = time_col.iloc[-1]
-
-        first_str = first_ts.strftime("%Y-%m-%dT%H%M")
-        last_str = last_ts.strftime("%Y-%m-%dT%H%M")
-
-        time_range_tag = f"{first_str}-{last_str}"
-    else:
-        time_range_tag = "no_valid_timestamps"
-    return time_range_tag
 
 
 def save_reference_data(

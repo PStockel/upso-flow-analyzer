@@ -1,0 +1,26 @@
+ops:
+  gaslift_raw:
+    config:
+      file_extension: csv
+      filter_string: Foster
+      time_column: 0
+      gaslift_columns: [4, 5, 6, 7, 8, 9, 10]
+  gaslift_time_aligned:
+    config:
+      time_window:
+        start_time: 2025-06-22 00:00:00
+        stop_time: 2025-09-30 00:00:00
+      compute_unix_timestamp:
+        timezone: America/North_Dakota/Center
+  gaslift_output:
+    config:
+      file_extension: parquet
+resources:
+  reference_storage:
+    config:
+      experiment_id: 03_Continental_ND
+      separator_id: default_separator
+  reference_output_storage:
+    config:
+      experiment_id: 03_Continental_ND
+      separator_id: default_separator

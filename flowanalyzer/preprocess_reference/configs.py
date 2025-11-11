@@ -9,8 +9,7 @@ class LoadRawReferencesConfig(Config):
 
     filter_string: str = "Foster"
     file_extension: str = "csv"
-    header: list[int] | None = Field(default_factory=lambda: [0])
-    extract_misc: bool | None = False
+    header: list[int] = [0]  # noqa: RUF012
     water_data_column: int = 1
     water_time_column: int = 0
     water_unit: str = "bbl"
@@ -25,8 +24,8 @@ class LoadRawReferencesConfig(Config):
 class TimeWindowConfig(Config):
     """Configuration class for selecting data within a time window."""
 
-    start_time: str = "2025-07-01 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    stop_time: str = "2025-08-25 03:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    start_time: str = "2020-01-01 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    stop_time: str = "2030-12-31 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
 
 
 class ComputeUnixTimestampConfig(Config):

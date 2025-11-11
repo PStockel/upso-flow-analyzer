@@ -16,6 +16,7 @@ from flowanalyzer.data.configs import (
 )
 from flowanalyzer.data.file import collect_files
 from flowanalyzer.data.flow.flowdata import FlowData, load_flowdata_from_file
+from flowanalyzer.data.flow.gaslift import load_cleaned_gaslift_from_file
 from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file
 from flowanalyzer.data.sensor.file import collect_sensor_files
@@ -279,6 +280,43 @@ def load_reference_data(
         f"with file pattern {config.filter_str!r}."
     )
     return phase_reference
+
+
+def load_gaslift_data(
+    reference_storage: DataStorage,
+    start_time: float,
+    stop_time: float,
+    config: LoadReferencesConfig,
+) -> dict[str, list[FlowData]]:
+    """
+    Asset to load gaslift data
+
+    Args:
+        reference_storage (DataStorage): The data storage instance to load reference data from.
+        start_time (float): The start time for loading reference data.
+        stop_time (float): The stop time for loading reference data.
+        config (LoadReferencesConfig): The configuration for loading reference data.
+
+    Returns:
+        dict[str, list[FlowData]]: The loaded gaslift data.
+    """
+    sub_directory = Path(*[Jobnames.preprocess_gaslift])
+
+    gaslift_data = load_cleaned_gaslift_from_file(
+        data_storage=reference_storage,
+        sub_directory=sub_directory,
+        file_pattern=config.filter_str,
+        time_of_first_measurement=start_time,
+        time_of_last_measurement=stop_time,
+        file_extension=config.file_extension,
+    )
+    print(
+        f"Loaded {len(gaslift_data)} gaslift data for time range"
+        f" {start_time} to {stop_time} from "
+        f"{Path(*[reference_storage.base_path])!s} "
+        f"with file pattern {config.filter_str!r}."
+    )
+    return gaslift_data
 
 
 def load_environment_data(

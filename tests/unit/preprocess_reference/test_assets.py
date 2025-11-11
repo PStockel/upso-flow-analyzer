@@ -1,9 +1,13 @@
+"""Unit tests for preprocess_reference assets using real functions and temporary files."""
+
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pandas as pd
 import pytest
 from dagster import build_op_context
 
+from flowanalyzer.datastorage.localdatastorage import LocalDataStorage
 from flowanalyzer.preprocess_reference import assets
 from flowanalyzer.preprocess_reference.configs import (
     AlignTimeConfig,
@@ -14,224 +18,146 @@ from flowanalyzer.preprocess_reference.configs import (
 )
 from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
 
-
-# ----------------------------- Dummy Structures ----------------------------- #
-class DummyGroup(ReferenceDataGroup):  # subclass to satisfy type check while keeping name
-    pass
+# ----------------------------- Real Resources with Temp Files ----------------------------- #
 
 
-class DummyStorage:
-    def __init__(self, base_path: str):
-        self.base_path = base_path
-
-
-# ----------------------------- Shared Fixtures ----------------------------- #
 @pytest.fixture
-def resources(tmp_path):
-    raw_dir = tmp_path / "raw"
-    out_dir = tmp_path / "out"
-    raw_dir.mkdir()
-    out_dir.mkdir()
-    return {
-        "reference_storage": DummyStorage(base_path=str(raw_dir)),
-        "reference_output_storage": DummyStorage(base_path=str(out_dir)),
-    }
+def seed_reference_files(tmp_path) -> tuple[LocalDataStorage, dict]:
+    """Create a temporary CSV containing time + phase volume columns for water/oil/gas.
+    Returns storage and expected group names derived from config indices.
+    """
+    storage_path = tmp_path / "raw"
+    storage_path.mkdir()
+    # Minimal time series within default time window
+    times = [
+        "2025-07-01 00:00:00",
+        "2025-07-01 00:10:00",
+        "2025-07-01 00:20:00",
+        "2025-07-01 00:30:00",
+    ]
+    df = pd.DataFrame(
+        {
+            "datetime": times,
+            "water": [100.0, 110.0, 125.0, 140.0],  # cumulative volumes
+            "oil": [50.0, 55.0, 60.0, 66.0],
+            "gas": [10.0, 12.0, 15.0, 17.0],
+        }
+    )
+    file_path = storage_path / "Foster_reference.csv"
+    df.to_csv(file_path, index=False)
+    storage = LocalDataStorage(base_path=str(storage_path))
+    expected_groups = {"foster_reference_water", "foster_reference_oil", "foster_reference_gas"}
+    return storage, {"expected_groups": expected_groups, "raw_file": file_path}
+
+
+@pytest.fixture
+def output_storage(tmp_path) -> LocalDataStorage:
+    out_path = tmp_path / "out"
+    out_path.mkdir()
+    return LocalDataStorage(base_path=str(out_path))
+
+
+@pytest.fixture
+def resources(seed_reference_files, output_storage):
+    storage, _ = seed_reference_files
+    return {"reference_storage": storage, "reference_output_storage": output_storage}
 
 
 @pytest.fixture
 def ctx(resources, monkeypatch):
     context = build_op_context(resources=resources)
-    # Provide job_name property expected by output asset
     monkeypatch.setattr(
         type(context),
         "job_name",
-        property(lambda self: "unit_test_job"),
+        property(lambda self: "10_job_preprocess_reference"),
         raising=False,
     )
-    # Spy logger
+    # Spy logger to ensure info statements executed (not strictly needed, but keeps parity)
     info_spy = MagicMock()
     monkeypatch.setattr(context.log, "info", info_spy)
-    context._log_info_spy = info_spy
+    context._info_spy = info_spy
     return context
-
-
-@pytest.fixture
-def sample_raw_groups():
-    return {
-        "alpha": ReferenceDataGroup(
-            pd.DataFrame({"time": [1, 2, 3], "volume": [10.0, 25.0, 55.0]}), unit="bbl"
-        ),
-        "beta": ReferenceDataGroup(
-            pd.DataFrame({"time": [2, 4, 6], "volume": [5.0, 15.0, 27.0]}), unit="bbl"
-        ),
-    }
-
-
-# ----------------------------- Auto Monkeypatch ---------------------------- #
-@pytest.fixture(autouse=True)
-def patch_asset_dependencies(monkeypatch, sample_raw_groups):
-    """Patch lower-level functions so assets operate on lightweight dummy groups.
-    This isolates asset glue logic without depending on real IO/processing.
-    """
-
-    # load_raw_reference_files returns our dummy groups
-    monkeypatch.setattr(
-        assets,
-        "load_raw_reference_files",
-        lambda reference_storage, config, logger: sample_raw_groups,
-    )
-
-    # align_time_reference_data: add unix_timestamp column simple transformation
-    def _align(reference_group: ReferenceDataGroup, align_time_config, logger):
-        df = reference_group.data.copy()
-        df["unix_timestamp"] = df["time"] * 600  # synthetic seconds spacing
-        return ReferenceDataGroup(df, reference_group.unit)
-
-    monkeypatch.setattr(assets, "align_time_reference_data", _align)
-
-    # standardize_reference_data: lowercase columns
-    def _standardize(reference_group: ReferenceDataGroup, standardize_config, logger):
-        df = reference_group.data.copy()
-        df.columns = [c.lower() for c in df.columns]
-        return ReferenceDataGroup(df, reference_group.unit)
-
-    monkeypatch.setattr(assets, "standardize_reference_data", _standardize)
-
-    # filter_reference_data: keep every second row
-    def _filter(reference_group: ReferenceDataGroup, filter_config, logger):
-        df = reference_group.data.iloc[::2].reset_index(drop=True)
-        return ReferenceDataGroup(df, reference_group.unit)
-
-    monkeypatch.setattr(assets, "filter_reference_data", _filter)
-
-    # calculate_flow: diff volume/time to hourly flowrate
-    def _calc(reference_group: ReferenceDataGroup, calculate_flow_config, logger):
-        df = reference_group.data.copy()
-        if df.shape[0] > 1:
-            dt = df["time"].diff()
-            dv = df["volume"].diff()
-            df["flowrate"] = (dv / dt) * 3600
-            df = df.iloc[1:].reset_index(drop=True)  # drop first NA diff
-        return df  # Asset expects plain DataFrame now
-
-    monkeypatch.setattr(assets, "calculate_flow", _calc)
-
-    # group_reference_data: create single grouped dataset per input
-    def _group(reference_data, grouping_config, prefix, logger):
-        return {f"{prefix}_group": reference_data}
-
-    monkeypatch.setattr(assets, "group_reference_data", _group)
-
-    # save_reference_data spy
-    save_calls = {}
-
-    def _save(data_storage, reference_data_dict, file_extension, logger, job_name):
-        save_calls["called"] = True
-        save_calls["count"] = len(reference_data_dict)
-        save_calls["job_name"] = job_name
-
-    monkeypatch.setattr(assets, "save_reference_data", _save)
-
-    yield save_calls
-
-
-# ----------------------------- Tests: Asset Chain -------------------------- #
-
-
-def test_reference_raw(ctx):
-    out = assets.reference_raw(ctx, config=LoadRawReferencesConfig())
-    assert set(out.keys()) == {"alpha", "beta"}
-    assert all(isinstance(g, ReferenceDataGroup) for g in out.values())
 
 
 @pytest.fixture
 def align_cfg():
     return AlignTimeConfig(
-        time_window=TimeWindowConfig(),
-        compute_unix_timestamp=ComputeUnixTimestampConfig(),
+        time_window=TimeWindowConfig(), compute_unix_timestamp=ComputeUnixTimestampConfig()
     )
 
 
-def test_reference_time_aligned(ctx, align_cfg):
+# ----------------------------- Tests Using Real Functions ----------------------------- #
+
+
+def test_reference_raw_real(seed_reference_files, ctx):
+    groups_meta = seed_reference_files[1]
+    raw = assets.reference_raw(ctx, config=LoadRawReferencesConfig())
+    assert set(raw.keys()) == groups_meta["expected_groups"]
+    assert all(isinstance(g, ReferenceDataGroup) for g in raw.values())
+
+
+def test_time_alignment_and_flow_chain(seed_reference_files, ctx, align_cfg):
     raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
     aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
     for g in aligned.values():
+        assert "time" in g.data.columns
         assert "unix_timestamp" in g.data.columns
+        # unix timestamps should be ints seconds
+        assert pd.api.types.is_integer_dtype(aligned[next(iter(aligned))].data["unix_timestamp"])
 
-
-def test_reference_standardized(ctx, align_cfg):
-    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
-    aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
     standardized = assets.reference_standardized(ctx, aligned)
     for g in standardized.values():
-        assert all(c == c.lower() for c in g.data.columns)
+        assert "volume" in g.data.columns  # renamed second column
 
-
-def test_reference_filtered(ctx, align_cfg):
-    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
-    aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
-    std = assets.reference_standardized(ctx, aligned)
-    filtered = assets.reference_filtered(ctx, std)
+    filtered = assets.reference_filtered(ctx, standardized)
+    # Filtering may do nothing (default config); ensure shape > 0
     for name, g in filtered.items():
-        assert g.data.shape[0] <= std[name].data.shape[0]
+        assert not g.data.empty
 
-
-def test_reference_flow_calculated(ctx, align_cfg):
-    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
-    aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
-    std = assets.reference_standardized(ctx, aligned)
-    filtered = assets.reference_filtered(ctx, std)
-    flow = assets.reference_flow_calculated(ctx, filtered)
-    assert set(flow.keys()) == set(filtered.keys())
-    for df in flow.values():
+    flow_calc = assets.reference_flow_calculated(ctx, filtered)
+    for name, df in flow_calc.items():
+        # flowrate might have fewer rows due to diff + interval validation
         if not df.empty:
             assert "flowrate" in df.columns
 
+    grouped = assets.reference_grouped(ctx, flow_calc)
+    # Default GroupConfig has no grouping -> returns original names
+    assert set(grouped.keys()) == set(flow_calc.keys())
 
-def test_reference_grouped(ctx, align_cfg):
+
+def test_reference_output_writes_files(seed_reference_files, ctx, align_cfg, resources):
     raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
     aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
-    std = assets.reference_standardized(ctx, aligned)
-    filtered = assets.reference_filtered(ctx, std)
-    flow = assets.reference_flow_calculated(ctx, filtered)
-    grouped = assets.reference_grouped(ctx, flow)
-    assert all(k.endswith("_group") for k in grouped)
-
-
-def test_reference_output(ctx, patch_asset_dependencies, align_cfg):
-    # Reconstruct chain minimal for output
-    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
-    aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
-    std = assets.reference_standardized(ctx, aligned)
-    filtered = assets.reference_filtered(ctx, std)
-    flow = assets.reference_flow_calculated(ctx, filtered)
-    grouped = assets.reference_grouped(ctx, flow)
-
-    save_calls = patch_asset_dependencies  # from fixture yield
+    standardized = assets.reference_standardized(ctx, aligned)
+    filtered = assets.reference_filtered(ctx, standardized)
+    flow_calc = assets.reference_flow_calculated(ctx, filtered)
+    grouped = assets.reference_grouped(ctx, flow_calc)
     assets.reference_output(ctx, grouped, CleanedReferenceOutputConfig())
-    # Validate save was invoked
-    assert save_calls.get("called") is True
-    assert save_calls.get("count") == len(grouped)
-    assert save_calls.get("job_name") == "unit_test_job"
+    out_storage: LocalDataStorage = resources["reference_output_storage"]
+    # Expect files under job_name/cleaned_reference
+    cleaned_dir = Path(out_storage.base_path) / "10_job_preprocess_reference" / "cleaned_reference"
+    assert cleaned_dir.exists()
+    written = list(cleaned_dir.glob("*.parquet"))
+    assert len(written) >= 1
+    # Basic validation: parquet file can be read
+    import pyarrow.parquet as pq  # type: ignore
+
+    table = pq.read_table(written[0])
+    assert "time" in table.column_names
 
 
-def test_empty_pipeline_handles_no_data(ctx, monkeypatch, align_cfg):
+def test_no_files_raises(resources, tmp_path, monkeypatch):
+    """Verify that referencing an empty directory raises FileNotFoundError."""
+    empty_dir = tmp_path / "empty"
+    empty_dir.mkdir()
+    resources_override = dict(resources)
+    resources_override["reference_storage"] = LocalDataStorage(base_path=str(empty_dir))
+    context = build_op_context(resources=resources_override)
     monkeypatch.setattr(
-        assets,
-        "load_raw_reference_files",
-        lambda reference_storage, config, logger: {},
+        type(context),
+        "job_name",
+        property(lambda self: "10_job_preprocess_reference"),
+        raising=False,
     )
-    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
-    assert raw == {}
-    aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
-    assert aligned == {}
-    std = assets.reference_standardized(ctx, aligned)
-    assert std == {}
-    filt = assets.reference_filtered(ctx, std)
-    assert filt == {}
-    flow = assets.reference_flow_calculated(ctx, filt)
-    assert flow == {}
-    grouped = assets.reference_grouped(ctx, flow)
-    assert grouped == {}
-    # output should still not error
-    assets.reference_output(ctx, grouped, CleanedReferenceOutputConfig())
+    with pytest.raises(FileNotFoundError):
+        assets.reference_raw(context, LoadRawReferencesConfig())

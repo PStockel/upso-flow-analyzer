@@ -2,7 +2,7 @@ ops:
   reference_raw:
     config:
       file_extension: csv
-      filter_string: 09-30T0000
+      filter_string: Foster
       gas_data_column: 2
       gas_time_column: 0
       gas_unit: mscf
@@ -11,25 +11,23 @@ ops:
       oil_unit: bbl
       water_data_column: 3
       water_time_column: 0
-      water_unit: m3
+      water_unit: bbl
   reference_time_aligned:
     config:
       time_window:
-        start_time: 2025-09-01 00:00:00
+        start_time: 2025-06-22 00:00:00
         stop_time: 2025-09-30 00:00:00
       compute_unix_timestamp:
         timezone: America/North_Dakota/Center
-  # reference_output:  # For testing purpose. Can be skipped. Default format is '.parquet'.
-  #   config:
-  #     file_extension: csv
+  reference_output:
+    config:
+      file_extension: parquet
 resources:
   reference_storage:
     config:
       experiment_id: 03_Continental_ND
-      reference_base_path: ./data/reference
       separator_id: default_separator
   reference_output_storage:
     config:
-      # experiment_id: 03_Continental_ND
-      reference_out_base_path: ./data/results
+      experiment_id: 03_Continental_ND
       separator_id: default_separator
