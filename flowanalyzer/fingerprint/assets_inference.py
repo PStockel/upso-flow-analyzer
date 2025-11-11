@@ -37,6 +37,7 @@ def fp_fingerprints(
             measurements_to_load=fp_model.emat_loading["measurements_to_load"],
             batch_size_in=config.batch_size,
             logger=context.log,
+            cleaned_file=False,
         )
 
         batch_list = [

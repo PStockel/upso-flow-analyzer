@@ -1,30 +1,29 @@
 """Assets for dataset generation pipeline."""
 
-import random
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from dagster import AssetExecutionContext, Output, asset
+from torch.utils.data import DataLoader
 
+from flowanalyzer.backbone.configs import DatasetPipelineConfig
 from flowanalyzer.data.flow.reference import (
     load_cleaned_reference_dataframe_from_file,
     save_reference_data,
 )
-from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
+from flowanalyzer.data.sensor.bscan import BscanSampler, RawBscanDataset
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
-from flowanalyzer.datasets.configs import PreprocessingConfig, TestReferenceConfig
+from flowanalyzer.datasets.configs import BatchDatasetConfig, TestReferenceConfig
 from flowanalyzer.datasets.ops.datasetmetadata import (
     DatasetMetadata,
     load_or_create_dataset_metadata,
     save_dataset_metadata,
 )
 from flowanalyzer.datasets.ops.preprocessing import preprocess_sensor_files
-from flowanalyzer.datasets.ops.utils import get_dataset_config
-from flowanalyzer.fingerprint.configs import NormalizationParametersConfig
-from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
+from flowanalyzer.datasets.ops.utils import get_dataset_config_dict
 from flowanalyzer.fingerprint.ops.normalization import NormalizationParameters
-from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
+from flowanalyzer.fingerprint.ops.normalizationbatched import fit_normalization_in_batches
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 from flowanalyzer.utils.ioutils import get_max_batch_size
 
@@ -36,59 +35,60 @@ from flowanalyzer.utils.ioutils import get_max_batch_size
 def dataset_normalization_parameters(
     context: AssetExecutionContext,
     sensor_files: list[EmatSensorDataFile],
-    config: NormalizationParametersConfig,
 ):
     """Asset to create normalization parameters for EMAT sensor dataset."""
-
-    cleaning_config = context.resources.dataset_pipeline_config.get_cleaning_config()
-    sampling_config = context.resources.dataset_pipeline_config.get_sampling_config()
-    measurements_config = context.resources.dataset_pipeline_config.get_load_measurements_config()
+    preprocessing_config: DatasetPipelineConfig = context.resources.dataset_pipeline_config
+    cleaning_config = preprocessing_config.get_cleaning_config()
+    sampling_config = preprocessing_config.get_sampling_config()
+    measurements_config = preprocessing_config.get_load_measurements_config()
+    context.log.info(
+        f"Creating normalization parameters for {len(sensor_files)} BScans out of"
+        f" {len(sensor_files)} sensor files."
+    )
 
     with sensor_files[-1].open_hdf5() as file:
         keys = list(file["state_data"].keys())
         bscan = file["state_data"][keys[0]]
         bscan_memory = int(np.prod(bscan.shape)) * len(keys) * 32  # 32 bytes for complex
 
-    batch_size = get_max_batch_size(
-        bscan_memory=bscan_memory,
-        device_type="cpu",
+    batch_size = min(
+        preprocessing_config.batch_size,
+        get_max_batch_size(
+            bscan_memory=bscan_memory,
+            device_type="cpu",
+        ),
     )
-
-    if batch_size < len(sensor_files):
+    if batch_size < preprocessing_config.batch_size:
         context.log.warning(
-            f"Reducing batch size from {len(sensor_files)} to {batch_size} due to memory "
-            f"constraints.",
+            f"Reducing batch size from {preprocessing_config.batch_size} to {batch_size} due to "
+            f"memory constraints.",
         )
 
-    sensor_files_sampled = random.sample(sensor_files, batch_size)  # TODO Replace this fix
-
-    bscans_loaded = load_bscans_from_file_list(
-        sensor_files=sensor_files_sampled,
-        measurements_to_load=measurements_config.measurements_to_load,
-        logger=context.log,
-    )
-
-    bscans_cleaned = clean_emat_sensor_data(
-        logger=context.log,
-        bscans=bscans_loaded,
-        interpolate=cleaning_config.interpolate,
-        interpolation_type=cleaning_config.interpolation_type,
-    )
-
-    bscans_sampled = sample_emat_sensor_data(
-        bscans=bscans_cleaned,
-        ascan_start=sampling_config.ascan_start,
-        ascan_stop=sampling_config.ascan_stop,
-        a_scan_stride=sampling_config.a_scan_stride,
-        num_of_partitions=sampling_config.num_of_partitions,
-    )
-
     normalization_parameters = NormalizationParameters()
-
-    normalization_parameters.update(
-        bscans=bscans_sampled,
-        update_factor=config.update_factor,
+    dataset = RawBscanDataset(
+        files=sensor_files,
+        shuffle=True,
+        measurements_to_load=measurements_config.measurements_to_load,
+    )
+    sampler = BscanSampler(
+        dataset=dataset,
+        fraction=preprocessing_config.sampling_fraction,
+    )
+    data_loader = DataLoader(
+        dataset=dataset,
+        sampler=sampler,
+        batch_size=batch_size,
+        collate_fn=lambda batch: batch,
+    )
+    normalization_parameters, preprocessed_bscans = fit_normalization_in_batches(
+        data_loader=data_loader,
+        cleaning_dict=cleaning_config.model_dump(),
+        sampling_dict=sampling_config.model_dump(),
+        data_storage=None,
+        subdir=context.job_name,
         logger=context.log,
+        normalization_parameters=normalization_parameters,
+        save=False,
     )
 
     return normalization_parameters
@@ -102,22 +102,23 @@ def dataset_preprocessed(
     context: AssetExecutionContext,
     sensor_files: list[EmatSensorDataFile],
     dataset_normalization_parameters: NormalizationParameters,
-    config: PreprocessingConfig,
+    config: BatchDatasetConfig,
 ) -> Output[DatasetMetadata]:
     """Asset to preprocess EMAT sensor data with given NormalizationParameters."""
 
     if config.sub_folder not in ["train", "test", "val"]:
         raise ValueError("sub_folder must be one of 'train', 'test', or 'val'")
 
-    dataset_name = context.resources.dataset_pipeline_config.get_dataset_name()
+    preprocessing_config: DatasetPipelineConfig = context.resources.dataset_pipeline_config
+    dataset_name = preprocessing_config.get_dataset_name()
 
-    cleaning_config = context.resources.dataset_pipeline_config.get_cleaning_config()
-    sampling_config = context.resources.dataset_pipeline_config.get_sampling_config()
-    measurements_config = context.resources.dataset_pipeline_config.get_load_measurements_config()
+    cleaning_config = preprocessing_config.get_cleaning_config()
+    sampling_config = preprocessing_config.get_sampling_config()
+    measurements_config = preprocessing_config.get_load_measurements_config()
 
-    dataset_config = get_dataset_config(
+    dataset_config = get_dataset_config_dict(
         sensor_files=sensor_files,
-        dataset_config=context.resources.dataset_pipeline_config,
+        dataset_config=preprocessing_config,
     )
 
     metadata = load_or_create_dataset_metadata(
@@ -128,10 +129,25 @@ def dataset_preprocessed(
         logger=context.log,
     )
 
-    batch_list = [
-        sensor_files[i : i + config.batch_size]
-        for i in range(0, len(sensor_files), config.batch_size)
-    ]
+    with sensor_files[-1].open_hdf5() as file:
+        keys = list(file["state_data"].keys())
+        bscan = file["state_data"][keys[0]]
+        bscan_memory = int(np.prod(bscan.shape)) * len(keys) * 32  # 32 bytes for complex
+
+    batch_size = min(
+        preprocessing_config.batch_size,
+        get_max_batch_size(
+            bscan_memory=bscan_memory,
+            device_type="cpu",
+        ),
+    )
+    if batch_size < preprocessing_config.batch_size:
+        context.log.warning(
+            f"Reducing batch size from {preprocessing_config.batch_size} to {batch_size} due to "
+            f"memory constraints.",
+        )
+
+    batch_list = [sensor_files[i : i + batch_size] for i in range(0, len(sensor_files), batch_size)]
     for batch_index, batch_files in enumerate(batch_list):
         context.log.info(f"Processing batch {batch_index + 1} of {len(batch_list)}")
         batch_bscans = preprocess_sensor_files(

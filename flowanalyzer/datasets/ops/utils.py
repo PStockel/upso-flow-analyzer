@@ -6,7 +6,7 @@ from flowanalyzer.backbone.configs import DatasetPipelineConfig
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 
 
-def get_dataset_config(
+def get_dataset_config_dict(
     sensor_files: list[EmatSensorDataFile], dataset_config: DatasetPipelineConfig
 ) -> dict:
     """Generate dataset config based on the registered raw sensor files and pipeline config.

@@ -9,6 +9,7 @@ from dagster import AssetExecutionContext
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.data.sensor.file import EmatSensorDataFile
 
 
 @contextmanager  # TODO: why context manager?
@@ -100,7 +101,7 @@ def log_dagster_run(  # TODO: is this needed or already in dagster-mlflow?
 
 def log_sensor_data(
     # TODO: add input list to log model input
-    input_list: list[BScan] | list[Embedding],
+    input_list: list[BScan] | list[Embedding] | list[EmatSensorDataFile],
     name: str = "input_files",
 ):
     """
@@ -131,6 +132,18 @@ def log_sensor_data(
                 start_timestamp=("timestamp", "min"),
                 end_timestamp=("timestamp", "max"),
                 measurement_names=("measurement_names", "first"),
+            )
+            .reset_index()
+        )
+    if isinstance(first_object, EmatSensorDataFile):
+        df = pd.DataFrame([file.to_dict() for file in input_list])
+        df_reduced = (
+            df.groupby("filepath")
+            .agg(
+                storage_base_path=("storage_base_path", "first"),
+                filename=("filename", "first"),
+                start_timestamp=("timestamp", "min"),
+                end_timestamp=("timestamp", "max"),
             )
             .reset_index()
         )

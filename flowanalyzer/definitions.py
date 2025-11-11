@@ -49,16 +49,13 @@ from flowanalyzer.datasets.assets import (
 )
 from flowanalyzer.features.assets import human_generated_features
 from flowanalyzer.fingerprint.assets import (
-    fb_sample_bscans,
-    fp_clean_bscans,
-    fp_embeddings_train,
-    fp_load_bscans,
+    fp_fit_normalization,
+    fp_fit_postprocessing,
     fp_model,
     fp_model_logged,
-    fp_normalize_bscans_train,
-    fp_postprocessing_parameters,
 )
 from flowanalyzer.fingerprint.assets_inference import fp_fingerprints
+from flowanalyzer.fingerprint.configs import FPPreprocessingConfig
 from flowanalyzer.model.assets_pretrained import pretrained_resnet, pretrained_vit
 from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
 from flowanalyzer.preprocess_reference.assets import (
@@ -127,12 +124,8 @@ job_fingerprint_fitting = define_asset_job(
     name=Jobnames.fingerprint_fitting,
     selection=[
         get_sensor_files,
-        fp_load_bscans,
-        fp_clean_bscans,
-        fb_sample_bscans,
-        fp_normalize_bscans_train,
-        fp_embeddings_train,
-        fp_postprocessing_parameters,
+        fp_fit_normalization,
+        fp_fit_postprocessing,
         fp_model,
         fp_model_logged,
     ],
@@ -252,6 +245,7 @@ def get_resources():
         "empty_processed": empty_processed,
         "configuration_storage": configuration_storage,
         "dataset_pipeline_config": DatasetPipelineConfig(),
+        "fp_preprocessing_config": FPPreprocessingConfig(),
         "mlflow_resource": MlflowTrackingWithRunName(),
     }
 
@@ -285,15 +279,11 @@ def get_assets_list():
         backbone_evaluated_model,
         backbone_logged_model,
         # FINGERPRINT ASSETS
-        fp_load_bscans,
         fp_model,
-        fp_clean_bscans,
-        fb_sample_bscans,
-        fp_normalize_bscans_train,
-        fp_embeddings_train,
-        fp_postprocessing_parameters,
+        fp_fit_postprocessing,
         fp_model_logged,
         fp_fingerprints,
+        fp_fit_normalization,
         # AUTOCALIBRATION ASSETS
         ac_load_embeddings,
         ac_embedding_references,

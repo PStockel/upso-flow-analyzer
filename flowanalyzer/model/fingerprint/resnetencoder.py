@@ -136,6 +136,9 @@ class ResNetAutoEncoder(BaseAutoEncoder):
         """
         Collate a list of BScan data objects into a batched tensor.
 
+        Args:
+            batch: List of BScan objects to collate.
+
         Raises:
             NotImplementedError: If this method is not implemented.
         """

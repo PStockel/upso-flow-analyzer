@@ -235,13 +235,13 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
 
     @staticmethod
     def compose_bscans_to_tensor(
-        batch: list[list[BScan]],
+        batch: list[BScan],
     ) -> tuple[torch.Tensor, np.ndarray]:
         """
         Collate a list of channeled BScan data objects into a batched tensor with two Nx2 channels
 
         Args:
-            batch: List of lists of BScan objects to collate.
+            batch: List of BScan objects to collate.
         Returns:
             Batched tensor of shape (batch_size, 2*measurements, bscan length, ascan length)
             holding the BScan data and np.ndarray of shape (batch_size) holding the corresponding

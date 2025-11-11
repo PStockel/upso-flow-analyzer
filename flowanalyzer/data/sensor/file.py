@@ -63,22 +63,31 @@ class EmatSensorDataFile(DataFile):
     def get_bscan_count(self) -> int:
         """
         Get the number of BScans in the EMAT sensor data file.
-        Only valid for cleaned EmatSensorData files.
 
         Returns:
             int: Number of BScans in the file.
         """
-        try:
-            with self.open_hdf5() as hdf5_file:
+        with self.open_hdf5() as hdf5_file:
+            # for cleaned data
+            if "data" in hdf5_file.keys():
                 bscan_count = len(hdf5_file["data"])
-        except KeyError as e:
-            raise KeyError(
-                "The HDF5 file does not contain 'data' group."
-                "This function is only valid for cleaned EmatSensorData."
-                "Functionality is not implemented for raw EmatSensorData."
-                "Implement if needed."
-            ) from e
+            # for raw data
+            elif "state_data" in hdf5_file.keys():
+                bscan_count = len(list(hdf5_file["state_data"].keys()))
+            else:
+                raise KeyError(
+                    "The HDF5 file does not contain 'data' (cleaned input) or 'state_data' "
+                    "(raw input) group. Cannot determine BScan count."
+                )
         return bscan_count
+
+    def to_dict(self) -> dict:
+        """Convert the EmatSensorDataFile instance to a dictionary."""
+        class_dict = super().to_dict()
+        return {
+            **class_dict,
+            "timestamp": self.unix_timestamp,
+        }
 
 
 class UnknownStateError(Exception):

@@ -3,11 +3,11 @@
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 
 from flowanalyzer.autocalibration.configs import (
+    AcModelConfig,
+    AcPreprocessingConfig,
     AggregationConfig,
-    AutoCalibrationConfig,
     NormalizationConfig,
     OutlierDetectionConfig,
-    PreprocessingConfig,
     ReferencePreprocessingConfig,
 )
 from flowanalyzer.autocalibration.ops.aggregation import aggregate_embeddings_to_reference
@@ -176,7 +176,7 @@ def ac_preprocess_embeddings_train(
     context: AssetExecutionContext,
     ac_embeddings_aggregated_with_reference: dict[str, list[Embedding]],
     ac_references_aggregated_to_embeddings: dict[str, list[FlowData]],
-    config: PreprocessingConfig,
+    config: AcPreprocessingConfig,
 ):
     """Asset to fit the preprocessing parameters."""
     preprocessing_parameters = PreprocessingParameters(
@@ -221,7 +221,7 @@ def ac_model(
     ac_embeddings_preprocessed_train: dict[str, list[Embedding]],
     ac_references_aggregated_to_embeddings: dict[str, list[FlowData]],
     ac_aggregation_dict: dict,
-    config: AutoCalibrationConfig,
+    config: AcModelConfig,
 ) -> AbstractAutoCalibrationModel:
     """Asset to train the autocalibration model."""
 

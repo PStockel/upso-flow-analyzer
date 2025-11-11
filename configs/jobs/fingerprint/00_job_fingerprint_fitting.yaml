@@ -1,19 +1,10 @@
 ops:
-  fp_clean_bscans:
+  get_sensor_files:
     config:
-      interpolate: true
-      interpolation_type: nearest
-  fp_normalize_bscans_train:
-    config:
-      reset_parameters: true
-      update_factor: 1
-  fb_sample_bscans:
-    config:
-      a_scan_stride: 4
-      ascan_start: 5
-      ascan_stop: 108
-      num_of_partitions: 2
-      save: false
+      file_extension: .hdf5
+      filter_string: mux_config
+      start_time: 2025-07-01 00:00:00
+      stop_time: 2025-07-02 00:00:00
   fp_model:
     config:
       alias: champion
@@ -21,8 +12,16 @@ ops:
       run_id: ""
       registered_model_name: ResNet18
       version: 3
-  fp_load_bscans:
+resources:
+  fp_preprocessing_config:
     config:
+      batch_size: 10
+      sampling_fraction: 0.5
+      a_scan_stride: 4
+      ascan_start: 5
+      ascan_stop: 108
+      interpolate: true
+      interpolation_type: nearest
       measurements_to_load:
         - 04F_04F_00
         - 03F_03F_00
@@ -40,19 +39,10 @@ ops:
         - 14B_02F_00
         - 06F_10B_00
         - 10B_02F_00
-  fp_postprocessing_parameters:
-    config:
-      dims_to_keep: 100
+      num_of_partitions: 2
+      pca_dims_to_keep: 100
       fit_postprocessing: true
       reset_parameters: true
-  get_sensor_files:
-    config:
-      file_extension: .hdf5
-      filter_string: mux_config
-      start_time: 2025-08-22 00:00:00
-      stop_time: 2025-08-23 00:00:00
-resources:
-  empty_processed:
   input_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
