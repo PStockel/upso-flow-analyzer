@@ -113,18 +113,22 @@ def get_tags(context: AssetExecutionContext) -> dict:
     tags["dagster_run_id"] = run.run_id
     tags["dagster_job_name"] = run.job_name
 
-    run_config = run.run_config or {}
-    if "input_storage" in run_config["resources"]:
-        tags["sensor_id"] = run_config["resources"]["input_storage"]["config"]["sensor_id"]
-        tags["experiment_id"] = run_config["resources"]["input_storage"]["config"]["experiment_id"]
-    if "dataset_storage" in run_config["resources"]:
-        tags["dataset_name"] = run_config["ops"]["backbone_datasets_metadata"]["config"]["name"]
-        tags["dataset_version"] = run_config["ops"]["backbone_datasets_metadata"]["config"][
-            "version"
-        ]
-    else:
+    try:
+        run_config = run.run_config or {}
+        if "input_storage" in run_config["resources"]:
+            tags["sensor_id"] = run_config["resources"]["input_storage"]["config"]["sensor_id"]
+            tags["experiment_id"] = run_config["resources"]["input_storage"]["config"][
+                "experiment_id"
+            ]
+        if "dataset_storage" in run_config["resources"]:
+            tags["dataset_name"] = run_config["ops"]["backbone_datasets_metadata"]["config"]["name"]
+            tags["dataset_version"] = run_config["ops"]["backbone_datasets_metadata"]["config"][
+                "version"
+            ]
+    except KeyError as e:
         context.log.warning(
-            "No storage input storage resource found in run_config. Skip data tags."
+            f"Data tags could not be found in run config. Skiping data tags. "
+            f"Received KeyError: {e}."
         )
 
     return tags

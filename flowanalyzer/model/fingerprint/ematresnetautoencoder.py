@@ -101,11 +101,13 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
         trained parameters to model path.
 
         Args:
-            bscans: List of BScan objects to encode.
             epochs: Number of epochs for training
             batch_size: Size of each training batch
             learning_rate: Learning rate of optimizer
             tags: Tags to associate with the training run
+            train_dataloader: Dataloader of training data
+            val_dataloader: Dataloader of validation data
+            logger: Datalogger
         """
 
         params = self.to_params_dict()
@@ -174,8 +176,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
         test_dataloader: DataLoader,
     ):
         """
-        Train the encoder weights by Adam method (default) and MSELoss (default) and saves all
-        trained parameters to model path.
+        Evaluate the MSE loss for given test dataloader.
 
         Args:
             test_dataloader: DataLoader for the test dataset.
@@ -209,8 +210,10 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
     def get_channeled_bscan(self, bscan: BScan) -> BScan:
         """
         Creates a single-channeled BScan.
+
         Args:
             bscan: BScan object to encode.
+
         Returns:
             BScan: A single channeled BScan.
         """
