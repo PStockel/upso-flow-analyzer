@@ -1,4 +1,4 @@
-"""configurable ResNet encoder model"""
+"""Configurable ResNet encoder model"""
 
 from typing import Optional
 

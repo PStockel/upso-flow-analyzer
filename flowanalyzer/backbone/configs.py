@@ -26,6 +26,7 @@ class TrainModelConfig(Config):
         "num_stages": 3,  # number of stages
         "blocks_per_stage": 1,  # number of residual blocks per stage
         "embedding_size": 256,  # encoding dimensions
+        "beta": 1,  # beta factor of Kullback-Leibler divergence
     }
     train_sampling: float = 1.0
     val_sampling: float = 1.0

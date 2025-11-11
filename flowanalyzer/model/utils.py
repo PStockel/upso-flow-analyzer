@@ -6,6 +6,7 @@ from typing import Optional, Union
 from flowanalyzer.model.autocalibration.bayesianridgemodel import BayesianRidgeModel
 from flowanalyzer.model.autocalibration.guassianprocessmodel import GaussianProcessModel
 from flowanalyzer.model.autocalibration.randomforestmodel import RandomForestModel
+from flowanalyzer.model.fingerprint.betavariationalautoencoder import BetaVariationalAutoEncoder
 from flowanalyzer.model.fingerprint.ematresnetautoencoder import EmatResNetAutoEncoder
 from flowanalyzer.model.fingerprint.resnetencoder import ResNetAutoEncoder
 from flowanalyzer.model.fingerprint.vitencoder import ViTAutoEncoder
@@ -17,6 +18,7 @@ ENCODER_CLASSES = {
     "gaussianprocessmodel": GaussianProcessModel,
     "randomforestmodel": RandomForestModel,
     "ematresnetautoencoder": EmatResNetAutoEncoder,
+    "betavariationalautoencoder": BetaVariationalAutoEncoder,
     # Add more types as needed
 }
 
@@ -36,6 +38,7 @@ def get_model_from_class(  # noqa: PLR0913
     GaussianProcessModel,
     RandomForestModel,
     EmatResNetAutoEncoder,
+    BetaVariationalAutoEncoder,
 ]:
     """
     Factory function to get an encoder based on the model type.
