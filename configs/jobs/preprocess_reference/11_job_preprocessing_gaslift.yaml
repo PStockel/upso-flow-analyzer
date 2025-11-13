@@ -18,9 +18,8 @@ ops:
 resources:
   reference_storage:
     config:
-      experiment_id: 03_Continental_ND
-      separator_id: default_separator
+      experiment_id: manual_export
+      separator_id: LCU_Foster_Separator_801
   reference_output_storage:
     config:
-      experiment_id: 03_Continental_ND
-      separator_id: default_separator
+      separator_id: LCU_Foster_Separator_801

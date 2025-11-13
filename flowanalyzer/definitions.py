@@ -40,13 +40,13 @@ from flowanalyzer.backbone.assets import (
     backbone_trained_model,
     backbone_val_files,
 )
-from flowanalyzer.backbone.configs import DatasetPipelineConfig
 from flowanalyzer.data.assets import get_sensor_files
 from flowanalyzer.datasets.assets import (
     dataset_normalization_parameters,
     dataset_preprocessed,
     dataset_test_references,
 )
+from flowanalyzer.datasets.configs import DatasetPipelineConfig
 from flowanalyzer.features.assets import human_generated_features
 from flowanalyzer.fingerprint.assets import (
     fp_model,

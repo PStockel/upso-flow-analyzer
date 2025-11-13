@@ -2,6 +2,8 @@
 
 from dagster import Config
 
+from flowanalyzer.fingerprint.configs import CleaningConfig, PreprocessingConfig
+
 
 class BatchDatasetConfig(Config):
     """Configuration for batch processing of EMAT sensor data files."""
@@ -14,3 +16,55 @@ class TestReferenceConfig(Config):
 
     filter_str: str = ""
     file_extension: str = ".csv"
+
+
+class TemperatureDataConfig(Config):
+    """Configuration for loading temperature data."""
+
+    enable_temperature_correction: bool = False
+    latitude: float = 48.04951  # Default latitude (e.g., North Dakota)
+    longitude: float = -103.42707  # Default longitude (e.g., North Dakota)
+
+
+class LoadDatasetConfig(Config):
+    """Configuration for loading EMAT sensor data files."""
+
+    name: str = "backbone_dataset"
+    version: int = 0
+
+
+class DatasetPipelineConfig(PreprocessingConfig):
+    """Configuration for preprocessing EMAT sensor data files in Dataset pipeline."""
+
+    dataset_name: str = "backbone_dataset"
+    enable_temperature_correction: bool = False
+    latitude: float = 48.04951  # Default latitude (e.g., North dakota)
+    longitude: float = -103.42707  # Default longitude (e.g., North dakota)
+
+    def get_dataset_name(self) -> str:
+        """Get the name of the dataset."""
+        return self.dataset_name
+
+    def get_temperature_data_config(self) -> TemperatureDataConfig:
+        """Configuration for loading temperature data."""
+        return TemperatureDataConfig(
+            enable_temperature_correction=self.enable_temperature_correction,
+            latitude=self.latitude,
+            longitude=self.longitude,
+        )
+
+    def get_cleaning_config(self) -> CleaningConfig:
+        """Configuration class for cleaning EMAT sensor data."""
+        return CleaningConfig(interpolate=True, interpolation_type="nearest")
+
+    def to_dict(self) -> dict:
+        """Convert the configuration to a dictionary."""
+        # latitude and longitude are not included here since they are not describing
+        # properties of the generated dataset
+        return {
+            **super().to_dict(),
+            "dataset_name": self.dataset_name,
+            "interpolation_type": "nearest",
+            "interpolate": True,
+            "enable_temperature_correction": self.enable_temperature_correction,
+        }

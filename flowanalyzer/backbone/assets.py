@@ -7,9 +7,7 @@ from dagster import AssetExecutionContext, asset
 from torch.utils.data import DataLoader
 
 from flowanalyzer.backbone.configs import (
-    DatasetPipelineConfig,
     EvaluateModelConfig,
-    LoadDatasetConfig,
     TrainModelConfig,
 )
 from flowanalyzer.backbone.ops.bscandataset import (
@@ -20,6 +18,7 @@ from flowanalyzer.backbone.ops.evaluation import evaluate_embeddings
 from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
 from flowanalyzer.data.sensor.bscan import BscanDataset, BscanSampler
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_all_sensor_files
+from flowanalyzer.datasets.configs import DatasetPipelineConfig, LoadDatasetConfig
 from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata, load_dataset_metadata
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.utils import get_model_from_class

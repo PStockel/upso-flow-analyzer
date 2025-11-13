@@ -28,14 +28,16 @@ class BScan:
     scan_data: np.ndarray
     source_file: EmatSensorDataFile
     measurement_names: list[str]
+    temperature: Optional[float]
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         timestamp: float,
         scan_data: np.ndarray,
         ascan_sampling_time: float,
         source_file: EmatSensorDataFile,
         measurement_names: list[str] = [],
+        temperature: Optional[float] = None,
     ):
         """
         Initialize a BScan instance.
@@ -46,6 +48,7 @@ class BScan:
             ascan_sampling_time: Sampling time of the ascans in seconds
             source_file: DataFile object of data source
             measurement_names: List of measurement names
+            temperature: Temperature value associated with the BScan
         """
 
         self.timestamp = timestamp
@@ -53,6 +56,7 @@ class BScan:
         self.ascan_sampling_time = ascan_sampling_time
         self.source_file = source_file
         self.measurement_names = measurement_names
+        self.temperature = temperature
 
     def __len__(self):
         """Get the number of ascans in the BScan."""
@@ -69,6 +73,7 @@ class BScan:
             else None,
             "filename": self.source_file.filename if self.source_file else None,
             "measurement_names": self.measurement_names,
+            "temperature": self.temperature,
         }
 
 
@@ -151,6 +156,8 @@ def save_bscans_to_hdf5(
                         "measurement_names",
                         data=np.array(bscan.measurement_names, dtype="S"),
                     )
+                    if bscan.temperature is not None:
+                        group.attrs["temperature"] = bscan.temperature
 
         logger.info(f"Saving {len(bscans_in_file)} BScan objects to {filepath}")
 
@@ -343,12 +350,14 @@ def load_cleaned_bscans_from_file(
                     measurements_to_load=measurements_to_load,
                 )
             scan_data = bscan_data["data"][()][measurement_indices_to_load]
+            temperature = bscan_data.attrs.get("temperature", None)
             bscan = BScan(
                 timestamp=bscan_data.attrs["timestamp"],
                 scan_data=scan_data,
                 ascan_sampling_time=bscan_data.attrs["ascan_sampling_time"],
                 source_file=sensor_file,
                 measurement_names=measurements_to_load,
+                temperature=temperature,
             )
             bscans.append(bscan)
 

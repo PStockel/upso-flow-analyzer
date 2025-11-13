@@ -1,0 +1,106 @@
+"""Module for loading and processing temperature data from Open-Meteo API."""
+
+from datetime import datetime
+from logging import Logger
+from typing import Optional
+
+import numpy as np
+import pandas as pd
+import requests
+
+from flowanalyzer.data.sensor.bscan import BScan
+
+
+def fetch_temperature_data_from_api(
+    start_time: float,
+    stop_time: float,
+    latitude: float,
+    longitude: float,
+    logger: Optional[Logger] = None,
+) -> pd.DataFrame:
+    """Fetch temperature data from the Open-Meteo archive API.
+
+    Args:
+        start_time (int): Start time in unix timestamp.
+        stop_time (int): Stop time in unix timestamp.
+        latitude (float): Latitude of the location.
+        longitude (float): Longitude of the location.
+        logger (Optional[Logger], optional): Logger for logging messages. Defaults to None.
+    Returns:
+        pd.DataFrame: DataFrame containing the temperature data
+    """
+
+    base_url = "https://archive-api.open-meteo.com/v1/archive"
+    start_date = datetime.fromtimestamp(start_time - 3600).strftime("%Y-%m-%d")
+    stop_date = datetime.fromtimestamp(stop_time + 3600).strftime("%Y-%m-%d")
+
+    url = (
+        f"{base_url}?latitude={latitude}&longitude={longitude}"
+        f"&start_date={start_date}&end_date={stop_date}&hourly=temperature_2m"
+    )
+
+    if logger:
+        logger.info(f"Loading temperature data from {url}")
+    try:
+        response = requests.get(url, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+
+        hourly = data["hourly"]
+        frame = pd.DataFrame(hourly)
+
+        datetime_format = "%Y-%m-%dT%H:%M"
+        frame = frame.rename(columns={"temperature_2m": "temperature"})
+        frame["temperature"] = pd.to_numeric(frame["temperature"], errors="coerce")
+        frame["time"] = pd.to_datetime(frame["time"], format=datetime_format, errors="coerce")
+        frame.dropna(subset=["time"], inplace=True)
+        frame.drop_duplicates(subset=["time"], inplace=True)
+        frame["unix_timestamp"] = frame["time"].apply(lambda x: x.timestamp())
+        frame.sort_values(by="unix_timestamp", inplace=True)
+
+        if logger:
+            logger.info(
+                f"Loaded {len(frame)} temperature data points from {start_date} to {stop_date}"
+            )
+
+        if frame["unix_timestamp"].min() > start_time or frame["unix_timestamp"].max() < stop_time:
+            err_msg = (
+                "Temperature data does not cover the full requested time range. "
+                f"Requested: {start_time} to {stop_time}, "
+                f"Available: {frame['unix_timestamp'].min()} "
+                f"to {frame['unix_timestamp'].max()}"
+            )
+            if logger:
+                logger.error(err_msg)
+            raise ValueError(err_msg)
+    except Exception as e:
+        error_msg = f"Failed to load temperature data: {e}"
+        if logger:
+            logger.error(error_msg)
+        raise Exception(error_msg)
+
+    return frame
+
+
+def add_temperature_to_bscans(
+    bscans: list[BScan], temperature_data: pd.DataFrame, logger: Optional[Logger] = None
+) -> list[BScan]:
+    """Add temperature data to BScans based on their timestamps.
+
+    Args:
+        bscans (list[BScan]): List of BScans to add temperature data to.
+        temperature_data (pd.DataFrame): DataFrame containing the temperature data.
+        logger (Optional[Logger], optional): Logger for logging messages. Defaults to None.
+
+    Returns:
+        list[BScan]: List of BScans with added temperature data.
+    """
+    if temperature_data is None or temperature_data.empty:
+        return bscans
+
+    temp_timestamps = temperature_data["unix_timestamp"].values
+    temp_values = temperature_data["temperature"].values
+
+    for bscan in bscans:
+        bscan.temperature = np.interp(bscan.timestamp, temp_timestamps, temp_values)
+    return bscans

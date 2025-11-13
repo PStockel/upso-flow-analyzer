@@ -73,6 +73,9 @@ class FingerprintProcessingConfig(Config):
 class PreprocessingConfig(ConfigurableResource, ABC):
     """Base class for preprocessing EMAT sensor data."""
 
+    batch_size: int = 10  # Number of files to process in each batch
+    sampling_fraction: float = 0.5  # Fraction of files to use for fitting parameters
+
     ascan_start: int = 5
     ascan_stop: int = 108
     a_scan_stride: int = 4
@@ -95,20 +98,18 @@ class PreprocessingConfig(ConfigurableResource, ABC):
         "06F_10B_00",
         "10B_02F_00",
     ]
-    batch_size: int = 10  # Number of files to process in each batch
-    sampling_fraction: float = 1.0  # Fraction of files to use for fitting parameters
     normalization_metric: str = "max"  # Metric used for normalization
 
     def to_dict(self) -> dict:
         """Convert the configuration to a dictionary."""
+        # batch size and sampling fraction are not included here since they are not describing
+        # properties of the generated fingerprints
         return {
             "ascan_start": self.ascan_start,
             "ascan_stop": self.ascan_stop,
             "a_scan_stride": self.a_scan_stride,
             "num_of_partitions": self.num_of_partitions,
             "measurements_to_load": self.measurements_to_load,
-            "batch_size": self.batch_size,
-            "sampling_fraction": self.sampling_fraction,
         }
 
     @abstractmethod

@@ -280,7 +280,12 @@ def denormalize_flows(
         mean=normalization_parameters.flow_shift[phase],
         std=normalization_parameters.flow_scale[phase],
     )
-    return denormalized_flow
+    # denormalize_flows can be called with single float or array, so we need to handle both cases
+    # otherwise output parquet files will have list[float] instead of float values for flowrate
+    if isinstance(flow, float) and isinstance(denormalized_flow, np.ndarray):
+        return denormalized_flow[0]
+    else:
+        return denormalized_flow
 
 
 def normalize_embeddings(

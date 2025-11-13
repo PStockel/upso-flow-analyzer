@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from flowanalyzer.backbone.configs import DatasetPipelineConfig
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
+from flowanalyzer.datasets.configs import DatasetPipelineConfig
 
 
 def get_dataset_config_dict(

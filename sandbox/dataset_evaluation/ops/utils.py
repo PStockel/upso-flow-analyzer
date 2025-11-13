@@ -10,6 +10,7 @@ from scipy.stats import pearsonr
 
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.flow.reference import interpolate_reference_data
+from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 
 
@@ -75,6 +76,65 @@ def moving_mean(signal: np.ndarray, window_length: int) -> np.ndarray:
     mm_full = np.pad(mm_valid, (pad_left, pad_right), mode="edge")
 
     return mm_full
+
+
+def extract_direct_signal_features(
+    bscans: list[BScan],
+) -> dict[str, list]:
+    """
+    Extract direct signal features from B-scan data.
+
+    Args:
+        bscans (list[BScan]): List of BScan objects.
+
+    Returns:
+        dict[str, list]: Dictionary mapping measurement names to extracted feature arrays.
+    """
+
+    features = {"envelope_max_idx": [], "phase_of_max": [], "magnitude_of_max": []}
+    window_len = 4
+
+    for bscan in bscans:
+        envelope_max_idx = np.round(
+            np.squeeze(np.mean(np.argmax(abs(bscan.scan_data), axis=2), axis=1)).astype(int)
+        )
+        phase_of_max = np.squeeze(
+            np.mean(
+                np.angle(bscan.scan_data[np.arange(bscan.scan_data.shape[0]), :, envelope_max_idx]),
+                axis=1,
+            )
+        )
+        magnitude_of_max = np.squeeze(
+            np.mean(
+                np.abs(bscan.scan_data[np.arange(bscan.scan_data.shape[0]), :, envelope_max_idx]),
+                axis=1,
+            )
+        )
+
+        envelope_window = np.array(
+            [
+                abs(
+                    bscan.scan_data[
+                        idx,
+                        :,
+                        envelope_max_idx[idx] - window_len : envelope_max_idx[idx]
+                        + (window_len + 1),
+                    ]
+                )
+                for idx in range(bscan.scan_data.shape[0])
+            ]
+        )
+        envelope_max_idx = np.mean(
+            np.sum(envelope_window * np.arange(-window_len, window_len + 1), axis=2)
+            / np.sum(envelope_window, axis=2)
+            + envelope_max_idx[:, np.newaxis],
+            axis=1,
+        )
+        features["envelope_max_idx"].append(envelope_max_idx)
+        features["phase_of_max"].append(phase_of_max)
+        features["magnitude_of_max"].append(magnitude_of_max)
+
+    return features
 
 
 def detect_well_changes(timestamps, signals):

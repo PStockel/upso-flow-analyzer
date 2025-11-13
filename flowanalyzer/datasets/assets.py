@@ -2,30 +2,33 @@
 
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 from dagster import AssetExecutionContext, Output, asset
 from torch.utils.data import DataLoader
 
-from flowanalyzer.backbone.configs import DatasetPipelineConfig
 from flowanalyzer.data.flow.reference import (
     load_cleaned_reference_dataframe_from_file,
     save_reference_data,
 )
 from flowanalyzer.data.sensor.bscan import BscanSampler, RawBscanDataset
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
-from flowanalyzer.datasets.configs import BatchDatasetConfig, TestReferenceConfig
+from flowanalyzer.datasets.configs import (
+    BatchDatasetConfig,
+    DatasetPipelineConfig,
+    TestReferenceConfig,
+)
 from flowanalyzer.datasets.ops.datasetmetadata import (
     DatasetMetadata,
     load_or_create_dataset_metadata,
     save_dataset_metadata,
 )
 from flowanalyzer.datasets.ops.preprocessing import preprocess_sensor_files
+from flowanalyzer.datasets.ops.temperature_data import fetch_temperature_data_from_api
 from flowanalyzer.datasets.ops.utils import get_dataset_config_dict
 from flowanalyzer.fingerprint.ops.normalization import NormalizationParameters
 from flowanalyzer.fingerprint.ops.normalizationbatched import fit_normalization_in_batches
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
-from flowanalyzer.utils.ioutils import get_max_batch_size
+from flowanalyzer.utils.ioutils import check_batch_size
 
 
 @asset(
@@ -46,23 +49,13 @@ def dataset_normalization_parameters(
         f" {len(sensor_files)} sensor files."
     )
 
-    with sensor_files[-1].open_hdf5() as file:
-        keys = list(file["state_data"].keys())
-        bscan = file["state_data"][keys[0]]
-        bscan_memory = int(np.prod(bscan.shape)) * len(keys) * 32  # 32 bytes for complex
-
-    batch_size = min(
-        preprocessing_config.batch_size,
-        get_max_batch_size(
-            bscan_memory=bscan_memory,
-            device_type="cpu",
-        ),
+    batch_size = check_batch_size(
+        sensor_files=sensor_files,
+        measurements_to_load=measurements_config.measurements_to_load,
+        batch_size_in=preprocessing_config.batch_size,
+        cleaned=False,
+        logger=context.log,
     )
-    if batch_size < preprocessing_config.batch_size:
-        context.log.warning(
-            f"Reducing batch size from {preprocessing_config.batch_size} to {batch_size} due to "
-            f"memory constraints.",
-        )
 
     normalization_parameters = NormalizationParameters(
         metric=preprocessing_config.normalization_metric
@@ -117,6 +110,7 @@ def dataset_preprocessed(
     cleaning_config = preprocessing_config.get_cleaning_config()
     sampling_config = preprocessing_config.get_sampling_config()
     measurements_config = preprocessing_config.get_load_measurements_config()
+    tempdata_config = preprocessing_config.get_temperature_data_config()
 
     dataset_config = get_dataset_config_dict(
         sensor_files=sensor_files,
@@ -131,23 +125,24 @@ def dataset_preprocessed(
         logger=context.log,
     )
 
-    with sensor_files[-1].open_hdf5() as file:
-        keys = list(file["state_data"].keys())
-        bscan = file["state_data"][keys[0]]
-        bscan_memory = int(np.prod(bscan.shape)) * len(keys) * 32  # 32 bytes for complex
-
-    batch_size = min(
-        preprocessing_config.batch_size,
-        get_max_batch_size(
-            bscan_memory=bscan_memory,
-            device_type="cpu",
-        ),
-    )
-    if batch_size < preprocessing_config.batch_size:
-        context.log.warning(
-            f"Reducing batch size from {preprocessing_config.batch_size} to {batch_size} due to "
-            f"memory constraints.",
+    if tempdata_config.enable_temperature_correction:
+        temperature_data = fetch_temperature_data_from_api(
+            start_time=sensor_files[0].unix_timestamp,
+            stop_time=sensor_files[-1].unix_timestamp,
+            latitude=tempdata_config.latitude,
+            longitude=tempdata_config.longitude,
+            logger=context.log,
         )
+    else:
+        temperature_data = None
+
+    batch_size = check_batch_size(
+        sensor_files=sensor_files,
+        measurements_to_load=measurements_config.measurements_to_load,
+        batch_size_in=preprocessing_config.batch_size,
+        cleaned=False,
+        logger=context.log,
+    )
 
     batch_list = [sensor_files[i : i + batch_size] for i in range(0, len(sensor_files), batch_size)]
     for batch_index, batch_files in enumerate(batch_list):
@@ -160,6 +155,7 @@ def dataset_preprocessed(
             sampling_config=sampling_config,
             dataset_normalization_parameters=dataset_normalization_parameters,
             output_storage=context.resources.dataset_storage,
+            temperature_data=temperature_data,
             sub_folder=config.sub_folder,
             logger=context.log,
         )

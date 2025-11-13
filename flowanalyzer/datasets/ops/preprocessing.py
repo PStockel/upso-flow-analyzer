@@ -4,8 +4,11 @@ import logging
 from pathlib import Path
 from typing import Optional
 
+import pandas as pd
+
 from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list, save_bscans_to_hdf5
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
+from flowanalyzer.datasets.ops.temperature_data import add_temperature_to_bscans
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.fingerprint.configs import CleaningConfig, LoadMeasurementsConfig, SamplingConfig
 from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
@@ -25,6 +28,7 @@ def preprocess_sensor_files(  # noqa: PLR0913
     sampling_config: SamplingConfig,
     dataset_normalization_parameters: NormalizationParameters,
     output_storage: DataStorage,
+    temperature_data: Optional[pd.DataFrame] = None,
     sub_folder: Optional[str] = None,
     logger: Optional[logging.Logger] = None,
 ):
@@ -39,6 +43,8 @@ def preprocess_sensor_files(  # noqa: PLR0913
         sampling_config (SamplingConfig): Configuration for sampling the data.
         dataset_normalization_parameters (NormalizationParameters): Normalization parameters.
         output_storage (DataStorage): Data storage to save the preprocessed data.
+        temperature_data (pd.DataFrame, optional): Temperature data for correction.
+            Defaults to None.
         sub_folder (str, optional): Subfolder to save the data in. Defaults to None.
         logger (logging.Logger, optional): Logger for logging messages. Defaults to None.
 
@@ -68,6 +74,14 @@ def preprocess_sensor_files(  # noqa: PLR0913
         normalization_parameters=dataset_normalization_parameters,
         logger=logger,
     )
+
+    if temperature_data is not None:
+        bscans_normalized = add_temperature_to_bscans(
+            bscans=bscans_normalized,
+            temperature_data=temperature_data,
+            logger=logger,
+        )
+
     save_bscans_to_hdf5(
         data_storage=output_storage,
         logger=logger,

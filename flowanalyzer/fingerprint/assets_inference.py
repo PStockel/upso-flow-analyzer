@@ -33,11 +33,11 @@ def fp_fingerprints(
     """Asset to generate fingerprints from EMAT sensor data batchwise."""
     if not context.resources.set_configuration:
         batch_size = check_batch_size(
-            sensor_file=sensor_files[1],
+            sensor_files=sensor_files,
             measurements_to_load=fp_model.emat_loading["measurements_to_load"],
             batch_size_in=config.batch_size,
             logger=context.log,
-            cleaned_file=False,
+            cleaned=False,
         )
 
         batch_list = [

@@ -1,6 +1,7 @@
 """Utils for IO operations"""
 
 from logging import Logger
+from typing import Optional
 
 import numpy as np
 import psutil
@@ -36,35 +37,44 @@ def get_max_batch_size(bscan_memory: int, device_type: str = "cuda") -> int:
 
 
 def check_batch_size(
-    sensor_file: EmatSensorDataFile,
-    measurements_to_load: list[str],
+    sensor_files: list[EmatSensorDataFile],
+    measurements_to_load: int,
     batch_size_in: int,
-    logger: Logger,
-    cleaned_file: bool = False,
+    cleaned: bool = False,
+    logger: Optional[Logger] = None,
 ) -> int:
     """
-    Check and adjust the batch size based on available memory.
+    Check given batch size and adjust based on available memory and input bscan size.
 
     Args:
-        sensor_file (EmatSensorDataFile): The sensor file to load.
+        sensor_files (list[EmatSensorDataFile]): The sensor files to load.
         measurements_to_load (int): The number of measurements to load.
         batch_size_in (int): The initial batch size.
+        cleaned (bool, optional): Whether the input bscan are cleaned or raw. Defaults to False.
         logger (Logger): The logger to use for warnings.
-        cleaned_file (bool, optional): Whether to clean the data. Defaults to False.
 
     Returns:
         int: The adjusted batch size.
     """
 
-    bscans = load_bscans_from_file_list(
-        sensor_files=[sensor_file],
-        measurements_to_load=measurements_to_load,
-        cleaned=cleaned_file,
-    )
+    for sensor_file in sensor_files:
+        try:
+            bscans = load_bscans_from_file_list(
+                sensor_files=[sensor_file],
+                measurements_to_load=measurements_to_load,
+                cleaned=cleaned,
+            )
+            if len(bscans) > 0:
+                break
+        except Exception as e:
+            logger.warning(f"Could not load bscans from file {sensor_file.filename}: {e}")
+            continue
 
     bscan_memory = (
-        int(np.prod(bscans[0].scan_data.shape[1:])) * bscans[0].scan_data.shape[0] * len(bscans) * 4
-    )  # 4 bytes for float32
+        int(np.prod(bscans[0].scan_data.shape))  # bscan shape
+        * len(bscans)  # number of bscans in file
+        * np.dtype(bscans[0].scan_data.dtype).itemsize
+    )
     max_batch_size = get_max_batch_size(
         bscan_memory=bscan_memory,
         device_type="cpu",

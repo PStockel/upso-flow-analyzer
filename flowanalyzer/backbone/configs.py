@@ -4,11 +4,6 @@ from typing import Any
 
 from dagster import Config
 
-from flowanalyzer.fingerprint.configs import (
-    CleaningConfig,
-    PreprocessingConfig,
-)
-
 
 class TrainModelConfig(Config):
     """Configuration for training the backbone model."""
@@ -36,33 +31,3 @@ class EvaluateModelConfig(Config):
     """Configuration for evaluating the backbone model."""
 
     test_sampling: float = 1.0
-
-
-class LoadDatasetConfig(Config):
-    """Configuration for loading EMAT sensor data files."""
-
-    name: str = "backbone_dataset"
-    version: int = 0
-
-
-class DatasetPipelineConfig(PreprocessingConfig):
-    """Configuration for preprocessing EMAT sensor data files in Dataset pipeline."""
-
-    dataset_name: str = "backbone_dataset"
-
-    def get_dataset_name(self) -> str:
-        """Get the name of the dataset."""
-        return self.dataset_name
-
-    def get_cleaning_config(self) -> CleaningConfig:
-        """Configuration class for cleaning EMAT sensor data."""
-        return CleaningConfig(interpolate=True, interpolation_type="nearest")
-
-    def to_dict(self) -> dict:
-        """Convert the configuration to a dictionary."""
-        return {
-            **super().to_dict(),
-            "dataset_name": self.dataset_name,
-            "interpolation_type": "nearest",
-            "interpolate": True,
-        }

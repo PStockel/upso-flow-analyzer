@@ -1,47 +1,47 @@
 ops:
-  dataset_normalization_parameters:
-    config:
-      reset_parameters: true
   dataset_preprocessed:
     config:
-      sub_folder: train
-  get_sensor_files:
-    config:
-      file_extension: .hdf5
-      filter_string: mux_config
-      start_time: 2025-09-04 00:00:00
-      stop_time: 2025-09-05 00:00:00
+      sub_folder: test
   dataset_test_references:
     config:
       file_extension: .csv
       filter_str: ''
+  get_sensor_files:
+    config:
+      file_extension: .hdf5
+      filter_string: mux_config
+      start_time: 2025-08-22 00:00:00
+      stop_time: 2025-08-23 00:00:00
 resources:
   dataset_pipeline_config:
     config:
       a_scan_stride: 4
       ascan_start: 5
       ascan_stop: 108
-      dataset_name: default_dataset
+      batch_size: 10
+      dataset_name: backbone_dataset_test_temp
+      enable_temperature_correction: true
+      latitude: 48.04951
+      longitude: -103.42707
       measurements_to_load:
-      - 04F_04F_00
-      - 03F_03F_00
-      - 02F_02F_00
-      - 01F_01F_00
-      - 00F_00F_00
-      - 04F_12B_00
-      - 03F_11B_00
-      - 02F_10B_00
-      - 01F_09B_00
-      - 00F_08B_00
-      - 07F_11B_00
+      - '04F_04F_00'
+      - '03F_03F_00'
+      - '02F_02F_00'
+      - '01F_01F_00'
+      - '00F_00F_00'
+      - '04F_12B_00'
+      - '03F_11B_00'
+      - '02F_10B_00'
+      - '01F_09B_00'
+      - '00F_08B_00'
+      - '07F_11B_00'
       - 11B_07F_00
-      - 02F_14B_00
+      - '02F_14B_00'
       - 14B_02F_00
-      - 06F_10B_00
+      - '06F_10B_00'
       - 10B_02F_00
       num_of_partitions: 2
-      sampling_fraction: 0.1
-      batch_size: 100
+      sampling_fraction: 0.01
   input_storage:
     config:
       experiment_id: LCU_Foster_Separator_801

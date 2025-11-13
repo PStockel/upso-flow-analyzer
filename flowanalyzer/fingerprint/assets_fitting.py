@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-import numpy as np
 from dagster import (
     AssetExecutionContext,
     AssetOut,
@@ -29,7 +28,7 @@ from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run, log_sensor_data
 from flowanalyzer.utils.dagsterutils import get_tags
 from flowanalyzer.utils.filenames import Dirnames
-from flowanalyzer.utils.ioutils import check_batch_size, get_max_batch_size
+from flowanalyzer.utils.ioutils import check_batch_size
 
 
 @multi_asset(
@@ -52,23 +51,14 @@ def fp_fit_normalization(
 ):
     """Asset to fit normalization parameters to preprocessed sensor data."""
     preprocessing_config: FPPreprocessingConfig = context.resources.fp_preprocessing_config
-    with sensor_files[-1].open_hdf5() as file:
-        keys = list(file["state_data"].keys())
-        bscan = file["state_data"][keys[0]]
-        bscan_memory = int(np.prod(bscan.shape)) * len(keys) * 32  # 32 bytes for complex
 
-    batch_size = min(
-        preprocessing_config.batch_size,
-        get_max_batch_size(
-            bscan_memory=bscan_memory,
-            device_type="cpu",
-        ),
+    batch_size = check_batch_size(
+        sensor_files=sensor_files,
+        measurements_to_load=preprocessing_config.measurements_to_load,
+        batch_size_in=preprocessing_config.batch_size,
+        logger=context.log,
+        cleaned=False,
     )
-    if batch_size < preprocessing_config.batch_size:
-        context.log.warning(
-            f"Reducing batch size from {preprocessing_config.batch_size} to {batch_size} due to "
-            f"memory constraints.",
-        )
 
     normalization_parameters = NormalizationParameters(
         metric=preprocessing_config.normalization_metric
@@ -155,11 +145,11 @@ def fp_fit_postprocessing(
         )
     else:
         batch_size = check_batch_size(
-            sensor_file=fp_preprocessed_bscans[-1],
+            sensor_files=fp_preprocessed_bscans,
             measurements_to_load=fp_bscan_loading_dict["measurements_to_load"],
             batch_size_in=preprocessing_config.batch_size,
             logger=context.log,
-            cleaned_file=True,
+            cleaned=True,
         )
         dataset = BscanDataset(
             files=fp_preprocessed_bscans,
