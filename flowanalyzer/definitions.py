@@ -49,9 +49,11 @@ from flowanalyzer.datasets.assets import (
 )
 from flowanalyzer.features.assets import human_generated_features
 from flowanalyzer.fingerprint.assets import (
+    fp_model,
+)
+from flowanalyzer.fingerprint.assets_fitting import (
     fp_fit_normalization,
     fp_fit_postprocessing,
-    fp_model,
     fp_model_logged,
 )
 from flowanalyzer.fingerprint.assets_inference import fp_fingerprints

@@ -91,7 +91,7 @@ class TestGetOutputExperimentDir:
             ),
         ],
     )
-    def test_model_name_and_sub_folder_logic(
+    def test_model_name_and_sub_folder_logic(  # noqa: PLR0913
         self,
         mock_context,
         setup_experiment_location,

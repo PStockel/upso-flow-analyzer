@@ -1,4 +1,5 @@
 """ResNet encoder model that was pretrained on ImageNet data."""
+
 import torch
 import torchvision as tv
 

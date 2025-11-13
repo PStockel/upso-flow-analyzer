@@ -46,6 +46,17 @@ class Dirnames:
     reference_raw: str = "raw_reference"
     benchmark: str = "model_benchmark"
 
+    @staticmethod
+    def temp_run(run_id: str) -> str:
+        """
+        Returns temporary run directory name for a given run_id.
+        Run_id is truncated to first 8 characters.
+
+        Args:
+            run_id (str): The unique identifier for the run.
+        """
+        return f"tmp_{run_id[0:8]}"
+
 
 class Jobnames:
     """
