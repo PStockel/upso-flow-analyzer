@@ -3,8 +3,8 @@ ops:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-07-01 00:00:00
-      stop_time: 2025-07-02 00:00:00
+      start_time: 2025-08-22 00:00:00
+      stop_time: 2025-08-23 00:00:00
   fp_model:
     config:
       alias: champion
@@ -43,6 +43,7 @@ resources:
       pca_dims_to_keep: 100
       fit_postprocessing: true
       reset_parameters: true
+      normalization_metric: max
   input_storage:
     config:
       experiment_id: LCU_Foster_Separator_801

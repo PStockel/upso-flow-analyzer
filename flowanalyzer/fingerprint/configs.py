@@ -96,7 +96,8 @@ class PreprocessingConfig(ConfigurableResource, ABC):
         "10B_02F_00",
     ]
     batch_size: int = 10  # Number of files to process in each batch
-    sampling_fraction: float = 0.5  # Fraction of files to use for fitting parameters
+    sampling_fraction: float = 1.0  # Fraction of files to use for fitting parameters
+    normalization_metric: str = "max"  # Metric used for normalization
 
     def to_dict(self) -> dict:
         """Convert the configuration to a dictionary."""

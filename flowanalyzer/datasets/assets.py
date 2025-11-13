@@ -64,7 +64,9 @@ def dataset_normalization_parameters(
             f"memory constraints.",
         )
 
-    normalization_parameters = NormalizationParameters()
+    normalization_parameters = NormalizationParameters(
+        metric=preprocessing_config.normalization_metric
+    )
     dataset = RawBscanDataset(
         files=sensor_files,
         shuffle=True,
@@ -80,7 +82,7 @@ def dataset_normalization_parameters(
         batch_size=batch_size,
         collate_fn=lambda batch: batch,
     )
-    normalization_parameters, preprocessed_bscans = fit_normalization_in_batches(
+    normalization_parameters, _ = fit_normalization_in_batches(
         data_loader=data_loader,
         cleaning_dict=cleaning_config.model_dump(),
         sampling_dict=sampling_config.model_dump(),

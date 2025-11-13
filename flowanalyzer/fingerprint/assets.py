@@ -90,7 +90,9 @@ def fp_fit_normalization(
             f"memory constraints.",
         )
 
-    normalization_parameters = NormalizationParameters()
+    normalization_parameters = NormalizationParameters(
+        metric=preprocessing_config.normalization_metric
+    )
     if fp_model is not None and not preprocessing_config.reset_parameters:
         if fp_model.normalization_parameters is not None:
             normalization_parameters = fp_model.normalization_parameters

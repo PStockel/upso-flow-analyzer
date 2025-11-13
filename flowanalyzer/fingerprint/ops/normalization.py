@@ -18,20 +18,36 @@ class NormalizationParameters:
 
     mean: np.ndarray
     max: np.ndarray
+    std: np.ndarray
     total_bscans_seen: int
+    metric: str
 
-    def __init__(self, mean: np.ndarray | None = None, max: np.ndarray | None = None):
+    def __init__(
+        self,
+        mean: np.ndarray | None = None,
+        max: np.ndarray | None = None,
+        std: np.ndarray | None = None,
+        metric: str = "max",
+    ):
         """
         Initialize the NormalizationParameters instance.
 
         Args:
             mean: Mean value for normalization, as a NumPy array. Defaults to a 1x1 zero array.
             max: Max value for normalization, as a NumPy array. Defaults to a 1x1 zero array.
+            std: Standard deviation for normalization, as a NumPy array. Defaults to a
+                1x1 zero array.
+            metric: Metric for normalization
             total_bscans_seen: Number of iterations for normalization. Defaults to 0.
         """
         self.mean = mean if mean is not None else np.zeros((1, 1), dtype=np.float64)
         self.max = max if max is not None else np.zeros((1, 1), dtype=np.float64)
+        self.std = std if std is not None else np.zeros((1, 1), dtype=np.float64)
         self.total_bscans_seen = 0
+
+        if metric not in ["max", "std"]:
+            raise ValueError(f"Metric must be either 'max' or 'std'. Got {metric=} instead.")
+        self.metric = metric
 
     @classmethod
     def _get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
@@ -54,7 +70,7 @@ class NormalizationParameters:
         Returns:
             dict: Dictionary representation of the normalization parameters.
         """
-        return {"mean": self.mean, "max": self.max}
+        return {"mean": self.mean, "max": self.max, "std": self.std}
 
     def save(
         self,
@@ -136,7 +152,7 @@ class NormalizationParameters:
             bscans: List of BScan objects containing the scan data to use for updating.
             logger: A logger object to use for logging messages.
         """
-        current_max, current_mean = self._get_max_and_mean(bscans)
+        current_mean, current_max, current_std = self._get_mean_max_std(bscans)
 
         current_bscan_cnt = len(bscans)
         self.mean = ((self.mean * self.total_bscans_seen) + (current_mean * current_bscan_cnt)) / (
@@ -144,30 +160,44 @@ class NormalizationParameters:
         )
         self.max = np.maximum(self.max, current_max)
 
+        # Calculate pooled standard deviation
+        nominator = (self.total_bscans_seen - 1) * (self.std**2) + (current_bscan_cnt - 1) * (
+            current_std**2
+        )
+        denominator = self.total_bscans_seen + current_bscan_cnt - 2
+        self.std = np.sqrt(nominator / denominator)
+
         self.total_bscans_seen += current_bscan_cnt
         log_msg = f"Normalization parameters updated for {current_bscan_cnt} BScans."
         logger.info(log_msg) if logger else print(log_msg)
 
     @staticmethod
-    def _get_max_and_mean(bscans: list[BScan]) -> tuple[np.ndarray, np.ndarray]:
+    def _get_mean_max_std(bscans: list[BScan]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """
-        Get the max and mean values of each BScan scan data.
+        Get the mean, max and standard deviation values of each BScan scan data.
 
         Args:
             bscans: List of BScan objects
 
         Returns:
-            max and mean values of each BScan scan data.
+            mean, max and standard deviation values of each BScan scan data.
         """
         scan_data_array = np.array([bscan.scan_data for bscan in bscans])
         mean_values = np.mean(np.mean(scan_data_array, axis=0), axis=1, keepdims=True)
 
         max_values = np.max(
-            np.max(np.abs(scan_data_array - mean_values), axis=0),
-            axis=(1, 2),
+            np.abs(scan_data_array - mean_values),
+            axis=(0, 2, 3),
             keepdims=True,
-        )
-        return max_values, mean_values
+        )[0]
+
+        std_values = np.std(
+            np.abs(scan_data_array - mean_values),
+            axis=(0, 2, 3),
+            keepdims=True,
+        )[0]
+
+        return mean_values, max_values, std_values
 
 
 def normalize_emat_sensor_data(
@@ -194,7 +224,11 @@ def normalize_emat_sensor_data(
     for idx, bscan in enumerate(bscans):
         try:
             current_scan_data = bscan.scan_data.copy() - normalization_parameters.mean
-            current_scan_data /= normalization_parameters.max
+
+            if normalization_parameters.metric == "max":
+                current_scan_data /= normalization_parameters.max
+            elif normalization_parameters.metric == "std":
+                current_scan_data /= normalization_parameters.std
 
             bscan_normalized = BScan(
                 timestamp=bscan.timestamp,
