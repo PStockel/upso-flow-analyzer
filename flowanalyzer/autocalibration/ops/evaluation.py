@@ -212,7 +212,7 @@ def evaluate_estimations(
     flowdata_references: dict[str, list[FlowData]],
     train_test_separation_date: str,
     logger: Optional[Logger] = None,
-) -> dict[str, dict[str, float]]:
+) -> tuple[dict[str, dict[str, float]]]:
     """
     Evaluate the flow estimations against the reference data and log the evaluation metrics to
     MLflow and optionally to a logger.
@@ -224,7 +224,8 @@ def evaluate_estimations(
         model_run_id (str): The MLflow run ID of the evaluated model.
         logger (Optional[Logger]): Logger for logging messages.
     Returns:
-        dict: A dictionary containing evaluation metrics such as RMS and correlation.
+        tuple[dict]: A tuple of dictionaries containing evaluation metrics for training and
+            testing. Metrics are for example RMS and correlation.
     """
 
     train_test_separation_date = datetime.strptime(train_test_separation_date, "%Y-%m-%d %H:%M:%S")
@@ -248,7 +249,6 @@ def evaluate_estimations(
         test_evaluation_metrics=test_evaluation_metrics,
         logger=logger,
     )
-    estimation_results = {**test_evaluation_metrics, **train_evaluation_metrics}
 
     log_evaluation_figures(
         flowdata_estimations=flowdata_estimations,
@@ -256,13 +256,14 @@ def evaluate_estimations(
         train_test_separation_date=train_test_separation_date,
     )
 
-    return estimation_results
+    return train_evaluation_metrics, test_evaluation_metrics
 
 
 def save_evaluation_results(  # noqa PLR0913
     flowdata_estimations: dict[str, list[FlowData]],
     flowdata_references: dict[str, list[FlowData]],
-    evaluation_results: dict[str, dict[str, float]],
+    evaluation_results_train: dict[str, dict[str, float]],
+    evaluation_results_test: dict[str, dict[str, float]],
     data_storage: DataStorage,
     jobname: Optional[str | Path] = "",
     logger: Optional[Logger] = None,
@@ -273,7 +274,10 @@ def save_evaluation_results(  # noqa PLR0913
     Args:
         flowdata_estimations (dict): Dictionary containing the flow data estimations.
         flowdata_references (dict): Dictionary containing the reference flow data.
-        evaluation_results (dict): Dictionary containing the evaluation results to save.
+        evaluation_results_train (dict): Dictionary containing the evaluation results
+            of the training data to save.
+        evaluation_results_test (dict): Dictionary containing the evaluation results
+            of the test data to save.
         data_storage (DataStorage): DataStorage object to handle the saving of the results.
         jobname (Optional[str | Path]): Job_name of dagster run. Optional defaults to empty string.
             Used to create subdirectory for saving results.
@@ -300,11 +304,25 @@ def save_evaluation_results(  # noqa PLR0913
     filepath = Path(*[jobname, Filenames.evaluation_metrics])
     with data_storage.open_write_stream(filepath) as file:
         with h5py.File(file, "w") as h5_file:
-            for phase, results in evaluation_results.items():
-                grp = h5_file.create_group(phase)
+            for phase, results in evaluation_results_train.items():
+                grp_name_train = f"{phase}_train"
+                grp_train = h5_file.create_group(grp_name_train)
+
                 for key, value in results.items():
-                    logger.info(f"Flow evaluation result for phase {phase}, key {key}: {value}")
-                    grp.create_dataset(key, data=value)
+                    logger.info(
+                        f"Flow evaluation result for phase {phase}, key {key}: {value} (train)"
+                    )
+                    grp_train.create_dataset(key, data=value)
+
+            for phase, results in evaluation_results_test.items():
+                grp_name_test = f"{phase}_test"
+                grp_test = h5_file.create_group(grp_name_test)
+
+                for key, value in results.items():
+                    logger.info(
+                        f"Flow evaluation result for phase {phase}, key {key}: {value} (test)"
+                    )
+                    grp_test.create_dataset(key, data=value)
 
     if logger:
         logger.info(f"Flow evaluation results saved to: {filepath}")

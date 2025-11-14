@@ -32,7 +32,7 @@ def ac_evaluation_results(
 ):
     """Asset to evaluate estimation results."""
 
-    evaluated_estimations = evaluate_estimations(
+    evaluated_estimations_train, evaluated_estimations_test = evaluate_estimations(
         flowdata_estimations=ac_evaluation_flows,
         flowdata_references=ac_evaluation_references,
         train_test_separation_date=config.train_test_separation_date,
@@ -42,7 +42,8 @@ def ac_evaluation_results(
     save_evaluation_results(
         flowdata_estimations=ac_evaluation_flows,
         flowdata_references=ac_evaluation_references,
-        evaluation_results=evaluated_estimations,
+        evaluation_results_train=evaluated_estimations_train,
+        evaluation_results_test=evaluated_estimations_test,
         data_storage=context.resources.output_storage,
         jobname=context.job_name,
         logger=context.log,
