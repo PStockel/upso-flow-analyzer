@@ -1,9 +1,12 @@
 """Utility functions for mlflow based model versioning"""
 
 import difflib
+from os import environ
 from typing import Optional
 
 import mlflow
+from dagster import InitResourceContext
+from dagster_mlflow.resources import MlflowMeta
 from mlflow.entities import Run
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
@@ -205,3 +208,45 @@ def set_mlflow_run_name(
     """
     run_name = get_mlflow_run_name(dagster_job_name, dagster_run_id)
     mlflow.set_tag("mlflow.runName", run_name)
+
+
+class ConfiguredDagsterMlflow(metaclass=MlflowMeta):
+    """Class for setting up an mlflow resource with configuration within a dagster run.
+    The class is similar to the Mlflow class implementation from dagster-mlflow (0.27.11)
+    but does not automatically start a run on initialization. This class should be used for Dagster
+    runs requiring a mlflow_resource for loading models/artifacts
+    but do not need to start a new mlflow run."""
+
+    def __init__(self, context: InitResourceContext):
+        """Configure the mlflow resource on initalization using dagster context
+
+        Args:
+            context (InitResourceContext): Dagster init resource context
+        """
+        # Context associated attributes
+        self.log = context.log
+        self.run_name = context.dagster_run.job_name
+        self.dagster_run_id = context.run_id
+
+        # resource config attributes
+        resource_config = context.resource_config
+        self.tracking_uri = resource_config.get("mlflow_tracking_uri")
+        if self.tracking_uri:
+            mlflow.set_tracking_uri(self.tracking_uri)
+        self.parent_run_id = resource_config.get("parent_run_id")
+        self.mlflow_run_id = resource_config.get("mlflow_run_id")
+        self.experiment_name = resource_config["experiment_name"]
+        self.env_tags_to_log = resource_config.get("env_to_tag") or []
+        self.extra_tags = resource_config.get("extra_tags")
+
+        # Update env variables if any are given
+        self.env_vars = resource_config.get("env", {})
+        if self.env_vars:
+            environ.update(self.env_vars)
+
+        # If the experiment exists then the set won't do anything
+        mlflow.set_experiment(self.experiment_name)
+        self.experiment = mlflow.get_experiment_by_name(self.experiment_name)
+
+        # Get the client object
+        self.tracking_client = mlflow.tracking.MlflowClient()

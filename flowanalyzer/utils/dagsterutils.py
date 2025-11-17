@@ -127,8 +127,29 @@ def get_tags(context: AssetExecutionContext) -> dict:
             ]
     except KeyError as e:
         context.log.warning(
-            f"Data tags could not be found in run config. Skiping data tags. "
+            f"Data tags could not be found in run config. Skipping data tags. "
             f"Received KeyError: {e}."
         )
 
     return tags
+
+
+def get_experiment_name(dagster_job_name: str) -> str:
+    """
+    Maps the correct mlflow experiment name based on the dagster run name.
+
+    Args:
+        dagster_job_name (str): The Dagster run name.
+
+    Returns:
+        str: The experiment name.
+    """
+    if "autocalibration" in dagster_job_name:
+        experiment_name = "autocalibration"
+    elif "fingerprint" in dagster_job_name:
+        experiment_name = "fingerprint"
+    elif "backbone" in dagster_job_name:
+        experiment_name = "backbone"
+    else:
+        experiment_name = "Default"
+    return experiment_name

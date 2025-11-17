@@ -14,8 +14,9 @@ from dagster_mlflow import mlflow_tracking
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
-from flowanalyzer.utils.filenames import Dirnames
-from flowanalyzer.utils.mlflowutils import set_mlflow_run_name
+from flowanalyzer.utils.dagsterutils import get_experiment_name
+from flowanalyzer.utils.filenames import Dirnames, Jobnames
+from flowanalyzer.utils.mlflowutils import ConfiguredDagsterMlflow, set_mlflow_run_name
 
 
 class ResourceConfig(Config):
@@ -174,27 +175,25 @@ class MlflowTrackingWithRunName(ConfigurableResource):
     @contextmanager
     def yield_for_execution(self, context: InitResourceContext):
         """Context manager to yield the MLflow client with the run name set."""
-
-        if "autocalibration" in context.run.job_name:
-            experiment_name = "autocalibration"
-        elif "fingerprint" in context.run.job_name:
-            experiment_name = "fingerprint"
-        elif "backbone" in context.run.job_name:
-            experiment_name = "backbone"
-        else:
-            experiment_name = "Default"
+        should_skip_run = [Jobnames.fingerprint_inference, Jobnames.autocalibration_inference]
 
         mlflow_config = {
             "tracking_uri": self.tracking_uri,
-            "experiment_name": experiment_name,
+            "experiment_name": get_experiment_name(context.run.job_name),
         }
         inner_context = context.replace_config(mlflow_config)
 
-        with contextmanager(mlflow_tracking.resource_fn)(inner_context) as mlflow_client:
-            context.log.info("MLflow run started. Setting run name...")
-            set_mlflow_run_name(
-                dagster_job_name=context.run.job_name,
-                dagster_run_id=context.run_id,
+        if context.run.job_name in should_skip_run:
+            context.log.info(
+                f"Providing MLflow client without starting run for job: {context.run.job_name}"
             )
-            context.log.info(f"MLflow run name set for experiment '{self.experiment_name}'.")
-            yield mlflow_client
+            yield ConfiguredDagsterMlflow(inner_context)
+        else:
+            with contextmanager(mlflow_tracking.resource_fn)(inner_context) as mlflow_client:
+                context.log.info("MLflow run started. Setting run name...")
+                set_mlflow_run_name(
+                    dagster_job_name=context.run.job_name,
+                    dagster_run_id=context.run_id,
+                )
+                context.log.info(f"MLflow run name set for experiment '{self.experiment_name}'.")
+                yield mlflow_client
