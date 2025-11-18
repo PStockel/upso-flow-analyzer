@@ -6,7 +6,7 @@ import torchvision as tv
 from flowanalyzer.model.convertermodels.encoder import BaseEncoderModel
 
 
-class ResNetEncoder(BaseEncoderModel):
+class PretrainedResNetEncoder(BaseEncoderModel):
     """
     Resnet encoder model that was pretrained on ImageNet.
     """

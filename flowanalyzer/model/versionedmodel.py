@@ -13,12 +13,14 @@ class VersionedModel(ABC):
 
     run_id: str
     name: str
+    registered_name: str
     version: int
     model_class: str
 
     def __init__(
         self,
         name: Optional[str] = None,
+        registered_name: Optional[str] = None,
         run_id: Optional[str] = None,
         version: Optional[int] = 0,
         **kwargs,
@@ -33,7 +35,9 @@ class VersionedModel(ABC):
         """
         self.run_id = run_id
         self.model_class = self.__class__.__name__
+        # TODO: remove model name and use model_class everywhere
         self.name = name if name else self.model_class
+        self.registered_name = registered_name if registered_name else self.model_class
         self.version = int(version)
         self._initialize_model(**kwargs)
 

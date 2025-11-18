@@ -11,8 +11,7 @@ class TrainModelConfig(Config):
     epochs: int = 50
     learning_rate: float = 0.001
     batch_size: int = 32
-    model_name: str = "EmatResNetAutoEncoder"  # Name for the trained model
-    model_class: str = "EmatResNetAutoEncoder"  # Model class to use
+    model_name: str = "bb-ematresnet"  # Name for the trained model
     model_params: dict[str, Any] = {  # noqa RUF012
         "input_size": (128, 103),  # shape of input bscans
         "input_channels": 16 * 2,  # num_of_measurements x 2 (real + complex)

@@ -5,7 +5,6 @@ from typing import Any
 
 import mlflow
 import pandas as pd
-from dagster import AssetExecutionContext
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
@@ -79,24 +78,15 @@ def log_eval_run_to_model(model_run_id: str):
     mlflow.start_run(run_id=eval_run_id)
 
 
-def log_dagster_run(  # TODO: is this needed or already in dagster-mlflow?
-    context: AssetExecutionContext,
-):
+def log_dagster_run_config(config: dict[str, Any]):
     """
-    Logs the Dagster run information to MLflow.
+    Logs the Dagster run configuration to MLflow.
 
     Args:
-        context (AssetExecutionContext): Dagster asset execution context.
+        config (dict[str, Any]): Dagster run configuration.
     """
 
-    mlflow.log_params(
-        {
-            "dagster_run_id": context.run_id,
-            "dagster_job_name": context.job_name,
-        }
-    )
-
-    mlflow.log_dict(dictionary=dict(context.run_config), artifact_file="run_config.yaml")
+    mlflow.log_dict(dictionary=config, artifact_file="run_config.yaml")
 
 
 def log_sensor_data(

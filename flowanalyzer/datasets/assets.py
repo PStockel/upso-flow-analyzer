@@ -221,7 +221,7 @@ def dataset_test_references(
         save_reference_data(
             data_storage=context.resources.dataset_storage,
             reference_data_dict=phase_reference,
-            file_extension=".csv",
+            file_extension="csv",
             logger=context.log,
             job_name=Path(*[dataset_preprocessed.name, dataset_preprocessed.sub_dir]),
         )

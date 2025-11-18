@@ -1,24 +1,34 @@
 ops:
-  ac_model:
-    config:
-      model_class: BayesianRidgeModel
-      model_name: BayesianRidgeModel
-      model_params:
-        bayes_alpha_1: 0.001
-        bayes_alpha_2: 0.01
   ac_aggregate_embeddings_with_reference:
     config:
       aligned_timestamps_between_phases: false
       combine_to_liquid: false
       separator_sampling_time: 900
+  ac_embedding_references:
+    config:
+      file_extension: .csv
+  ac_embedding_references_filtered:
+    config:
+      apply_preprocessing: true
+      max_time_diff: 1500
+      median_filter_window_size: 100
   ac_load_embeddings:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-08-22 00:00:00
+      start_time: 2025-08-22 12:00:00
       stop_time: 2025-09-16 00:00:00
       use_features: false
       use_full_embeddings: true
+  ac_model:
+    config:
+      model_name: ac-bayesianridge
+      model_params:
+        bayes_alpha_1: 0.001
+        bayes_alpha_2: 0.01
+  ac_outlier_detection_model:
+    config:
+      n_neighbors: 20
   ac_preprocess_embeddings_train:
     config:
       apply_preprocessing: false
@@ -27,19 +37,10 @@ ops:
     config:
       noise_clip_factor: 0.1
       use_robust_scaler: false
-  ac_outlier_detection_model:
-    config:
-      n_neighbors: 20
-  ac_embedding_references_filtered:
-    config:
-      apply_preprocessing: true
-      max_time_diff: 1500
-      median_filter_window_size: 100
 resources:
   mlflow_resource:
     config:
       experiment_name: Default
-      system_metric_logging: "True"
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
@@ -47,3 +48,6 @@ resources:
   reference_output_storage:
     config:
       separator_id: LCU_Foster_Separator_801
+  set_configuration:
+    config:
+      save_as_sensor_config: false

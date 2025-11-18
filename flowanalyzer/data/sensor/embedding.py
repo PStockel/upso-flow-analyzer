@@ -11,6 +11,7 @@ from git import Repo
 
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.model.versionedmodel import VersionedModel
 from flowanalyzer.utils.filenames import Dirnames
 
 
@@ -85,6 +86,7 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
     logger: logging.Logger,
     run_id: str = "",
     job_name: str = "",
+    embedding_model: VersionedModel = None,
     postprocessed: bool = True,
 ):
     """
@@ -97,6 +99,8 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
         logger: Logger instance for warnings and infos
         run_id (str): ID of the Dagster run.
         job_name (str): Name of the Dagster job to store the embeddings in.
+        embedding_model (AbstractFingerprintModel): Embedding model used to generate the embeddings.
+        postprocessed (bool): Whether the embeddings are postprocessed or not.
     """
 
     if postprocessed:
@@ -121,13 +125,19 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
                 "code_version", data=image_name if image_name else Repo(".").head.commit.hexsha[:7]
             )
             config_grp.create_dataset("dagster_run_id", data=run_id)
+            mlflow_fitting_run_id = embedding_model.run_id if embedding_model else "unknown"
+            config_grp.create_dataset("fingerprint_fitting_mlflow_run", data=mlflow_fitting_run_id)
+            fingerprint_model_name = (
+                embedding_model.registered_name if embedding_model else "unknown"
+            )
+            config_grp.create_dataset("fingerprint_model_name", data=fingerprint_model_name)
 
     logger.info(f"Saving {len(file_embeddings)} Embedding objects to {filepath}")
 
 
 def load_embeddings_from_file(
     data_storage: DataStorage, embedding_file: DataFile
-) -> list[Embedding]:
+) -> tuple[list[Embedding], dict | None]:
     """
     Load embeddings from a file.
 
@@ -137,6 +147,8 @@ def load_embeddings_from_file(
 
     Returns:
         list[Embedding]: List of Embedding objects loaded from the file.
+        str | None: Name of the embedding model used to generate the embeddings.
+        str | None: MLflow run ID of the embedding model used to generate the embeddings.
     """
 
     embeddings = []
@@ -155,5 +167,16 @@ def load_embeddings_from_file(
                         source_file=embedding_file,
                     )
                 )
-
-    return embeddings
+            config_group = hdf5_file.get("config", None)
+            if config_group:
+                embedding_model_run_id = config_group.get(
+                    "fingerprint_fitting_mlflow_run", None
+                ).asstr()[()]
+                embedding_model_name = config_group.get("fingerprint_model_name", None).asstr()[()]
+                embedding_model_dict = {
+                    "model_name": embedding_model_name,
+                    "run_id": embedding_model_run_id,
+                }
+            else:
+                embedding_model_dict = None
+    return embeddings, embedding_model_dict

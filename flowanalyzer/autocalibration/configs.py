@@ -8,8 +8,7 @@ from dagster import Config
 class LoadModelConfig(Config):
     """Configuration for loading a model from MLflow."""
 
-    registered_model_name: str = "BayesianRidgeModel"
-    model_class: str = "BayesianRidgeModel"
+    registered_model_name: str = "ac-bayesianridge-Ptn0006-LCU_Foster_Separator_801"
     run_id: str = ""
     version: int = 0
     alias: str = "champion"
@@ -41,11 +40,9 @@ class AcPreprocessingConfig(Config):
 class AcModelConfig(Config):
     """Configuration for autocalibration."""
 
-    model_class: str = "BayesianRidgeModel"
-    model_name: str = "BayesianRidgeModel"
+    model_name: str = "ac-bayesianridge"
     model_params: dict[str, Any] = {"bayes_alpha_1": 1e-3, "bayes_alpha_2": 1e-2}  # noqa: RUF012
-    # model_class: str = "GaussianProcessModel"
-    # model_name: str = "GaussianProcessModel"
+    # model_name: str = "ac-gaussianprocess"
     # model_params: dict[str, Any] = {"groundtruth_noise": 0.1}
 
 

@@ -76,7 +76,6 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         epochs: int,
         batch_size: int,
         learning_rate: float,
-        tags: dict[str, str],
     ):
         """
         Train the encoder and decoder weights.

@@ -1,4 +1,4 @@
-"""ViT encoder model that was pretrained on ImageNet."""
+"""Resnet encoder model that was pretrained on ImageNet."""
 
 import numpy as np
 import torch
@@ -6,23 +6,23 @@ import torchvision as tv
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
-from flowanalyzer.model.convertermodels.vitencoder import ViTEncoder
+from flowanalyzer.model.convertermodels.pretrainedresnetencoder import PretrainedResNetEncoder
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 
 
-class ViTAutoEncoder(BaseAutoEncoder):
+class PretrainedResNetAutoEncoder(BaseAutoEncoder):
     """Resnet encoder model that was pretrained on ImageNet."""
 
-    encoder: ViTEncoder
+    encoder: PretrainedResNetEncoder
     decoder: None
-    encoder_cls = ViTEncoder
+    encoder_cls = PretrainedResNetEncoder
     decoder_cls = None
 
     transform: torch.nn.Module
 
     """
-    Initializes the ViTEncoder with a ViT model.
-    ViT is a pretrained model, so no training is required.
+    Initializes the ResNetEncoder with a ResNet model.
+    ResNet is a pretrained model, so no training is required.
     Only encoders are used, no decoders.
 
     Args:
@@ -33,9 +33,10 @@ class ViTAutoEncoder(BaseAutoEncoder):
     def _initialize_model(self, **kwargs):
         """
         Initialize the encoder model. This method is called in the initialization.
+        Note: ResNet does not use a decoder, so decoder_weights_path is not used.
         """
 
-        self.encoder = ViTEncoder(
+        self.encoder = PretrainedResNetEncoder(
             version=self.version,
             run_id=self.run_id,
             **kwargs,
@@ -48,13 +49,6 @@ class ViTAutoEncoder(BaseAutoEncoder):
 
         self.transform = tv.transforms.Normalize(mean=mean, std=std)
 
-        self.transform = tv.transforms.Compose(
-            [
-                tv.transforms.Resize((224, 224)),  # 224x224 is standard size for ViT
-                tv.transforms.Normalize(mean=mean, std=std),
-            ]
-        )
-
     def train(
         self,
         bscans: list[BScan],
@@ -64,7 +58,7 @@ class ViTAutoEncoder(BaseAutoEncoder):
         tags: dict[str, str],
     ):
         """
-        In case of pretrained ViT, no training is required and the downloaded weights are saved.
+        In case of pretrained ResNet, no training is required and the downloaded weights are saved.
 
         Args:
             bscans: List of BScan objects to encode.
@@ -74,7 +68,7 @@ class ViTAutoEncoder(BaseAutoEncoder):
             tags: Tags to associate with the training run
         """
 
-        raise Exception("Training of ViT not implemented; use different model for training.")
+        raise Exception("Training of ResNet not implemented; use different model for training.")
 
     def get_channeled_bscan(self, bscan: BScan) -> BScan:
         """
@@ -117,7 +111,7 @@ class ViTAutoEncoder(BaseAutoEncoder):
         bscan_transformed = self.transform(bscan_transformed)
 
         embedding_data = self.encoder(bscan_transformed)
-        embedding_data = embedding_data.detach().cpu().numpy()
+        embedding_data = embedding_data.squeeze(-1).squeeze(-1).detach().cpu().numpy()
 
         return Embedding(
             timestamp=bscan.timestamp, embedding_data=embedding_data, source_file=bscan.source_file
@@ -142,9 +136,12 @@ class ViTAutoEncoder(BaseAutoEncoder):
         """
         Collate a list of BScan data objects into a batched tensor.
 
+        Args:
+            batch: List of BScan objects to collate.
+
         Raises:
             NotImplementedError: If this method is not implemented.
         """
         raise NotImplementedError(
-            "Training methods of ViT not implemented; use different model for training."
+            "Training methods of ResNet not implemented; use different model for training."
         )

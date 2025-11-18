@@ -48,10 +48,9 @@ class SamplingConfig(Config):
 class ModelConfig(Config):
     """Configuration class for the encoder."""
 
-    model_class: str = "ResNetAutoEncoder"
     run_id: str = ""
-    registered_model_name: str = "ResNet18"  # "ResNet18_PTN08_LCUFosterSeparator801_July25"
-    version: int = 3
+    registered_model_name: str = "bb-pretrainedresnet"
+    version: int = 0
     alias: str = "champion"
 
 
@@ -68,6 +67,12 @@ class FingerprintProcessingConfig(Config):
 
     apply_postprocessing: bool = True
     batch_size: int = 5
+
+
+class ModelLoggingConfig(Config):
+    """Configuration class for logging the model."""
+
+    register_model: bool = False
 
 
 class PreprocessingConfig(ConfigurableResource, ABC):

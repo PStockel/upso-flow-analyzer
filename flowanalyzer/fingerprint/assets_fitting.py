@@ -17,7 +17,7 @@ from flowanalyzer.automation.hooks import (
 )
 from flowanalyzer.data.sensor.bscan import BScan, BscanDataset, BscanSampler, RawBscanDataset
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
-from flowanalyzer.fingerprint.configs import FPPreprocessingConfig
+from flowanalyzer.fingerprint.configs import FPPreprocessingConfig, ModelLoggingConfig
 from flowanalyzer.fingerprint.ops.normalization import (
     NormalizationParameters,
     normalize_emat_sensor_data,
@@ -25,8 +25,14 @@ from flowanalyzer.fingerprint.ops.normalization import (
 from flowanalyzer.fingerprint.ops.normalizationbatched import fit_normalization_in_batches
 from flowanalyzer.fingerprint.ops.postprocessing import PostprocessingParameters
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
-from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run, log_sensor_data
-from flowanalyzer.utils.dagsterutils import get_tags
+from flowanalyzer.model.registry import register_fingerprintfitting_run
+from flowanalyzer.model.utils import set_model_name_tag
+from flowanalyzer.model.versioning import (
+    log_abstract_model,
+    log_dagster_run_config,
+    log_sensor_data,
+)
+from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
 from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.ioutils import check_batch_size
 
@@ -209,6 +215,7 @@ def fp_model_logged(  # noqa: PLR0913
     fp_bscan_cleaning_dict: dict,
     fp_bscan_sampling_dict: dict,
     fp_bscan_loading_dict: dict,
+    config: ModelLoggingConfig,
 ):
     """Asset to save the fingerprint model to mflow."""
 
@@ -217,15 +224,35 @@ def fp_model_logged(  # noqa: PLR0913
     fp_model.sampling = fp_bscan_sampling_dict
     fp_model.cleaning = fp_bscan_cleaning_dict
     fp_model.emat_loading = fp_bscan_loading_dict
-    run_id = context.resources.mlflow_resource.mlflow_run_id
 
+    job_name = context.job_name
+    dagster_run_id = context.dagster_run.run_id
+    mlflow_run_id = context.resources.mlflow_resource.mlflow_run_id
+
+    run_config = get_run_config(context)
     log_abstract_model(
         model=fp_model,
-        run_id=run_id,
-        tags=get_tags(context),
+        run_id=mlflow_run_id,
+        tags=get_tags(context=context, run_config=run_config),
     )
 
-    log_dagster_run(context=context)
+    model_name = set_model_name_tag(
+        job_name=job_name,
+        model=fp_model,
+        job_config=run_config,
+        logger=context.log,
+    )
+    log_dagster_run_config(config=run_config)
 
     log_sensor_data(input_list=sensor_files)
     fp_model.log_model()
+
+    if model_name and config.register_model:
+        register_fingerprintfitting_run(
+            jobname=job_name,
+            dagster_run_id=dagster_run_id,
+            mlflow_run_id=mlflow_run_id,
+            model_name=model_name,
+            run_config=run_config,
+            model=fp_model,
+        )

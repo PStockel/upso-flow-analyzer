@@ -1,5 +1,8 @@
 """BayesianRidge model implementation for auto-calibration with MLflow integration."""
 
+import logging
+from typing import Optional
+
 import mlflow
 import numpy as np
 from sklearn.linear_model import BayesianRidge
@@ -61,7 +64,7 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
         self,
         embeddings: dict[str, list[Embedding]],
         flowdata_reference: dict[str, list[FlowData]],
-        tags: dict[str, str],
+        logger: Optional[logging.Logger] = None,
     ):
         """
         Fit the BayesianRidge model for the considered phase based on the provided embeddings.

@@ -2,70 +2,55 @@
 
 from dagster import AssetExecutionContext, asset
 
-from flowanalyzer.model.configs_pretrained import PretrainedResNetConfig, PretrainedViTConfig
-from flowanalyzer.model.fingerprint.resnetencoder import ResNetAutoEncoder
-from flowanalyzer.model.fingerprint.vitencoder import ViTAutoEncoder
-from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run
-from flowanalyzer.utils.dagsterutils import get_tags
+from flowanalyzer.model.configs import PretrainedModelConfig
+from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
+from flowanalyzer.model.fingerprint.pretrainedresnetencoder import PretrainedResNetAutoEncoder
+from flowanalyzer.model.fingerprint.pretrainedvitencoder import PretrainedViTAutoEncoder
+from flowanalyzer.model.utils import get_model_from_class, set_model_name_tag
+from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run_config
+from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
+
+PRETRAINED_CLASSES = {
+    "pretrainedresnet": PretrainedResNetAutoEncoder,
+    "pretrainedvit": PretrainedViTAutoEncoder,
+}
 
 
 @asset(
     required_resource_keys={"mlflow_resource"},
     group_name="fingerprint_model",
 )
-def pretrained_resnet(
+def pretrained_backbone(
     context: AssetExecutionContext,
-    config: PretrainedResNetConfig,
+    config: PretrainedModelConfig,
 ):
-    """Asset to load the pretrained ResNet model for the fingerprint calculation"""
+    """Asset to load the pretrained backbone model for the fingerprint calculation"""
 
-    encoder = ResNetAutoEncoder(
-        name=config.model_name,
+    encoder: BaseAutoEncoder = get_model_from_class(
+        model_name=config.model_name,
     )
 
     encoder.log_model(
         input_tensor=None,
-        artifact_path=config.model_name,
     )
 
-    context.log.info("Logging pretrained ResNet model to MLflow")
+    context.log.info(f"Logging pretrained {config.model_name} model to MLflow")
     run_id = context.resources.mlflow_resource.mlflow_run_id
+
+    run_config = get_run_config(context)
     log_abstract_model(
         model=encoder,
         run_id=run_id,
-        tags=get_tags(context),
+        tags=get_tags(context, run_config=run_config),
     )
 
-    log_dagster_run(context=context)
-    return encoder
-
-
-@asset(
-    required_resource_keys={"mlflow_resource"},
-    group_name="fingerprint_model",
-)
-def pretrained_vit(
-    context: AssetExecutionContext,
-    config: PretrainedViTConfig,
-):
-    """Asset to load the pretrained Vit model for the fingerprint calculation"""
-
-    encoder = ViTAutoEncoder(
-        name=config.model_name,
-    )
-
-    encoder.log_model(
-        input_tensor=None,
-        artifact_path=config.model_name,
-    )
-
-    context.log.info("Logging pretrained ViT model to MLflow")
-    run_id = context.resources.mlflow_resource.mlflow_run_id
-    log_abstract_model(
+    set_model_name_tag(
+        job_name=context.job_name,
         model=encoder,
-        run_id=run_id,
-        tags=get_tags(context),
+        job_config=run_config,
+        logger=context.log,
     )
 
-    log_dagster_run(context=context)
+    log_dagster_run_config(run_config)
+
     return encoder

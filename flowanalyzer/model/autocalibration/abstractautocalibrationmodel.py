@@ -26,6 +26,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
     aggregation: dict | None
     embeddings_config: dict | None
+    embeddings_model: dict | None
     normalization_parameters: NormalizationParameters | None
     preprocessing_parameters: PreprocessingParameters | None
     outlier_detection_model: OutlierDetection | None
@@ -40,6 +41,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         outlier_detection_model: Optional[OutlierDetection] = None,
         aggregation: Optional[dict] = None,
         embeddings_config: Optional[dict] = None,
+        embeddings_model: Optional[dict] = None,
         **kwargs,
     ):
         """
@@ -63,14 +65,14 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         self.normalization_parameters = normalization_parameters
         self.preprocessing_parameters = preprocessing_parameters
         self.embeddings_config = embeddings_config
+        self.embeddings_model = embeddings_model
         self.outlier_detection_model = outlier_detection_model
 
     @abstractmethod
     def fit(
         self,
-        phase: str,
-        embeddings: list[Embedding],
-        flowdata_reference: list[FlowData],
+        embeddings: dict[str, list[Embedding]],
+        flowdata_reference: dict[str, list[FlowData]],
         logger: Optional[logging.Logger] = None,
     ):
         """
@@ -196,6 +198,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         run = get_model_run(run_id=run_id, model_name=model_name, version=version, alias=alias)
         aggregation = {}
         embeddings_config = {}
+        embeddings_model = {}
         params = {}
         for key, value in run.data.params.items():
             if key.startswith("aggregation_"):
@@ -204,10 +207,16 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
                 embeddings_config[key.replace("embeddings_config_", "")] = convert_str_to_type(
                     value
                 )
+            elif key.startswith("embeddings_model_"):
+                embeddings_model[key.replace("embeddings_model_", "")] = value
             else:
                 params[key] = value
         params["aggregation"] = aggregation
         params["embeddings_config"] = embeddings_config
+        params["embeddings_model"] = embeddings_model
+
+        model_name = run.data.tags["model_name"]
+        params["registered_name"] = model_name if model_name is not None else ""
 
         params["run_id"] = run.info.run_id
         if version > 0:

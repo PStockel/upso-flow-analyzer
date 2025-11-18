@@ -27,9 +27,13 @@ from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
     AbstractAutoCalibrationModel,
 )
-from flowanalyzer.model.utils import get_model_from_class
-from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run
-from flowanalyzer.utils.dagsterutils import get_tags
+from flowanalyzer.model.registry import add_description_to_run
+from flowanalyzer.model.utils import get_model_from_class, set_model_name_tag
+from flowanalyzer.model.versioning import (
+    log_abstract_model,
+    log_dagster_run_config,
+)
+from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
 
 
 @asset(required_resource_keys={"output_storage"}, group_name="autocalibration_train")
@@ -227,7 +231,6 @@ def ac_model(
 
     autocalibration_model: AbstractAutoCalibrationModel = get_model_from_class(
         model_name=config.model_name,
-        model_class=config.model_class,
         aggregation=ac_aggregation_dict,
         **config.model_params,
     )
@@ -235,7 +238,6 @@ def ac_model(
     autocalibration_model.fit(
         embeddings=ac_embeddings_preprocessed_train,
         flowdata_reference=ac_references_aggregated_to_embeddings,
-        tags=get_tags(context),
     )
 
     return autocalibration_model
@@ -249,6 +251,7 @@ def ac_logged_model(  # noqa PLR0913
     ac_outlier_detection_model: OutlierDetection,
     ac_model: AbstractAutoCalibrationModel,
     ac_embeddings_config_dict: dict,
+    ac_embeddings_model_dict: dict,
 ):
     """Asset to log the autocalibration model to mlflow."""
 
@@ -256,13 +259,31 @@ def ac_logged_model(  # noqa PLR0913
     ac_model.preprocessing_parameters = ac_preprocessing_parameters
     ac_model.outlier_detection_model = ac_outlier_detection_model
     ac_model.embeddings_config = ac_embeddings_config_dict
+    ac_model.embeddings_model = ac_embeddings_model_dict
 
-    run_id = context.resources.mlflow_resource.mlflow_run_id
+    job_name = context.job_name
+    dagster_run_id = context.dagster_run.run_id
+    mlflow_run_id = context.resources.mlflow_resource.mlflow_run_id
+    run_config = get_run_config(context)
+
+    set_model_name_tag(
+        job_name=job_name,
+        model=ac_model,
+        job_config=run_config,
+        logger=context.log,
+    )
 
     log_abstract_model(
         model=ac_model,
-        run_id=run_id,
-        tags=get_tags(context),
+        run_id=mlflow_run_id,
+        tags=get_tags(context=context, run_config=run_config),
     )
 
-    log_dagster_run(context=context)
+    add_description_to_run(
+        jobname=job_name,
+        dagster_run_id=dagster_run_id,
+        mlflow_run_id=mlflow_run_id,
+        model=ac_model,
+        run_config=run_config,
+    )
+    log_dagster_run_config(config=run_config)

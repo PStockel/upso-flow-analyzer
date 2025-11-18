@@ -88,6 +88,7 @@ def fp_fingerprints(
                     filename=sensor_file.filename,
                     run_id=context.run_id,
                     job_name=context.job_name,
+                    embedding_model=fp_model,
                     postprocessed=False,
                 )
             update_processed_timestamps(
@@ -118,6 +119,8 @@ def fp_fingerprints(
                         filename=sensor_file.filename,
                         run_id=context.run_id,
                         job_name=context.job_name,
+                        embedding_model=fp_model,
+                        postprocessed=True,
                     )
 
             context.log.info(f"Finished processing batch {batch_index + 1} of {len(batch_list)}")

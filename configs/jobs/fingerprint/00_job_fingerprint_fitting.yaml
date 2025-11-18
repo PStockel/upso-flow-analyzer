@@ -1,25 +1,27 @@
 ops:
+  fp_model:
+    config:
+      alias: champion
+      registered_model_name: bb-pretrainedresnet
+      run_id: ""
+      version: 0
+  fp_model_logged:
+    config:
+      register_model: false
   get_sensor_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config
       start_time: 2025-08-22 00:00:00
       stop_time: 2025-08-23 00:00:00
-  fp_model:
-    config:
-      alias: champion
-      model_class: ResNetAutoEncoder
-      run_id: ""
-      registered_model_name: ResNet18
-      version: 3
 resources:
   fp_preprocessing_config:
     config:
-      batch_size: 10
-      sampling_fraction: 0.5
       a_scan_stride: 4
       ascan_start: 5
       ascan_stop: 108
+      batch_size: 10
+      fit_postprocessing: true
       interpolate: true
       interpolation_type: nearest
       measurements_to_load:
@@ -39,11 +41,11 @@ resources:
         - 14B_02F_00
         - 06F_10B_00
         - 10B_02F_00
+      normalization_metric: max
       num_of_partitions: 2
       pca_dims_to_keep: 100
-      fit_postprocessing: true
       reset_parameters: true
-      normalization_metric: max
+      sampling_fraction: 0.5
   input_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
@@ -51,8 +53,7 @@ resources:
       subfolder: wf
   mlflow_resource:
     config:
-      experiment_name: fingerprint
-      system_metric_logging: "True"
+      experiment_name: Default
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801

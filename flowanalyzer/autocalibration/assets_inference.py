@@ -14,7 +14,6 @@ from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
     AbstractAutoCalibrationModel,
 )
 from flowanalyzer.model.utils import get_model_from_class
-from flowanalyzer.model.versioning import log_model_to_eval_run
 from flowanalyzer.utils.filenames import Jobnames
 
 
@@ -25,6 +24,7 @@ from flowanalyzer.utils.filenames import Jobnames
 def ac_loaded_model(
     context: AssetExecutionContext,
     ac_embeddings_config_dict: dict,
+    ac_embeddings_model_dict: dict,
     config: LoadModelConfig,
 ) -> Output[AbstractAutoCalibrationModel | None]:
     """Asset to load the autocalibration model."""
@@ -35,7 +35,6 @@ def ac_loaded_model(
         metadata = None
         autocalibration_model: AbstractAutoCalibrationModel = get_model_from_class(
             model_name=config.registered_model_name,
-            model_class=config.model_class,
             run_id=config.run_id,
             version=config.version,
             alias=config.alias,
@@ -67,6 +66,13 @@ def ac_loaded_model(
                 error_msg = "The model was trained without embeddings extended with features."
                 context.log.error(error_msg)
                 raise AttributeError(error_msg)
+        if ac_embeddings_model_dict["run_id"] != autocalibration_model.embeddings_model["run_id"]:
+            error_msg = (
+                "The embedding model used to generate the embeddings does not match the "
+                "embedding model stored in the autocalibration model."
+            )
+            context.log.error(error_msg)
+            raise AttributeError(error_msg)
     return Output(autocalibration_model, metadata=metadata)
 
 
@@ -244,7 +250,6 @@ def ac_flow_estimations(
                     logger=context.log,
                     job_name=context.job_name,
                 )
-            log_model_to_eval_run(model_run_id=ac_loaded_model.run_id)
 
         update_processed_timestamps(
             files=ac_embedding_files,

@@ -178,7 +178,7 @@ def set_run_name(run: mlflow.ActiveRun):
     mlflow.set_tag("mlflow.runName", run_name)
 
 
-def get_mlflow_run_name(dagster_job_name: str, dagster_run_id: str) -> str:
+def get_mlflow_run_name(dagster_job_name: str, mlflow_run_id: str) -> str:
     """
     Generates a run name for MLflow based on the Dagster job name and run ID.
     The run name is generated from a short version of the dagster run ID and
@@ -191,22 +191,21 @@ def get_mlflow_run_name(dagster_job_name: str, dagster_run_id: str) -> str:
     Returns:
         str: A formatted run name for MLflow.
     """
-    dagster_run_id_short = dagster_run_id.split("-")[0]
-    return f"{dagster_job_name}_{dagster_run_id_short}"
+    mlflow_run_id_short = mlflow_run_id[:10]
+    return f"{dagster_job_name}_{mlflow_run_id_short}"
 
 
 def set_mlflow_run_name(
     dagster_job_name: str,
-    dagster_run_id: str,
 ):
     """
     Sets the run name for the current MLflow run based on the Dagster job name and run ID.
 
     Args:
         dagster_job_name (str): The name of the Dagster job.
-        dagster_run_id (str): The ID of the Dagster run.
     """
-    run_name = get_mlflow_run_name(dagster_job_name, dagster_run_id)
+    mlflow_run_id = mlflow.active_run().info.run_id
+    run_name = get_mlflow_run_name(dagster_job_name, mlflow_run_id)
     mlflow.set_tag("mlflow.runName", run_name)
 
 

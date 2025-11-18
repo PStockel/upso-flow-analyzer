@@ -1,0 +1,8 @@
+ops:
+  pretrained_backbone:
+    config:
+      model_name: bb-pretrainedresnet
+resources:
+  mlflow_resource:
+    config:
+      experiment_name: Default

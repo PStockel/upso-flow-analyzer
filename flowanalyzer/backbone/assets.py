@@ -21,9 +21,13 @@ from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_all_sensor
 from flowanalyzer.datasets.configs import DatasetPipelineConfig, LoadDatasetConfig
 from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata, load_dataset_metadata
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
-from flowanalyzer.model.utils import get_model_from_class
-from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run
-from flowanalyzer.utils.dagsterutils import get_tags
+from flowanalyzer.model.registry import add_description_to_run
+from flowanalyzer.model.utils import get_model_from_class, set_model_name_tag
+from flowanalyzer.model.versioning import (
+    log_abstract_model,
+    log_dagster_run_config,
+)
+from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
 from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.ioutils import get_max_batch_size
 
@@ -149,7 +153,6 @@ def backbone_trained_model(
     # TODO: check if fingerprint or autocalibration model_class
     autoencoder: BaseAutoEncoder = get_model_from_class(
         model_name=config.model_name,
-        model_class=config.model_class,
         **config.model_params,
     )
     bscan_memory = (
@@ -203,7 +206,6 @@ def backbone_trained_model(
         epochs=config.epochs,
         batch_size=batch_size,
         learning_rate=config.learning_rate,
-        tags=get_tags(context),
         logger=context.log,
     )
 
@@ -289,11 +291,29 @@ def backbone_logged_model(
     backbone_evaluated_model.sampling = dataset_config.get_sampling_config().model_dump()
     backbone_evaluated_model.cleaning = dataset_config.get_cleaning_config().model_dump()
 
-    run_id = context.resources.mlflow_resource.mlflow_run_id
+    job_name = context.job_name
+    dagster_run_id = context.dagster_run.run_id
+    mlflow_run_id = context.resources.mlflow_resource.mlflow_run_id
+
+    run_config = get_run_config(context)
     log_abstract_model(
         model=backbone_evaluated_model,
-        run_id=run_id,
-        tags=get_tags(context),
+        run_id=mlflow_run_id,
+        tags=get_tags(context=context, run_config=run_config),
     )
 
-    log_dagster_run(context=context)
+    set_model_name_tag(
+        job_name=job_name,
+        model=backbone_evaluated_model,
+        job_config=run_config,
+        logger=context.log,
+    )
+    add_description_to_run(
+        jobname=job_name,
+        dagster_run_id=dagster_run_id,
+        mlflow_run_id=mlflow_run_id,
+        model=backbone_evaluated_model,
+        run_config=run_config,
+    )
+
+    log_dagster_run_config(config=run_config)

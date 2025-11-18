@@ -13,10 +13,11 @@ from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
     AbstractAutoCalibrationModel,
 )
 from flowanalyzer.model.versioning import (
-    log_dagster_run,
+    log_dagster_run_config,
     log_eval_run_to_model,
     log_model_to_eval_run,
 )
+from flowanalyzer.utils.dagsterutils import get_run_config
 
 
 @asset(
@@ -48,7 +49,7 @@ def ac_evaluation_results(
         jobname=context.job_name,
         logger=context.log,
     )
-    log_dagster_run(context=context)
+    log_dagster_run_config(config=get_run_config(context))
 
     log_model_to_eval_run(model_run_id=ac_loaded_model.run_id)
     log_eval_run_to_model(model_run_id=ac_loaded_model.run_id)

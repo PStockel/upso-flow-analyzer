@@ -197,7 +197,10 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
         params["sampling"] = sampling
         params["cleaning"] = cleaning
         params["emat_loading"] = emat_loading
+
         params["name"] = run.data.params["name"]
+        model_name = run.data.tags["model_name"]
+        params["registered_name"] = model_name if model_name is not None else ""
 
         if "num_stages" not in params:
             params["num_stages"] = 2

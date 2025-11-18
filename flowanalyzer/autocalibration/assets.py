@@ -21,6 +21,7 @@ from flowanalyzer.utils.filenames import Dirnames, Jobnames
         "ac_embedding_files": AssetOut(),
         "ac_embeddings_loaded": AssetOut(),
         "ac_embeddings_config_dict": AssetOut(),
+        "ac_embeddings_model_dict": AssetOut(),
     },
 )
 def ac_load_embeddings(
@@ -58,7 +59,7 @@ def ac_load_embeddings(
         )
         embeddings = []
         for embedding_file in collected_embedding_files:
-            embeddings_in_file = load_embeddings_from_file(
+            embeddings_in_file, embedding_model_dict = load_embeddings_from_file(
                 data_storage=data_storage,
                 embedding_file=embedding_file,
             )
@@ -87,6 +88,7 @@ def ac_load_embeddings(
     yield Output(collected_embedding_files, output_name="ac_embedding_files", metadata=metadata)
     yield Output(embeddings, output_name="ac_embeddings_loaded", metadata=metadata)
     yield Output(config.model_dump(), output_name="ac_embeddings_config_dict", metadata=metadata)
+    yield Output(embedding_model_dict, output_name="ac_embeddings_model_dict", metadata=metadata)
 
 
 @asset(

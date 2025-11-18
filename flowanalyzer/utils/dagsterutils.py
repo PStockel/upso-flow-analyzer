@@ -3,11 +3,49 @@
 import getpass
 import os
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any, Optional
 
 from dagster import AssetExecutionContext
 
 from flowanalyzer.utils.coderversion import get_code_version
+
+
+def get_run_config_from_schema(context: AssetExecutionContext) -> dict:
+    """
+    Retrieves the run configuration from the Dagster execution context's job definition schema.
+    Args:
+        context (AssetExecutionContext): The Dagster execution context.
+    Returns:
+        dict: The run configuration dictionary.
+    """
+    fields = context.job_def.run_config_schema.config_type.fields
+
+    config_dict = {}
+    config_dict["resources"] = {}
+    for key, value in fields["resources"].default_value.items():
+        if "config" in value and len(value["config"]) > 0:
+            config_dict["resources"][key] = value
+    config_dict["ops"] = {}
+    for key, value in fields["ops"].default_value.items():
+        if "config" in value and len(value) > 0:
+            config_dict["ops"][key] = value
+    return config_dict
+
+
+def get_run_config(context: AssetExecutionContext) -> dict:
+    """
+    Retrieves the run configuration from the Dagster execution context.
+
+    Args:
+        context (AssetExecutionContext): The Dagster execution context.
+    Returns:
+        dict: The run configuration dictionary.
+    """
+    run = context.dagster_run
+    run_config = run.run_config if run else {}
+    if not run_config:
+        run_config = get_run_config_from_schema(context)
+    return run_config
 
 
 def get_output_experiment_dir(
@@ -90,12 +128,13 @@ def get_output_experiment_dir(
     return run_output_dir
 
 
-def get_tags(context: AssetExecutionContext) -> dict:
+def get_tags(context: AssetExecutionContext, run_config: dict[str, Any]) -> dict:
     """
     Extracts tags from the Dagster execution context.
 
     Args:
         context (AssetExecutionContext): The Dagster execution context.
+        run_config (dict[str, Any]): Dagster run configuration.
 
     Returns:
         dict: A dictionary of tags.
@@ -114,7 +153,6 @@ def get_tags(context: AssetExecutionContext) -> dict:
     tags["dagster_job_name"] = run.job_name
 
     try:
-        run_config = run.run_config or {}
         if "input_storage" in run_config["resources"]:
             tags["sensor_id"] = run_config["resources"]["input_storage"]["config"]["sensor_id"]
             tags["experiment_id"] = run_config["resources"]["input_storage"]["config"][

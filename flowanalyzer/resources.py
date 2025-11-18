@@ -193,7 +193,6 @@ class MlflowTrackingWithRunName(ConfigurableResource):
                 context.log.info("MLflow run started. Setting run name...")
                 set_mlflow_run_name(
                     dagster_job_name=context.run.job_name,
-                    dagster_run_id=context.run_id,
                 )
                 context.log.info(f"MLflow run name set for experiment '{self.experiment_name}'.")
                 yield mlflow_client

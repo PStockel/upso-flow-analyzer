@@ -58,7 +58,7 @@ from flowanalyzer.fingerprint.assets_fitting import (
 )
 from flowanalyzer.fingerprint.assets_inference import fp_fingerprints
 from flowanalyzer.fingerprint.configs import FPPreprocessingConfig
-from flowanalyzer.model.assets_pretrained import pretrained_resnet, pretrained_vit
+from flowanalyzer.model.assets_pretrained import pretrained_backbone
 from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
@@ -95,17 +95,12 @@ job_generate_dataset = define_asset_job(
 )
 
 # BACKBONE
-job_pretrained_resnet_backbone = define_asset_job(
-    name=Jobnames.register_resnet_backbone,
-    selection=[pretrained_resnet],
-    description="Job to log the pretrained ResNet backbone.",
+job_pretrained_backbone = define_asset_job(
+    name=Jobnames.register_pretrained_backbone,
+    selection=[pretrained_backbone],
+    description="Job to log a pretrained backbone model.",
 )
 
-job_pretrained_vit_backbone = define_asset_job(
-    name=Jobnames.register_vit_backbone,
-    selection=[pretrained_vit],
-    description="Job to log the pretrained ViT backbone.",
-)
 
 job_backbone_training = define_asset_job(
     name=Jobnames.backbone_training,
@@ -229,8 +224,7 @@ def get_job_list():
         job_autocalibration_train,
         job_autocalibration_inference,
         job_autocalibration_test,
-        job_pretrained_resnet_backbone,
-        job_pretrained_vit_backbone,
+        job_pretrained_backbone,
         job_feature_extraction,
     ]
 
@@ -307,8 +301,7 @@ def get_assets_list():
         human_generated_features,
         sensor_configuration,
         get_sensor_files,
-        pretrained_resnet,
-        pretrained_vit,
+        pretrained_backbone,
     ]
 
 

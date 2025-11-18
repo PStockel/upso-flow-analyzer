@@ -1,45 +1,234 @@
 """Model utility functions."""
 
 from logging import Logger
-from typing import Optional, Union
+from typing import Any, Optional, Union
+
+import mlflow
 
 from flowanalyzer.model.autocalibration.bayesianridgemodel import BayesianRidgeModel
 from flowanalyzer.model.autocalibration.guassianprocessmodel import GaussianProcessModel
 from flowanalyzer.model.autocalibration.randomforestmodel import RandomForestModel
 from flowanalyzer.model.fingerprint.betavariationalautoencoder import BetaVariationalAutoEncoder
 from flowanalyzer.model.fingerprint.ematresnetautoencoder import EmatResNetAutoEncoder
-from flowanalyzer.model.fingerprint.resnetencoder import ResNetAutoEncoder
-from flowanalyzer.model.fingerprint.vitencoder import ViTAutoEncoder
+from flowanalyzer.model.fingerprint.pretrainedresnetencoder import PretrainedResNetAutoEncoder
+from flowanalyzer.model.fingerprint.pretrainedvitencoder import PretrainedViTAutoEncoder
+from flowanalyzer.model.versionedmodel import VersionedModel
 
-ENCODER_CLASSES = {
-    "resnetautoencoder": ResNetAutoEncoder,
-    "vitautoencoder": ViTAutoEncoder,
-    "bayesianridgemodel": BayesianRidgeModel,
-    "gaussianprocessmodel": GaussianProcessModel,
-    "randomforestmodel": RandomForestModel,
-    "ematresnetautoencoder": EmatResNetAutoEncoder,
-    "betavariationalautoencoder": BetaVariationalAutoEncoder,
+BACKBONE_CLASSES = {
+    "pretrainedresnet": PretrainedResNetAutoEncoder,
+    "pretrainedvit": PretrainedViTAutoEncoder,
+    "ematresnet": EmatResNetAutoEncoder,
+    "betavariational": BetaVariationalAutoEncoder,
+    # Add more types as needed
+}
+
+AUTOCALIBRATION_CLASSES = {
+    "bayesianridge": BayesianRidgeModel,
+    "gaussianprocess": GaussianProcessModel,
+    "randomforest": RandomForestModel,
     # Add more types as needed
 }
 
 
-def get_model_from_class(  # noqa: PLR0913
-    model_class: str,
+def get_model_class_from_model_name(
+    model_name: str, logger: Optional[Logger] = None
+) -> VersionedModel:
+    """Get the model class from the model name.
+
+    Args:
+        model_name: Name of the model.
+    Returns:
+        Model class.
+    """
+
+    name_parts = model_name.split("-")
+    model_type_str = name_parts[0]  # e.g., "bb", "fp", "ac"
+    model_class_str = name_parts[1]
+
+    if model_type_str in ["bb", "fp"]:
+        cls = BACKBONE_CLASSES.get(model_class_str.lower())
+    elif model_type_str == "ac":
+        cls = AUTOCALIBRATION_CLASSES.get(model_class_str.lower())
+    else:
+        err_msg = f"Unknown model type prefix: {model_type_str} in model name: {model_name}"
+        if logger:
+            logger.error(err_msg)
+        raise ValueError(err_msg)
+    if cls is None:
+        err_msg = f"Unknown model class: {model_class_str} in model name: {model_name}"
+        if logger:
+            logger.error(err_msg)
+        raise ValueError(err_msg)
+    return cls
+
+
+def check_sensorid_and_experimentid(run_config: dict[str, Any], model_name: str) -> None:
+    """Checks if the sensor and experiment IDs in the model name match those of the input storage.
+    Args:
+        run_config: Run configuration dictionary.
+        model_name: Name of the model.
+    """
+    name_parts = model_name.split("-")
+    if len(name_parts) != 4:  # noqa PLR2004
+        err_msg = (
+            f"Model name {model_name} does not conform to expected format "
+            f"'type-class-sensorid-experimentid'."
+        )
+        raise ValueError(err_msg)
+    if not name_parts[0] == "fp":
+        err_msg = f"Model type {name_parts[0]} is not 'fp' for fingerprint model."
+        raise ValueError(err_msg)
+
+    model_sensor_id = name_parts[2]
+    model_experiment_id = name_parts[3]
+
+    input_sensor_id = run_config["resources"]["input_storage"]["config"]["sensor_id"]
+    input_sensor_id_num = input_sensor_id.split("-")[-1]
+    input_sensor_id = f"Ptn{input_sensor_id_num}"
+    input_experiment_id = run_config["resources"]["input_storage"]["config"]["experiment_id"]
+    if model_experiment_id != input_experiment_id:
+        raise ValueError(
+            f"Experiment ID mismatch: model has {model_experiment_id}, "
+            f"input storage has {input_experiment_id}."
+        )
+    if model_sensor_id != input_sensor_id:
+        raise ValueError(
+            f"Sensor ID mismatch: model has {model_sensor_id}, input storage has {input_sensor_id}."
+        )
+
+
+def get_sensor_and_experiment_from_config(
+    model_type: str,
+    job_config: Union[dict[str, str], None],
+    logger: Optional[Logger] = None,
+) -> tuple[Optional[str], Optional[str]]:
+    """Extracts sensor and experiment identifiers from job configuration.
+
+    Args:
+        model_type: Type of the model ('ac' for autocalibration, 'fp' for fingerprint).
+        job_config: Dictionary containing job configuration parameters.
+        logger: Optional logger for logging information.
+
+    Returns:
+        A tuple containing sensor and experiment identifiers.
+    """
+
+    if model_type == "ac":
+        input_config = job_config["resources"]["output_storage"]["config"]
+    elif model_type == "fp":
+        input_config = job_config["resources"]["input_storage"]["config"]
+    else:
+        err_msg = f"Unsupported model_type: {model_type}. Expected 'ac' or 'fp'."
+        if logger:
+            logger.error(err_msg)
+        raise ValueError(err_msg)
+
+    sensor_id = input_config.get("sensor_id")
+    experiment_id = input_config.get("experiment_id")
+
+    if logger:
+        if sensor_id is None:
+            logger.warning(
+                f"Sensor ID or Experiment ID not found in job configuration for model "
+                f"type: {model_type}."
+            )
+        elif experiment_id is None:
+            logger.warning(
+                f"Experiment ID not found in job configuration for model type: {model_type}."
+            )
+        logger.info(
+            f"Extracted sensor_id: {sensor_id}, experiment_id: {experiment_id} "
+            f"from job configuration for model type: {model_type}."
+        )
+    if sensor_id:
+        sensor_num = sensor_id.split("-")[-1]
+        sensor_id = f"Ptn{sensor_num}"
+
+    return sensor_id, experiment_id
+
+
+def set_model_name_tag(  # noqa: C901
+    job_name: str,
+    model: VersionedModel,
+    job_config: Optional[dict[str, str]],
+    logger: Optional[Logger],
+) -> str:
+    """Logs the model as tag in MLFlow.
+
+    Args:
+        job_name: Name of the job.
+        model: The model instance.
+        job_config: Configuration dictionary for the job.
+        logger: Optional logger for logging information.
+    """
+
+    if "fingerprint" in job_name.lower():
+        model_type_str = "fp"
+        model_class_str = next(
+            (cls_name for cls_name, cls in BACKBONE_CLASSES.items() if isinstance(model, cls)), None
+        )
+
+        if model_class_str is None:
+            if logger:
+                logger.warning(f"Unknown model class for fingerprint model: {type(model)}")
+            return
+        model_name_tag = f"{model_type_str}-{model_class_str}"
+        sensor_id, experiment_id = get_sensor_and_experiment_from_config(
+            model_type=model_type_str, job_config=job_config, logger=logger
+        )
+        model_name_tag += f"-{sensor_id}-{experiment_id}"
+
+    elif "backbone" in job_name.lower():
+        model_type_str = "bb"
+        model_class_str = next(
+            (cls_name for cls_name, cls in BACKBONE_CLASSES.items() if isinstance(model, cls)), None
+        )
+        if model_class_str is None:
+            if logger:
+                logger.warning(f"Unknown model class for backbone model: {type(model)}")
+            return
+        model_name_tag = f"{model_type_str}-{model_class_str}"
+    elif "autocalibration" in job_name.lower():
+        model_type_str = "ac"
+        model_class_str = next(
+            (
+                cls_name
+                for cls_name, cls in AUTOCALIBRATION_CLASSES.items()
+                if isinstance(model, cls)
+            ),
+            None,
+        )
+        if model_class_str is None:
+            if logger:
+                logger.warning(f"Unknown model class for autocalibration model: {type(model)}")
+            return
+        model_name_tag = f"{model_type_str}-{model_class_str}"
+        sensor_id, experiment_id = get_sensor_and_experiment_from_config(
+            model_type=model_type_str, job_config=job_config, logger=logger
+        )
+        model_name_tag += f"-{sensor_id}-{experiment_id}"
+    else:
+        if logger:
+            logger.warning(f"Unknown model type for job name: {job_name}")
+        return
+
+    if logger:
+        logger.info(f"Logging model name tag: {model_name_tag}")
+    mlflow.set_tag("model_name", model_name_tag)
+    mlflow.set_tag("model_type", model_type_str)
+    mlflow.set_tag("model_class", f"{model_type_str}-{model_class_str}")
+
+    return model_name_tag
+
+
+def get_model_from_class(
     model_name: Optional[str] = None,
     run_id: Optional[str] = "",
     version: Optional[int] = 0,
     alias: Optional[str] = "",
     logger: Logger | None = None,
     **kwargs,
-) -> Union[
-    ResNetAutoEncoder,
-    ViTAutoEncoder,
-    BayesianRidgeModel,
-    GaussianProcessModel,
-    RandomForestModel,
-    EmatResNetAutoEncoder,
-    BetaVariationalAutoEncoder,
-]:
+) -> VersionedModel:
     """
     Factory function to get an encoder based on the model type.
 
@@ -54,25 +243,27 @@ def get_model_from_class(  # noqa: PLR0913
     Returns:
         Encoder instance corresponding to the model type.
     """
-    # TODO: find model class based on name
-    cls = ENCODER_CLASSES.get(model_class.lower())
-    if cls is None:
-        raise ValueError(f"Unknown model class: {model_class}")
 
-    if alias or version > 0:  # TODO: make hierarchy explicit
-        return cls.get_model(
-            registered_model_name=model_name,
-            version=version,
-            alias=alias,
-        )
-    elif run_id:
+    cls = get_model_class_from_model_name(model_name, logger=logger)
+
+    if run_id:
         return cls.get_model(
             run_id=run_id,
         )
+    elif alias:
+        return cls.get_model(
+            registered_model_name=model_name,
+            version=0,
+            alias=alias,
+        )
+    elif version > 0:
+        return cls.get_model(
+            registered_model_name=model_name,
+            version=version,
+        )
     else:
         if logger:
-            logger.info(f"Initializing new model of class {model_class} with name {model_name}.")
+            logger.info(f"Initializing new model of class {cls}.")
         return cls(
-            name=model_name,
             **kwargs,
         )

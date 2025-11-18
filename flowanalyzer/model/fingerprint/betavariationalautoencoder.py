@@ -142,7 +142,6 @@ class BetaVariationalAutoEncoder(EmatResNetAutoEncoder):
         epochs: int,
         batch_size: int,
         learning_rate: float,
-        tags: dict[str, str],
         train_dataloader: DataLoader,
         val_dataloader: DataLoader,
         logger=None,
@@ -155,7 +154,6 @@ class BetaVariationalAutoEncoder(EmatResNetAutoEncoder):
             epochs: Number of epochs for training
             batch_size: Size of each training batch
             learning_rate: Learning rate of optimizer
-            tags: Tags to associate with the training run
             train_dataloader: Dataloader of training data
             val_dataloader: Dataloader of validation data
             logger: Datalogger

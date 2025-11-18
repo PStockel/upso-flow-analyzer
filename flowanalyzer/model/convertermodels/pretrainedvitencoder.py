@@ -6,9 +6,9 @@ from torch import nn
 from flowanalyzer.model.convertermodels.encoder import BaseEncoderModel
 
 
-class ViTEncoder(BaseEncoderModel):
+class PretrainedViTEncoder(BaseEncoderModel):
     """
-    Resnet encoder model that was pretrained on ImageNet.
+    ViT encoder model that was pretrained on ImageNet.
     """
 
     def _initialize_model(self, **kwargs):
