@@ -57,7 +57,7 @@ jobs:
           POETRY_HTTP_BASIC_AZ_SLID_PASSWORD: ${{ steps.get_access_token.outputs.AZ_TOKEN }}
         run: |
           poetry config virtualenvs.create false
-          poetry install --with dev
+          poetry install --with dev,ml-cpu --no-interaction
           poetry run pip list
 
       - name: 🧪 Run tests

@@ -2,7 +2,9 @@
 name = "flowanalyzer"
 version = "0.1.0"
 description = "Rosennxt Upstream optimisation flow analyzer"
-authors = ["Daniel Heile <dheile@rosen-nxt.com>"]
+authors = ["Daniel Heile <dheile@rosen-nxt.com>", "Philipp Stockel <pstockel@rosen-nxt.com>",
+    "Phillip Booker <pbooker@rosen-nxt.com>", "Anke Koke <pbooker@rosen-nxt.com>",
+    "Lei Liang <lliang@rosen-nxt.com>"]
 readme = "README.md"
 
 ### Core dependencies
@@ -12,7 +14,6 @@ numpy = "^1.26"
 scipy = "^1.14"
 h5py = "^3.12.1"
 scikit-learn = "^1.6.0"
-plotly = "^5.24.1"
 reportlab = "^4.3.1"
 GitPython = "^3.1.44"
 dotenv = "^0.9.9"
@@ -22,8 +23,30 @@ flowmeter = { version = "25.6.1", source = "az_slid" }
 openpyxl = "^3.1.5"
 pandas = "^2.2.2"
 matplotlib = "3.9.2"
+mlflow = "^2.21.2"
 dagster-mlflow = "^0.27.11"
 joblib = "^1.5.2"
+fsspec = "^2024.12.0"
+pyyaml = "^6.0.2"
+requests = "^2.32.5"
+pydantic = "^2.12.4"
+
+### ML dependencies
+[tool.poetry.group.ml-cuda.dependencies]
+torch = [{ version = "^2.5.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'" },
+    { version = "2.5.1", markers = "sys_platform == 'darwin'" }]
+torchvision = [{ version = "^0.20.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'" },
+    { version = "^0.20.1", markers = "sys_platform == 'darwin'" }]
+
+[tool.poetry.group.ml-cuda]
+optional = true
+
+[tool.poetry.group.ml-cpu.dependencies]
+torch = "2.5.1"
+torchvision = "^0.20.1"
+
+[tool.poetry.group.ml-cpu]
+optional = true
 
 ### Azure ML dependencies
 [tool.poetry.group.azure.dependencies]
@@ -34,19 +57,12 @@ azure-cli = "^2.67.0"
 azure-identity = "^1.19.0"
 azure-ai-ml = "^1.23.1"
 adlfs = "^2024.12.0"
-fsspec = "^2024.12.0"
-torch = [{ version = "^2.5.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'" },
-    { version = "2.2", markers = "sys_platform == 'darwin'" }]
-torchvision = [{ version = "^0.20.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'" },
-    { version = "^0.17", markers = "sys_platform == 'darwin'" }]
-mlflow = "^2.21.2"
 azureml-mlflow = "^1.60.0.post1"
 
-
+### Development dependencies
 [tool.poetry.group.dev]
 optional = true
 
-###development dependencies
 [tool.poetry.group.dev.dependencies]
 pyqt5 = "^5.15"
 pyqt5-qt5 = [{ version = "5.15.2", markers = "sys_platform == 'win32'" },
@@ -56,12 +72,10 @@ pyqtwebengine-qt5 = [{ version = "5.15.2", markers = "sys_platform == 'win32'" }
 spyder = "^5.5.5"
 python-pptx = "^0.6.23"
 avro = "^1.11.3"
-black = ">=25.1.0"
 pre-commit = ">=4.1.0"
 pytest = ">=8.3.5"
 ruff = ">=0.9.10"
 commitizen = "^4.4.1"
-pyyaml = "^6.0.2"
 
 
 [tool.poetry.group.dagster-k8s.dependencies]

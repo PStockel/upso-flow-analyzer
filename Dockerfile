@@ -35,7 +35,7 @@ RUN --mount=type=secret,id=POETRY_HTTP_BASIC_AZ_SLID_USERNAME \
     --mount=type=secret,id=POETRY_HTTP_BASIC_AZ_SLID_PASSWORD \
     export POETRY_HTTP_BASIC_AZ_SLID_USERNAME=$(cat /run/secrets/POETRY_HTTP_BASIC_AZ_SLID_USERNAME) && \
     export POETRY_HTTP_BASIC_AZ_SLID_PASSWORD=$(cat /run/secrets/POETRY_HTTP_BASIC_AZ_SLID_PASSWORD) && \
-    poetry install --with azure,dagster-k8s --no-root --without dev --no-interaction --no-ansi && \
+    poetry install --with azure,dagster-k8s,ml-cpu --no-root --without dev --no-interaction --no-ansi && \
     find $VENV_PATH -name "*.pyc" -delete && \
     find $VENV_PATH -name "__pycache__" -delete
 
@@ -44,7 +44,7 @@ RUN --mount=type=secret,id=POETRY_HTTP_BASIC_AZ_SLID_USERNAME \
     --mount=type=secret,id=POETRY_HTTP_BASIC_AZ_SLID_PASSWORD \
     export POETRY_HTTP_BASIC_AZ_SLID_USERNAME=$(cat /run/secrets/POETRY_HTTP_BASIC_AZ_SLID_USERNAME) && \
     export POETRY_HTTP_BASIC_AZ_SLID_PASSWORD=$(cat /run/secrets/POETRY_HTTP_BASIC_AZ_SLID_PASSWORD) && \
-    poetry install --with azure,dagster-k8s --without dev --no-interaction --no-ansi && \
+    poetry install --with azure,dagster-k8s,ml-cpu --without dev --no-interaction --no-ansi && \
     find $VENV_PATH -name "*.pyc" -delete && \
     find $VENV_PATH -name "__pycache__" -delete
 
