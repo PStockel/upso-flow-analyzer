@@ -1,19 +1,16 @@
 """Configurable AutoEncoder for ResNet models that are trained on EMAT data."""
 
-import mlflow
 import numpy as np
 import torch
 from torch import nn, optim
 from torch.utils.data import DataLoader
 
-from flowanalyzer.backbone.ops.bscandataset import (
-    compose_bscans_to_tensor,
-)
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.model.convertermodels.configurabledecoder import ConfigurableDecoder
 from flowanalyzer.model.convertermodels.configurableencoder import ConfigurableEncoder
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
+from flowanalyzer.utils.arrayutils import compose_bscans_to_tensor
 
 
 class EmatResNetAutoEncoder(BaseAutoEncoder):
@@ -25,7 +22,10 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
     num_stages: int
     blocks_per_stage: int
     embedding_size: int
+    momentum: float
+    weight_decay: float
 
+    criterion: nn.Module
     encoder_cls = ConfigurableEncoder
     decoder_cls = ConfigurableDecoder
     encoder: ConfigurableEncoder
@@ -40,6 +40,8 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
         num_stages: int,
         blocks_per_stage: int,
         embedding_size: int,
+        momentum: float,
+        weight_decay: float,
         **kwargs: dict,
     ):
         """
@@ -54,6 +56,8 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             num_stages (int): Number of stages
             blocks_per_stage (int): Number of residual blocks per stage
             embedding_size (int): Size of the embedding / encoding.
+            momentum (float): Momentum parameter of optimizer
+            weight_decay (float): Weight decay parameter of optimizer
         """
 
         self.input_size = input_size
@@ -65,6 +69,11 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
 
         self.blocks_per_stage = blocks_per_stage
         self.embedding_size = embedding_size
+
+        self.momentum = momentum
+        self.weight_decay = weight_decay
+
+        self.criterion = nn.MSELoss()
 
         self.encoder = ConfigurableEncoder(
             input_size=self.input_size,
@@ -112,10 +121,13 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
         params["epochs"] = epochs
         params["batch_size"] = batch_size
         params["learning_rate"] = learning_rate
+        params["momentum"] = self.momentum
+        params["weight_decay"] = self.weight_decay
 
-        criterion = nn.MSELoss()
         params = list(self.encoder.parameters()) + list(self.decoder.parameters())
-        optimizer = optim.SGD(params, lr=learning_rate, momentum=0.9, weight_decay=1e-4)
+        optimizer = optim.SGD(
+            params, lr=learning_rate, momentum=self.momentum, weight_decay=self.weight_decay
+        )
 
         for epoch_idx in range(epochs):
             if logger:
@@ -124,64 +136,78 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             self.encoder.train()
             self.decoder.train()
 
-            for _, (train_bscans_batched, _) in enumerate(train_dataloader):
-                train_bscans_batched = train_bscans_batched.to(self.encoder.device)  # noqa: PLW2901
-                bscans_reconstructed = self.decoder(self.encoder(train_bscans_batched))
+            running_loss = 0.0
+            input_samples = 0
 
-                loss = criterion(train_bscans_batched, bscans_reconstructed)
+            for _, batch in enumerate(train_dataloader):
+                n_samples = batch["input_tensor"].shape[0]
+                loss = self._get_batch_loss(batch)
+
                 optimizer.zero_grad()
                 loss.backward()
                 optimizer.step()
 
-            mlflow.log_metric("loss", loss.item(), step=epoch_idx)
+                running_loss += loss.item() * n_samples
+                input_samples += n_samples
 
-            val_loss = self._calculate_loss(data_loader=val_dataloader)
-            mlflow.log_metric("val loss", val_loss, step=epoch_idx)
+            loss_dict_train = {
+                "Total Loss": running_loss / input_samples,
+            }
+            loss_dict_val = self._calculate_loss_dict(dataloader=val_dataloader)
 
-        train_data_example = next(iter(train_dataloader))[0]
-        self.log_model(input_tensor=train_data_example, artifact_path=self.name)
+            self.log_metric_to_mlflow(
+                metric_dict=loss_dict_train,
+                evaluation_type="Training",
+                logger=logger,
+                step=epoch_idx,
+            )
+            self.log_metric_to_mlflow(
+                metric_dict=loss_dict_val,
+                evaluation_type="Validation",
+                logger=logger,
+                step=epoch_idx,
+            )
 
-    def _calculate_loss(
+        train_example = next(iter(train_dataloader))
+        input_tensor_example = train_example["input_tensor"].to(self.encoder.device)
+        self.log_model(
+            input_tensor=input_tensor_example,
+            artifact_path=self.name,
+        )
+
+    def _calculate_loss_dict(
         self,
-        data_loader: DataLoader,
-    ):
+        dataloader: DataLoader,
+    ) -> dict[str, float]:
         """
-        Calculate the loss over a given data loader.
+        Calculate the loss_dict over a given data loader.
 
         Args:
-            data_loader: DataLoader for the dataset.
+            dataloader: DataLoader for the dataset.
 
         Returns:
-            float: The average loss over the dataset.
+            dict[str, float]: A dictionary containing the losses
+                over the dataset.
         """
 
         self.encoder.eval()
         self.decoder.eval()
-        criterion = nn.MSELoss()
-        loss = 0.0
-        batch_idx = -1
+
+        running_loss = 0.0
+        input_samples = 0
+
         with torch.no_grad():
-            for batch_idx, (bscans_batched, _) in enumerate(data_loader):
-                bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
-                bscans_reconstructed = self.decoder(self.encoder(bscans_batched))
-                loss += criterion(bscans_batched, bscans_reconstructed).item()
+            for _, batch in enumerate(dataloader):
+                n_samples = batch["input_tensor"].shape[0]
+                loss = self._get_batch_loss(batch)
 
-        loss /= batch_idx + 1
-        return loss
+                running_loss += loss.item() * n_samples
+                input_samples += n_samples
 
-    def evaluate(  # TODO: move evaluation out of class? or move to base class?
-        self,
-        test_dataloader: DataLoader,
-    ):
-        """
-        Evaluate the MSE loss for given test dataloader.
-
-        Args:
-            test_dataloader: DataLoader for the test dataset.
-        """
-
-        loss = self._calculate_loss(data_loader=test_dataloader)
-        mlflow.log_metric("test loss", loss)
+        loss_dict = {
+            "Total Loss": running_loss / input_samples,
+        }
+        return loss_dict
 
     def get_bscan_embedding(self, bscan: BScan) -> Embedding:
         """
@@ -232,17 +258,39 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
         )
 
     @staticmethod
-    def compose_bscans_to_tensor(
+    def collate_bscans(
         batch: list[BScan],
-    ) -> tuple[torch.Tensor, np.ndarray]:
+    ) -> dict:
         """
-        Collate a list of channeled BScan data objects into a batched tensor with two Nx2 channels
+        Collate a list of channeled BScan data objects into a dictionary with
+                timestamps and batched tensor of two Nx2 channels
 
         Args:
             batch: List of BScan objects to collate.
+
         Returns:
-            Batched tensor of shape (batch_size, 2*measurements, bscan length, ascan length)
-            holding the BScan data and np.ndarray of shape (batch_size) holding the corresponding
+            Dictionary with batched tensor of shape (batch_size, 2*measurements, bscan length,
+            ascan length) holding the BScan data and np.ndarray holding the corresponding
             timestamps.
         """
         return compose_bscans_to_tensor(batch=batch)
+
+    def _get_batch_loss(self, batch: dict[str, torch.Tensor]) -> torch.Tensor:
+        """
+        Forward-passes a single batch of a training/testing loop and returns the
+        corresponding loss tensor of that batch.
+
+        Args:
+            batch: Single batch from the loop.
+
+        Returns:
+            tuple[torch.Tensor]: Loss tensor of batch
+        """
+
+        input_tensor = batch["input_tensor"].to(self.encoder.device)
+
+        bscans_reconstructed = self.forward(input_tensor)
+
+        loss = self.criterion(input_tensor, bscans_reconstructed)
+
+        return loss

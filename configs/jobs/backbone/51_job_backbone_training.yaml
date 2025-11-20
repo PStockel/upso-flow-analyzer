@@ -1,7 +1,7 @@
 ops:
   backbone_datasets_metadata:
     config:
-      name: backbone_dataset
+      name: default_dataset
       version: 0
   backbone_evaluated_model:
     config:
@@ -9,12 +9,16 @@ ops:
   backbone_trained_model:
     config:
       batch_size: 32
-      epochs: 50
+      epochs: 4
       learning_rate: 0.001
-      model_name: bb_ematresnet
+      model_name: bb-conditionalematresnet
       model_params:
         base_channels: 64
         beta: 0.0002
+        reconstruction_loss_scaling: 1.0
+        orthogonality_loss_scaling: 0.1
+        momentum: 0.9
+        weight_decay: 0.0001
         blocks_per_stage: 1
         embedding_size: 256
         input_channels: 32

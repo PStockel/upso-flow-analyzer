@@ -1,11 +1,13 @@
 """Base class for autoencoder models. Currently"""
 
 from abc import abstractmethod
+from logging import Logger
 from typing import Optional
 
 import mlflow
 import numpy as np
 import torch
+from torch.utils.data import DataLoader
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
@@ -90,12 +92,17 @@ class BaseAutoEncoder(AbstractFingerprintModel):
 
         raise NotImplementedError("Train method must be implemented in subclasses.")
 
-    def forward(self, input_tensor: torch.tensor) -> torch.tensor:  # TODO: specify in base class?
+    def forward(
+        self,
+        input_tensor: torch.tensor,
+        **kwargs,
+    ) -> torch.tensor:  # TODO: specify in base class?
         """
-        Forward method of AutoEncoder.
+        Forward method of AutoEncoder that accepts additional input as a dict.
 
         Args:
             input_tensor: Input tensor
+            **kwargs: Additional input dictionary, e.g. temperature data
 
         Returns:
             Model output tensor
@@ -104,6 +111,53 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         encoded_tensor = self.encoder(input_tensor)
         decoded_tensor = self.decoder(encoded_tensor)
         return decoded_tensor
+
+    def log_metric_to_mlflow(
+        self, metric_dict: dict, evaluation_type: str, logger: Optional[Logger] = None, **kwargs
+    ):
+        """
+        Logs the given metrics from metric_dict to mlflow run.
+
+        Args:
+            metric_dict: Dictionary that contains the metric components
+            evaluation_type: Type of evaluation, e.g., 'Training'
+                'Validation', or 'Testing'
+            logger: Logger for logging messages.
+            **kwargs: Additional arguments, e.g. step of current metric
+        """
+
+        for metric_key, metric_value in metric_dict.items():
+            if "loss" in metric_key.lower():
+                mlflow.log_metric(
+                    f"{evaluation_type}: {metric_key} - log. Scale", np.log(metric_value), **kwargs
+                )
+            else:
+                try:
+                    mlflow.log_metric(f"{evaluation_type}: {metric_key}", metric_value, **kwargs)
+                except Exception:
+                    if logger is not None:
+                        logger.warning(
+                            f"No valid keys found in {metric_dict.keys()=}; no metrics are logged."
+                        )
+
+    @abstractmethod
+    def _calculate_loss_dict(
+        self,
+        data_loader: DataLoader,
+    ) -> dict[str, float]:
+        """
+        Calculate the loss_dict over a given data loader.
+
+        Args:
+            data_loader: DataLoader for the dataset.
+
+        Returns:
+            dict[str, float]: A dictionary containing the losses
+                over the dataset.
+        """
+        raise NotImplementedError(
+            "'_calculate_loss_dict' method must be implemented in subclasses."
+        )
 
     @abstractmethod
     def get_bscan_embedding(self, bscan: BScan) -> Embedding:  # TODO: is this model specific?
@@ -194,15 +248,16 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         self,
         input_tensor: Optional[torch.tensor] = None,
         artifact_path: Optional[str] = None,
+        **kwargs,
     ):
         """Logs the model to MLflow.
 
         Args:
-            input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
+            input_tensor (Optional[torch.tensor]): Optional input tensor to log to provide
                 model signature in mlflow.
             artifact_path (Optional[str]): Optional path to the model file within
                 the MLflow artifact store.
-
+            **kwargs: Additional input parameters for the model.
         """
         if artifact_path is None:
             artifact_path = self.name
@@ -210,9 +265,13 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         signature = None
         if input_tensor is not None:
             input_tensor = input_tensor.to(self.encoder.device)
+            output_tensor = self.forward(
+                input_tensor=input_tensor,
+                **kwargs,
+            )
             signature = mlflow.models.infer_signature(
                 model_input=input_tensor.detach().cpu().numpy().astype("float64"),
-                model_output=self.forward(input_tensor).detach().cpu().numpy().astype("float64"),
+                model_output=output_tensor.detach().cpu().numpy().astype("float64"),
             )
 
         mlflow.pyfunc.log_model(artifact_path=artifact_path, python_model=self, signature=signature)
@@ -230,17 +289,17 @@ class BaseAutoEncoder(AbstractFingerprintModel):
 
     @staticmethod
     @abstractmethod
-    def compose_bscans_to_tensor(
+    def collate_bscans(
         batch: list[BScan],
-    ) -> tuple[torch.Tensor, np.ndarray]:
+    ) -> dict:
         """
         Collate a list of channeled BScan data objects into a batched tensor with two Nx2 channels.
         Use one of compose_bscans_to_two_channel_tensor or compose_bscans_to_single_channel_tensor.
 
         Args:
             batch: List of BScan objects to collate.
+
         Returns:
-            Batched tensor of shape (batch_size, 2*measurements, bscan length, ascan length)
-            holding the BScan data and np.ndarray of shape (batch_size) holding the corresponding
-            timestamps.
+            Dictionary with batched tensor holding the BScan data and np.ndarray holding the
+            corresponding timestamps.
         """

@@ -41,8 +41,8 @@ class NormalizationParameters:
             total_bscans_seen: Number of iterations for normalization. Defaults to 0.
         """
         self.mean = mean if mean is not None else np.zeros((1, 1), dtype=np.float64)
-        self.max = max if max is not None else np.zeros((1, 1), dtype=np.float64)
-        self.std = std if std is not None else np.zeros((1, 1), dtype=np.float64)
+        self.max = max if max is not None else np.ones((1, 1), dtype=np.float64)
+        self.std = std if std is not None else np.ones((1, 1), dtype=np.float64)
         self.total_bscans_seen = 0
 
         if metric not in ["max", "std"]:

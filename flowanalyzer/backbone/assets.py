@@ -10,10 +10,7 @@ from flowanalyzer.backbone.configs import (
     EvaluateModelConfig,
     TrainModelConfig,
 )
-from flowanalyzer.backbone.ops.bscandataset import (
-    compose_bscans_to_tensor,
-    embed_bscan_dataset,
-)
+from flowanalyzer.backbone.ops.bscandataset import embed_bscan_dataset
 from flowanalyzer.backbone.ops.evaluation import evaluate_embeddings
 from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
 from flowanalyzer.data.sensor.bscan import BscanDataset, BscanSampler
@@ -183,7 +180,7 @@ def backbone_trained_model(
         dataset=train_dataset,
         sampler=train_sampler,
         batch_size=batch_size,
-        collate_fn=autoencoder.compose_bscans_to_tensor,
+        collate_fn=autoencoder.collate_bscans,
     )
 
     val_dataset = BscanDataset(
@@ -197,7 +194,7 @@ def backbone_trained_model(
         dataset=val_dataset,
         sampler=val_sampler,
         batch_size=batch_size,
-        collate_fn=autoencoder.compose_bscans_to_tensor,
+        collate_fn=autoencoder.collate_bscans,
     )
 
     autoencoder.train(
@@ -239,11 +236,16 @@ def backbone_evaluated_model(
     test_dataloader = DataLoader(
         dataset=test_dataset,
         sampler=test_sampler,
-        batch_size=1,
-        collate_fn=compose_bscans_to_tensor,
+        batch_size=32,
+        collate_fn=backbone_trained_model.collate_bscans,
     )
 
-    backbone_trained_model.evaluate(test_dataloader=test_dataloader)
+    loss_dict_test = backbone_trained_model._calculate_loss_dict(dataloader=test_dataloader)
+    backbone_trained_model.log_metric_to_mlflow(
+        metric_dict=loss_dict_test,
+        evaluation_type="Testing",
+        logger=context.log,
+    )
 
     embeddings = embed_bscan_dataset(
         dataloader=test_dataloader,

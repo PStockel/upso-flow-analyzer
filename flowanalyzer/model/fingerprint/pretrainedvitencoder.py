@@ -136,15 +136,17 @@ class PretrainedViTAutoEncoder(BaseAutoEncoder):
         return self.encoder(input_tensor)
 
     @staticmethod
-    def compose_bscans_to_tensor(
-        batch: list[list[BScan]],
-    ) -> tuple[torch.Tensor, np.ndarray]:
+    def collate_bscans(
+        batch: list[BScan],
+    ) -> dict:
         """
         Collate a list of BScan data objects into a batched tensor.
+        This method is not implemented for pretrained ViT.
+
+        Args:
+            batch: List of BScan objects to collate.
 
         Raises:
             NotImplementedError: If this method is not implemented.
         """
-        raise NotImplementedError(
-            "Training methods of ViT not implemented; use different model for training."
-        )
+        raise NotImplementedError("Collate method of ViT not implemented; use different model.")

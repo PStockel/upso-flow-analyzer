@@ -9,6 +9,9 @@ from flowanalyzer.model.autocalibration.bayesianridgemodel import BayesianRidgeM
 from flowanalyzer.model.autocalibration.guassianprocessmodel import GaussianProcessModel
 from flowanalyzer.model.autocalibration.randomforestmodel import RandomForestModel
 from flowanalyzer.model.fingerprint.betavariationalautoencoder import BetaVariationalAutoEncoder
+from flowanalyzer.model.fingerprint.conditionalematresnetautoencoder import (
+    ConditionalEmatResNetAutoEncoder,
+)
 from flowanalyzer.model.fingerprint.ematresnetautoencoder import EmatResNetAutoEncoder
 from flowanalyzer.model.fingerprint.pretrainedresnetencoder import PretrainedResNetAutoEncoder
 from flowanalyzer.model.fingerprint.pretrainedvitencoder import PretrainedViTAutoEncoder
@@ -18,6 +21,7 @@ BACKBONE_CLASSES = {
     "pretrainedresnet": PretrainedResNetAutoEncoder,
     "pretrainedvit": PretrainedViTAutoEncoder,
     "ematresnet": EmatResNetAutoEncoder,
+    "conditionalematresnet": ConditionalEmatResNetAutoEncoder,
     "betavariational": BetaVariationalAutoEncoder,
     # Add more types as needed
 }
@@ -33,10 +37,12 @@ AUTOCALIBRATION_CLASSES = {
 def get_model_class_from_model_name(
     model_name: str, logger: Optional[Logger] = None
 ) -> VersionedModel:
-    """Get the model class from the model name.
+    """
+    Get the model class from the model name.
 
     Args:
         model_name: Name of the model.
+
     Returns:
         Model class.
     """
@@ -63,7 +69,9 @@ def get_model_class_from_model_name(
 
 
 def check_sensorid_and_experimentid(run_config: dict[str, Any], model_name: str) -> None:
-    """Checks if the sensor and experiment IDs in the model name match those of the input storage.
+    """
+    Checks if the sensor and experiment IDs in the model name match those of the input storage.
+
     Args:
         run_config: Run configuration dictionary.
         model_name: Name of the model.
@@ -102,7 +110,8 @@ def get_sensor_and_experiment_from_config(
     job_config: Union[dict[str, str], None],
     logger: Optional[Logger] = None,
 ) -> tuple[Optional[str], Optional[str]]:
-    """Extracts sensor and experiment identifiers from job configuration.
+    """
+    Extracts sensor and experiment identifiers from job configuration.
 
     Args:
         model_type: Type of the model ('ac' for autocalibration, 'fp' for fingerprint).
@@ -153,7 +162,8 @@ def set_model_name_tag(  # noqa: C901
     job_config: Optional[dict[str, str]],
     logger: Optional[Logger],
 ) -> str:
-    """Logs the model as tag in MLFlow.
+    """
+    Logs the model as tag in MLFlow.
 
     Args:
         job_name: Name of the job.

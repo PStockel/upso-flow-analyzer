@@ -1,8 +1,7 @@
 """Configurable BetaVariationalAutoEncoder for ResNet models that are trained on EMAT data."""
 
-import mlflow
 import torch
-from torch import nn, optim
+from torch import optim
 from torch.utils.data import DataLoader
 
 from flowanalyzer.model.convertermodels.configurablevariationalencoder import (
@@ -74,7 +73,7 @@ class BetaVariationalAutoEncoder(EmatResNetAutoEncoder):
             embedding_size=self.embedding_size,
         )
 
-    def forward_with_mean_and_log_var(self, input_tensor: torch.tensor) -> tuple[torch.tensor]:
+    def forward_with_mean_and_log_var(self, input_tensor: torch.Tensor) -> tuple[torch.Tensor]:
         """
         Forward method of beta-Variational-AutoEncoder.
 
@@ -93,7 +92,7 @@ class BetaVariationalAutoEncoder(EmatResNetAutoEncoder):
 
         return decoded_tensor, mu, log_var
 
-    def reparameterize(self, mu: torch.tensor, log_var: torch.tensor) -> torch.tensor:
+    def reparameterize(self, mu: torch.Tensor, log_var: torch.Tensor) -> torch.Tensor:
         """
         Apply the reparameterization trick to encoder output.
 
@@ -110,19 +109,17 @@ class BetaVariationalAutoEncoder(EmatResNetAutoEncoder):
 
         return mu + eps * std
 
-    def loss_function(
+    def kl_loss_function(
         self,
-        bscans_reconstructed: torch.tensor,
-        train_bscans_batched: torch.tensor,
-        mu: torch.tensor,
-        log_var: torch.tensor,
-    ) -> torch.tensor:
+        mu: torch.Tensor,
+        log_var: torch.Tensor,
+    ) -> torch.Tensor:
         """
         Apply the Kullback-Leibler-divergence loss.
 
         Args:
             bscans_reconstructed: Reconstruction of Bscan image
-            train_bscans_batched: Original Bscan image
+            input_tensor: Original Bscan image
             mu: Mean of embedding distribution
             log_var: Logarithmit variance of embedding distribution
 
@@ -130,12 +127,9 @@ class BetaVariationalAutoEncoder(EmatResNetAutoEncoder):
             KL-divergence loss
         """
 
-        recon_loss = nn.functional.mse_loss(
-            bscans_reconstructed, train_bscans_batched, reduction="mean"
-        )
         kl_div = -0.5 * torch.mean(1 + log_var - mu.pow(2) - log_var.exp())
 
-        return recon_loss + self.beta * kl_div
+        return kl_div
 
     def train(  # noqa: PLR0913  # TODO: fix signature
         self,
@@ -163,10 +157,11 @@ class BetaVariationalAutoEncoder(EmatResNetAutoEncoder):
         params["epochs"] = epochs
         params["batch_size"] = batch_size
         params["learning_rate"] = learning_rate
+        params["weight_decay"] = self.weight_decay
         params["beta"] = self.beta
 
         params = list(self.encoder.parameters()) + list(self.decoder.parameters())
-        optimizer = optim.Adam(params, lr=learning_rate, weight_decay=1e-4)
+        optimizer = optim.Adam(params, lr=learning_rate, weight_decay=self.weight_decay)
 
         for epoch_idx in range(epochs):
             if logger:
@@ -175,65 +170,110 @@ class BetaVariationalAutoEncoder(EmatResNetAutoEncoder):
             self.encoder.train()
             self.decoder.train()
 
-            for _, (train_bscans_batched, _) in enumerate(train_dataloader):
-                train_bscans_batched = train_bscans_batched.to(self.encoder.device)  # noqa: PLW2901
+            running_loss = 0.0
+            running_reconstruction_loss = 0.0
+            running_kl_loss = 0.0
+            input_samples = 0
 
-                bscans_reconstructed, mu, log_var = self.forward_with_mean_and_log_var(
-                    train_bscans_batched
-                )
-
-                loss = self.loss_function(
-                    bscans_reconstructed=bscans_reconstructed,
-                    train_bscans_batched=train_bscans_batched,
-                    mu=mu,
-                    log_var=log_var,
-                )
+            for _, batch in enumerate(train_dataloader):
+                n_samples = batch["input_tensor"].shape[0]
+                loss, reconstruction_loss, kl_loss = self._get_batch_loss(batch=batch)
 
                 optimizer.zero_grad()
                 loss.backward()
                 optimizer.step()
 
-            mlflow.log_metric("loss", loss.item(), step=epoch_idx)
+                running_loss += loss.item() * n_samples
+                running_reconstruction_loss += reconstruction_loss.item() * n_samples
+                running_kl_loss += kl_loss.item() * n_samples
+                input_samples += n_samples
 
-            val_loss = self._calculate_loss(data_loader=val_dataloader)
-            mlflow.log_metric("val loss", val_loss, step=epoch_idx)
+            loss_dict_train = {
+                "Total Loss": running_loss / input_samples,
+                "Reconstruction Loss": running_reconstruction_loss / input_samples,
+                "KL Loss": running_kl_loss / input_samples,
+            }
+            loss_dict_val = self._calculate_loss_dict(dataloader=val_dataloader)
 
-        train_data_example = next(iter(train_dataloader))[0]
-        self.log_model(input_tensor=train_data_example, artifact_path=self.name)
+            self.log_metric_to_mlflow(
+                metric_dict=loss_dict_train,
+                evaluation_type="Training",
+                logger=logger,
+                step=epoch_idx,
+            )
+            self.log_metric_to_mlflow(
+                metric_dict=loss_dict_val,
+                evaluation_type="Validation",
+                logger=logger,
+                step=epoch_idx,
+            )
 
-    def _calculate_loss(
+        train_example = next(iter(train_dataloader))
+        input_tensor_example = train_example["input_tensor"].to(self.encoder.device)
+        self.log_model(input_tensor=input_tensor_example, artifact_path=self.name)
+
+    def _calculate_loss_dict(
         self,
-        data_loader: DataLoader,
-    ):
+        dataloader: DataLoader,
+    ) -> dict[str, float]:
         """
-        Calculate the loss over a given data loader.
+        Calculate the loss_dict over a given data loader.
 
         Args:
-            data_loader: DataLoader for the dataset.
+            dataloader: DataLoader for the dataset.
 
         Returns:
-            float: The average loss over the dataset.
+            dict[str, float]: A dictionary containing the losses
+                over the dataset.
         """
 
         self.encoder.eval()
         self.decoder.eval()
 
-        loss = 0.0
-        batch_idx = -1
+        running_loss = 0.0
+        running_reconstruction_loss = 0.0
+        running_kl_loss = 0.0
+        input_samples = 0
+
         with torch.no_grad():
-            for batch_idx, (bscans_batched, _) in enumerate(data_loader):
-                bscans_batched = bscans_batched.to(self.encoder.device)  # noqa: PLW2901
+            for _, batch in enumerate(dataloader):
+                n_samples = batch["input_tensor"].shape[0]
+                loss, reconstruction_loss, kl_loss = self._get_batch_loss(batch=batch)
 
-                mu, log_var = self.encoder.forward_with_log_var(bscans_batched)
-                z = self.reparameterize(mu, log_var)
-                bscans_reconstructed = self.decoder(z)
+                running_loss += loss.item() * n_samples
+                running_reconstruction_loss += reconstruction_loss.item() * n_samples
+                running_kl_loss += kl_loss.item() * n_samples
+                input_samples += n_samples
 
-                loss += self.loss_function(
-                    bscans_reconstructed=bscans_reconstructed,
-                    train_bscans_batched=bscans_batched,
-                    mu=mu,
-                    log_var=log_var,
-                ).item()
+        loss_dict = {
+            "Total Loss": running_loss / input_samples,
+            "Reconstruction Loss": running_reconstruction_loss / input_samples,
+            "KL Loss": running_kl_loss / input_samples,
+        }
 
-        loss /= batch_idx + 1
-        return loss
+        return loss_dict
+
+    def _get_batch_loss(self, batch: dict[str, torch.Tensor]) -> tuple[torch.Tensor]:
+        """
+        Forward-passes a single batch of a training/testing loop and returns the
+        corresponding losses (total, reconstruction and KL loss) tensors of that
+        batch.
+
+        Args:
+            batch: Single batch from the loop.
+
+        Returns:
+            tuple[torch.Tensor]: Loss tensors of batch (total, reconstruction
+                and KL loss)
+        """
+
+        input_tensor = batch["input_tensor"].to(self.encoder.device)
+
+        bscans_reconstructed, mu, log_var = self.forward_with_mean_and_log_var(input_tensor)
+
+        reconstruction_loss = self.criterion(bscans_reconstructed, input_tensor)
+        kl_loss = self.kl_loss_function(mu=mu, log_var=log_var)
+
+        loss = reconstruction_loss + self.beta * kl_loss
+
+        return loss, reconstruction_loss, kl_loss
