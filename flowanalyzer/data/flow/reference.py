@@ -112,9 +112,9 @@ def load_cleaned_reference_dataframe_from_file(  # noqa: PLR0913
             filtered_df = pd.DataFrame()
             for reference_file in phase_file_list:
                 with data_storage.get(reference_file.filepath) as file:
-                    if file_extension == "csv":
+                    if file_extension in {"csv", ".csv"}:
                         separator_data_df = pd.read_csv(file)
-                    if file_extension == "parquet":
+                    if file_extension in {"parquet", ".parquet"}:
                         separator_data_df = pd.read_parquet(file)
                     else:
                         raise ValueError(

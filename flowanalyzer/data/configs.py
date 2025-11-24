@@ -76,7 +76,7 @@ class PreprocessingConfig(ConfigurableResource, ABC):
     """Base class for preprocessing EMAT sensor data."""
 
     batch_size: int = 10  # Number of files to process in each batch
-    sampling_fraction: float = 0.5  # Fraction of files to use for fitting parameters
+    sampling_fraction: float = 1.0  # Fraction of files to use for fitting parameters
 
     ascan_start: int = 5
     ascan_stop: int = 108
