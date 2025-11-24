@@ -7,7 +7,6 @@ from typing import Optional
 import numpy as np
 
 from flowanalyzer.data.sensor.bscan import BScan
-from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 
 
@@ -28,9 +27,12 @@ class NormalizationParameters:
         max: np.ndarray | None = None,
         std: np.ndarray | None = None,
         metric: str = "max",
+        total_bscans_seen: int = 0,
     ):
         """
-        Initialize the NormalizationParameters instance.
+        Initialize the NormalizationParameters instance. For the correct behaviour of this class,
+        ensure that the 'total_bscans_seen" parameter is initialized correctly as zero when
+        creating a new class instance.
 
         Args:
             mean: Mean value for normalization, as a NumPy array. Defaults to a 1x1 zero array.
@@ -43,14 +45,14 @@ class NormalizationParameters:
         self.mean = mean if mean is not None else np.zeros((1, 1), dtype=np.float64)
         self.max = max if max is not None else np.ones((1, 1), dtype=np.float64)
         self.std = std if std is not None else np.ones((1, 1), dtype=np.float64)
-        self.total_bscans_seen = 0
+        self.total_bscans_seen = total_bscans_seen
 
         if metric not in ["max", "std"]:
             raise ValueError(f"Metric must be either 'max' or 'std'. Got {metric=} instead.")
         self.metric = metric
 
     @classmethod
-    def _get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
+    def get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
         """
         Helper class method to get the common save/load file path.
         File path is defined as subdir/Dirnames.parameters/Filenames.normalization_parameters.
@@ -61,7 +63,7 @@ class NormalizationParameters:
         Returns:
             Path: The file path for the normalization parameters.
         """
-        return Path(*[subdir, Dirnames.embedding_parameters, Filenames.normalization_parameters])
+        return Path(*[subdir, Dirnames.parameters, Filenames.normalization_parameters])
 
     def as_dict(self) -> dict[str, np.ndarray | int]:
         """
@@ -71,71 +73,6 @@ class NormalizationParameters:
             dict: Dictionary representation of the normalization parameters.
         """
         return {"mean": self.mean, "max": self.max, "std": self.std}
-
-    def save(
-        self,
-        data_storage: DataStorage,
-        subdir: Optional[str | Path] = "",
-        logger: Optional[logging.Logger] = None,
-    ):
-        """
-        Save the normalization parameters to a file.
-        Output path is defined as subdir/Dirnames.parameters/Filenames.normalization_parameters.
-
-        Args:
-            data_storage: The data storage backend to use for saving the parameters.
-            subdir: Subdirectory where the parameters should be saved.
-                    E.G. Job_name of dagster run. Optional defaults to empty string.
-            logger: A logger object to use for logging messages.
-        """
-
-        file_path = self._get_file_path(subdir)
-        with data_storage.open_write_stream(file_path) as file:
-            np.save(file, self.as_dict(), allow_pickle=True)
-
-        if logger:
-            logger.info(f"Normalization parameters saved to: {file_path}")
-
-    @classmethod
-    def load(
-        cls,
-        data_storage: DataStorage,
-        subdir: Optional[str | Path] = "",
-        logger: Optional[logging.Logger] = None,
-    ) -> "NormalizationParameters":
-        """
-        Load the normalization parameters from a file and return a
-        NormalizationParameters instance.
-
-        Args:
-            data_storage: The data storage backend to use for loading the parameters.
-            subdir: Subdirectory where the parameters should be loaded from.
-                    E.G. Job_name of dagster run. Optional defaults to empty string.
-            logger: A logger object to use for logging messages.
-
-        Returns:
-            NormalizationParameters: An instance of NormalizationParameters
-                                     with loaded data, or a new instance if
-                                     the file doesn't exist or loading fails.
-        """
-        file_path = cls._get_file_path(subdir)
-        try:
-            with data_storage.get(file_path) as data:
-                loaded_data = np.load(data, allow_pickle=True).item()
-
-            log_msg = f"Normalization parameters loaded from: {file_path}"
-            logger.info(log_msg) if logger else print(log_msg)
-            return cls(**loaded_data)
-        except FileNotFoundError:
-            error_msg = (
-                f"Normalization parameters file not found at {file_path}. Returning new instance."
-            )
-            logger.warning(error_msg) if logger else print(error_msg)
-            return cls()
-        except Exception as e:
-            error_msg = f"Failed to load normalization parameters from {file_path}: {e}."
-            logger.error(error_msg)
-            raise Exception(error_msg)
 
     def update(
         self,

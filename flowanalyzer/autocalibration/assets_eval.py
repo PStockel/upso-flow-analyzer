@@ -68,20 +68,16 @@ def ac_aggegate_flowdata_with_reference(
 ):
     """Asset to aggregate the estimated flows to match with the reference data timestamps."""
 
-    if ac_loaded_model.aggregation:
-        aggregation_dict = ac_loaded_model.aggregation
-    else:
-        error_msg = (
-            "Flow data could not be aggregated, as no aggregation dictionary found in "
-            "autocalibration model."
-        )
-        context.log.error(error_msg)
-        raise AttributeError(error_msg)
-
-    if aggregation_dict["combine_to_liquid"]:
+    if "liquid" in ac_loaded_model.flow_phases:
+        combine_to_liquid = True
+        if not config.aligned_timestamps_between_phases:
+            context.log.info(
+                " For combining to liquid phase, timestamps have to be aligned."
+                " Overriding aligned_timestamps_between_phases to True."
+            )
         aligned_timestamps = True
-        context.log.info(" For combining to liquid phase, timestamps have to be aligned.")
     else:
+        combine_to_liquid = False
         aligned_timestamps = config.aligned_timestamps_between_phases
 
     flow_estimations_aggregated, references_aggregated = aggregate_flowdata_to_reference(
@@ -89,7 +85,7 @@ def ac_aggegate_flowdata_with_reference(
         reference_flowdata=ac_embedding_references,
         separator_sampling_time=config.separator_sampling_time,
         aligned_timestamps_between_phases=aligned_timestamps,
-        combine_to_liquid=aggregation_dict["combine_to_liquid"],
+        combine_to_liquid=combine_to_liquid,
     )
     context.log.info(
         f"Aggregated {len(ac_flow_estimations)} flow estimations and "

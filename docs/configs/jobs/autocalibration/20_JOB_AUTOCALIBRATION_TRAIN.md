@@ -91,10 +91,10 @@ Configures the aggregation of training data and references.
 - **interpolate_reference_data (`bool`)**: Boolean flag to enable interpolation of reference data to a common time base.
 - **separator_sampling_time (`int`)**: Time interval for aggregation in seconds.
 
-#### **ac_preprocess_embeddings_train**
+#### **ac_embeddings_preprocessed_train**
 
 ```yaml
-ac_preprocess_embeddings_train:
+ac_embeddings_preprocessed_train:
   config:
     apply_preprocessing: true
     number_of_selected_features: 100

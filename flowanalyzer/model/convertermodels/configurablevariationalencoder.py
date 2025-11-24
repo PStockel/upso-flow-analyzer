@@ -1,7 +1,7 @@
 """Configurable variational ResNet encoder model"""
 
 import torch
-from torch import nn
+from torch import Tensor, nn
 
 from flowanalyzer.model.convertermodels.configurableencoder import ConfigurableEncoder
 
@@ -9,14 +9,11 @@ from flowanalyzer.model.convertermodels.configurableencoder import ConfigurableE
 class ConfigurableVariationalEncoder(ConfigurableEncoder):
     """Configurable variational encoder model using ReLU activation function"""
 
-    def _initialize_model(  # noqa: PLR0913
+    def _initialize_model(
         self,
         input_size: tuple[int, int],
         input_channels: int,
         embedding_size: int,
-        base_channels: int,
-        num_stages: int,
-        blocks_per_stage: int,
         **kwargs,
     ):
         """
@@ -36,15 +33,12 @@ class ConfigurableVariationalEncoder(ConfigurableEncoder):
             input_size=input_size,
             input_channels=input_channels,
             embedding_size=embedding_size,
-            base_channels=base_channels,
-            num_stages=num_stages,
-            blocks_per_stage=blocks_per_stage,
             **kwargs,
         )
         # Double output feature dimensions by factor of 2 for mu and log_var
         self.model[-1] = nn.Linear(self.model[-1].in_features, 2 * self.model[-1].out_features)
 
-    def forward(self, input_tensor: torch.tensor) -> torch.tensor:
+    def forward(self, input_tensor: torch.Tensor) -> torch.Tensor:
         """
         Applying the model to the input tensor.
 
@@ -59,7 +53,7 @@ class ConfigurableVariationalEncoder(ConfigurableEncoder):
 
         return mu
 
-    def forward_with_log_var(self, input_tensor: torch.tensor) -> tuple[torch.tensor]:
+    def forward_with_log_var(self, input_tensor: torch.Tensor) -> tuple[Tensor, Tensor]:
         """
         Applying the model to the input tensor.
 

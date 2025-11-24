@@ -200,4 +200,4 @@ class ConfigurableDecoder(BaseDecoderModel):
             output_size[1] - ((input_size[1] - 1) * stride[1] - 2 * padding[1] + kernel_size[1]),
         )
 
-        return (h_output_padding, w_output_padding)
+        return h_output_padding, w_output_padding

@@ -4,6 +4,7 @@ import json
 from io import TextIOWrapper
 from pathlib import Path
 
+import numpy as np
 import yaml
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
@@ -37,6 +38,20 @@ def store_in_json(output_storage: DataStorage, file_path: str | Path, data: dict
         text_wrapper = TextIOWrapper(file, encoding="utf-8", write_through=True)
         json.dump(data, text_wrapper)
         text_wrapper.flush()
+
+
+def save_numpy(output_storage: DataStorage, file_path: str | Path, data: dict):
+    """
+    Saves a dictionary to a Numpy file in the specified output storage.
+
+    Args:
+        output_storage (DataStorage): The output storage to save the Numpy file.
+        file_path (str): The file path for the Numpy file.
+        data (dict): The data to save in the Numpy file.
+    """
+
+    with output_storage.open_write_stream(file_path) as file:
+        np.save(file, data, allow_pickle=True)
 
 
 def load_from_yaml(input_storage: DataStorage, file_path: str | Path) -> dict:

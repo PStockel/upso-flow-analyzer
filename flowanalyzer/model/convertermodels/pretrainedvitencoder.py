@@ -1,4 +1,4 @@
-"""ResNet encoder model that was pretrained on ImageNet data."""
+"""Module for Vision transformer (ViT) encoder model."""
 
 import torchvision as tv
 from torch import nn
@@ -8,7 +8,8 @@ from flowanalyzer.model.convertermodels.encoder import BaseEncoderModel
 
 class PretrainedViTEncoder(BaseEncoderModel):
     """
-    ViT encoder model that was pretrained on ImageNet.
+    Encoder model for Vision Transformer (ViT) models.
+    Uses pretrained ViT models from torchvision.
     """
 
     def _initialize_model(self, **kwargs):

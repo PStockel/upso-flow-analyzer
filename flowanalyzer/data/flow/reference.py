@@ -112,7 +112,14 @@ def load_cleaned_reference_dataframe_from_file(  # noqa: PLR0913
             filtered_df = pd.DataFrame()
             for reference_file in phase_file_list:
                 with data_storage.get(reference_file.filepath) as file:
-                    separator_data_df = pd.read_csv(file)
+                    if file_extension == "csv":
+                        separator_data_df = pd.read_csv(file)
+                    if file_extension == "parquet":
+                        separator_data_df = pd.read_parquet(file)
+                    else:
+                        raise ValueError(
+                            f"{file_extension=} not supported. Use 'parquet' or 'csv' instead."
+                        )
 
                     # Filter the DataFrame directly using boolean indexing for efficiency
                     filtered_df = pd.concat(

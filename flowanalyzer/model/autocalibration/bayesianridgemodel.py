@@ -48,17 +48,10 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
         self.bayes_alpha_1 = float(kwargs.get("bayes_alpha_1", 1e-3))
         self.bayes_alpha_2 = float(kwargs.get("bayes_alpha_2", 1e-2))
 
-        if self.aggregation["combine_to_liquid"]:
-            self.model = {
-                "liquid": BayesianRidge(alpha_1=self.bayes_alpha_1, alpha_2=self.bayes_alpha_2),
-                "gas": BayesianRidge(alpha_1=self.bayes_alpha_1, alpha_2=self.bayes_alpha_2),
-            }
-        else:
-            self.model = {
-                "water": BayesianRidge(alpha_1=self.bayes_alpha_1, alpha_2=self.bayes_alpha_2),
-                "oil": BayesianRidge(alpha_1=self.bayes_alpha_1, alpha_2=self.bayes_alpha_2),
-                "gas": BayesianRidge(alpha_1=self.bayes_alpha_1, alpha_2=self.bayes_alpha_2),
-            }
+        self.model = {
+            flow_phase: BayesianRidge(alpha_1=self.bayes_alpha_1, alpha_2=self.bayes_alpha_2)
+            for flow_phase in self.flow_phases
+        }
 
     def fit(
         self,

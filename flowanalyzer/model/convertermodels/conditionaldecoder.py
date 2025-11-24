@@ -1,6 +1,7 @@
 """Conditional ResNet decoder model"""
 
 import torch
+from torch import nn
 
 from flowanalyzer.model.convertermodels.configurabledecoder import ConfigurableDecoder
 
@@ -27,13 +28,16 @@ class ConditionalDecoder(ConfigurableDecoder):
         super()._initialize_model(
             output_size=output_size,
             output_channels=output_channels,
-            embedding_size=embedding_size + 1,  # Add temperature channel
+            embedding_size=embedding_size,
             **kwargs,
         )
 
+        # Add temperature channel to output feature dimensions
+        self.model[0] = nn.Linear(self.model[0].in_features + 1, self.model[0].out_features)
+
     def forward_with_condition(
-        self, input_tensor: torch.tensor, temperature_tensor: torch.tensor
-    ) -> torch.tensor:
+        self, input_tensor: torch.Tensor, temperature_tensor: torch.Tensor
+    ) -> torch.Tensor:
         """
         Applying the model to the input tensor concatenated with
         temperature_tensor (conditioning).

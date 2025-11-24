@@ -2,7 +2,11 @@
 
 from dagster import AssetSelection, Definitions, define_asset_job
 
-from flowanalyzer.autocalibration.assets import ac_embedding_references, ac_load_embeddings
+from flowanalyzer.autocalibration.assets import (
+    ac_embedding_references,
+    ac_get_embedding_files,
+    ac_load_embeddings,
+)
 from flowanalyzer.autocalibration.assets_eval import (
     ac_aggegate_flowdata_with_reference,
     ac_evaluation_results,
@@ -17,11 +21,13 @@ from flowanalyzer.autocalibration.assets_inference import (
 from flowanalyzer.autocalibration.assets_train import (
     ac_aggregate_embeddings_with_reference,
     ac_embedding_references_filtered,
-    ac_logged_model,
+    ac_embeddings_normalized_train,
+    ac_embeddings_preprocessed_train,
+    ac_fit_normalization,
     ac_model,
     ac_outlier_detection_model,
-    ac_preprocess_embeddings_train,
-    ac_train_normalization,
+    ac_preprocessing_parameters,
+    ac_references_normalized_train,
 )
 from flowanalyzer.automation.assets import sensor_configuration
 from flowanalyzer.automation.sensors import (
@@ -32,8 +38,8 @@ from flowanalyzer.automation.sensors import (
     run_success_sensor,
 )
 from flowanalyzer.backbone.assets import (
-    backbone_datasets_metadata,
     backbone_evaluated_model,
+    backbone_get_datasets_metadata,
     backbone_logged_model,
     backbone_test_files,
     backbone_train_files,
@@ -55,6 +61,7 @@ from flowanalyzer.fingerprint.assets_fitting import (
     fp_fit_normalization,
     fp_fit_postprocessing,
     fp_model_logged,
+    fp_save_fitting_configs,
 )
 from flowanalyzer.fingerprint.assets_inference import fp_fingerprints
 from flowanalyzer.fingerprint.configs import FPPreprocessingConfig
@@ -105,7 +112,7 @@ job_pretrained_backbone = define_asset_job(
 job_backbone_training = define_asset_job(
     name=Jobnames.backbone_training,
     selection=[
-        backbone_datasets_metadata,
+        backbone_get_datasets_metadata,
         backbone_val_files,
         backbone_train_files,
         backbone_test_files,
@@ -121,6 +128,7 @@ job_fingerprint_fitting = define_asset_job(
     name=Jobnames.fingerprint_fitting,
     selection=[
         get_sensor_files,
+        fp_save_fitting_configs,
         fp_fit_normalization,
         fp_fit_postprocessing,
         fp_model,
@@ -144,15 +152,18 @@ job_fingerprint_inference = define_asset_job(
 job_autocalibration_train = define_asset_job(
     name=Jobnames.autocalibration_train,
     selection=[
+        ac_get_embedding_files,
         ac_load_embeddings,
         ac_embedding_references,
         ac_embedding_references_filtered,
-        ac_train_normalization,
-        ac_outlier_detection_model,
+        ac_fit_normalization,
+        ac_references_normalized_train,
+        ac_embeddings_normalized_train,
         ac_aggregate_embeddings_with_reference,
-        ac_preprocess_embeddings_train,
+        ac_preprocessing_parameters,
+        ac_embeddings_preprocessed_train,
+        ac_outlier_detection_model,
         ac_model,
-        ac_logged_model,
     ],
     description="Job to train autocalibration.",
 )
@@ -160,6 +171,7 @@ job_autocalibration_train = define_asset_job(
 job_autocalibration_test = define_asset_job(
     name=Jobnames.autocalibration_test,
     selection=[
+        ac_get_embedding_files,
         ac_load_embeddings,
         ac_embedding_references,
         ac_loaded_model,
@@ -177,6 +189,7 @@ job_autocalibration_inference = define_asset_job(
     name=Jobnames.autocalibration_inference,
     selection=[
         sensor_configuration,
+        ac_get_embedding_files,
         ac_load_embeddings,
         ac_loaded_model,
         ac_embeddings_normalized,
@@ -270,33 +283,37 @@ def get_assets_list():
         backbone_test_files,
         backbone_val_files,
         backbone_train_files,
-        backbone_datasets_metadata,
+        backbone_get_datasets_metadata,
         backbone_trained_model,
         backbone_evaluated_model,
         backbone_logged_model,
         # FINGERPRINT ASSETS
         fp_model,
+        fp_save_fitting_configs,
         fp_fit_postprocessing,
+        fp_fit_normalization,
         fp_model_logged,
         fp_fingerprints,
-        fp_fit_normalization,
         # AUTOCALIBRATION ASSETS
+        ac_get_embedding_files,
         ac_load_embeddings,
         ac_embedding_references,
+        ac_embedding_references_filtered,
+        ac_references_normalized_train,
         ac_aggregate_embeddings_with_reference,
         ac_aggegate_flowdata_with_reference,
         ac_loaded_model,
+        ac_preprocessing_parameters,
         ac_embeddings_preprocessed,
-        ac_preprocess_embeddings_train,
+        ac_embeddings_preprocessed_train,
         ac_embeddings_normalized,
-        ac_train_normalization,
+        ac_fit_normalization,
+        ac_embeddings_normalized_train,
         ac_model,
-        ac_logged_model,
         ac_flow_estimations,
         ac_embedding_outliers,
         ac_outlier_detection_model,
         ac_evaluation_results,
-        ac_embedding_references_filtered,
         # OTHER ASSETS
         human_generated_features,
         sensor_configuration,

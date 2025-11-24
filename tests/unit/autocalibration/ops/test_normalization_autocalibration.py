@@ -1,8 +1,11 @@
 import numpy as np
 
-from flowanalyzer.autocalibration.ops.normalization import (
-    NormalizationParameters,
+from flowanalyzer.autocalibration.ops.normalization_embedding import (
+    EmbeddingNormalizationParameters,
     normalize_embeddings,
+)
+from flowanalyzer.autocalibration.ops.normalization_flow import (
+    FlowNormalizationParameters,
     normalize_flows,
 )
 from flowanalyzer.data.flow.flowdata import FlowData
@@ -59,24 +62,26 @@ def test_normalization():
         ]
     }
 
-    normalization_parameters = NormalizationParameters(
+    embedding_normalization_parameters = EmbeddingNormalizationParameters(
         embedding_shift=np.zeros((num_of_embeddings, 1)),
         embedding_scale=np.ones((num_of_embeddings, 1)),
-        embedding_clip_idx=np.array([], dtype=int),
+        dims_to_ignore=np.array([], dtype=int),
+    )
+    flow_normalization_parameters = FlowNormalizationParameters(
         flow_shift={phase: 0.0},
         flow_scale={phase: 1.0},
     )
 
     embeddings_normalized = normalize_embeddings(
         embeddings=embeddings,
-        normalization_parameters=normalization_parameters,
+        normalization_parameters=embedding_normalization_parameters,
     )
     embeddings_normalized = np.array(
         [embedding.embedding_data for embedding in embeddings_normalized]
     )
 
     reference_normalized = normalize_flows(
-        flowdata_for_phases=references, normalization_parameters=normalization_parameters
+        flowdata_for_phases=references, normalization_parameters=flow_normalization_parameters
     )
     reference_normalized = np.array(
         [reference.flowrate for reference in reference_normalized[phase]]

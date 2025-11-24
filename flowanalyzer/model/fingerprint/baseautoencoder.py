@@ -1,5 +1,6 @@
 """Base class for autoencoder models. Currently"""
 
+import logging
 from abc import abstractmethod
 from logging import Logger
 from typing import Optional
@@ -78,6 +79,7 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         epochs: int,
         batch_size: int,
         learning_rate: float,
+        logger: logging.Logger,
     ):
         """
         Train the encoder and decoder weights.
@@ -87,16 +89,16 @@ class BaseAutoEncoder(AbstractFingerprintModel):
             epochs: Number of epochs for training
             batch_size: Size of each training batch
             learning_rate: Learning rate of optimizer
-            tags: Tags to associate with the training run
+            logger: Logger object for logging messages
         """
 
         raise NotImplementedError("Train method must be implemented in subclasses.")
 
     def forward(
         self,
-        input_tensor: torch.tensor,
+        input_tensor: torch.Tensor,
         **kwargs,
-    ) -> torch.tensor:  # TODO: specify in base class?
+    ) -> torch.Tensor:  # TODO: specify in base class?
         """
         Forward method of AutoEncoder that accepts additional input as a dict.
 
@@ -129,7 +131,7 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         for metric_key, metric_value in metric_dict.items():
             if "loss" in metric_key.lower():
                 mlflow.log_metric(
-                    f"{evaluation_type}: {metric_key} - log. Scale", np.log(metric_value), **kwargs
+                    f"{evaluation_type} - {metric_key} - log. Scale", np.log(metric_value), **kwargs
                 )
             else:
                 try:
@@ -246,14 +248,14 @@ class BaseAutoEncoder(AbstractFingerprintModel):
 
     def log_model(  # TODO: move to separate function?
         self,
-        input_tensor: Optional[torch.tensor] = None,
+        input_tensor: Optional[torch.Tensor] = None,
         artifact_path: Optional[str] = None,
         **kwargs,
     ):
         """Logs the model to MLflow.
 
         Args:
-            input_tensor (Optional[torch.tensor]): Optional input tensor to log to provide
+            input_tensor (Optional[torch.Tensor]): Optional input tensor to log to provide
                 model signature in mlflow.
             artifact_path (Optional[str]): Optional path to the model file within
                 the MLflow artifact store.

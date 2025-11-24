@@ -159,8 +159,10 @@ def get_tags(context: AssetExecutionContext, run_config: dict[str, Any]) -> dict
                 "experiment_id"
             ]
         if "dataset_storage" in run_config["resources"]:
-            tags["dataset_name"] = run_config["ops"]["backbone_datasets_metadata"]["config"]["name"]
-            tags["dataset_version"] = run_config["ops"]["backbone_datasets_metadata"]["config"][
+            tags["dataset_name"] = run_config["ops"]["backbone_get_datasets_metadata"]["config"][
+                "name"
+            ]
+            tags["dataset_version"] = run_config["ops"]["backbone_get_datasets_metadata"]["config"][
                 "version"
             ]
     except KeyError as e:

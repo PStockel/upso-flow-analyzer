@@ -22,9 +22,10 @@ def register_fingerprintfitting_run(  # noqa: PLR0913
     """Registers the model run in MLflow Model Registry.
 
     Args:
-        context: The asset execution context.
+        jobname: Name of the job.
+        dagster_run_id: The Dagster run ID.
         model_name: The name of the model to register.
-        run_id: The MLflow run ID.
+        mlflow_run_id: The MLflow run ID.
         run_config: Configuration dictionary for the run.
         model: The model to register.
     """
@@ -84,7 +85,7 @@ def get_run_description(
     jobname: str,
     dagster_run_id: str,
     mlflow_run_id: str,
-    model: VersionedModel,
+    model: VersionedModel | AbstractFingerprintModel | AbstractAutoCalibrationModel,
     run_config: dict[str, str],
 ) -> str:
     """Generates a description for the model run.
@@ -121,6 +122,7 @@ def get_run_description(
             model=model,
             run_config=run_config,
         )
+    raise ValueError(f"Unknown job type: {jobname}")
 
 
 def get_fingerprint_run_description(
@@ -190,24 +192,25 @@ def get_autocalibration_run_description(
     experiment_id = run_config["resources"]["output_storage"]["config"]["experiment_id"]
     description += f"Trained using data from sensor {sensor_id} and experiment {experiment_id}. \n"
 
-    start_time = run_config["ops"]["ac_load_embeddings"]["config"].get("start_time", "N/A")
-    stop_time = run_config["ops"]["ac_load_embeddings"]["config"].get("stop_time", "N/A")
+    start_time = run_config["ops"]["ac_get_embedding_files"]["config"].get("start_time", "N/A")
+    stop_time = run_config["ops"]["ac_get_embedding_files"]["config"].get("stop_time", "N/A")
     description += f"Trained using data from {start_time} to {stop_time}. \n \n"
 
-    embedding_model_run_id = model.embeddings_model["run_id"]
-    embedding_model_name = model.embeddings_model["model_name"]
+    embedding_model_name = model.embedding_model_config["model_name"]
+    embedding_model_run_id = model.embedding_model_config["run_id"]
+
     description += (
-        f"Embeddings generated using model {embedding_model_name} "
-        f"from run {embedding_model_run_id}. \n "
+        f"Embeddings generated using model '{embedding_model_name}' "
+        f"from run '{embedding_model_run_id}'. \n "
     )
-    full_embeddings_flag = run_config["ops"]["ac_load_embeddings"]["config"].get(
+    full_embeddings_flag = run_config["ops"]["ac_get_embedding_files"]["config"].get(
         "use_full_embeddings", True
     )
     if full_embeddings_flag:
         description += f"Using full embeddings: {full_embeddings_flag}. \n"
     else:
         description += f"Using postprocessed embeddings: {full_embeddings_flag}. \n"
-    feature_flag = run_config["ops"]["ac_load_embeddings"]["config"].get("use_features", False)
+    feature_flag = run_config["ops"]["ac_get_embedding_files"]["config"].get("use_features", False)
     if feature_flag:
         description += "Using human generated features in addition to embeddings. \n \n"
     else:
@@ -243,7 +246,7 @@ def get_backbone_run_description(
     description = f"Model of class {type(model).__name__} trained with job {jobname}. \n"
     description += f"Dagster run ID: {dagster_run_id}, MLflow run ID: {mlflow_run_id}. \n \n"
 
-    dataset = run_config["ops"]["backbone_datasets_metadata"]["config"]["name"]
+    dataset = run_config["ops"]["backbone_get_datasets_metadata"]["config"]["name"]
     description += f"Trained using the dataset: {dataset}. \n"
 
     description += "Model Configuration: \n"

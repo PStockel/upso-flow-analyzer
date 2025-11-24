@@ -31,7 +31,7 @@ class VersionedModel(ABC):
         Args:
             name (str): Name of the model.
             run_id (str): Unique identifier of the MLFlow run the model was trained in.
-            version (str): Version of the model defaults to 0 for a newly intialised model
+            version (str): Version of the model defaults to 0 for a newly initialized model
         """
         self.run_id = run_id
         self.model_class = self.__class__.__name__
@@ -116,13 +116,13 @@ class VersionedModel(ABC):
     @abstractmethod
     def log_model(  # TODO: why subclass specific?
         self,
-        input_tensor: Optional[torch.tensor] = None,
+        input_tensor: Optional[torch.Tensor] = None,
         artifact_path: Optional[str] = None,
     ):
         """Logs the model to MLflow.
 
         Args:
-            input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
+            input_tensor (Optional[torch.Tensor]): Optional Input tensor to log to provide
                 model signature in mlflow.
             artifact_path (Optional[str]): Optional path to the model file within
                 the MLflow artifact store.

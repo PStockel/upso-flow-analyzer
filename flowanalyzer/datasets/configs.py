@@ -2,20 +2,21 @@
 
 from dagster import Config
 
-from flowanalyzer.fingerprint.configs import CleaningConfig, PreprocessingConfig
+from flowanalyzer.data.configs import CleaningConfig, PreprocessingConfig
+from flowanalyzer.utils.filenames import Dirnames
 
 
 class BatchDatasetConfig(Config):
     """Configuration for batch processing of EMAT sensor data files."""
 
-    sub_folder: str = "train"  # "train, test or val"
+    sub_folder: str = Dirnames.train_dataset  # "train, test or val"
 
 
 class TestReferenceConfig(Config):
     """Configuration for generating test reference data files for dataset."""
 
     filter_str: str = ""
-    file_extension: str = ".csv"
+    file_extension: str = "parquet"
 
 
 class TemperatureDataConfig(Config):

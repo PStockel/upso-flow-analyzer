@@ -2,12 +2,9 @@ ops:
   fp_model:
     config:
       alias: champion
-      registered_model_name: bb-pretrainedresnet
       run_id: ""
-      version: 0
-  fp_model_logged:
-    config:
-      register_model: false
+      registered_model_name: bb-ematresnet
+      version: 1
   get_sensor_files:
     config:
       file_extension: .hdf5
@@ -53,7 +50,7 @@ resources:
       subfolder: wf
   mlflow_resource:
     config:
-      experiment_name: Default
+      system_metric_logging: 'True'
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801

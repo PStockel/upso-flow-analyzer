@@ -1,6 +1,5 @@
 """Functions for logging models and related information to MLflow."""
 
-from contextlib import contextmanager
 from typing import Any
 
 import mlflow
@@ -11,7 +10,6 @@ from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 
 
-@contextmanager  # TODO: why context manager?
 def log_abstract_model(model, run_id: str, tags: dict[str, str]):
     """Logs the model to MLflow. This is the standard logging which should be extended for
     special needs of the model
@@ -29,7 +27,6 @@ def log_abstract_model(model, run_id: str, tags: dict[str, str]):
     mlflow.set_tag("mlflow.source.name", tags["code_version"])
     mlflow.log_params(params)
     mlflow.set_experiment_tags(tags)
-    model.log_model_specifics()
 
 
 def log_model_to_eval_run(model_run_id: str):
@@ -90,7 +87,6 @@ def log_dagster_run_config(config: dict[str, Any]):
 
 
 def log_sensor_data(
-    # TODO: add input list to log model input
     input_list: list[BScan] | list[Embedding] | list[EmatSensorDataFile],
     name: str = "input_files",
 ):
@@ -173,20 +169,6 @@ def ensure_converter_backwards_compatibility(params: dict[str, Any]) -> dict[str
     Returns:
         dict: Updated dictionary of parameters.
     """
-    if "in_channels" in params:
-        params["input_channels"] = params.pop("in_channels")
-    if "out_channels" in params:
-        params["output_channels"] = params.pop("out_channels")
-    if "latent_dim" in params:
-        params["embedding_size"] = params.pop("latent_dim")
-    if "h" in params:
-        params["image_heights"] = params.pop("h")
-    elif "h_encoder" in params:
-        params["image_heights"] = params.pop("h_encoder")
-    if "w" in params:
-        params["image_widths"] = params.pop("w")
-    elif "w_encoder" in params:
-        params["image_widths"] = params.pop("w_encoder")
     # check if decoder class should be instantiated
     if "output_size" not in params and "image_heights" in params and "image_widths" in params:
         if "input_size" in params:

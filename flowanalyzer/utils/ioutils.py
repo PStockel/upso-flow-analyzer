@@ -38,7 +38,7 @@ def get_max_batch_size(bscan_memory: int, device_type: str = "cuda") -> int:
 
 def check_batch_size(
     sensor_files: list[EmatSensorDataFile],
-    measurements_to_load: int,
+    measurements_to_load: list[str],
     batch_size_in: int,
     cleaned: bool = False,
     logger: Optional[Logger] = None,

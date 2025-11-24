@@ -8,8 +8,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from flowanalyzer.data.configs import (
-    LoadEmatSensorDataConfig,
+    EmatSensorFilesConfig,
     LoadEmbeddingsConfig,
+    LoadMeasurementsConfig,
 )
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
@@ -21,7 +22,7 @@ from sandbox.dataset_evaluation.ops.data import (
 
 def load_timestamps(
     bscan_storage: DataStorage,
-    bscan_config: LoadEmatSensorDataConfig,
+    bscan_config: LoadMeasurementsConfig,
     embedding_storage: DataStorage,
     embedding_config: LoadEmbeddingsConfig,
 ):
@@ -56,7 +57,7 @@ if __name__ == "__main__":
 
     data_path = get_joined_path(bscan_base_path, [sensor_id, "wf", experiment_id])
     bscan_storage = create_data_storage(data_path)
-    bscan_config = LoadEmatSensorDataConfig(
+    bscan_config = EmatSensorFilesConfig(
         start_time=start_time,
         stop_time=stop_time,
         filter_string="mux_config",

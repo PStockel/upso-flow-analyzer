@@ -7,16 +7,11 @@ from typing import Any, Optional
 import mlflow
 import torch
 
-from flowanalyzer.autocalibration.ops.normalization import NormalizationParameters
-from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetection
-from flowanalyzer.autocalibration.ops.preprocessing import PreprocessingParameters
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.model.versionedmodel import VersionedModel
 from flowanalyzer.utils.mlflowutils import (
-    convert_str_to_type,
     get_model_run,
-    get_run_artifact_storage,
 )
 
 
@@ -24,24 +19,16 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
     """Abstract base class for auto-calibration models. An auto-calibration model is used for
     generating a calibrated output from input and reference data."""
 
-    aggregation: dict | None
-    embeddings_config: dict | None
-    embeddings_model: dict | None
-    normalization_parameters: NormalizationParameters | None
-    preprocessing_parameters: PreprocessingParameters | None
-    outlier_detection_model: OutlierDetection | None
+    flow_phases: list[str]
+    embedding_model_config: dict | None
 
-    def __init__(  # noqa: PLR0913
+    def __init__(
         self,
         name: Optional[str] = None,
         run_id: Optional[str] = None,
         version: Optional[int] = 0,
-        normalization_parameters: Optional[NormalizationParameters] = None,
-        preprocessing_parameters: Optional[PreprocessingParameters] = None,
-        outlier_detection_model: Optional[OutlierDetection] = None,
-        aggregation: Optional[dict] = None,
-        embeddings_config: Optional[dict] = None,
-        embeddings_model: Optional[dict] = None,
+        combine_to_liquid: bool = False,
+        embedding_model_config: Optional[dict] = {"model_name": "unknown", "run_id": "unknown"},
         **kwargs,
     ):
         """
@@ -51,22 +38,20 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         Args:
             name (str): Name of the model.
             run_id (str): Unique identifier of the MLFlow run the model was trained in.
-            version (str): Version of the model defaults to 0 for a newly intialised model
+            version (str): Version of the model defaults to 0 for a newly initialized model
             **kwargs: Additional keyword arguments for model initialization:
                 Supported kwargs:
-                    - normalization (NormalizationParameters): Normalization parameters.
-                    - preprocessing (PreprocessingParameters): Preprocessing parameters.
-                    - outlier_detection_model (OutlierDetection): Outlier detection model.
-                    - aggregation (dict): Aggregation configuration.
-                    - embeddings_config (dict): Embeddings configuration.
+                    - flow_phases (list[str]): List of flow phases considered in the model.
+                    - embedding_model_config (dict): Configuration of the embeddings model used
+                        for generating the embeddings.
         """
-        self.aggregation = aggregation
+        if combine_to_liquid:
+            flow_phases = ["gas", "liquid"]
+        else:
+            flow_phases = ["gas", "water", "oil"]
+        self.flow_phases = flow_phases
         super().__init__(name=name, run_id=run_id, version=version, **kwargs)
-        self.normalization_parameters = normalization_parameters
-        self.preprocessing_parameters = preprocessing_parameters
-        self.embeddings_config = embeddings_config
-        self.embeddings_model = embeddings_model
-        self.outlier_detection_model = outlier_detection_model
+        self.embedding_model_config = embedding_model_config
 
     @abstractmethod
     def fit(
@@ -105,77 +90,6 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
         raise NotImplementedError("predict_flowrate method must be implemented in subclasses.")
 
-    def log_outlier_detection(self, outlier_detection_model: OutlierDetection):
-        """Logs the outlier detection model to MLflow.
-
-        Args:
-            outlier_detection_model: Outlier detection model to log.
-
-        """
-        data_storage = get_run_artifact_storage(self.run_id)
-        outlier_detection_model.save(data_storage, subdir=self.name)
-
-    @classmethod
-    def get_logged_outlier_detection(cls, run_id: str, model_name: str):
-        """Retrieves the logged outlier detection model from MLflow.
-
-        Args:
-            run_id: Unique identifier of the MLFlow run the model was trained in.
-            model_name: Name of the MLflow model.
-        """
-        data_storage = get_run_artifact_storage(run_id)
-        return OutlierDetection.load(data_storage, subdir=model_name)
-
-    def log_normalization(self, normalization: NormalizationParameters):
-        """Logs the normalization parameters to MLflow.
-
-        Args:
-            normalization: Normalization parameters to log
-
-        """
-        data_storage = get_run_artifact_storage(self.run_id)
-        normalization.save(data_storage, subdir=self.name)
-
-    @classmethod
-    def get_logged_normalization(cls, run_id: str, model_name: str):  # TODO: same as in fingerprint
-        """Retrieves the logged normalization parameters from MLflow.
-
-        Args:
-            run_id: Unique identifier of the MLFlow run the model was trained in.
-            model_name: Name of the MLflow model.
-        """
-        data_storage = get_run_artifact_storage(run_id)
-        return NormalizationParameters.load(data_storage, subdir=model_name)
-
-    def log_preprocessing(self, preprocessing: PreprocessingParameters):
-        """Logs the preprocessing parameters to MLflow.
-
-        Args:
-            preprocessing: Preprocessing parameters to log.
-        """
-        data_storage = get_run_artifact_storage(self.run_id)
-        preprocessing.save(data_storage, subdir=self.name)
-
-    @classmethod
-    def get_logged_preprocessing(cls, run_id: str, model_name: str):  # TODO: same as in fingerprint
-        """Retrieves the logged preprocessing parameters from MLflow.
-
-        Args:
-            run_id: ID of the MLflow run.
-            model_name: Name of the MLflow model.
-        """
-        data_storage = get_run_artifact_storage(run_id)
-        return PreprocessingParameters.load(data_storage, subdir=model_name)
-
-    def log_model_specifics(self):  # TODO: same as in fingerprint
-        """Logs model-specific parameters to MLflow at the end of the training run."""
-        if self.normalization_parameters is not None:
-            self.log_normalization(self.normalization_parameters)
-        if self.preprocessing_parameters is not None:
-            self.log_preprocessing(self.preprocessing_parameters)
-        if self.outlier_detection_model is not None:
-            self.log_outlier_detection(self.outlier_detection_model)
-
     @classmethod
     def get_model_params(
         cls,
@@ -190,30 +104,37 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
             model_name (str): Name of the model.
             run_id (str): ID of the MLflow run.
             version (Optional[int]): Version of the model.
+            alias (Optional[str]): Alias of the model.
 
         Returns:
             dict[str, Any]: Dictionary of model parameters.
         """
 
         run = get_model_run(run_id=run_id, model_name=model_name, version=version, alias=alias)
-        aggregation = {}
-        embeddings_config = {}
-        embeddings_model = {}
+        embedding_model_config = {
+            "embedding_model_name": "unknown",
+            "embedding_model_run_id": "unknown",
+        }
         params = {}
         for key, value in run.data.params.items():
-            if key.startswith("aggregation_"):
-                aggregation[key.replace("aggregation_", "")] = convert_str_to_type(value)
-            elif key.startswith("embeddings_config_"):
-                embeddings_config[key.replace("embeddings_config_", "")] = convert_str_to_type(
-                    value
-                )
-            elif key.startswith("embeddings_model_"):
-                embeddings_model[key.replace("embeddings_model_", "")] = value
+            if key == "embedding_model_config":
+                embedding_model_config["embedding_model_name"] = value["model_name"]
+                embedding_model_config["embedding_model_run_id"] = value["run_id"]
+            elif "embedding_model_config" in key:
+                if "model_name" in key:
+                    embedding_model_config["embedding_model_name"] = value
+                elif "run_id" in key:
+                    embedding_model_config["embedding_model_run_id"] = value
             else:
                 params[key] = value
-        params["aggregation"] = aggregation
-        params["embeddings_config"] = embeddings_config
-        params["embeddings_model"] = embeddings_model
+
+        if (
+            embedding_model_config
+            == {"embedding_model_name": "unknown", "embedding_model_run_id": "unknown"}
+            and "embedding_model_config" in run.data.tags
+        ):
+            embedding_model_config = run.data.tags["embedding_model_config"]
+        params["embedding_model_config"] = embedding_model_config
 
         model_name = run.data.tags["model_name"]
         params["registered_name"] = model_name if model_name is not None else ""
@@ -221,39 +142,17 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         params["run_id"] = run.info.run_id
         if version > 0:
             params["version"] = version
-
-        try:
-            params["outlier_detection_model"] = cls.get_logged_outlier_detection(
-                run_id=run.info.run_id, model_name=params["name"]
-            )
-        except FileNotFoundError:
-            print("No outlier detection model were logged for this model")
-
-        try:
-            params["normalization_parameters"] = cls.get_logged_normalization(
-                run_id=run.info.run_id, model_name=params["name"]
-            )
-        except FileNotFoundError:
-            print("No normalization parameters were logged for this model")
-
-        try:
-            params["preprocessing_parameters"] = cls.get_logged_preprocessing(
-                run_id=run.info.run_id, model_name=params["name"]
-            )
-        except FileNotFoundError:
-            print("No preprocessing parameters were logged for this model")
-
         return params
 
     def log_model(  # TODO: move to non-model function?
         self,
-        input_tensor: Optional[torch.tensor] = None,
+        input_tensor: Optional[torch.Tensor] = None,
         artifact_path: Optional[str] = None,
     ):
         """Logs the model to MLflow.
 
         Args:
-        input_tensor (Optional[torch.tensor]): Optional Input tensor to log to provide
+        input_tensor (Optional[torch.Tensor]): Optional Input tensor to log to provide
             model signature in mlflow.
         artifact_path (Optional[str]): Optional path to the model file within
             the MLflow artifact store.
@@ -273,6 +172,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         for phase, sub_model in self.model.items():
             mlflow.sklearn.log_model(sub_model, f"{artifact_path}/submodules/{phase}")
 
+    # TODO: generalize to BaseModel?
     @classmethod
     def get_model(
         cls,
@@ -289,6 +189,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
             run_id (Optional[str]): Unique identifier of the MLFlow run the model was trained in.
             registered_model_name (Optional[str]): Name of the registered model.
             version (Optional[int]): Version of the model.
+            alias (Optional[str]): Alias of the model.
 
         """
         params = cls.get_model_params(
@@ -304,7 +205,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         for phase in instance.model.keys():
             artifact_path = f"{instance.name}/submodules/{phase}"
             instance.model[phase] = mlflow.sklearn.load_model(
-                f"runs:/{params['run_id']}/{artifact_path}"
+                f"runs:/{params['run_id']}/{artifact_path}",
             )
 
         return instance

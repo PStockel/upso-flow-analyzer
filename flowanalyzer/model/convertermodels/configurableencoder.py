@@ -103,15 +103,15 @@ class ConfigurableEncoder(BaseEncoderModel):
         self.image_heights.append(height)
         self.image_widths.append(width)
 
-        input_channels = self.base_channels
+        stage_input_channels = self.base_channels
         if self.num_stages < 1:
             raise ValueError("Number of stages for Encoder must be at least 1")
         stage_output_channels = 0
         for _ in range(self.num_stages):
-            stage_output_channels = input_channels * 2
+            stage_output_channels = stage_input_channels * 2
             layers.append(
                 nn.Conv2d(
-                    input_channels,
+                    stage_input_channels,
                     stage_output_channels,
                     kernel_size=(3, 3),
                     stride=(2, 2),
@@ -134,7 +134,7 @@ class ConfigurableEncoder(BaseEncoderModel):
 
             for _ in range(self.blocks_per_stage):
                 layers.append(ResidualBlock(stage_output_channels, self.activation_fn))
-            input_channels = stage_output_channels
+            stage_input_channels = stage_output_channels
 
         layers.append(nn.Flatten())
         layers.append(
@@ -146,8 +146,8 @@ class ConfigurableEncoder(BaseEncoderModel):
 
         self.model = nn.Sequential(*layers)
 
+    @staticmethod
     def get_outshape_conv2d(
-        self,
         input_size: int | tuple[int, int] = 64,
         kernel_size: int | tuple[int, int] = 3,
         stride: int | tuple[int, int] = 2,
@@ -198,7 +198,7 @@ class ConfigurableEncoder(BaseEncoderModel):
             ),
         )
 
-        return (h_out, w_out)
+        return h_out, w_out
 
 
 class ResidualBlock(nn.Module):
@@ -220,7 +220,7 @@ class ResidualBlock(nn.Module):
         )
         self.activation = activation_fn
 
-    def forward(self, x: torch.tensor) -> torch.tensor:
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Forward method of residual block"""
 
         return self.activation(x + self.block(x))

@@ -3,16 +3,24 @@
 from dagster import AssetExecutionContext, asset
 
 from flowanalyzer.automation.utils import update_processed_timestamps
+from flowanalyzer.data.configs import CleaningConfig, LoadMeasurementsConfig, SamplingConfig
 from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
 from flowanalyzer.data.sensor.embedding import save_embeddings_to_hdf5
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.fingerprint.configs import FingerprintProcessingConfig
 from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
-from flowanalyzer.fingerprint.ops.normalization import normalize_emat_sensor_data
-from flowanalyzer.fingerprint.ops.postprocessing import reduce_embeddings
+from flowanalyzer.fingerprint.ops.normalization import (
+    NormalizationParameters,
+    normalize_emat_sensor_data,
+)
+from flowanalyzer.fingerprint.ops.postprocessing import (
+    EmbeddingPostprocessionParameters,
+    reduce_embeddings,
+)
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.utils.ioutils import check_batch_size
+from flowanalyzer.versioning.utils import load_config_from_run, load_parameters_from_run
 
 
 @asset(
@@ -32,9 +40,28 @@ def fp_fingerprints(
 ):
     """Asset to generate fingerprints from EMAT sensor data batchwise."""
     if not context.resources.set_configuration:
+        loading_config = load_config_from_run(
+            run_id=fp_model.run_id,
+            config_class=LoadMeasurementsConfig,
+            subdir="",
+            logger=context.log,
+        )
+        cleaning_config = load_config_from_run(
+            run_id=fp_model.run_id,
+            config_class=CleaningConfig,
+            subdir="",
+            logger=context.log,
+        )
+        sampling_config = load_config_from_run(
+            run_id=fp_model.run_id,
+            config_class=SamplingConfig,
+            subdir="",
+            logger=context.log,
+        )
+
         batch_size = check_batch_size(
             sensor_files=sensor_files,
-            measurements_to_load=fp_model.emat_loading["measurements_to_load"],
+            measurements_to_load=loading_config.measurements_to_load,
             batch_size_in=config.batch_size,
             logger=context.log,
             cleaned=False,
@@ -48,25 +75,30 @@ def fp_fingerprints(
 
             bscans_loaded = load_bscans_from_file_list(
                 sensor_files=batch_files,
-                measurements_to_load=fp_model.emat_loading["measurements_to_load"],
+                measurements_to_load=loading_config.measurements_to_load,
                 logger=context.log,
             )
             bscans_cleaned = clean_emat_sensor_data(
                 logger=context.log,
                 bscans=bscans_loaded,
-                interpolate=fp_model.cleaning["interpolate"],
-                interpolation_type=fp_model.cleaning["interpolation_type"],
+                interpolate=cleaning_config.interpolate,
+                interpolation_type=cleaning_config.interpolation_type,
             )
             bscans_sampled = sample_emat_sensor_data(
                 bscans=bscans_cleaned,
-                ascan_start=fp_model.sampling["ascan_start"],
-                ascan_stop=fp_model.sampling["ascan_stop"],
-                a_scan_stride=fp_model.sampling["a_scan_stride"],
-                num_of_partitions=fp_model.sampling["num_of_partitions"],
+                ascan_start=sampling_config.ascan_start,
+                ascan_stop=sampling_config.ascan_stop,
+                a_scan_stride=sampling_config.a_scan_stride,
+                num_of_partitions=sampling_config.num_of_partitions,
             )
             bscans_normalized = normalize_emat_sensor_data(
                 bscans=bscans_sampled,
-                normalization_parameters=fp_model.normalization_parameters,
+                normalization_parameters=load_parameters_from_run(
+                    parameters_class=NormalizationParameters,
+                    run_id=fp_model.run_id,
+                    subdir="",
+                    logger=context.log,
+                ),
                 logger=context.log,
             )
 
@@ -101,7 +133,12 @@ def fp_fingerprints(
             if config.apply_postprocessing:
                 embeddings_postprocessed = reduce_embeddings(
                     embeddings=embeddings,
-                    postprocessing_parameters=fp_model.postprocessing_parameters,
+                    postprocessing_parameters=load_parameters_from_run(
+                        parameters_class=EmbeddingPostprocessionParameters,
+                        run_id=fp_model.run_id,
+                        subdir="",
+                        logger=context.log,
+                    ),
                     logger=context.log,
                 )
 

@@ -395,6 +395,11 @@ class ConditionalEmatResNetAutoEncoder(BaseAutoEncoder):
 
         temperatures = np.array([bscan.temperature for bscan in batch])
 
+        if temperatures is None:
+            raise ValueError(
+                "BScan objects must have temperature attribute for "
+                "Conditional Emat ResNet AutoEncoder."
+            )
         out["temperature_tensor"] = torch.from_numpy(temperatures).float()
 
         return out

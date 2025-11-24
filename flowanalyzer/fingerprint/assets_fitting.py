@@ -13,7 +13,14 @@ from torch.utils.data import DataLoader
 
 from flowanalyzer.automation.hooks import (
     failure_hook_cleanup_job_run_folder,
+    hook_save_config_to_mflow_run,
+    hook_save_parameters,
     success_hook_cleanup_job_run_folder,
+)
+from flowanalyzer.data.configs import (
+    CleaningConfig,
+    LoadMeasurementsConfig,
+    SamplingConfig,
 )
 from flowanalyzer.data.sensor.bscan import BScan, BscanDataset, BscanSampler, RawBscanDataset
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
@@ -23,7 +30,7 @@ from flowanalyzer.fingerprint.ops.normalization import (
     normalize_emat_sensor_data,
 )
 from flowanalyzer.fingerprint.ops.normalizationbatched import fit_normalization_in_batches
-from flowanalyzer.fingerprint.ops.postprocessing import PostprocessingParameters
+from flowanalyzer.fingerprint.ops.postprocessing import EmbeddingPostprocessionParameters
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.registry import register_fingerprintfitting_run
 from flowanalyzer.model.utils import set_model_name_tag
@@ -35,25 +42,93 @@ from flowanalyzer.model.versioning import (
 from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
 from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.ioutils import check_batch_size
+from flowanalyzer.versioning.utils import load_config_from_run, load_parameters_from_run
+
+
+class InconsistentConfigurationError(Exception):
+    """Exception raised when there is an inconsistency in configuration."""
+
+    pass
 
 
 @multi_asset(
-    required_resource_keys={"output_storage", "fp_preprocessing_config"},
+    required_resource_keys={"fp_preprocessing_config", "mlflow_resource"},
+    group_name="fingerprint_fitting",
+    outs={
+        "fp_bscan_loading_config": AssetOut(),
+        "fp_bscan_cleaning_config": AssetOut(),
+        "fp_bscan_sampling_config": AssetOut(),
+    },
+    hooks={
+        hook_save_config_to_mflow_run,
+    },
+)
+def fp_save_fitting_configs(context, fp_model: BaseAutoEncoder):
+    """Asset to save the fitting configs used for preprocessing."""
+
+    preprocessing_config: FPPreprocessingConfig = context.resources.fp_preprocessing_config
+    try:
+        cleaning_config = load_config_from_run(
+            config_class=CleaningConfig,
+            run_id=fp_model.run_id,
+            subdir="",
+            logger=context.log,
+        )
+    except FileNotFoundError:
+        context.log.info(
+            "CleaningConfig not found in model run artifacts. Using preprocessing config settings.",
+        )
+        cleaning_config = preprocessing_config.get_cleaning_config()
+    try:
+        sampling_config = load_config_from_run(
+            config_class=SamplingConfig,
+            run_id=fp_model.run_id,
+            subdir="",
+            logger=context.log,
+        )
+    except FileNotFoundError:
+        context.log.info(
+            "SamplingConfig not found in model run artifacts. Using preprocessing config settings.",
+        )
+        sampling_config = preprocessing_config.get_sampling_config()
+    try:
+        load_measurements_config = load_config_from_run(
+            config_class=LoadMeasurementsConfig,
+            run_id=fp_model.run_id,
+            subdir="",
+            logger=context.log,
+        )
+    except FileNotFoundError:
+        context.log.info(
+            "LoadMeasurementsConfig not found in model run artifacts."
+            " Using preprocessing config settings.",
+        )
+        load_measurements_config = preprocessing_config.get_load_measurements_config()
+
+    yield Output(load_measurements_config, output_name="fp_bscan_loading_config")
+    yield Output(cleaning_config, output_name="fp_bscan_cleaning_config")
+    yield Output(sampling_config, output_name="fp_bscan_sampling_config")
+
+
+@multi_asset(
+    required_resource_keys={"output_storage", "fp_preprocessing_config", "mlflow_resource"},
     group_name="fingerprint_fitting",
     outs={
         "fp_preprocessed_bscans": AssetOut(),
         "fp_normalization_parameters": AssetOut(),
-        "fp_bscan_loading_dict": AssetOut(),
     },
     hooks={
         failure_hook_cleanup_job_run_folder,
+        hook_save_parameters,
     },
 )
-def fp_fit_normalization(
+def fp_fit_normalization(  # noqa: PLR0913
     context: AssetExecutionContext,
     sensor_files: list[EmatSensorDataFile],
-    sensor_files_dict: dict,
     fp_model: BaseAutoEncoder | None,
+    fp_bscan_loading_config: LoadMeasurementsConfig,
+    fp_bscan_cleaning_config: CleaningConfig,
+    fp_bscan_sampling_config: SamplingConfig,
 ):
     """Asset to fit normalization parameters to preprocessed sensor data."""
     preprocessing_config: FPPreprocessingConfig = context.resources.fp_preprocessing_config
@@ -67,16 +142,35 @@ def fp_fit_normalization(
     )
 
     normalization_parameters = NormalizationParameters(
-        metric=preprocessing_config.normalization_metric
+        metric=preprocessing_config.normalization_metric,
     )
-    if fp_model is not None and not preprocessing_config.reset_parameters:
-        if fp_model.normalization_parameters is not None:
-            normalization_parameters = fp_model.normalization_parameters
+    if not preprocessing_config.reset_parameters:
+        try:
+            normalization_parameters = load_parameters_from_run(
+                run_id=fp_model.run_id,
+                parameters_class=NormalizationParameters,
+                subdir="",
+                logger=context.log,
+            )
+            if normalization_parameters.metric != preprocessing_config.normalization_metric:
+                raise InconsistentConfigurationError(
+                    f"Normalization metric '{normalization_parameters.metric}' in loaded model "
+                    f"does not match preprocessing configuration "
+                    f"'metric = {preprocessing_config.normalization_metric}'.",
+                )
+        except FileNotFoundError:
+            context.log.info(
+                "Normalization parameters not found in model run artifacts. "
+                "Fitting new normalization parameters.",
+            )
+            normalization_parameters = NormalizationParameters(
+                metric=preprocessing_config.normalization_metric
+            )
 
     dataset = RawBscanDataset(
         files=sensor_files,
         shuffle=True,
-        measurements_to_load=preprocessing_config.measurements_to_load,
+        measurements_to_load=fp_bscan_loading_config.measurements_to_load,
     )
     sampler = BscanSampler(
         dataset=dataset,
@@ -90,18 +184,16 @@ def fp_fit_normalization(
     )
     normalization_parameters, preprocessed_bscans = fit_normalization_in_batches(
         data_loader=data_loader,
-        cleaning_dict=preprocessing_config.get_cleaning_config().model_dump(),
-        sampling_dict=preprocessing_config.get_sampling_config().model_dump(),
+        cleaning_dict=fp_bscan_cleaning_config.model_dump(),
+        sampling_dict=fp_bscan_sampling_config.model_dump(),
         data_storage=context.resources.output_storage,
         subdir=Path(context.job_name, Dirnames.temp_run(context.run_id)),
         logger=context.log,
         normalization_parameters=normalization_parameters,
         save=preprocessing_config.fit_postprocessing,
     )
-    bscans_loading_dict = {**sensor_files_dict, **preprocessing_config.model_dump()}
     yield Output(normalization_parameters, output_name="fp_normalization_parameters")
     yield Output(preprocessed_bscans, output_name="fp_preprocessed_bscans")
-    yield Output(bscans_loading_dict, output_name="fp_bscan_loading_dict")
 
 
 @multi_asset(
@@ -109,12 +201,11 @@ def fp_fit_normalization(
     group_name="fingerprint_fitting",
     outs={
         "fp_postprocessing_parameters": AssetOut(),
-        "fp_bscan_cleaning_dict": AssetOut(),
-        "fp_bscan_sampling_dict": AssetOut(),
     },
     hooks={
         success_hook_cleanup_job_run_folder,
         failure_hook_cleanup_job_run_folder,
+        hook_save_parameters,
     },
 )
 def fp_fit_postprocessing(
@@ -122,28 +213,24 @@ def fp_fit_postprocessing(
     fp_model: BaseAutoEncoder,
     fp_preprocessed_bscans: list[EmatSensorDataFile],
     fp_normalization_parameters: NormalizationParameters,
-    fp_bscan_loading_dict: dict,
+    fp_bscan_loading_config: LoadMeasurementsConfig,
 ):
     """
     Asset to calculate postprocessing parameters on preprocessed, normalized
     and embedded EMAT sensor data
     """
     preprocessing_config: FPPreprocessingConfig = context.resources.fp_preprocessing_config
-    if fp_model.cleaning:
-        cleaning_dict = fp_model.cleaning
-    else:
-        cleaning_dict = preprocessing_config.get_cleaning_config().model_dump()
-    if fp_model.sampling:
-        sampling_dict = fp_model.sampling
-    else:
-        sampling_dict = preprocessing_config.get_sampling_config().model_dump()
 
-    if fp_model.postprocessing_parameters is None or preprocessing_config.reset_parameters:
-        postprocessing_parameters = PostprocessingParameters(
-            dims_to_keep=preprocessing_config.pca_dims_to_keep
+    postprocessing_parameters = EmbeddingPostprocessionParameters(
+        dims_to_keep=preprocessing_config.pca_dims_to_keep,
+    )
+    if not preprocessing_config.reset_parameters:
+        postprocessing_parameters = load_parameters_from_run(
+            parameters_class=EmbeddingPostprocessionParameters,
+            run_id=fp_model.run_id,
+            subdir="",
+            logger=context.log,
         )
-    else:
-        postprocessing_parameters = fp_model.postprocessing_parameters
 
     if not preprocessing_config.fit_postprocessing:
         context.log.info(
@@ -152,7 +239,7 @@ def fp_fit_postprocessing(
     else:
         batch_size = check_batch_size(
             sensor_files=fp_preprocessed_bscans,
-            measurements_to_load=fp_bscan_loading_dict["measurements_to_load"],
+            measurements_to_load=fp_bscan_loading_config.measurements_to_load,
             batch_size_in=preprocessing_config.batch_size,
             logger=context.log,
             cleaned=True,
@@ -175,7 +262,8 @@ def fp_fit_postprocessing(
         )
         for batch_idx, bscans_batched in enumerate(data_loader):
             context.log.info(
-                f"Updating Postprocessing Parameters with batch {batch_idx} / {len(data_loader)}"
+                f"Updating Postprocessing Parameters with batch {batch_idx + 1} / "
+                f"{len(data_loader)}",
             )
             bscans_batched: list[BScan]
             bscans_normalized = normalize_emat_sensor_data(
@@ -201,32 +289,16 @@ def fp_fit_postprocessing(
             )
 
     yield Output(postprocessing_parameters, output_name="fp_postprocessing_parameters")
-    yield Output(cleaning_dict, output_name="fp_bscan_cleaning_dict")
-    yield Output(sampling_dict, output_name="fp_bscan_sampling_dict")
 
 
 @asset(required_resource_keys={"mlflow_resource"}, group_name="fingerprint_model")
-def fp_model_logged(  # noqa: PLR0913
+def fp_model_logged(
     context: AssetExecutionContext,
     sensor_files: list[EmatSensorDataFile],
     fp_model: BaseAutoEncoder,
-    fp_normalization_parameters: NormalizationParameters,
-    fp_postprocessing_parameters: PostprocessingParameters,
-    fp_bscan_cleaning_dict: dict,
-    fp_bscan_sampling_dict: dict,
-    fp_bscan_loading_dict: dict,
     config: ModelLoggingConfig,
 ):
     """Asset to save the fingerprint model to mflow."""
-
-    fp_model.normalization_parameters = fp_normalization_parameters
-    fp_model.postprocessing_parameters = fp_postprocessing_parameters
-    fp_model.sampling = fp_bscan_sampling_dict
-    fp_model.cleaning = fp_bscan_cleaning_dict
-    fp_model.emat_loading = fp_bscan_loading_dict
-
-    job_name = context.job_name
-    dagster_run_id = context.dagster_run.run_id
     mlflow_run_id = context.resources.mlflow_resource.mlflow_run_id
 
     run_config = get_run_config(context)
@@ -237,7 +309,7 @@ def fp_model_logged(  # noqa: PLR0913
     )
 
     model_name = set_model_name_tag(
-        job_name=job_name,
+        job_name=context.job_name,
         model=fp_model,
         job_config=run_config,
         logger=context.log,
@@ -249,8 +321,8 @@ def fp_model_logged(  # noqa: PLR0913
 
     if model_name and config.register_model:
         register_fingerprintfitting_run(
-            jobname=job_name,
-            dagster_run_id=dagster_run_id,
+            jobname=context.job_name,
+            dagster_run_id=context.dagster_run.run_id,
             mlflow_run_id=mlflow_run_id,
             model_name=model_name,
             run_config=run_config,

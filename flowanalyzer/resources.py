@@ -135,9 +135,7 @@ def output_storage(context: InitResourceContext) -> DataStorage:
 def reference_storage(context: InitResourceContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the reference data path."""
     config = ReferenceStorageConfig.from_context(context)
-    data_path = get_joined_path(
-        config.reference_base_path, [config.separator_id, config.experiment_id]
-    )
+    data_path = get_joined_path(config.reference_base_path, [config.separator_id])
     storage = create_data_storage(data_path)
     return storage
 
@@ -168,7 +166,6 @@ class MlflowTrackingWithRunName(ConfigurableResource):
     """
 
     tracking_uri: str = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
-    experiment_name: str = "Default"
     artifact_location: str = os.getenv("MLFLOW_ARTIFACT_LOCATION", "./data/models")
     system_metric_logging: str = os.getenv("MLFLOW_ENABLE_SYSTEM_METRICS_LOGGING", "false")
 
@@ -177,9 +174,10 @@ class MlflowTrackingWithRunName(ConfigurableResource):
         """Context manager to yield the MLflow client with the run name set."""
         should_skip_run = [Jobnames.fingerprint_inference, Jobnames.autocalibration_inference]
 
+        experiment_name = get_experiment_name(context.run.job_name)
         mlflow_config = {
             "tracking_uri": self.tracking_uri,
-            "experiment_name": get_experiment_name(context.run.job_name),
+            "experiment_name": experiment_name,
         }
         inner_context = context.replace_config(mlflow_config)
 
@@ -194,5 +192,5 @@ class MlflowTrackingWithRunName(ConfigurableResource):
                 set_mlflow_run_name(
                     dagster_job_name=context.run.job_name,
                 )
-                context.log.info(f"MLflow run name set for experiment '{self.experiment_name}'.")
+                context.log.info(f"MLflow run name set for experiment '{experiment_name}'.")
                 yield mlflow_client

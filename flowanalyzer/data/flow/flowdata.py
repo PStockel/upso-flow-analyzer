@@ -84,7 +84,7 @@ def save_flowdata_to_files(
 def load_flowdata_from_file(
     data_storage: DataStorage,
     flowdata_file: DataFile,
-) -> dict[str, list[FlowData]]:
+) -> list[FlowData]:
     """
     Load flowdata from a parquet file.
 

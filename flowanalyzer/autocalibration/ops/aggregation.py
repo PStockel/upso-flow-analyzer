@@ -121,9 +121,11 @@ def aggregate_flowdata_to_reference(
     Args:
         estimations (dict[str, list[FlowData]]): Dictionary of Lists FlowData objects containing
             the flow estimations indexed by their keys.
-        reference (dict[str, list[FlowData]]): Dictionary of Lists FlowData objects containing the
-            reference data indexed by their keys.
-        config (AggregationConfig): Configuration object for aggregation.
+        reference_flowdata (dict[str, list[FlowData]]): Dictionary of Lists FlowData objects
+            containing the reference data indexed by their keys.
+        combine_to_liquid (bool): Whether to combine water and oil phases into liquid.
+        separator_sampling_time (int): Time interval for aggregation.
+        aligned_timestamps_between_phases (bool): Whether to align timestamps between phases.
     Returns:
         tuple: A tuple containing two dictionaries:
             - estimations (dict[str, list[FlowData]]): Aggregated flow estimations indexed by phase
@@ -155,22 +157,19 @@ def aggregate_flowdata_to_reference(
         separator_sampling_time = np.median(np.diff(reference_times))
 
     for phase, reference_item in reference_flowdata.items():
-        reference_time = np.array(
-            [reference_item[idx].timestamp for idx in range(len(reference_item))]
+        reference_time, reference_array = zip(
+            *[(item.timestamp, item.flowrate) for item in reference_item]
         )
-        reference_array = np.array(
-            [reference_item[idx].flowrate for idx in range(len(reference_item))]
-        )
+        reference_time = np.array(reference_time)
+        reference_array = np.array(reference_array)
 
-        estimation_time = np.array(
-            [estimations[phase][idx].timestamp for idx in range(len(estimations[phase]))]
+        estimation_data = estimations[phase]
+        estimation_time, estimation_array, outlier_array = zip(
+            *[(item.timestamp, item.flowrate, item.outlier_score) for item in estimation_data]
         )
-        estimation_array = np.array(
-            [estimations[phase][idx].flowrate for idx in range(len(estimations[phase]))]
-        )
-        outlier_array = np.array(
-            [estimations[phase][idx].outlier_score for idx in range(len(estimations[phase]))]
-        )
+        estimation_time = np.array(estimation_time)
+        estimation_array = np.array(estimation_array)
+        outlier_array = np.array(outlier_array)
 
         estimations_aggregated = []
         timestamps_aggregated = []
@@ -217,17 +216,3 @@ def aggregate_flowdata_to_reference(
         ]
 
     return estimations, reference_flowdata
-
-
-def get_phase_list(combine_to_liquid: bool) -> list[str]:
-    """
-    Get the list of phases used in the aggregation.
-    Args:
-        combine_to_liquid (bool): Whether to combine water and oil phases into liquid.
-    Returns:
-        list[str]: List of phase names.
-    """
-    if combine_to_liquid:
-        return ["liquid", "gas"]
-    else:
-        return ["water", "oil", "gas"]

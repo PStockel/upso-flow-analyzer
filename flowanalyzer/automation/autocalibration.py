@@ -54,11 +54,11 @@ def autocalibration_job_sensor(
     current_time = datetime.now(tz=timezone.utc)
     run_requests = []
     for job_config in job_configurations:
-        job_config["ops"]["ac_load_embeddings"]["config"]["stop_time"] = current_time.strftime(
+        job_config["ops"]["ac_get_embedding_files"]["config"]["stop_time"] = current_time.strftime(
             "%Y-%m-%d %H:%M:%S"
         )
         sensor_config = LoadEmbeddingsConfig(
-            **job_config["ops"]["ac_load_embeddings"]["config"],
+            **job_config["ops"]["ac_get_embedding_files"]["config"],
         )
 
         output_storage = get_output_storage_from_job_config(job_config=job_config)
@@ -133,8 +133,8 @@ def trigger_autocal_inference_job_from_start_time(
     Returns:
         RunRequest: The run request for the triggered pipeline.
     """
-    job_config["ops"]["ac_load_embeddings"]["config"]["start_time"] = start_time
-    job_config["ops"]["ac_load_embeddings"]["config"]["stop_time"] = stop_time
+    job_config["ops"]["ac_get_embedding_files"]["config"]["start_time"] = start_time
+    job_config["ops"]["ac_get_embedding_files"]["config"]["stop_time"] = stop_time
 
     logger.info(f"Triggering {job_name} for window {start_time} - {stop_time}.")
     return RunRequest(run_config=job_config)

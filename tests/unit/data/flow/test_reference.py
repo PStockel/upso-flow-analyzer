@@ -248,7 +248,7 @@ def test_interpolate_reference_data(  # noqa: PLR0913
         actual_flowrates_water = np.array([d.flowrate for d in result["water"]])
         assert np.allclose(actual_flowrates_water, expected_flowrates_water)
     else:
-        assert not expected_flowrates_water
+        assert expected_flowrates_water is None or not expected_flowrates_water.size > 0
 
     if "oil" in result:
         actual_flowrates_oil = np.array([d.flowrate for d in result["oil"]])
@@ -260,4 +260,4 @@ def test_interpolate_reference_data(  # noqa: PLR0913
         actual_flowrates_gas = np.array([d.flowrate for d in result["gas"]])
         assert np.allclose(actual_flowrates_gas, expected_flowrates_gas)
     else:
-        assert not expected_flowrates_gas
+        assert expected_flowrates_gas is None

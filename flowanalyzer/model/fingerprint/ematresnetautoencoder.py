@@ -114,7 +114,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             learning_rate: Learning rate of optimizer
             train_dataloader: Dataloader of training data
             val_dataloader: Dataloader of validation data
-            logger: Datalogger
+            logger: Logger object for logging messages
         """
 
         params = self.to_params_dict()

@@ -101,8 +101,15 @@ def dataset_preprocessed(
 ) -> Output[DatasetMetadata]:
     """Asset to preprocess EMAT sensor data with given NormalizationParameters."""
 
-    if config.sub_folder not in ["train", "test", "val"]:
-        raise ValueError("sub_folder must be one of 'train', 'test', or 'val'")
+    if config.sub_folder not in [
+        Dirnames.train_dataset,
+        Dirnames.test_dataset,
+        Dirnames.validation_dataset,
+    ]:
+        raise ValueError(
+            f"sub_folder must be one of '{Dirnames.train_dataset}', "
+            f"'{Dirnames.test_dataset}', or '{Dirnames.validation_dataset}'"
+        )
 
     preprocessing_config: DatasetPipelineConfig = context.resources.dataset_pipeline_config
     dataset_name = preprocessing_config.get_dataset_name()
@@ -193,7 +200,7 @@ def dataset_test_references(
 ) -> dict[str, pd.DataFrame] | None:
     """Asset to load reference data and stores it in the test dataset."""
 
-    if dataset_preprocessed.sub_dir != "test":
+    if dataset_preprocessed.sub_dir != Dirnames.test_dataset:
         context.log.info("Skipping loading references for non-test dataset")
         return {}
     else:

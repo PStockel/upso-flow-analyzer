@@ -147,3 +147,20 @@ def compose_bscans_to_tensor(batch: list[BScan]) -> dict:
     }
 
     return out
+
+
+def calculate_corration(v1, v2):
+    """
+    Calculate the correlation between two vectors.
+
+    Args:
+        v1 (np.ndarray): First vector.
+        v2 (np.ndarray): Second vector.
+
+    Returns:
+        float: Correlation coefficient between the two vectors.
+    """
+    corr = np.dot(v1, v2)
+    if corr != 0:
+        corr = corr / np.linalg.norm(v1) / np.linalg.norm(v2)
+    return corr

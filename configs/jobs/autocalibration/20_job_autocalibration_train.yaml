@@ -12,7 +12,7 @@ ops:
       apply_preprocessing: true
       max_time_diff: 1500
       median_filter_window_size: 100
-  ac_load_embeddings:
+  ac_get_embedding_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config
@@ -29,18 +29,18 @@ ops:
   ac_outlier_detection_model:
     config:
       n_neighbors: 20
-  ac_preprocess_embeddings_train:
+  ac_preprocessing_parameters:
     config:
       apply_preprocessing: false
       number_of_selected_features: 100
-  ac_train_normalization:
+  ac_fit_normalization:
     config:
-      noise_clip_factor: 0.1
-      use_robust_scaler: false
+      relative_noise_floor: 0.1
+      scale_metric: std
 resources:
   mlflow_resource:
     config:
-      experiment_name: Default
+      system_metric_logging: 'True'
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
@@ -48,6 +48,3 @@ resources:
   reference_output_storage:
     config:
       separator_id: LCU_Foster_Separator_801
-  set_configuration:
-    config:
-      save_as_sensor_config: false

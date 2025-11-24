@@ -59,11 +59,11 @@ class OutlierDetectionConfig(Config):
     n_neighbors: int = 20
 
 
-class NormalizationConfig(Config):
+class EmbeddingNormalizationConfig(Config):
     """Configuration for normalization of embeddings and flow data."""
 
-    use_robust_scaler: bool = False
-    noise_clip_factor: float = 0.1
+    scale_metric: str = "std"
+    relative_noise_floor: float = 0.1
 
 
 class EvaluationConfig(Config):

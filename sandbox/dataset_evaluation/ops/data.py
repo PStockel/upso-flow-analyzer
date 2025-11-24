@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from flowanalyzer.data.configs import (
+    EmatSensorFilesConfig,
     LoadEmbeddingsConfig,
     LoadReferencesConfig,
 )
@@ -30,7 +31,7 @@ class MiscData:
     Class to hold flow data of a phase.
     """
 
-    timestamp: np.ndarray
+    timestamps: np.ndarray
     values: np.ndarray
 
     def __init__(self, timestamps: np.ndarray, values: np.ndarray):
@@ -141,12 +142,12 @@ def load_temperature_data(
 
 
 def load_bscan_timestamps(
-    data_storage: DataStorage, config: LoadEmbeddingsConfig
+    data_storage: DataStorage, config: EmatSensorFilesConfig
 ) -> list[Embedding]:
     """function to load embeddings from files.
     Args:
         data_storage (DataStorage): The data storage instance to load embeddings from.
-        config (LoadEmbeddingsConfig): The configuration for loading embeddings.
+        config (EmatSensorFilesConfig): The configuration for loading embeddings.
     Returns:
         list[Embedding]: The loaded embeddings.
     """
@@ -163,7 +164,7 @@ def load_bscan_timestamps(
 
     bscan_timestamps = []
     for sensor_file in collected_sensor_files:
-        with data_storage.get(sensor_file.filepath) as file:
+        with sensor_file.get() as file:
             with h5py.File(file, "r") as iq_file:
                 state_data = iq_file["state_data"]
 
@@ -206,9 +207,7 @@ def load_embeddings(data_storage: DataStorage, config: LoadEmbeddingsConfig) -> 
 
     embeddings = []
     for embedding_file in collected_embedding_files:
-        embeddings.extend(
-            load_embeddings_from_file(data_storage=data_storage, embedding_file=embedding_file)
-        )
+        embeddings.extend(load_embeddings_from_file(embedding_file=embedding_file))
     return embeddings
 
 

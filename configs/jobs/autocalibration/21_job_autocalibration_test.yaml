@@ -8,8 +8,8 @@ ops:
       file_extension: .csv
   ac_evaluation_results:
     config:
-      train_test_separation_date: 2025-09-16 00:00:00
-  ac_load_embeddings:
+      train_test_separation_date: 2025-09-22 00:00:00
+  ac_get_embedding_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config
@@ -26,7 +26,7 @@ ops:
 resources:
   mlflow_resource:
     config:
-      experiment_name: Default
+      system_metric_logging: false
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
@@ -34,6 +34,3 @@ resources:
   reference_output_storage:
     config:
       separator_id: LCU_Foster_Separator_801
-  set_configuration:
-    config:
-      save_as_sensor_config: false

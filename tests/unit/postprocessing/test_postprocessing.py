@@ -4,7 +4,10 @@ from sklearn.decomposition import PCA
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage
-from flowanalyzer.fingerprint.ops.postprocessing import PostprocessingParameters, reduce_embeddings
+from flowanalyzer.fingerprint.ops.postprocessing import (
+    EmbeddingPostprocessionParameters,
+    reduce_embeddings,
+)
 
 
 def mock_data(num_of_embeddings=100, num_of_dimensions=512):
@@ -48,7 +51,7 @@ def test_reduce_embedding():
 
     pca: PCA = PCA().fit(mock_scan_data[:, 0, :])
 
-    postprocessing_parameters = PostprocessingParameters(
+    postprocessing_parameters = EmbeddingPostprocessionParameters(
         embedding_list=embeddings,
         pca=pca,
         dims_to_keep=12,

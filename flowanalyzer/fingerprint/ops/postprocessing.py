@@ -8,13 +8,13 @@ import numpy as np
 from sklearn.decomposition import PCA
 
 from flowanalyzer.data.sensor.embedding import Embedding
-from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 
 
-class PostprocessingParameters:
+class EmbeddingPostprocessionParameters:
     """
-    Class to hold postprocessing parameters.
+    Class to hold postprocessing parameters for embeddings to reduce their dimensionality
+    using PCA.
     """
 
     embedding_list: list[np.ndarray[float]]
@@ -28,7 +28,7 @@ class PostprocessingParameters:
         dims_to_keep: int = 2,
     ):
         """
-        Initialize the PostprocessingParameters instance.
+        Initialize the EmbeddingPostprocessionParameters instance.
 
         Args:
             dims_to_keep: Number of dimensions to keep after PCA.
@@ -40,10 +40,10 @@ class PostprocessingParameters:
         self.pca = pca
 
     @classmethod
-    def _get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
+    def get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
         """
         Helper class method to get the common save/load file path.
-        File path is defined as subdir/Dirnames.parameters/Filenames.postprocessing_parameters.
+        File path is defined as subdir/Dirnames.parameters/Filenames.postprocessing_routine.
 
         Args:
             subdir: Subdirectory where the parameters should be saved or loaded from.
@@ -51,11 +51,11 @@ class PostprocessingParameters:
         Returns:
             Path: The file path for the postprocessing parameters.
         """
-        return Path(*[subdir, Dirnames.embedding_parameters, Filenames.postprocessing_parameters])
+        return Path(*[subdir, Dirnames.parameters, Filenames.postprocessing_parameters_embedding])
 
     def as_dict(self) -> dict:
         """
-        Convert the PostprocessingParameters instance to a dictionary.
+        Convert the EmbeddingPostprocessionParameters instance to a dictionary.
 
         Returns:
             dict: Dictionary representation of the postprocessing parameters.
@@ -66,77 +66,15 @@ class PostprocessingParameters:
             "dims_to_keep": self.dims_to_keep,
         }
 
-    def save(
-        self,
-        data_storage: DataStorage,
-        subdir: Optional[str | Path] = "",
-        logger: Optional[logging.Logger] = None,
-    ):
-        """
-        Save the postprocessing parameters to a file.
-        Output path is defined as subdir/Dirnames.parameters/Filenames.postprocessing_parameters.
-
-        Args:
-            data_storage: The data storage backend to use for saving the parameters.
-            subdir: Subdirectory where the parameters should be saved.
-                    E.G. Job_name of dagster run. Optional defaults to empty string.
-            logger: A logger object to use for logging messages.
-        """
-
-        file_path = self._get_file_path(subdir)
-        with data_storage.open_write_stream(file_path) as file:
-            np.save(file, self.as_dict(), allow_pickle=True)
-        if logger:
-            logger.info(f"Postprocessing parameters saved to: {file_path}")
-
-    @classmethod
-    def load(
-        cls,
-        data_storage: DataStorage,
-        subdir: Optional[str | Path] = "",
-        logger: Optional[logging.Logger] = None,
-    ) -> "PostprocessingParameters":
-        """
-        Load the postprocessing parameters from a file and return a
-        PostprocessingParameters instance.
-
-        Args:
-            data_storage: The data storage backend to use for loading the parameters.
-            subdir: Subdirectory where the parameters should be loaded from.
-                    E.G. Job_name of dagster run. Optional defaults to empty string.
-            logger: A logger object to use for logging messages.
-
-        Returns:
-            PostprocessingParameters: An instance of PostprocessingParameters
-                                      with loaded data, or a new instance if
-                                      the file doesn't exist or loading fails.
-        """
-        file_path = cls._get_file_path(subdir)
-        try:
-            with data_storage.get(file_path) as data:
-                loaded_data = np.load(data, allow_pickle=True).item()
-
-            log_msg = f"Postprocessing parameters loaded from: {file_path}"
-            logger.info(log_msg) if logger else print(log_msg)
-            return cls(**loaded_data)
-        except FileNotFoundError:
-            error_msg = (
-                f"Postprocessing parameters file not found at {file_path}. Returning new instance."
-            )
-            logger.warning(error_msg) if logger else print(error_msg)
-            return cls()
-        except Exception as e:
-            error_msg = f"Failed to load postprocessing parameters from {file_path}: {e}."
-            logger.error(error_msg)
-            raise Exception(error_msg)
-
     def update(
         self,
         embeddings: list[Embedding],
         logger: Optional[logging.Logger] = None,
     ):
         """
-        Updates the postprocessing parameters of a file.
+        Updates the EmbeddingPostprocessionParameters instace by adding 'embeddings' to
+        the 'embedding_list' and refitting the PCA class again to the updated
+        'embedding_list.
 
         Args:
             data_storage: The data storage backend to use for saving the parameters.
@@ -158,17 +96,19 @@ class PostprocessingParameters:
 
 def reduce_embeddings(
     embeddings: list[Embedding],
-    postprocessing_parameters: PostprocessingParameters,
+    postprocessing_parameters: EmbeddingPostprocessionParameters,
     logger: Optional[logging.Logger] = None,
 ) -> list[Embedding]:
     """
-    Reduces the embedding dimensions to the selected embeddings as found in the pca
-    of the postprocessing_parameters.
+    Reduces the embedding dimensions to the selected embeddings as found in the PCA
+    of the EmbeddingPostprocessionParameters instance. If the 'dims_to_keep' parameter
+    is larger than the original size of the embeddings, all PCA components are
+    returned.
 
     Args:
         embeddings: List of embeddings to reduce.
-        postprocessing_parameters: PostprocessingParameters instance containing the PCA
-                                   and number of dimensions to keep.
+        postprocessing_parameters: EmbeddingPostprocessionParameters instance containing the PCA
+            and number of dimensions to keep.
         logger: A logger object to use for logging messages.
 
     Returns:

@@ -3,10 +3,21 @@
 from dagster import AssetExecutionContext, Output, asset
 
 from flowanalyzer.autocalibration.configs import LoadModelConfig
-from flowanalyzer.autocalibration.ops.aggregation import get_phase_list
-from flowanalyzer.autocalibration.ops.normalization import denormalize_flows, normalize_embeddings
-from flowanalyzer.autocalibration.ops.preprocessing import preprocess_embeddings
+from flowanalyzer.autocalibration.ops.normalization_embedding import (
+    EmbeddingNormalizationParameters,
+    normalize_embeddings,
+)
+from flowanalyzer.autocalibration.ops.normalization_flow import (
+    FlowNormalizationParameters,
+    denormalize_flows,
+)
+from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetectionModel
+from flowanalyzer.autocalibration.ops.preprocessing import (
+    EmbeddingPreprocessionParameters,
+    preprocess_embeddings,
+)
 from flowanalyzer.automation.utils import update_processed_timestamps
+from flowanalyzer.data.configs import LoadEmbeddingsConfig
 from flowanalyzer.data.flow.flowdata import FlowData, save_flowdata_to_files
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
@@ -15,6 +26,7 @@ from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
 )
 from flowanalyzer.model.utils import get_model_from_class
 from flowanalyzer.utils.filenames import Jobnames
+from flowanalyzer.versioning.utils import load_config_from_run, load_parameters_from_run
 
 
 @asset(
@@ -23,8 +35,8 @@ from flowanalyzer.utils.filenames import Jobnames
 )
 def ac_loaded_model(
     context: AssetExecutionContext,
-    ac_embeddings_config_dict: dict,
-    ac_embeddings_model_dict: dict,
+    ac_embedding_loading_config: LoadEmbeddingsConfig,
+    ac_embedding_model_dict: dict,
     config: LoadModelConfig,
 ) -> Output[AbstractAutoCalibrationModel | None]:
     """Asset to load the autocalibration model."""
@@ -41,32 +53,53 @@ def ac_loaded_model(
             logger=context.log,
         )
 
+        model_loading_config = load_config_from_run(
+            run_id=autocalibration_model.run_id,
+            config_class=LoadEmbeddingsConfig,
+            subdir="",
+            logger=context.log,
+        )
+
         if (
-            ac_embeddings_config_dict["use_full_embeddings"]
-            != autocalibration_model.embeddings_config["use_full_embeddings"]
+            ac_embedding_loading_config.use_full_embeddings
+            != model_loading_config.use_full_embeddings
         ):
-            if autocalibration_model.embeddings_config["use_full_embeddings"]:
-                error_msg = "The model was trained with full embeddings."
+            if model_loading_config.use_full_embeddings:
+                error_msg = (
+                    "Configurations mismatch: The model was trained with full embeddings,"
+                    " but using postprocessed embeddings is configured for loading."
+                )
                 context.log.error(error_msg)
                 raise AttributeError(error_msg)
             else:
-                error_msg = "The model was trained with postprocessed embeddings."
+                error_msg = (
+                    "Configurations mismatch: The model was trained with postprocessed "
+                    "embeddings, but using full embeddings is configured for loading."
+                )
                 context.log.error(error_msg)
                 raise AttributeError(error_msg)
 
-        if (
-            ac_embeddings_config_dict["use_features"]
-            != autocalibration_model.embeddings_config["use_features"]
-        ):
-            if autocalibration_model.embeddings_config["use_features"]:
-                error_msg = "The model was trained with embeddings extended with features."
+        if ac_embedding_loading_config.use_features != model_loading_config.use_features:
+            if model_loading_config.use_features:
+                error_msg = (
+                    "Configurations mismatch: The model was trained with embeddings "
+                    "extended with features, but using embeddings without features is "
+                    "configured for loading."
+                )
                 context.log.error(error_msg)
                 raise AttributeError(error_msg)
             else:
-                error_msg = "The model was trained without embeddings extended with features."
+                error_msg = (
+                    "Configurations mismatch: The model was trained with embeddings "
+                    "without features, but using embeddings extended with features is "
+                    "configured for loading."
+                )
                 context.log.error(error_msg)
                 raise AttributeError(error_msg)
-        if ac_embeddings_model_dict["run_id"] != autocalibration_model.embeddings_model["run_id"]:
+        if (
+            ac_embedding_model_dict["run_id"]
+            != autocalibration_model.embedding_model_config["embedding_model_run_id"]
+        ):
             error_msg = (
                 "The embedding model used to generate the embeddings does not match the "
                 "embedding model stored in the autocalibration model."
@@ -91,15 +124,12 @@ def ac_embeddings_normalized(
         metadata = {"sensor_config_run": "true"}
     else:
         metadata = None
-        if ac_loaded_model.normalization_parameters:
-            normalization_parameters = ac_loaded_model.normalization_parameters
-        else:
-            error_msg = (
-                "Data could not be normalized, as no normalization parameters were "
-                "found in the autocalibration model."
-            )
-            context.log.error(error_msg)
-            raise AttributeError(error_msg)
+        normalization_parameters = load_parameters_from_run(
+            parameters_class=EmbeddingNormalizationParameters,
+            run_id=ac_loaded_model.run_id,
+            subdir="",
+            logger=context.log,
+        )
 
         ac_embeddings_loaded = normalize_embeddings(
             embeddings=ac_embeddings_loaded,
@@ -124,19 +154,23 @@ def ac_embedding_outliers(
         metadata = {"sensor_config_run": "true"}
     else:
         metadata = None
-        if ac_loaded_model.outlier_detection_model is not None:
-            detected_outliers = ac_loaded_model.outlier_detection_model.detect_outliers(
-                embeddings=ac_embeddings_normalized,
+        try:
+            model_outlier_detection_factor: OutlierDetectionModel = load_parameters_from_run(
+                parameters_class=OutlierDetectionModel,
+                run_id=ac_loaded_model.run_id,
+                subdir="",
                 logger=context.log,
             )
-
-        else:
+        except FileNotFoundError:
             error_msg = (
                 "Embeddings could not be processed as no outlier detection model was "
                 "found in the autocalibration model."
             )
-            context.log.error(error_msg)
-            raise AttributeError(error_msg)
+            raise FileNotFoundError(error_msg)
+        detected_outliers = model_outlier_detection_factor.detect_outliers(
+            embeddings=ac_embeddings_normalized,
+            logger=context.log,
+        )
 
     return Output(detected_outliers, metadata=metadata)
 
@@ -156,38 +190,28 @@ def ac_embeddings_preprocessed(
         metadata = {"sensor_config_run": "true"}
     else:
         metadata = None
-        if ac_loaded_model.aggregation:
-            aggregation_dict = ac_loaded_model.aggregation
-        else:
-            error_msg = (
-                "Embeddings could not be aggregated, as no aggregation dictionary found in "
-                "autocalibration model."
+        try:
+            model_preprocessing_parameters: EmbeddingPreprocessionParameters = (
+                load_parameters_from_run(
+                    parameters_class=EmbeddingPreprocessionParameters,
+                    run_id=ac_loaded_model.run_id,
+                    subdir="",
+                    logger=context.log,
+                )
             )
-            context.log.error(error_msg)
-            raise AttributeError(error_msg)
-
-        if ac_loaded_model.preprocessing_parameters:
-            preprocessing_parameters = ac_loaded_model.preprocessing_parameters
-        else:
-            error_msg = (
-                "Embeddings could not be preprocessed, as no preprocessing parameters were "
-                "found in the autocalibration model."
-            )
-            context.log.error(error_msg)
-            raise AttributeError(error_msg)
-
-        phases = get_phase_list(aggregation_dict["combine_to_liquid"])
-        if not preprocessing_parameters.apply_preprocessing:
+        except FileNotFoundError:
             context.log.info("Preprocessing is disabled. Returning original embeddings.")
-            preprocessed_embeddings = {phase: ac_embeddings_normalized.copy() for phase in phases}
-        else:
-            preprocessed_embeddings = {}
-            for phase in phases:
-                preprocessed_embeddings[phase] = []
-                for embedding in ac_embeddings_normalized:
-                    preprocessed_embeddings[phase].append(
-                        preprocess_embeddings(phase, embedding, preprocessing_parameters)
-                    )
+            model_preprocessing_parameters: None = None
+
+        preprocessed_embeddings = {phase: [] for phase in ac_loaded_model.flow_phases}
+        for phase in preprocessed_embeddings.keys():
+            if model_preprocessing_parameters is None:
+                preprocessed_embeddings[phase] = ac_embeddings_normalized.copy()
+                continue
+            for embedding in ac_embeddings_normalized:
+                preprocessed_embeddings[phase].append(
+                    preprocess_embeddings(phase, embedding, model_preprocessing_parameters),
+                )
     return Output(preprocessed_embeddings, metadata=metadata)
 
 
@@ -208,7 +232,12 @@ def ac_flow_estimations(
         metadata = {"sensor_config_run": "true"}
     else:
         metadata = None
-        normalization_parameters = ac_loaded_model.normalization_parameters
+        flow_normalization_parameters: FlowNormalizationParameters = load_parameters_from_run(
+            parameters_class=FlowNormalizationParameters,
+            run_id=ac_loaded_model.run_id,
+            subdir="",
+            logger=context.log,
+        )
 
         estimations = {}
         for phase, embeddings in ac_embeddings_preprocessed.items():
@@ -222,7 +251,7 @@ def ac_flow_estimations(
                 estimated_flowrate = denormalize_flows(
                     phase=phase,
                     flow=normalized_estimated_flowrate,
-                    normalization_parameters=normalization_parameters,
+                    normalization_parameters=flow_normalization_parameters,
                 )
                 estimations[phase].append(
                     FlowData(

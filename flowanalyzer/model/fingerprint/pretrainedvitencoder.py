@@ -3,6 +3,7 @@
 import numpy as np
 import torch
 import torchvision as tv
+from torch.utils.data import DataLoader
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
@@ -123,7 +124,7 @@ class PretrainedViTAutoEncoder(BaseAutoEncoder):
             timestamp=bscan.timestamp, embedding_data=embedding_data, source_file=bscan.source_file
         )
 
-    def forward(self, input_tensor: torch.tensor) -> torch.tensor:
+    def forward(self, input_tensor: torch.Tensor) -> torch.Tensor:
         """
         Forward method of AutoEncoder.
 
@@ -149,4 +150,24 @@ class PretrainedViTAutoEncoder(BaseAutoEncoder):
         Raises:
             NotImplementedError: If this method is not implemented.
         """
-        raise NotImplementedError("Collate method of ViT not implemented; use different model.")
+        raise NotImplementedError(
+            "'collate_bscans' method of ViT not implemented; use different model."
+        )
+
+    def _calculate_loss_dict(
+        self,
+        data_loader: DataLoader,
+    ) -> dict[str, float]:
+        """
+        Calculate the loss_dict over a given data loader.
+
+        Args:
+            data_loader: DataLoader for the dataset.
+
+        Returns:
+            dict[str, float]: A dictionary containing the losses
+                over the dataset.
+        """
+        raise NotImplementedError(
+            "'_calculate_loss_dict' method of ViT not implemented; use different model."
+        )

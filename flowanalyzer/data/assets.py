@@ -12,7 +12,7 @@ from flowanalyzer.datastorage.datastoragebase import DataStorage
     group_name="emat_sensor_files",
     outs={
         "sensor_files": AssetOut(),
-        "sensor_files_dict": AssetOut(),
+        "sensor_files_config": AssetOut(),
     },
 )
 def get_sensor_files(
@@ -43,4 +43,4 @@ def get_sensor_files(
         context.log.info(f"Registered {len(emat_sensor_files)} files in {input_storage.base_path}.")
 
     yield Output(emat_sensor_files, metadata=metadata, output_name="sensor_files")
-    yield Output(config.model_dump(), output_name="sensor_files_dict")
+    yield Output(config, output_name="sensor_files_config")

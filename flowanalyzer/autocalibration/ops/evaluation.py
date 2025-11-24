@@ -1,7 +1,7 @@
 """This module contains the AutoCalibrationModel class and related functions"""
 
+import logging
 from datetime import datetime, timezone
-from logging import Logger
 from pathlib import Path
 from typing import Optional
 
@@ -14,7 +14,7 @@ from scipy.stats import pearsonr
 
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.utils.filenames import Filenames, Jobnames
+from flowanalyzer.utils.filenames import Dirnames, Filenames, Jobnames
 
 
 def calculate_evaluation_metrics(
@@ -23,8 +23,8 @@ def calculate_evaluation_metrics(
     """
     Evaluate the flow estimations against the reference data. Calculate RMS and correlation.
     Args:
-        estimations (FlowData): The flow estimations to evaluate.
-        references (FlowData): The reference flow data to compare against.
+        estimated_flowrates (FlowData): The flow estimations to calculate RMS and correlation from.
+        references_flowrates (FlowData): The reference flow data to compare against.
     Returns:
         dict: A dictionary containing evaluation metrics such as RMS and correlation.
     """
@@ -68,10 +68,15 @@ def get_datetime_array(timestamps: np.ndarray):
 
 
 def split_train_test(
-    flowdata_estimations: dict[str : list[FlowData]],
-    flowdata_references: dict[str : list[FlowData]],
+    flowdata_estimations: dict[str, list[FlowData]],
+    flowdata_references: dict[str, list[FlowData]],
     train_test_separation_date: datetime,
-):
+) -> tuple[
+    dict[str, np.ndarray],
+    dict[str, np.ndarray],
+    dict[str, np.ndarray],
+    dict[str, np.ndarray],
+]:
     """
     Split the flow data into training and testing sets based on a separation date.
     Args:
@@ -111,7 +116,9 @@ def split_train_test(
 
 
 def log_evaluation_metrics(
-    train_evaluation_metrics: dict, test_evaluation_metrics: dict, logger: Logger | None = None
+    train_evaluation_metrics: dict,
+    test_evaluation_metrics: dict,
+    logger: logging.Logger | None = None,
 ):
     """
     Log the evaluation metrics to MLflow and optionally to a logger.
@@ -141,8 +148,8 @@ def log_evaluation_metrics(
 
 
 def log_evaluation_figures(
-    flowdata_estimations: dict[str : list[FlowData]],
-    flowdata_references: dict[str : list[FlowData]],
+    flowdata_estimations: dict[str, list[FlowData]],
+    flowdata_references: dict[str, list[FlowData]],
     train_test_separation_date: datetime,
 ):
     """
@@ -211,8 +218,8 @@ def evaluate_estimations(
     flowdata_estimations: dict[str, list[FlowData]],
     flowdata_references: dict[str, list[FlowData]],
     train_test_separation_date: str,
-    logger: Optional[Logger] = None,
-) -> tuple[dict[str, dict[str, float]]]:
+    logger: Optional[logging.Logger] = None,
+) -> tuple[dict[str, dict[str, float]], dict[str, dict[str, float]]]:
     """
     Evaluate the flow estimations against the reference data and log the evaluation metrics to
     MLflow and optionally to a logger.
@@ -224,8 +231,8 @@ def evaluate_estimations(
         model_run_id (str): The MLflow run ID of the evaluated model.
         logger (Optional[Logger]): Logger for logging messages.
     Returns:
-        tuple[dict]: A tuple of dictionaries containing evaluation metrics for training and
-            testing. Metrics are for example RMS and correlation.
+        tuple: A tuple containing two dictionaries with evaluation metrics for training and testing
+            data respectively.
     """
 
     train_test_separation_date = datetime.strptime(train_test_separation_date, "%Y-%m-%d %H:%M:%S")
@@ -266,7 +273,7 @@ def save_evaluation_results(  # noqa PLR0913
     evaluation_results_test: dict[str, dict[str, float]],
     data_storage: DataStorage,
     jobname: Optional[str | Path] = "",
-    logger: Optional[Logger] = None,
+    logger: Optional[logging.Logger] = None,
 ):
     """
     Save the flow evaluation results to a file.
@@ -301,7 +308,7 @@ def save_evaluation_results(  # noqa PLR0913
                 grp.create_dataset("flow_references", data=flow_references)
                 grp.create_dataset("outlier_scores", data=outlier_scores)
 
-    filepath = Path(*[jobname, Filenames.evaluation_metrics])
+    filepath = Path(*[jobname, Dirnames.evaluation, Filenames.evaluation_metrics])
     with data_storage.open_write_stream(filepath) as file:
         with h5py.File(file, "w") as h5_file:
             for phase, results in evaluation_results_train.items():
@@ -330,7 +337,7 @@ def save_evaluation_results(  # noqa PLR0913
 
 def load_evaluation_results(
     data_storage: DataStorage,
-    logger: Optional[Logger] = None,
+    logger: Optional[logging.Logger] = None,
 ) -> tuple[dict[str, float], dict[str, float], dict[str, float], dict[str, dict[str, float]]]:
     """
     Load the flow evaluation results from a file.
