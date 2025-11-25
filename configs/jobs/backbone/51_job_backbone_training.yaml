@@ -1,5 +1,5 @@
 ops:
-  backbone_datasets_metadata:
+  backbone_get_datasets_metadata:
     config:
       name: default_dataset
       version: 0

@@ -26,7 +26,7 @@ ops:
 resources:
   mlflow_resource:
     config:
-      system_metric_logging: false
+      system_metric_logging: 'false'
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
