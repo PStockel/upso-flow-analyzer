@@ -2,7 +2,7 @@
 
 ## 1. Description
 
-The `50_job_dataset_generation` job is designed to generate a preprocessed files for the backbone training dataset. More precisely the pipeline prcoesses all files for the sensor, experiment and time period specified in the configuration and stores it in the dataset specfied by the `dataset_name` under the `train`, `test` or `val` folder. When the first files in the dataset were genmerated a metadata.json file is generated. Afterwards files will only be processed if the same config as specified in the metadata.json is used.
+The `50_job_dataset_generation` job is designed to generate a preprocessed files for the backbone training dataset. More precisely the pipeline prcoesses all files for the sensor, experiment and time period specified in the configuration and stores it in the dataset specfied by the `dataset_name` under the `train`, `test` or `val` folder. Note that a full dataset for the `51_job_backbone_training` requires train, test and validation data. Make sure to generate such a full dataset by running the `50_job_dataset_generation` three times, defining train-, test- and val-data for the given dataset. Adjust subfolder names accordingly. When the first files in the dataset were generated, a metadata.json file is also generated. Afterwards files will only be processed if the same config as specified in the metadata.json is used.
 
 ## 2. Prerequisites
 

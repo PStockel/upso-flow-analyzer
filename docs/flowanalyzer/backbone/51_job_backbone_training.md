@@ -13,7 +13,7 @@ Before launching the `51_job_backbone_training` job, ensure the following steps 
 - **Environment Setup:**
   - Define the `INPUT_DATA_LOCATION` and `DATASET_LOCATION` environment variables as well as the `ML_FLOW...` variables. These variables specify the base directories for input data and experiment outputs, respectively. Default values can be taken from the `sample.env` file in the project root.
 - **Dataset:**
-  - Generate a training dataset using the 50_job_dataset_generation pipline. Make sure the generated dataset has train, test and val files.
+  - Generate a training dataset using the `50_job_dataset_generation` pipline. Make sure the generated dataset has train, test and val files. Note that a full dataset for the `51_job_backbone_training` requires train, test and validation data. Make sure to generate such a full dataset by running the `50_job_dataset_generation` three times, defining train-, test- and val-data for the given dataset.
 
 ## 3. Configuration Options
 
