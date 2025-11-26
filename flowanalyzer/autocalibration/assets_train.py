@@ -67,7 +67,7 @@ def ac_embedding_references_filtered(
 
 
 @multi_asset(
-    required_resource_keys={"output_storage"},
+    required_resource_keys={"output_storage", "mlflow_resource"},
     outs={
         "ac_embedding_normalization_parameters": AssetOut(),
         "ac_flow_normalization_parameters": AssetOut(),
@@ -137,7 +137,7 @@ def ac_references_normalized_train(
 
 
 @asset(
-    required_resource_keys={"output_storage"},
+    required_resource_keys={"output_storage", "mlflow_resource"},
     group_name="autocalibration_train",
     hooks={
         hook_save_parameters,
@@ -147,18 +147,24 @@ def ac_outlier_detection_model(
     context: AssetExecutionContext,
     ac_embeddings_normalized_train: list[Embedding],
     config: OutlierDetectionConfig,
-):
+):  # -> OutlierDetectionModel | None (commented out because of dagster Output typing)
     """Asset to fit the outlier detection model."""
-    outlier_detection_factor = OutlierDetectionModel(n_neighbors=config.n_neighbors)
-    outlier_detection_factor.fit_to_embeddings(embeddings=ac_embeddings_normalized_train)
-    context.log.info(
-        f"Fitted outlier detection model with {len(ac_embeddings_normalized_train)} embeddings.",
-    )
 
+    if not config.apply_outlier_detection:
+        context.log.info("Outlier detection is disabled. Returning None.")
+        outlier_detection_factor = None
+    else:
+        outlier_detection_factor = OutlierDetectionModel(n_neighbors=config.n_neighbors)
+        outlier_detection_factor.fit_to_embeddings(embeddings=ac_embeddings_normalized_train)
+        context.log.info(
+            f"Fitted outlier detection model with {len(ac_embeddings_normalized_train)} "
+            f"embeddings.",
+        )
     return Output(outlier_detection_factor)
 
 
 @multi_asset(
+    required_resource_keys={"mlflow_resource"},
     outs={
         "ac_embeddings_aggregated_with_reference": AssetOut(),
         "ac_references_aggregated_to_embeddings": AssetOut(),
@@ -215,7 +221,7 @@ def ac_aggregate_embeddings_with_reference(
 
 
 @asset(
-    required_resource_keys={"output_storage"},
+    required_resource_keys={"output_storage", "mlflow_resource"},
     group_name="autocalibration_train",
     hooks={
         hook_save_parameters,
@@ -290,9 +296,13 @@ def ac_model(  # noqa: PLR0913
 ) -> AbstractAutoCalibrationModel:
     """Asset to train the autocalibration model."""
 
+    if ac_aggregation_config.combine_to_liquid:
+        flow_phases = ["gas", "liquid"]
+    else:
+        flow_phases = ["gas", "water", "oil"]
     autocalibration_model: AbstractAutoCalibrationModel = get_model_from_class(
         model_name=config.model_name,
-        combine_to_liquid=ac_aggregation_config.combine_to_liquid,
+        flow_phases=flow_phases,
         embedding_model_config=ac_embedding_model_dict,
         **config.model_params,
     )

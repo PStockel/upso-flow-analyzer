@@ -103,8 +103,6 @@ def save_config_to_run(
     if not run_id:
         run_id = mlflow.tracking.fluent._get_or_start_run().info.run_id
     config_path = get_config_path(config=config, subdir=subdir)
-    if not run_id:
-        run_id = mlflow.tracking.fluent._get_or_start_run().info.run_id
     data_storage = get_run_artifact_storage(run_id=run_id)
     save_standard_config(
         config=config,
@@ -290,9 +288,7 @@ def load_parameters_from_run(
             logger=logger,
         )
     except FileNotFoundError as e:
-        error_msg = (
-            f"Failed to load {parameters_class.__name__} from MLFlow run {run_id}: {e}"
-        )
+        error_msg = f"Failed to load {parameters_class.__name__} from MLFlow run {run_id}: {e}"
         if logger:
             logger.error(error_msg)
         raise FileNotFoundError(error_msg) from e

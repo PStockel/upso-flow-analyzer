@@ -85,11 +85,11 @@ def filter_reference(
             f"({average_time_diff} seconds)."
         )
 
-    if window_size > 24 * 3600 / average_time_diff or window_size < 3600 / average_time_diff:
+    if window_size > 2 * 24 * 3600 / average_time_diff or window_size < 3600 / average_time_diff:
         raise ValueError(
             f"window_size of {window_size} is not appropriate for the given reference data. "
             f"Please choose a value between {int(3600 / average_time_diff)} (1 hour)"
-            f"and {int(24 * 3600 / average_time_diff)} (1 day)."
+            f"and {int(2 * 24 * 3600 / average_time_diff)} (2 days)."
         )
 
     # Detect outliers

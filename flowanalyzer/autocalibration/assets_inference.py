@@ -161,17 +161,18 @@ def ac_embedding_outliers(
                 subdir="",
                 logger=context.log,
             )
-        except FileNotFoundError:
-            error_msg = (
-                "Embeddings could not be processed as no outlier detection model was "
-                "found in the autocalibration model."
-            )
-            raise FileNotFoundError(error_msg)
-        detected_outliers = model_outlier_detection_factor.detect_outliers(
-            embeddings=ac_embeddings_normalized,
-            logger=context.log,
-        )
 
+        except FileNotFoundError:
+            context.log.info("Outlier detection is disabled. Returning zero outlier scores.")
+            model_outlier_detection_factor: None = None
+
+        if model_outlier_detection_factor is None:
+            detected_outliers = [0.0 for _ in ac_embeddings_normalized]
+        else:
+            detected_outliers = model_outlier_detection_factor.detect_outliers(
+                embeddings=ac_embeddings_normalized,
+                logger=context.log,
+            )
     return Output(detected_outliers, metadata=metadata)
 
 

@@ -27,7 +27,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         name: Optional[str] = None,
         run_id: Optional[str] = None,
         version: Optional[int] = 0,
-        combine_to_liquid: bool = False,
+        flow_phases: list[str] | None = None,
         embedding_model_config: Optional[dict] = {"model_name": "unknown", "run_id": "unknown"},
         **kwargs,
     ):
@@ -45,10 +45,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
                     - embedding_model_config (dict): Configuration of the embeddings model used
                         for generating the embeddings.
         """
-        if combine_to_liquid:
-            flow_phases = ["gas", "liquid"]
-        else:
-            flow_phases = ["gas", "water", "oil"]
+
         self.flow_phases = flow_phases
         super().__init__(name=name, run_id=run_id, version=version, **kwargs)
         self.embedding_model_config = embedding_model_config
@@ -127,6 +124,9 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
                     embedding_model_config["embedding_model_run_id"] = value
             else:
                 params[key] = value
+
+            if key == "flow_phases":
+                params[key] = value.strip("[]").replace("'", "").replace(" ", "").split(",")
 
         if (
             embedding_model_config

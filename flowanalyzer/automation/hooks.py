@@ -78,7 +78,9 @@ def hook_save_config_to_mflow_run(context: HookContext):
                 f"[Hook] Saved config files for resource '{key}' to mlflow artifacts.",
             )
         except Exception as e:
-            context.log.error(f"[Hook] Failed to save config {key} to mlflow: {e}")
+            err_msg = f"[Hook] Failed to save config '{key}' to mlflow: {e}"
+            context.log.error(err_msg)
+            raise ValueError(err_msg)
 
 
 @success_hook(
@@ -112,4 +114,6 @@ def hook_save_parameters(context: HookContext):
                 f"[Hook] Saved '{key}' files to mlflow artifacts.",
             )
         except Exception as e:
-            context.log.error(f"[Hook] Failed to save '{key}' to mlflow: {e}")
+            err_msg = f"[Hook] Failed to save parameter '{key}' to mlflow: {e}"
+            context.log.error(err_msg)
+            raise ValueError(err_msg)

@@ -19,7 +19,7 @@ class ReferencePreprocessingConfig(Config):
 
     apply_preprocessing: bool = True
     max_time_diff: float = 25 * 60  # in seconds
-    median_filter_window_size: int = 100
+    median_filter_window_size: int = 90
 
 
 class AggregationConfig(Config):
@@ -57,6 +57,7 @@ class OutlierDetectionConfig(Config):
     """Configuration for outlier detection in autocalibration."""
 
     n_neighbors: int = 20
+    apply_outlier_detection: bool = False
 
 
 class EmbeddingNormalizationConfig(Config):

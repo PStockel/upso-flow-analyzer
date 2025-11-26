@@ -6,50 +6,45 @@ ops:
       separator_sampling_time: 900
   ac_embedding_references:
     config:
-      file_extension: .parquet
+      file_extension: .csv
   ac_embedding_references_filtered:
     config:
       apply_preprocessing: true
       max_time_diff: 1500
-      median_filter_window_size: 500
+      median_filter_window_size: 90
   ac_fit_normalization:
     config:
       relative_noise_floor: 0.1
-      scale_metric: iqr
+      scale_metric: std
   ac_get_embedding_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-09-01 00:00:00
-      stop_time: 2025-09-03 00:00:00
+      start_time: 2025-08-22 00:00:00
+      stop_time: 2025-08-23 00:00:00
       use_features: false
-      use_full_embeddings: false
+      use_full_embeddings: true
   ac_model:
     config:
-      model_name: ac-gaussianprocess
+      model_name: ac-bayesianridge
       model_params:
-        groundtruth_noise: 0.1
+        bayes_alpha_1: 0.001
+        bayes_alpha_2: 0.01
   ac_outlier_detection_model:
     config:
+      apply_outlier_detection: false
       n_neighbors: 20
   ac_preprocessing_parameters:
     config:
-      apply_preprocessing: true
+      apply_preprocessing: false
       number_of_selected_features: 100
 resources:
-  mlflow_resource:
-    config:
-      artifact_location: wasbs://models@stflowanalyzerdevnortheu.blob.core.windows.net
-      system_metric_logging: 'false'
-      tracking_uri: https://mlflow.dev.flow.rosen-nxt.com/
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
-      output_base_path: az://results
       sensor_id: rofm-n01-0006
   reference_output_storage:
     config:
-      reference_out_base_path: az://results
       separator_id: LCU_Foster_Separator_801
   set_configuration:
     config:
