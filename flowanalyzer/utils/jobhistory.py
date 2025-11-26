@@ -114,12 +114,14 @@ def get_output_storage(storages: dict[str, DataStorage]) -> DataStorage:
     Returns:
         DataStorage: The output storage instance.
     """
-    if "output_storage" not in storages:
-        raise ValueError(
-            "Output storage was not defined in the run config, aborting. "
-            "For Job history storage, an output storage is required to save the job history."
-        )
-    return storages["output_storage"]
+    if not storages or len(storages) == 0:
+        raise ValueError("No storage resources available to get output storage from.")
+    keys = ["output_storage", "dataset_storage"]
+    # Try to get the output storage, if not found, try dataset storage
+    for key in keys:
+        if key in storages:
+            return storages[key]
+    raise ValueError("No valid output storage found.")
 
 
 def store_job_history(context: RunStatusSensorContext):

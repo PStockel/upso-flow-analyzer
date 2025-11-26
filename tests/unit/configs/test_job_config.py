@@ -48,11 +48,11 @@ yaml.SafeLoader.add_constructor("tag:yaml.org,2002:timestamp", no_timestamp_cons
         # Reference
         (
             Jobnames.preprocess_reference,
-            "configs/jobs/preprocess_reference/10_job_preprocessing_reference.yaml",
+            "configs/jobs/preprocess_reference/10_job_preprocess_reference.yaml",
         ),
         (
             Jobnames.preprocess_gaslift,
-            "configs/jobs/preprocess_reference/11_job_preprocessing_gaslift.yaml",
+            "configs/jobs/preprocess_reference/11_job_preprocess_gaslift.yaml",
         ),
         # Other
         (Jobnames.feature_extraction, "configs/jobs/features/60_job_feature_extraction.yaml"),

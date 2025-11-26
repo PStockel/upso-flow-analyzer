@@ -114,7 +114,7 @@ def load_cleaned_reference_dataframe_from_file(  # noqa: PLR0913
                 with data_storage.get(reference_file.filepath) as file:
                     if file_extension in {"csv", ".csv"}:
                         separator_data_df = pd.read_csv(file)
-                    if file_extension in {"parquet", ".parquet"}:
+                    elif file_extension in {"parquet", ".parquet"}:
                         separator_data_df = pd.read_parquet(file)
                     else:
                         raise ValueError(
@@ -161,8 +161,16 @@ def get_separator_data_in_timerange(
     """
     all_flow_data = []
     for reference_file in reference_files:
-        with data_storage.get(reference_file.filepath) as file:
-            separator_data_df = pd.read_csv(file)
+        with reference_file.get() as file:
+            if reference_file.filepath.suffix in {".csv", "csv"}:
+                separator_data_df = pd.read_csv(file)
+            elif reference_file.filepath.suffix in {".parquet", "parquet"}:
+                separator_data_df = pd.read_parquet(file)
+            else:
+                raise ValueError(
+                    f"{reference_file.filepath.suffix=} not supported. "
+                    "Use 'parquet' or 'csv' instead."
+                )
 
             # Filter the DataFrame directly using boolean indexing for efficiency
             filtered_df = separator_data_df[
