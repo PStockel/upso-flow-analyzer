@@ -35,13 +35,12 @@ class EmbeddingNormalizationParameters:
         Args:
             embedding_shift: Shift value (e.g., mean or median) for embedding normalization,
                 as a NumPy array. Default to a 1x1 zero array.
-            embedding_scale: Scale value (e.g., std or IQR) for embedding normalization,
-                as a NumPy array. Default to a 1x1 zero array.
+            embedding_scale: Scale value (e.g., std: standard deviation or iqr: interquartile range)
+                for embedding normalization, as a NumPy array. Default to a 1x1 array with value 1.
             dims_to_ignore: Indices to clip embedding values, as a NumPy array.
                 Default to an empty array.
             scale_metric: Define which metric should be used for scaling the flow.
-                Can be either 'std' (standart deviation) or 'iqr' (interquartile
-                range)
+                Can be either 'std' (standard deviation) or 'iqr' (interquartile range)
             relative_noise_floor: Factor to determine low-variance features for clipping.
         """
 
@@ -101,13 +100,12 @@ class EmbeddingNormalizationParameters:
             self.embedding_scale = np.percentile(
                 embeddings_array, 75, axis=0, keepdims=True
             ) - np.percentile(embeddings_array, 25, axis=0, keepdims=True)
-        if self.scale_metric == "std":
+        elif self.scale_metric == "std":
             self.embedding_shift = np.mean(embeddings_array, axis=0, keepdims=True)
             self.embedding_scale = np.std(embeddings_array, axis=0, keepdims=True)
-
         else:
             raise ValueError(
-                f"'scale_metric' must be either 'std' or 'iqr. Got {self.scale_metric=}"
+                f"'scale_metric' must be either 'std' or 'iqr'. Got {self.scale_metric}"
             )
 
         mean_scale = np.mean(self.embedding_scale)

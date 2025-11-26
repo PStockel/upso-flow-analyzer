@@ -60,6 +60,7 @@ def ac_embedding_references_filtered(
                 flowdata_list=flowdata_list,
                 max_time_diff=config.max_time_diff,
                 window_size=config.median_filter_window_size,
+                logger=context.log,
             )
 
     return prefiltered_references
@@ -292,7 +293,7 @@ def ac_model(  # noqa: PLR0913
     autocalibration_model: AbstractAutoCalibrationModel = get_model_from_class(
         model_name=config.model_name,
         combine_to_liquid=ac_aggregation_config.combine_to_liquid,
-        embedding_model_dict=ac_embedding_model_dict,
+        embedding_model_config=ac_embedding_model_dict,
         **config.model_params,
     )
 

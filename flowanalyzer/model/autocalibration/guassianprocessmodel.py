@@ -52,42 +52,12 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
             + WhiteKernel(noise_level=self.groundtruth_noise, noise_level_bounds=(1e-5, 1e1))
         )
 
-        if self.aggregation["combine_to_liquid"]:
-            self.model = {
-                "liquid": GaussianProcessRegressor(
-                    kernel=kernel,
-                    n_restarts_optimizer=10,
-                    optimizer="fmin_l_bfgs_b",
-                    normalize_y=True,
-                ),
-                "gas": GaussianProcessRegressor(
-                    kernel=kernel,
-                    n_restarts_optimizer=10,
-                    optimizer="fmin_l_bfgs_b",
-                    normalize_y=True,
-                ),
-            }
-        else:
-            self.model = {
-                "water": GaussianProcessRegressor(
-                    kernel=kernel,
-                    n_restarts_optimizer=10,
-                    optimizer="fmin_l_bfgs_b",
-                    normalize_y=True,
-                ),
-                "oil": GaussianProcessRegressor(
-                    kernel=kernel,
-                    n_restarts_optimizer=10,
-                    optimizer="fmin_l_bfgs_b",
-                    normalize_y=True,
-                ),
-                "gas": GaussianProcessRegressor(
-                    kernel=kernel,
-                    n_restarts_optimizer=10,
-                    optimizer="fmin_l_bfgs_b",
-                    normalize_y=True,
-                ),
-            }
+        self.model = {
+            flow_phase: GaussianProcessRegressor(
+                kernel=kernel, n_restarts_optimizer=10, optimizer="fmin_l_bfgs_b", normalize_y=True
+            )
+            for flow_phase in self.flow_phases
+        }
 
     def fit(
         self,

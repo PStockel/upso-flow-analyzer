@@ -207,9 +207,9 @@ def get_autocalibration_run_description(
         "use_full_embeddings", True
     )
     if full_embeddings_flag:
-        description += f"Using full embeddings: {full_embeddings_flag}. \n"
+        description += "Using full embeddings. \n"
     else:
-        description += f"Using postprocessed embeddings: {full_embeddings_flag}. \n"
+        description += "Using postprocessed embeddings. \n"
     feature_flag = run_config["ops"]["ac_get_embedding_files"]["config"].get("use_features", False)
     if feature_flag:
         description += "Using human generated features in addition to embeddings. \n \n"

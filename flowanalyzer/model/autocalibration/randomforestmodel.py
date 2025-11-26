@@ -49,17 +49,10 @@ class RandomForestModel(AbstractAutoCalibrationModel):
         self.depth = int(kwargs.get("depth", 2))
         self.filter_window_len = int(kwargs.get("filter_window_len", 300))
 
-        if self.aggregation["combine_to_liquid"]:
-            self.model = {
-                "liquid": RandomForestRegressor(max_depth=self.depth, random_state=0),
-                "gas": RandomForestRegressor(max_depth=self.depth, random_state=0),
-            }
-        else:
-            self.model = {
-                "water": RandomForestRegressor(max_depth=self.depth, random_state=0),
-                "oil": RandomForestRegressor(max_depth=self.depth, random_state=0),
-                "gas": RandomForestRegressor(max_depth=self.depth, random_state=0),
-            }
+        self.model = {
+            flow_phase: RandomForestRegressor(max_depth=self.depth, random_state=0)
+            for flow_phase in self.flow_phases
+        }
 
     def fit(
         self,

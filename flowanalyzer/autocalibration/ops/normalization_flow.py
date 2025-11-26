@@ -31,7 +31,7 @@ class FlowNormalizationParameters:
         Args:
             flow_shift: Shift value (e.g., mean or median) for flow normalization,
                 as a dict of NumPy arrays or floats per phase. Default empty dict.
-            flow_scale: Scale value (e.g., std or IQR) for flow normalization,
+            flow_scale: Scale value (e.g., std or iqr) for flow normalization,
                 as a dict of NumPy arrays or floats per phase. Default empty dict.
             scale_metric: Define which metric should be used for scaling the flow.
                 Can be either 'std' (standart deviation) or 'iqr' (interquartile
@@ -86,7 +86,7 @@ class FlowNormalizationParameters:
                 self.flow_scale[phase] = np.percentile(
                     flow_array, 75, axis=0, keepdims=True
                 ) - np.percentile(flow_array, 25, axis=0, keepdims=True)
-            if self.scale_metric == "std":
+            elif self.scale_metric == "std":
                 self.flow_shift[phase] = np.mean(flow_array, axis=0, keepdims=True)
                 self.flow_scale[phase] = np.std(flow_array, axis=0, keepdims=True)
             else:

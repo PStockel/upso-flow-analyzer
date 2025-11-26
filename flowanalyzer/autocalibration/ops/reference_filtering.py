@@ -1,5 +1,8 @@
 """This module contains functions for detecting and filtering outliers in reference data."""
 
+from logging import Logger
+from typing import Optional
+
 import numpy as np
 import pandas as pd
 
@@ -10,7 +13,7 @@ def detect_median_outliers(
     signal: list | np.ndarray, window_size: int = 15, threshold: float = 3.0
 ) -> np.ndarray:
     """
-    Detects local outliers in a 1D time signal y by comparing each point to the local median
+    Detects local outliers in a 1D time signal by comparing each point to the local median
     within a specified window size. Points that deviate from the local median by more than
     the specified threshold (in MAD units) are considered outliers.
 
@@ -55,7 +58,7 @@ def detect_temporal_outliers(time: list | np.ndarray, threshold: float = 25 * 60
 
 
 def filter_reference(
-    flowdata_list: list[FlowData], max_time_diff: float, window_size: int
+    flowdata_list: list[FlowData], max_time_diff: float, window_size: int, logger: Optional[Logger]
 ) -> list[FlowData]:
     """
     Preprocesses reference flow data by removing temporal and median outliers.
@@ -66,12 +69,28 @@ def filter_reference(
                        on both sides of a point before classifying it as an outlier.
                        (Default: 1500 seconds or 25 minutes).
         window_size (int): Number of samples in outlier detection window.
+        logger (Optional[Logger]): Logger for warning messages.
     Returns:
         list[FlowData]: List of Flow data without flow or time outliers
     """
 
     flowrate_arrays = np.array([flowdata.flowrate for flowdata in flowdata_list])
     timestamp_arrays = np.array([flowdata.timestamp for flowdata in flowdata_list])
+
+    average_time_diff = np.median(np.diff(np.sort(timestamp_arrays)))
+    if max_time_diff < average_time_diff:
+        raise ValueError(
+            f"max_time_diff of {max_time_diff} seconds is set too low. It should be at larger than"
+            f"the average time difference between the reference points "
+            f"({average_time_diff} seconds)."
+        )
+
+    if window_size > 24 * 3600 / average_time_diff or window_size < 3600 / average_time_diff:
+        raise ValueError(
+            f"window_size of {window_size} is not appropriate for the given reference data. "
+            f"Please choose a value between {int(3600 / average_time_diff)} (1 hour)"
+            f"and {int(24 * 3600 / average_time_diff)} (1 day)."
+        )
 
     # Detect outliers
     flowrate_outliers = detect_median_outliers(
