@@ -109,5 +109,5 @@ jobs:
           git config --global user.email 'action@github.com'
           git add deployment/kubernetes/overlays/development/kustomization.yaml
           git add deployment/kubernetes/overlays/production/kustomization.yaml
-          git commit -m "Update image tag to ${{ env.IMAGE_TAG }}"
+          git commit -m "chore(deploy): update image tag to ${{ env.IMAGE_TAG }}"
           git push

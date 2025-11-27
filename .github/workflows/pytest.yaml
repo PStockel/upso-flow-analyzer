@@ -28,22 +28,23 @@ jobs:
 
       # install poetry before running setup-python:
       # https://github.com/actions/setup-python/blob/main/docs/advanced-usage.md#caching-packages
-      - name: Install poetry
+      - name: 📦 Install Poetry
         run: pipx install poetry
 
-      - uses: actions/setup-python@v6
+      - name: 🐍 Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
           cache: poetry
 
-      - name: Azure login
+      - name: 🔐 Login to Azure
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: get Azure CLI access token
+      - name: 🔑 Get Azure CLI Access Token
         id: get_access_token
         shell: bash
         run: |
