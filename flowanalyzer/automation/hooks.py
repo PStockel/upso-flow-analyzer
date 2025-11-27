@@ -7,7 +7,6 @@ from dagster import HookContext, failure_hook, success_hook
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames
-from flowanalyzer.versioning.utils import save_config_to_run, save_parameter_to_run
 
 
 def remove_folder_hook(data_storage: DataStorage, path_to_remove: Path, logger: logging.Logger):
@@ -53,67 +52,3 @@ def failure_hook_cleanup_job_run_folder(context: HookContext):
         logger=context.log,
         data_storage=context.resources.output_storage,
     )
-
-
-@success_hook(
-    required_resource_keys={"mlflow_resource"},
-)
-def hook_save_config_to_mflow_run(context: HookContext):
-    """
-    This hook function runs on job success and saves the config output
-    assets to the mlflow run artifacts.
-    """
-    # TODO: save whole config resource as well?
-    for key, config in context.op_output_values.items():
-        if "config" not in key:
-            continue
-        try:
-            save_config_to_run(
-                config=config,
-                run_id=context.resources.mlflow_resource.mlflow_run_id,
-                subdir="",
-                logger=context.log,
-            )
-            context.log.info(
-                f"[Hook] Saved config files for resource '{key}' to mlflow artifacts.",
-            )
-        except Exception as e:
-            err_msg = f"[Hook] Failed to save config '{key}' to mlflow: {e}"
-            context.log.error(err_msg)
-            raise ValueError(err_msg)
-
-
-@success_hook(
-    required_resource_keys={"mlflow_resource"},
-)
-def hook_save_parameters(context: HookContext):
-    """
-    This hook function runs on job success and saves the parameters
-    output assets to the mlflow run artifacts.
-    """
-    if context.op_output_values == {"results": None}:
-        context.log.info("[Hook] No output parameters to save to mlflow.")
-        pass
-    for key, param in context.op_output_values.items():
-        # check if key contains 'parameters' or 'factor' to identify parameter outputs
-        if any(x in key for x in ["parameters", "factor"]) is False and key != "result":
-            continue
-        try:
-            if param is None:
-                context.log.warning(
-                    f"[Hook] '{key}' is None, skipping save to mlflow.",
-                )
-                continue
-            save_parameter_to_run(
-                parameter=param,
-                run_id=context.resources.mlflow_resource.mlflow_run_id,
-                subdir="",
-                logger=context.log,
-            )
-            context.log.info(
-                f"[Hook] Saved '{key}' files to mlflow artifacts.",
-            )
-        except Exception as e:
-            err_msg = f"[Hook] Failed to save parameter '{key}' to mlflow: {e}"
-            context.log.error(err_msg)
-            raise ValueError(err_msg)

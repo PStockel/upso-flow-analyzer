@@ -11,10 +11,12 @@ from dagster import (
 )
 from torch.utils.data import DataLoader
 
+from flowanalyzer.automation.decorators import (
+    with_mlflow_config_saving,
+    with_mlflow_parameter_saving,
+)
 from flowanalyzer.automation.hooks import (
     failure_hook_cleanup_job_run_folder,
-    hook_save_config_to_mflow_run,
-    hook_save_parameters,
     success_hook_cleanup_job_run_folder,
 )
 from flowanalyzer.data.configs import (
@@ -59,10 +61,8 @@ class InconsistentConfigurationError(Exception):
         "fp_bscan_cleaning_config": AssetOut(),
         "fp_bscan_sampling_config": AssetOut(),
     },
-    hooks={
-        hook_save_config_to_mflow_run,
-    },
 )
+@with_mlflow_config_saving
 def fp_save_fitting_configs(context, fp_model: BaseAutoEncoder):
     """Asset to save the fitting configs used for preprocessing."""
 
@@ -119,9 +119,9 @@ def fp_save_fitting_configs(context, fp_model: BaseAutoEncoder):
     },
     hooks={
         failure_hook_cleanup_job_run_folder,
-        hook_save_parameters,
     },
 )
+@with_mlflow_parameter_saving
 def fp_fit_normalization(  # noqa: PLR0913
     context: AssetExecutionContext,
     sensor_files: list[EmatSensorDataFile],
@@ -132,7 +132,6 @@ def fp_fit_normalization(  # noqa: PLR0913
 ):
     """Asset to fit normalization parameters to preprocessed sensor data."""
     preprocessing_config: FPPreprocessingConfig = context.resources.fp_preprocessing_config
-
     batch_size = check_batch_size(
         sensor_files=sensor_files,
         measurements_to_load=preprocessing_config.measurements_to_load,
@@ -197,7 +196,7 @@ def fp_fit_normalization(  # noqa: PLR0913
 
 
 @multi_asset(
-    required_resource_keys={"output_storage", "fp_preprocessing_config"},
+    required_resource_keys={"output_storage", "fp_preprocessing_config", "mlflow_resource"},
     group_name="fingerprint_fitting",
     outs={
         "fp_postprocessing_parameters": AssetOut(),
@@ -205,9 +204,9 @@ def fp_fit_normalization(  # noqa: PLR0913
     hooks={
         success_hook_cleanup_job_run_folder,
         failure_hook_cleanup_job_run_folder,
-        hook_save_parameters,
     },
 )
+@with_mlflow_parameter_saving
 def fp_fit_postprocessing(
     context: AssetExecutionContext,
     fp_model: BaseAutoEncoder,

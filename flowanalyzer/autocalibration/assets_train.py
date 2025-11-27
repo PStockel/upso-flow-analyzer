@@ -25,7 +25,10 @@ from flowanalyzer.autocalibration.ops.preprocessing import (
     preprocess_embeddings,
 )
 from flowanalyzer.autocalibration.ops.reference_filtering import filter_reference
-from flowanalyzer.automation.hooks import hook_save_config_to_mflow_run, hook_save_parameters
+from flowanalyzer.automation.decorators import (
+    with_mlflow_config_saving,
+    with_mlflow_parameter_saving,
+)
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
@@ -73,10 +76,8 @@ def ac_embedding_references_filtered(
         "ac_flow_normalization_parameters": AssetOut(),
     },
     group_name="autocalibration_train",
-    hooks={
-        hook_save_parameters,
-    },
 )
+@with_mlflow_parameter_saving
 def ac_fit_normalization(
     ac_embeddings_loaded: list[Embedding],
     ac_embedding_references_filtered: dict[str, list[FlowData]],
@@ -139,10 +140,8 @@ def ac_references_normalized_train(
 @asset(
     required_resource_keys={"output_storage", "mlflow_resource"},
     group_name="autocalibration_train",
-    hooks={
-        hook_save_parameters,
-    },
 )
+@with_mlflow_parameter_saving
 def ac_outlier_detection_model(
     context: AssetExecutionContext,
     ac_embeddings_normalized_train: list[Embedding],
@@ -171,10 +170,8 @@ def ac_outlier_detection_model(
         "ac_aggregation_config": AssetOut(),
     },
     group_name="autocalibration_train",
-    hooks={
-        hook_save_config_to_mflow_run,
-    },
 )
+@with_mlflow_config_saving
 def ac_aggregate_embeddings_with_reference(
     context: AssetExecutionContext,
     ac_embeddings_normalized_train: list[Embedding],
@@ -223,10 +220,8 @@ def ac_aggregate_embeddings_with_reference(
 @asset(
     required_resource_keys={"output_storage", "mlflow_resource"},
     group_name="autocalibration_train",
-    hooks={
-        hook_save_parameters,
-    },
 )
+@with_mlflow_parameter_saving
 def ac_preprocessing_parameters(
     context: AssetExecutionContext,
     ac_embeddings_aggregated_with_reference: dict[str, list[Embedding]],

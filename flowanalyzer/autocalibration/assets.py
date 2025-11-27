@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 
-from flowanalyzer.automation.hooks import hook_save_config_to_mflow_run
+from flowanalyzer.automation.decorators import with_mlflow_config_saving
 from flowanalyzer.data.configs import LoadEmbeddingsConfig, LoadReferencesConfig
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
@@ -20,16 +20,14 @@ from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
 @multi_asset(
-    required_resource_keys={"output_storage", "set_configuration"},
+    required_resource_keys={"output_storage", "set_configuration", "mlflow_resource"},
     group_name="fingerprints",
     outs={
         "ac_embedding_files": AssetOut(),
         "ac_embedding_loading_config": AssetOut(),
     },
-    hooks={
-        hook_save_config_to_mflow_run,
-    },
 )
+@with_mlflow_config_saving
 def ac_get_embedding_files(
     context: AssetExecutionContext,
     config: LoadEmbeddingsConfig,
