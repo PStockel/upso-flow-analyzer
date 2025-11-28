@@ -1,30 +1,55 @@
 ops:
-  autocalibration_model:
+  ac_aggregate_embeddings_with_reference:
     config:
-      bayes_alpha_1: 0.001
-      bayes_alpha_2: 0.01
-  embeddings_loaded:
+      aligned_timestamps_between_phases: false
+      combine_to_liquid: false
+      separator_sampling_time: 900
+  ac_embedding_normalization_parameters:
     config:
-      filter_string: single_state
-      file_extension: .hdf5
-      start_time: 2025-06-11 12:00:00
-      stop_time: 2025-06-11 17:00:00
-      use_full_embeddings: true
-  embeddings_preprocessed_train:
+      relative_noise_floor: 0.1
+      scale_metric: std
+  ac_embedding_references:
+    config:
+      file_extension: .csv
+  ac_embedding_references_filtered:
     config:
       apply_preprocessing: true
-      number_of_selected_features: 100
-  data_aggregated_with_reference:
+      max_time_diff: 1500
+      median_filter_window_size: 90
+  ac_flow_normalization_parameters:
     config:
-      combine_to_liquid: true
-      aligned_timestamps_between_phases: true
-      separator_sampling_time: 900
+      relative_noise_floor: 0.1
+      scale_metric: std
+  ac_get_embedding_files:
+    config:
+      file_extension: .hdf5
+      filter_string: mux_config
+      start_time: 2025-08-22 00:00:00
+      stop_time: 2025-08-23 00:00:00
+      use_features: false
+      use_full_embeddings: true
+  ac_model:
+    config:
+      model_name: ac-bayesianridge
+      model_params:
+        bayes_alpha_1: 0.001
+        bayes_alpha_2: 0.01
+  ac_outlier_detection_model:
+    config:
+      apply_outlier_detection: false
+      n_neighbors: 20
+  ac_preprocessing_parameters:
+    config:
+      apply_preprocessing: false
+      number_of_selected_features: 100
 resources:
   output_storage:
     config:
-      experiment_id: default_experiment
-      sensor_id: default_sensor
-  reference_storage:
+      experiment_id: LCU_Foster_Separator_801
+      sensor_id: rofm-n01-0006
+  reference_output_storage:
     config:
-      experiment_id: default_experiment
-      separator_id: default_separator
+      separator_id: LCU_Foster_Separator_801
+  set_configuration:
+    config:
+      save_as_sensor_config: false

@@ -26,7 +26,7 @@ jobs:
       id-token: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ github.head_ref }}
         name: ⬇️ Checkout repository
@@ -47,6 +47,15 @@ jobs:
         run: |
           az acr login --name $(echo ${{ env.IMAGE }} | cut -d'.' -f1)
 
+      - name: get Azure CLI access token
+        id: get_access_token
+        shell: bash
+        run: |
+          pipx install azure-cli
+          AZ_TOKEN=$(az account get-access-token --query accessToken -o tsv)
+          echo "::add-mask::$AZ_TOKEN"
+          echo "AZ_TOKEN=$AZ_TOKEN" >> "$GITHUB_OUTPUT"
+
       - name: 🏗️ Build and push Docker image
         id: push
         uses: docker/build-push-action@v6
@@ -61,8 +70,8 @@ jobs:
           cache-to: type=registry,ref=${{ env.IMAGE }}-cache,mode=max
           platforms: linux/amd64
           secrets: |
-            "POETRY_HTTP_BASIC_AZ_SLID_USERNAME=${{ secrets.POETRY_HTTP_BASIC_AZ_SLID_USERNAME }}"
-            "POETRY_HTTP_BASIC_AZ_SLID_PASSWORD=${{ secrets.POETRY_HTTP_BASIC_AZ_SLID_PASSWORD }}"
+            "POETRY_HTTP_BASIC_AZ_SLID_USERNAME=user"
+            "POETRY_HTTP_BASIC_AZ_SLID_PASSWORD=${{ steps.get_access_token.outputs.AZ_TOKEN }}"
 
   update-deployment:
     name: 🔄 Update Kubernetes Deployment
@@ -74,13 +83,13 @@ jobs:
 
     steps:
       - name: 🔧 Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
 
       - name: 🔧 Install Kustomize
         run: |
           go install sigs.k8s.io/kustomize/kustomize/v5@v5.0.1
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ github.head_ref }}
         name: ⬇️ Checkout repository
@@ -100,5 +109,5 @@ jobs:
           git config --global user.email 'action@github.com'
           git add deployment/kubernetes/overlays/development/kustomization.yaml
           git add deployment/kubernetes/overlays/production/kustomization.yaml
-          git commit -m "Update image tag to ${{ env.IMAGE_TAG }}"
+          git commit -m "chore(deploy): update image tag to ${{ env.IMAGE_TAG }}"
           git push

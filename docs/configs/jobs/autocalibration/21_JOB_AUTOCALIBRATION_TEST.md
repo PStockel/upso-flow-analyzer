@@ -72,10 +72,10 @@ Configures the aggregation of embeddings for testing.
 - **interpolate_reference_data (`bool`)**: Boolean flag to enable interpolation of reference data to a common time base.
 - **separator_sampling_time (`int`)**: Time interval for aggregation in seconds.
 
-#### **embeddings_preprocessed**
+#### **ac_embeddings_normalized_train**
 
 ```yaml
-embeddings_preprocessed:
+ac_embeddings_normalized_train:
   config:
     apply_preprocessing: true
     number_of_selected_features: 100
@@ -102,10 +102,10 @@ Configures the aggregation of estimated flows and references for evaluation.
 - **interpolate_reference_data (`bool`)**: Boolean flag to enable interpolation of reference data to a common time base.
 - **separator_sampling_time (`int`)**: Time interval for aggregation in seconds.
 
-#### **references_loaded**
+#### **ac_embedding_references**
 
 ```yaml
-references_loaded:
+ac_embedding_references:
   config:
     config_type: single_state
     file_extension: .hdf5

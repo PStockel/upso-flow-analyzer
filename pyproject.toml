@@ -2,7 +2,9 @@
 name = "flowanalyzer"
 version = "0.1.0"
 description = "Rosennxt Upstream optimisation flow analyzer"
-authors = ["Daniel Heile <dheile@rosen-nxt.com>"]
+authors = ["Daniel Heile <dheile@rosen-nxt.com>", "Philipp Stockel <pstockel@rosen-nxt.com>",
+    "Phillip Booker <pbooker@rosen-nxt.com>", "Anke Koke <pbooker@rosen-nxt.com>",
+    "Lei Liang <lliang@rosen-nxt.com>"]
 readme = "README.md"
 
 ### Core dependencies
@@ -12,16 +14,39 @@ numpy = "^1.26"
 scipy = "^1.14"
 h5py = "^3.12.1"
 scikit-learn = "^1.6.0"
-plotly = "^5.24.1"
 reportlab = "^4.3.1"
 GitPython = "^3.1.44"
 dotenv = "^0.9.9"
 dagster = "^1.11.0"
 dagster-webserver = "^1.10.18"
-flowmeter = {version="25.6.1", source = "az_slid" }
+flowmeter = { version = "25.6.1", source = "az_slid" }
 openpyxl = "^3.1.5"
 pandas = "^2.2.2"
 matplotlib = "3.9.2"
+mlflow = "^2.21.2"
+dagster-mlflow = "^0.27.11"
+joblib = "^1.5.2"
+fsspec = "^2024.12.0"
+pyyaml = "^6.0.2"
+requests = "^2.32.5"
+pydantic = "^2.12.4"
+
+### ML dependencies
+[tool.poetry.group.ml-cuda.dependencies]
+torch = [{ version = "^2.5.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'" },
+    { version = "2.5.1", markers = "sys_platform == 'darwin'" }]
+torchvision = [{ version = "^0.20.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'" },
+    { version = "^0.20.1", markers = "sys_platform == 'darwin'" }]
+
+[tool.poetry.group.ml-cuda]
+optional = true
+
+[tool.poetry.group.ml-cpu.dependencies]
+torch = "2.5.1"
+torchvision = "^0.20.1"
+
+[tool.poetry.group.ml-cpu]
+optional = true
 
 ### Azure ML dependencies
 [tool.poetry.group.azure.dependencies]
@@ -32,34 +57,25 @@ azure-cli = "^2.67.0"
 azure-identity = "^1.19.0"
 azure-ai-ml = "^1.23.1"
 adlfs = "^2024.12.0"
-fsspec = "^2024.12.0"
-torch = [{version = "^2.5.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'"},
-    {version = "2.2", markers = "sys_platform == 'darwin'"}]
-torchvision = [{version = "^0.20.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'"},
-    {version = "^0.17", markers = "sys_platform == 'darwin'"}]
-mlflow = "^2.21.2"
 azureml-mlflow = "^1.60.0.post1"
 
-
+### Development dependencies
 [tool.poetry.group.dev]
 optional = true
 
-###development dependencies
 [tool.poetry.group.dev.dependencies]
 pyqt5 = "^5.15"
-pyqt5-qt5= [{version = "5.15.2", markers = "sys_platform == 'win32'" },
-    {version="^5.15.2", markers = "sys_platform == 'linux' or sys_platform == 'darwin'"}]
-pyqtwebengine-qt5 = [{version = "5.15.2", markers = "sys_platform == 'win32'" },
-    {version="^5.15.2", markers = "sys_platform == 'linux' or sys_platform == 'darwin'"}]
+pyqt5-qt5 = [{ version = "5.15.2", markers = "sys_platform == 'win32'" },
+    { version = "^5.15.2", markers = "sys_platform == 'linux' or sys_platform == 'darwin'" }]
+pyqtwebengine-qt5 = [{ version = "5.15.2", markers = "sys_platform == 'win32'" },
+    { version = "^5.15.2", markers = "sys_platform == 'linux' or sys_platform == 'darwin'" }]
 spyder = "^5.5.5"
 python-pptx = "^0.6.23"
 avro = "^1.11.3"
-black= ">=25.1.0"
 pre-commit = ">=4.1.0"
 pytest = ">=8.3.5"
 ruff = ">=0.9.10"
-commitizen = "^4.4.1"
-pyyaml = "^6.0.2"
+python-semantic-release = "^10.5.2"
 
 
 [tool.poetry.group.dagster-k8s.dependencies]
@@ -87,10 +103,10 @@ line-length = 100
 
 [tool.ruff.lint]
 select = [
-    "E",    # Errors (pycodestyle)
-    "F",    # Pyflakes (general errors)
-    "W",    # Warnings (pycodestyle)
-    "C90",  # McCabe complexity
+    "E", # Errors (pycodestyle)
+    "F", # Pyflakes (general errors)
+    "W", # Warnings (pycodestyle)
+    "C90", # McCabe complexity
     "D100", # Missing docstring for public module
     "D101", # Missing docstring for public class
     "D102", # Missing docstring for public method
@@ -98,21 +114,21 @@ select = [
     "D105", # Missing docstring for magic method
     "D106", # Missing docstring for non-public method
     "D107", # Missing docstring for non-public function
-    "I",    # Sort imports
-    "PL",   # Potential problematic code
-    "N",    # pep8-naming
-    "RUF",  # Ruff-specific rules
-    "UP",   # Upgrade hints based on new language features
-    "S",    # Bandit security checks
+    "I", # Sort imports
+    "PL", # Potential problematic code
+    "N", # pep8-naming
+    "RUF", # Ruff-specific rules
+    "UP", # Upgrade hints based on new language features
+    "S", # Bandit security checks
 ]
 
 # Specify which rules are automatically fixable
 fixable = [
-    "E",    # Errors
-    "W",    # Warnings
-    "F",    # Pyflakes
-    "I",    # Sort Imports
-    "D",    # Docstring rules (covers D100 to D107)
+    "E", # Errors
+    "W", # Warnings
+    "F", # Pyflakes
+    "I", # Sort Imports
+    "D", # Docstring rules (covers D100 to D107)
     "PL"    # Potential problematic code
 ]
 
@@ -124,7 +140,35 @@ docstring-code-line-length = 100
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D", "S101", "PLR2004"]
 
-[tool.commitizen]
-name = "cz_conventional_commits"
-version = "0.1.0"
-tag_format = "v$version"
+
+[tool.semantic_release]
+version_toml = ["pyproject.toml:project.version"]
+major_on_zero = false
+commit_message = "chore(release): bump version to {version}"
+tag_format = "v{version}"
+
+
+[tool.semantic_release.branches.main]
+match = "main"
+prerelease = false
+
+[tool.semantic_release.branches.develop]
+match = "develop"
+prerelease = true   # Optional: Creates v1.0.0-rc.1 for prereleases
+prerelease_token = "rc"
+
+[tool.semantic_release.changelog.default_templates]
+changelog_file = "CHANGELOG.md"
+
+[tool.semantic_release.changelog]
+exclude_commit_patterns = []
+mode = "update"
+insertion_flag = "<!-- version list -->"
+
+[tool.semantic_release.commit_parser_options]
+minor_tags = ["feat"]
+patch_tags = ["fix", "perf", "refactor"]
+allowed_tags = ["feat", "fix", "perf", "build", "chore", "ci", "docs", "style", "refactor", "test"]
+default_bump_level = 0
+parse_squash_commits = true
+ignore_merge_commits = true
