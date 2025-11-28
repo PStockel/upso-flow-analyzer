@@ -116,6 +116,8 @@ def save_parameter_to_run(
     parameter: NormalizationParameters
     | EmbeddingPostprocessionParameters
     | EmbeddingNormalizationParameters
+    | EmbeddingPreprocessionParameters
+    | OutlierDetectionModel
     | FlowNormalizationParameters,
     run_id: str,
     subdir: str = "",
