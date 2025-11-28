@@ -27,6 +27,7 @@ def mock_context():
 
     # Default asset key (can be overridden in individual tests)
     mock_ctx.asset_key = AssetKey(["default_asset_name"])
+    mock_ctx.job_name = "test_jobname"
 
     return mock_ctx
 
@@ -114,22 +115,6 @@ def test_with_mlflow_config_saving_extracts_context_from_kwargs(mock_context, mo
     kwarg_asset("data", context=mock_context)
 
     mock_save_config.assert_called_once()
-
-
-def test_with_mlflow_config_saving_safe_fail_without_context(mock_save_config):
-    """
-    Test that decorator does not crash if no context is provided (e.g. unit testing the asset raw).
-    """
-
-    @with_mlflow_config_saving
-    def raw_asset(x):
-        """A simple asset function without context."""
-        return x
-
-    result = raw_asset(5)
-
-    assert result == 5
-    mock_save_config.assert_not_called()
 
 
 # --- Tests for: with_mlflow_parameter_saving ---

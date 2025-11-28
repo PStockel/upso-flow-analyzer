@@ -69,21 +69,17 @@ def ac_embedding_references_filtered(
     return prefiltered_references
 
 
-@multi_asset(
+@asset(
     required_resource_keys={"output_storage", "mlflow_resource"},
-    outs={
-        "ac_embedding_normalization_parameters": AssetOut(),
-        "ac_flow_normalization_parameters": AssetOut(),
-    },
     group_name="autocalibration_train",
 )
 @with_mlflow_parameter_saving
-def ac_fit_normalization(
+def ac_embedding_normalization_parameters(
+    context: AssetExecutionContext,
     ac_embeddings_loaded: list[Embedding],
-    ac_embedding_references_filtered: dict[str, list[FlowData]],
     config: EmbeddingNormalizationConfig,
 ):
-    """Asset to fit normalization parameters for reference data and embeddings."""
+    """Asset to fit normalization parameters for embeddings."""
 
     embedding_normalization_parameters = EmbeddingNormalizationParameters(
         scale_metric=config.scale_metric,
@@ -93,22 +89,14 @@ def ac_fit_normalization(
         embeddings=ac_embeddings_loaded,
     )
 
-    flow_normalization_parameters = FlowNormalizationParameters(
-        scale_metric=config.scale_metric,
-    )
-    flow_normalization_parameters.update(
-        flowdata_for_phases=ac_embedding_references_filtered,
-    )
-    yield Output(
-        embedding_normalization_parameters, output_name="ac_embedding_normalization_parameters"
-    )
-    yield Output(flow_normalization_parameters, output_name="ac_flow_normalization_parameters")
+    return Output(embedding_normalization_parameters)
 
 
 @asset(
     group_name="autocalibration_train",
 )
 def ac_embeddings_normalized_train(
+    context: AssetExecutionContext,
     ac_embeddings_loaded: list[Embedding],
     ac_embedding_normalization_parameters: EmbeddingNormalizationParameters,
 ):
@@ -120,21 +108,6 @@ def ac_embeddings_normalized_train(
     )
 
     return embeddings_normalized_train
-
-
-@asset(
-    group_name="autocalibration_train",
-)
-def ac_references_normalized_train(
-    ac_embedding_references_filtered: dict[str, list[FlowData]],
-    ac_flow_normalization_parameters: FlowNormalizationParameters,
-):
-    """Asset to normalize flow reference data for training."""
-    references_normalized_train = normalize_flows(
-        flowdata_for_phases=ac_embedding_references_filtered,
-        normalization_parameters=ac_flow_normalization_parameters,
-    )
-    return references_normalized_train
 
 
 @asset(
@@ -175,14 +148,14 @@ def ac_outlier_detection_model(
 def ac_aggregate_embeddings_with_reference(
     context: AssetExecutionContext,
     ac_embeddings_normalized_train: list[Embedding],
-    ac_references_normalized_train: dict[str, list[FlowData]],
+    ac_embedding_references_filtered: dict[str, list[FlowData]],
     config: AggregationConfig,
 ):
     """Asset to aggregate the embeddings according to the reference data timestamps."""
 
     context.log.info(
         f"Aggregating {len(ac_embeddings_normalized_train)} embeddings and "
-        f" {len(ac_references_normalized_train)} reference data items.",
+        f" {len(ac_embedding_references_filtered)} reference data items.",
     )
 
     if config.combine_to_liquid:
@@ -194,7 +167,7 @@ def ac_aggregate_embeddings_with_reference(
     embeddings_aggregated_with_reference, references_aggregated_to_embeddings = (
         aggregate_embeddings_to_reference(
             embeddings=ac_embeddings_normalized_train,
-            reference_flowdata=ac_references_normalized_train,
+            reference_flowdata=ac_embedding_references_filtered,
             separator_sampling_time=config.separator_sampling_time,
             aligned_timestamps_between_phases=aligned_timestamps,
             combine_to_liquid=config.combine_to_liquid,
@@ -215,6 +188,44 @@ def ac_aggregate_embeddings_with_reference(
         output_name="ac_references_aggregated_to_embeddings",
     )
     yield Output(used_config, output_name="ac_aggregation_config")
+
+
+@asset(
+    required_resource_keys={"output_storage", "mlflow_resource"},
+    group_name="autocalibration_train",
+)
+@with_mlflow_parameter_saving
+def ac_flow_normalization_parameters(
+    context: AssetExecutionContext,
+    ac_references_aggregated_to_embeddings: dict[str, list[FlowData]],
+    config: EmbeddingNormalizationConfig,
+):
+    """Asset to fit normalization parameters for reference data ."""
+
+    flow_normalization_parameters = FlowNormalizationParameters(
+        scale_metric=config.scale_metric,
+    )
+    flow_normalization_parameters.update(
+        flowdata_for_phases=ac_references_aggregated_to_embeddings,
+    )
+
+    return Output(flow_normalization_parameters)
+
+
+@asset(
+    group_name="autocalibration_train",
+)
+def ac_references_normalized_train(
+    context: AssetExecutionContext,
+    ac_references_aggregated_to_embeddings: dict[str, list[FlowData]],
+    ac_flow_normalization_parameters: FlowNormalizationParameters,
+):
+    """Asset to normalize flow reference data for training."""
+    references_normalized_train = normalize_flows(
+        flowdata_for_phases=ac_references_aggregated_to_embeddings,
+        normalization_parameters=ac_flow_normalization_parameters,
+    )
+    return references_normalized_train
 
 
 @asset(
@@ -284,7 +295,7 @@ def ac_embeddings_preprocessed_train(
 def ac_model(  # noqa: PLR0913
     context: AssetExecutionContext,
     ac_embeddings_preprocessed_train: dict[str, list[Embedding]],
-    ac_references_aggregated_to_embeddings: dict[str, list[FlowData]],
+    ac_references_normalized_train: dict[str, list[FlowData]],
     ac_aggregation_config: AggregationConfig,
     ac_embedding_model_dict: dict,
     config: AcModelConfig,
@@ -304,7 +315,7 @@ def ac_model(  # noqa: PLR0913
 
     autocalibration_model.fit(
         embeddings=ac_embeddings_preprocessed_train,
-        flowdata_reference=ac_references_aggregated_to_embeddings,
+        flowdata_reference=ac_references_normalized_train,
     )
 
     run_config = get_run_config(context)

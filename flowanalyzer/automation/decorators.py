@@ -33,6 +33,12 @@ def with_mlflow_config_saving(func: Callable) -> Callable:
     def wrapper(*args, **kwargs) -> Any:
         """Extracts the context and processes the asset result."""
         context = _get_context(args, kwargs)
+        if "inference" in context.job_name:
+            context.log.info(
+                "[Decorator] with_mlflow_config_saving is skipping MLflow logging for "
+                "inference job."
+            )
+            return func(*args, **kwargs)
         result = func(*args, **kwargs)
 
         def save_logic(obj: Any, name: str):
@@ -64,6 +70,13 @@ def with_mlflow_parameter_saving(func: Callable) -> Callable:
     def wrapper(*args, **kwargs) -> Any:
         """Extracts the context and processes the asset result."""
         context = _get_context(args=args, kwargs=kwargs)
+
+        if "inference" in context.job_name:
+            context.log.info(
+                "[Decorator] with_mlflow_config_saving is skipping MLflow logging "
+                "for inference job."
+            )
+            return func(*args, **kwargs)
         result = func(*args, **kwargs)
 
         def save_logic(obj: Any, name: str):

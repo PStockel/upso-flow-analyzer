@@ -4,15 +4,19 @@ ops:
       aligned_timestamps_between_phases: false
       combine_to_liquid: false
       separator_sampling_time: 900
+  ac_embedding_normalization_parameters:
+    config:
+      relative_noise_floor: 0.1
+      scale_metric: std
   ac_embedding_references:
     config:
-      file_extension: .parquet
+      file_extension: .csv
   ac_embedding_references_filtered:
     config:
-      apply_preprocessing: false
+      apply_preprocessing: true
       max_time_diff: 1500
       median_filter_window_size: 90
-  ac_fit_normalization:
+  ac_flow_normalization_parameters:
     config:
       relative_noise_floor: 0.1
       scale_metric: std
@@ -20,10 +24,10 @@ ops:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-09-15 00:00:00
-      stop_time: 2025-09-15 02:00:00
+      start_time: 2025-08-22 00:00:00
+      stop_time: 2025-08-23 00:00:00
       use_features: false
-      use_full_embeddings: false
+      use_full_embeddings: true
   ac_model:
     config:
       model_name: ac-bayesianridge
@@ -32,11 +36,11 @@ ops:
         bayes_alpha_2: 0.01
   ac_outlier_detection_model:
     config:
-      apply_outlier_detection: true
+      apply_outlier_detection: false
       n_neighbors: 20
   ac_preprocessing_parameters:
     config:
-      apply_preprocessing: true
+      apply_preprocessing: false
       number_of_selected_features: 100
 resources:
   output_storage:
