@@ -73,7 +73,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
         return bscans_channeled
 
     @classmethod
-    def get_model_params(  # noqa: PLR0912 C901
+    def get_model_params(
         cls,
         model_name: Optional[str] = None,
         run_id: Optional[str] = None,
@@ -118,7 +118,12 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
             # TODO: remove this mapping in future versions
             elif key in ["input_size", "output_size"]:
                 params[key] = tuple(ast.literal_eval(value))
-            elif "channels" in key or key in ["blocks_per_stage", "version", "num_stages", "embedding_size"]:
+            elif "channels" in key or key in [
+                "blocks_per_stage",
+                "version",
+                "num_stages",
+                "embedding_size",
+            ]:
                 params[key] = int(value)
             else:
                 params[key] = value

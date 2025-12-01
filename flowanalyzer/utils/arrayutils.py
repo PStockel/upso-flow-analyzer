@@ -79,37 +79,6 @@ def denorm_from_min_to_max(
     return array * (max_val - min_val) + min_val
 
 
-def compose_bscans_to_two_channel_tensor(
-    batch: list[BScan],
-) -> dict:
-    """
-    Collate a list of BScan data objects into a dictionary containing the timestamps
-    and batched tensor with two channels (2C, real, imag).
-
-    Args:
-        batch: List of BScan objects to collate.
-
-    Returns:
-        Dictionary with batched tensor holding the BScan data and np.ndarray holding the
-            corresponding timestamps.
-    """
-
-    composed_dict = compose_bscans_to_tensor(batch=batch)
-    combined = composed_dict["input_tensor"].view(
-        composed_dict["input_tensor"].shape[0] * composed_dict["input_tensor"].shape[1],
-        1,
-        composed_dict["input_tensor"].shape[2],
-        composed_dict["input_tensor"].shape[3],
-    )
-
-    out = {
-        "timestamps": composed_dict["timestamps"],
-        "input_tensor": combined,
-    }
-
-    return out
-
-
 def compose_bscans_to_tensor(batch: list[BScan]) -> dict:
     """
     Collate a list of channeled BScan data objects into a dictionary containing the
@@ -149,7 +118,7 @@ def compose_bscans_to_tensor(batch: list[BScan]) -> dict:
     return out
 
 
-def calculate_corration(v1, v2):
+def calculate_correlation(v1, v2):
     """
     Calculate the correlation between two vectors.
 

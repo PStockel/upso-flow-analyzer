@@ -1,15 +1,17 @@
 name: 🧪 pytest
 
 on:
+  push:
+    branches: [ "main", "develop" ]
   pull_request:
-    # branches:
-    #   - develop
     types: [opened, reopened, synchronize]
   workflow_dispatch:
 
 permissions:
   contents: read
   id-token: write
+  pull-requests: write
+  actions: read
 
 jobs:
   test:
@@ -24,15 +26,13 @@ jobs:
 
     steps:
       - name: ⬇️ Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
-      # install poetry before running setup-python:
-      # https://github.com/actions/setup-python/blob/main/docs/advanced-usage.md#caching-packages
       - name: 📦 Install Poetry
         run: pipx install poetry
 
       - name: 🐍 Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
           cache: poetry
@@ -64,10 +64,43 @@ jobs:
       - name: 🧪 Run tests
         run: |
           mkdir results
-          poetry run pytest --junitxml=results/test-results-${{ matrix.python-version }}-${{matrix.os}}.xml
+          poetry run pytest --cov-report=term-missing:skip-covered --cov-report=html:htmlcov --cov-report=json:results/coverage.json --cov=flowanalyzer --junitxml=results/test-results-${{ matrix.python-version }}-${{matrix.os}}.xml tests/ | tee pytest-coverage.txt
 
-      - name: ⬆️ Upload pytest results
-        uses: actions/upload-artifact@v5
+      - name: ⬇️ Download Coverage from Target Base
+        if: github.event_name == 'pull_request' && matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_BRANCH: ${{ github.base_ref }}
+        run: |
+          echo "Trying to download coverage from branch: $TARGET_BRANCH"
+          gh run download -n coverage-data -b "$TARGET_BRANCH" --dir results-base || echo "No coverage artifact found on $TARGET_BRANCH yet."
+
+      - name: 📝 Prepare Coverage Comment
+        if: github.event_name == 'pull_request' && matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+
+        run: python .github/scripts/compare_coverage.py
+        env:
+          TARGET_BRANCH: ${{ github.base_ref }}
+
+      - name: 💬 Post Coverage Comment
+        if: github.event_name == 'pull_request' && matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        uses: marocchino/sticky-pull-request-comment@v2
         with:
-          name: pytest-results-${{ matrix.python-version }}-${{matrix.os}}
-          path: results/test-results-${{ matrix.python-version }}-${{matrix.os}}.xml
+          header: coverage-report
+          path: coverage-summary.md
+
+      - name: 📤 Upload Coverage Data (Reference)
+        if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-data
+          path: results/coverage.json
+          overwrite: true
+          retention-days: 90  # max retention of GitHub Actions artifacts
+
+      - name: 📤 Upload HTML Report
+        if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-html-report
+          path: htmlcov/

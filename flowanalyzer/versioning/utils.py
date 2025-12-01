@@ -6,7 +6,6 @@ import logging
 from pathlib import Path
 from typing import Optional
 
-import mlflow
 import numpy as np
 from dagster import Config
 
@@ -100,8 +99,8 @@ def save_config_to_run(
         subdir (str | Path): Subdirectory where the config file should be located.
         logger (logging.Logger): A logger object to use for logging messages.
     """
-    if not run_id:
-        run_id = mlflow.tracking.fluent._get_or_start_run().info.run_id
+    if run_id is None:
+        raise ValueError("'run_id' must be provided for saving artifacts to run.")
     config_path = get_config_path(config=config, subdir=subdir)
     data_storage = get_run_artifact_storage(run_id=run_id)
     save_standard_config(
@@ -133,6 +132,8 @@ def save_parameter_to_run(
         subdir: Subdirectory where the parameter file should be located.
         logger: A logger object to use for logging messages.
     """
+    if run_id is None:
+        raise ValueError("'run_id' must be provided for saving artifacts to run.")
     data_storage = get_run_artifact_storage(run_id=run_id)
     file_path = parameter.get_file_path(subdir=subdir)
     with data_storage.open_write_stream(file_path) as file:

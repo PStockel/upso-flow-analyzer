@@ -90,19 +90,17 @@ def with_mlflow_parameter_saving(func: Callable) -> Callable:
             if not is_target:
                 return
 
+            if isinstance(obj, Output):
+                obj = (obj.value,)
+
             if obj is None:
                 if context:
                     context.log.warning(f"[Decorator] '{name}' is None, skipping save to mlflow.")
                 return
 
-            if isinstance(obj, Output):
-                _save_artifact(
-                    context=context, obj=obj.value, name=f"{name}", save_func=save_parameter_to_run
-                )
-            else:
-                _save_artifact(
-                    context=context, obj=obj, name=f"{name}", save_func=save_parameter_to_run
-                )
+            _save_artifact(
+                context=context, obj=obj, name=f"{name}", save_func=save_parameter_to_run
+            )
 
         return _handle_asset_result(result=result, context=context, save_logic=save_logic)
 

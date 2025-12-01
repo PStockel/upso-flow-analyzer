@@ -296,7 +296,7 @@ class BaseAutoEncoder(AbstractFingerprintModel):
     ) -> dict:
         """
         Collate a list of channeled BScan data objects into a batched tensor with two Nx2 channels.
-        Use one of compose_bscans_to_two_channel_tensor or compose_bscans_to_single_channel_tensor.
+        Default: compose_bscans_to_single_channel_tensor.
 
         Args:
             batch: List of BScan objects to collate.

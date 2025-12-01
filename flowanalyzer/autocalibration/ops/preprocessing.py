@@ -12,7 +12,7 @@ from sklearn.preprocessing import StandardScaler
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.utils.arrayutils import calculate_corration
+from flowanalyzer.utils.arrayutils import calculate_correlation
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 
 
@@ -101,7 +101,7 @@ class EmbeddingPreprocessionParameters:
         correlations = []
         for idx_in_embedding in range(embeddings_array.shape[1]):
             v1 = embeddings_array[:, idx_in_embedding]
-            corr = calculate_corration(v1, reference_array)
+            corr = calculate_correlation(v1, reference_array)
             correlations.append([idx_in_embedding, corr])
         # select the data
         vector = sorted(correlations, key=lambda x: x[1], reverse=True)

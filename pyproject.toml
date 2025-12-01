@@ -74,6 +74,7 @@ python-pptx = "^0.6.23"
 avro = "^1.11.3"
 pre-commit = ">=4.1.0"
 pytest = ">=8.3.5"
+pytest-cov = "^7.0.0"
 ruff = ">=0.9.10"
 python-semantic-release = "^10.5.2"
 

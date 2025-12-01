@@ -6,10 +6,6 @@ Please describe your changes in detail and provide any necessary context.
 
 Please make sure you've completed the following tasks before submitting this pull request:
 
-- [ ] Pre-commit hooks were executed
-- [ ] Changes have been reviewed by at least one other developer
+- [ ] Changes have been reviewed by GitHub copilot
 - [ ] Tests have been added or updated to cover the changes (only necessary if the changes affect the executable code)
-- [ ] All tests ran successfully
-- [ ] All merge conflicts are resolved
 - [ ] Optional: Documentation has been updated to reflect the changes
-
