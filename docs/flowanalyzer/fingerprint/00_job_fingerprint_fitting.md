@@ -13,7 +13,7 @@ Before launching the `00_job_fingerprint_fitting` job, ensure the following step
 - **Environment Setup:**
   - Define the `INPUT_DATA_LOCATION`, `OUTPUT_DATA_LOCATION` and `EXPERIMENT_LOCATION` environment variables as well as the `ML_FLOW...` variables. These variables specify the base directories for input data and experiment outputs, respectively. Default values can be taken from the `sample.env` file in the project root.
 - **Encoder & Decoder Weights:**
-  - Make sure the backbone model you defined in the config for the`fp_model` asset exists and is regeistered und the defined name.
+  - Make sure the backbone model you defined in the config for the`embedding_model_train` asset exists and is regeistered und the defined name.
 
 ## 3. Configuration Options
 

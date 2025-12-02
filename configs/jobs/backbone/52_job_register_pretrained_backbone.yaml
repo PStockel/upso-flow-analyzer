@@ -1,4 +1,0 @@
-ops:
-  pretrained_backbone:
-    config:
-      model_name: bb-pretrainedresnet

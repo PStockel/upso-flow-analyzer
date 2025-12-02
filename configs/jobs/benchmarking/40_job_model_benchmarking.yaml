@@ -1,0 +1,32 @@
+ops:
+  embeddings_loaded:
+    config:
+      filter_string: single_state
+      file_extension: .hdf5
+      start_time: 2025-06-11 12:00:00
+      stop_time: 2025-06-11 17:00:00
+      use_full_embeddings: true
+  references_loaded:
+    config:
+      reference_file_pattern: gaslift
+  data_aggregated_with_reference:
+    config:
+      combine_to_liquid: true
+      aligned_timestamps_between_phases: true
+      separator_sampling_time: 900
+  model_benchmark:
+    config:
+      allowed_delta: 1000
+      standardize_pca: false
+resources:
+  output_storage:
+    config:
+      experiment_id: default_experiment
+      sensor_id: default_sensor
+  reference_storage:
+    config:
+      experiment_id: default_experiment
+      separator_id: default_separator
+#  model_storage:
+#    config:
+#      model_base_path: ./data/models

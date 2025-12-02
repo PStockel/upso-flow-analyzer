@@ -8,75 +8,109 @@ from typing import Any
 
 import pandas as pd
 
-from flowanalyzer.preprocess_reference.configs import FilterConfig
-from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
+from flowanalyzer.preprocess_reference.configs import (
+    FilterConfig,
+)
 
 
 def filter_reference_data(
-    reference_group: ReferenceDataGroup,
+    reference_data: pd.DataFrame,
     filter_config: FilterConfig,
     logger: logging.Logger,
-) -> ReferenceDataGroup:
+) -> pd.DataFrame:
     """
     Filters the reference DataFrame based on the provided parameters.
 
     Args:
-        reference_group: The data group containing the DataFrame and its unit.
+        reference_data: The DataFrame containing the reference data to be filtered.
         filter_config: Configuration parameters for filtering operations.
             - filter_by_columns: Configuration for removing specified columns.
             - filter_by_time: Configuration for filtering by time range.
             - filter_by_attributes: Configuration for filtering by attributes.
         logger: Logger for logging information during the filtering process.
     """
-    reference_data = reference_group.data.copy()
+    result_df = reference_data.copy()
 
+    if filter_config.filter_by_columns:
+        logger.info("Applying filter_by_columns")
+        result_df = drop_specified_columns(
+            df=result_df,
+            columns_to_remove=filter_config.filter_by_columns.columns_to_remove,
+        )
+    if filter_config.filter_by_time:
+        logger.info("Applying filter_by_time")
+        result_df = filter_by_time_range(
+            df=result_df,
+            time_col=filter_config.filter_by_time.time_col,
+            start_time=filter_config.filter_by_time.start_time,
+            end_time=filter_config.filter_by_time.end_time,
+        )
+    if filter_config.filter_by_attributes:
+        logger.info("Applying filter_by_attributes")
+        result_df = filter_by_attributes_rules(
+            df=result_df,
+            required_non_null=filter_config.filter_by_attributes.required_non_null,
+            invalid_values_per_col=filter_config.filter_by_attributes.invalid_values_per_col,
+        )
     if all(getattr(filter_config, field) is None for field in filter_config.__class__.model_fields):
         logger.info("All filter parameters are None, returning original DataFrame")
-    else:
-        if filter_config.filter_by_columns:
-            logger.info("Applying filter_by_columns")
-            reference_data = drop_specified_columns(
-                reference_data=reference_data,
-                columns_to_remove=filter_config.filter_by_columns.columns_to_remove,
-            )
-        if filter_config.filter_by_attributes:
-            logger.info("Applying filter_by_attributes")
-            reference_data = filter_by_attributes_rules(
-                reference_data=reference_data,
-                required_non_null=filter_config.filter_by_attributes.required_non_null,
-                invalid_values_per_col=filter_config.filter_by_attributes.invalid_values_per_col,
-            )
 
-    return ReferenceDataGroup(data=reference_data, unit=reference_group.unit)
+    return result_df
 
 
 ### Utility functions for filter operations ###
-def drop_specified_columns(
-    reference_data: pd.DataFrame, columns_to_remove: list[str]
-) -> pd.DataFrame:
+def drop_specified_columns(df: pd.DataFrame, columns_to_remove: list[str]) -> pd.DataFrame:
     """
     Drop specified columns from the DataFrame.
     Args:
-        reference_data: The input DataFrame.
+        df: The input DataFrame.
         columns_to_remove: List of column names to remove.
     Returns:
         DataFrame with specified columns removed.
     """
-    ref_df = reference_data.copy()
+    df = df.copy()
 
     columns_to_filter = columns_to_remove
     if columns_to_filter:
         columns_to_filter = [col.strip().lower() for col in columns_to_filter]
-        ref_df = ref_df.drop(
-            columns=[col for col in ref_df.columns if col.lower() in columns_to_filter],
+        df = df.drop(
+            columns=[col for col in df.columns if col.lower() in columns_to_filter],
             errors="ignore",
         )
 
-    return ref_df
+    return df
+
+
+def filter_by_time_range(
+    df: pd.DataFrame,
+    time_col: str,
+    start_time: str,
+    end_time: str,
+) -> pd.DataFrame:
+    """
+    Filters a DataFrame to include only rows within the specified start and end time.
+    Args:
+        df: The input DataFrame.
+        time_col: Column name containing time data.
+        start_time: Start time in ISO format (optional).
+        end_time: End time in ISO format (optional).
+    Returns:
+        Filtered DataFrame.
+    """
+    filtered_df = df.copy()
+    filtered_df[time_col] = pd.to_datetime(filtered_df[time_col])
+    if start_time:
+        start_ts = pd.to_datetime(start_time).value
+        filtered_df = filtered_df[filtered_df[time_col].astype("int64") >= start_ts]
+    if end_time:
+        end_ts = pd.to_datetime(end_time).value
+        filtered_df = filtered_df[filtered_df[time_col].astype("int64") <= end_ts]
+
+    return filtered_df
 
 
 def filter_by_attributes_rules(
-    reference_data: pd.DataFrame,
+    df: pd.DataFrame,
     required_non_null: list[str],
     invalid_values_per_col: dict[str, list[Any]],
 ) -> pd.DataFrame:
@@ -86,19 +120,19 @@ def filter_by_attributes_rules(
     - Forbidden values in certain columns
 
     Args:
-        reference_data: The input DataFrame.
+        df: The input DataFrame.
         required_non_null: Columns that must not have NaN.
         invalid_values_per_col: Dict mapping column names to a list of disallowed values.
     Returns:
         Filtered DataFrame.
     """
-    ref_df = reference_data.copy()
+    result = df.copy()
 
     if required_non_null:
-        ref_df = ref_df.dropna(subset=required_non_null)
+        result = result.dropna(subset=required_non_null)
 
     if invalid_values_per_col:
         for col, bad_values in invalid_values_per_col.items():
-            ref_df = ref_df[~ref_df[col].isin(bad_values)]
+            result = result[~result[col].isin(bad_values)]
 
-    return ref_df
+    return result

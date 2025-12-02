@@ -1,6 +1,6 @@
 data "azurerm_storage_account" "dagster_logs" {
-  resource_group_name = "rg-dagster-${var.environment}-northeu"
-  name                = "strofmdagster${var.environment}northeuw"
+  resource_group_name = "rg-dagster-dev-northeu"
+  name                = "strofmdagsterdevnortheuw"
 }
 
 resource "azurerm_role_assignment" "dagster_logs" {
@@ -64,9 +64,6 @@ module "data_storage_account" {
     }
     models = {
       name = "models"
-    }
-    datasets = {
-      name = "datasets"
     }
   }
 

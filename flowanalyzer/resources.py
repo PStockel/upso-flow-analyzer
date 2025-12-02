@@ -1,22 +1,13 @@
 """This file contains Dagster resources for managing input and output data storage."""
 
 import os
-from contextlib import contextmanager
 
-from dagster import (
-    AssetExecutionContext,
-    Config,
-    ConfigurableResource,
-    InitResourceContext,
-    resource,
-)
-from dagster_mlflow import mlflow_tracking
+import mlflow
+from dagster import AssetExecutionContext, Config, resource
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
-from flowanalyzer.utils.dagsterutils import get_experiment_name
-from flowanalyzer.utils.filenames import Dirnames, Jobnames
-from flowanalyzer.utils.mlflowutils import ConfiguredDagsterMlflow, set_mlflow_run_name
+from flowanalyzer.utils.filenames import Dirnames
 
 
 class ResourceConfig(Config):
@@ -38,7 +29,7 @@ class ConfigurationStorageConfig(ResourceConfig):
 class SetJobConfigurationConfig(ResourceConfig):
     """Configuration for setting the job configuration."""
 
-    save_as_sensor_config: bool = False
+    set_config: bool = False
 
 
 class EmptyProcessedConfig(ResourceConfig):
@@ -47,18 +38,11 @@ class EmptyProcessedConfig(ResourceConfig):
     empty_processed: bool = False
 
 
-class DatasetStorageConfig(ResourceConfig):
-    """Configuration for dataset storage."""
-
-    dataset_base_path: str = os.getenv("DATASET_LOCATION")
-
-
 class InputStorageConfig(ResourceConfig):
     """Configuration for input data storage."""
 
     input_base_path: str = os.getenv("INPUT_DATA_LOCATION")
-    sensor_id: str = "rofm-n01-0006"
-    subfolder: str = "wf"
+    sensor_id: str = "rofm-emat-n01-0008"
     experiment_id: str = "LCU_Foster_Separator_801"
 
 
@@ -66,7 +50,7 @@ class OutputStorageConfig(ResourceConfig):
     """Configuration for output data storage."""
 
     output_base_path: str = os.getenv("OUTPUT_DATA_LOCATION")
-    sensor_id: str = "rofm-n01-0006"
+    sensor_id: str = "rofm-emat-n01-0008"
     experiment_id: str = "LCU_Foster_Separator_801"
 
 
@@ -75,7 +59,7 @@ class ReferenceStorageConfig(ResourceConfig):
 
     reference_base_path: str = os.getenv("REFERENCE_DATA_LOCATION")
     separator_id: str = "LCU_Foster_Separator_801"
-    experiment_id: str = "manual_export"
+    experiment_id: str = "default_experiment"
 
 
 class ReferenceOutputStorageConfig(ResourceConfig):
@@ -85,22 +69,28 @@ class ReferenceOutputStorageConfig(ResourceConfig):
     separator_id: str = "LCU_Foster_Separator_801"
 
 
+class ModelStorageConfig(ResourceConfig):
+    """Configuration for model data storage."""
+
+    model_base_path: str = os.getenv("MODEL_LOCATION")
+
+
 @resource(config_schema=SetJobConfigurationConfig.to_config_schema())
-def set_configuration(context: InitResourceContext) -> bool:
+def set_configuration(context: AssetExecutionContext) -> bool:
     """Asset to create a data storage instance pointing to the input data path."""
     config = SetJobConfigurationConfig.from_context(context)
-    return config.save_as_sensor_config
+    return config.set_config
 
 
 @resource(config_schema=EmptyProcessedConfig.to_config_schema())
-def empty_processed(context: InitResourceContext) -> bool:
+def empty_processed(context: AssetExecutionContext) -> bool:
     """Asset to create a data storage instance pointing to the input data path."""
     config = EmptyProcessedConfig.from_context(context)
     return config.empty_processed
 
 
 @resource(config_schema=ConfigurationStorageConfig.to_config_schema())
-def configuration_storage(context: InitResourceContext) -> DataStorage:
+def configuration_storage(context: AssetExecutionContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the configuration data path."""
     config = ConfigurationStorageConfig.from_context(context)
     data_path = get_joined_path(config.input_base_path, [Dirnames.sensor_configurations])
@@ -108,22 +98,26 @@ def configuration_storage(context: InitResourceContext) -> DataStorage:
     return storage
 
 
+class MLflowConfig(ResourceConfig):
+    """Configuration for MLflow tracking."""
+
+    tracking_uri: str = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
+    artifact_location: str = os.getenv("MLFLOW_ARTIFACT_LOCATION", "./data/models")
+    experiment_name: str = "Default"
+    system_metric_logging: str = os.getenv("MLFLOW_ENABLE_SYSTEM_METRICS_LOGGING", "false")
+
+
 @resource(config_schema=InputStorageConfig.to_config_schema())
-def input_storage(context: InitResourceContext) -> DataStorage:
+def input_storage(context: AssetExecutionContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the input data path."""
     config = InputStorageConfig.from_context(context)
-    data_path = get_joined_path(
-        config.input_base_path,
-        [config.sensor_id, config.subfolder, config.experiment_id]
-        if config.subfolder
-        else [config.sensor_id, config.experiment_id],
-    )
+    data_path = get_joined_path(config.input_base_path, [config.sensor_id, config.experiment_id])
     storage = create_data_storage(data_path)
     return storage
 
 
 @resource(config_schema=OutputStorageConfig.to_config_schema())
-def output_storage(context: InitResourceContext) -> DataStorage:
+def output_storage(context: AssetExecutionContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the output data path."""
     config = OutputStorageConfig.from_context(context)
     data_path = get_joined_path(config.output_base_path, [config.sensor_id, config.experiment_id])
@@ -132,16 +126,18 @@ def output_storage(context: InitResourceContext) -> DataStorage:
 
 
 @resource(config_schema=ReferenceStorageConfig.to_config_schema())
-def reference_storage(context: InitResourceContext) -> DataStorage:
+def reference_storage(context: AssetExecutionContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the reference data path."""
     config = ReferenceStorageConfig.from_context(context)
-    data_path = get_joined_path(config.reference_base_path, [config.separator_id])
+    data_path = get_joined_path(
+        config.reference_base_path, [config.separator_id, config.experiment_id]
+    )
     storage = create_data_storage(data_path)
     return storage
 
 
 @resource(config_schema=ReferenceOutputStorageConfig.to_config_schema())
-def reference_output_storage(context: InitResourceContext) -> DataStorage:
+def reference_output_storage(context: AssetExecutionContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the reference output data path."""
     config = ReferenceOutputStorageConfig.from_context(context)
     data_path = get_joined_path(config.reference_out_base_path, [config.separator_id])
@@ -149,48 +145,26 @@ def reference_output_storage(context: InitResourceContext) -> DataStorage:
     return storage
 
 
-@resource(config_schema=DatasetStorageConfig.to_config_schema())
-def dataset_storage(context: InitResourceContext) -> DataStorage:
-    """Asset to create a data storage instance pointing to the dataset data path."""
-    config = DatasetStorageConfig.from_context(context)
-    storage = create_data_storage(config.dataset_base_path)
+@resource(config_schema=ModelStorageConfig.to_config_schema())
+def model_storage(context: AssetExecutionContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the model data path."""
+    config = ModelStorageConfig.from_context(context)
+    storage = create_data_storage(config.model_base_path)
     return storage
 
 
-class MlflowTrackingWithRunName(ConfigurableResource):
-    """
-    Resource for MLflow tracking with automatic run naming.
-
-    This resource sets up MLflow tracking from the dagster-mlflow integration and
-    automatically sets the run name based on the Dagster job name and run ID.
-    """
-
-    tracking_uri: str = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
-    artifact_location: str = os.getenv("MLFLOW_ARTIFACT_LOCATION", "./data/models")
-    system_metric_logging: str = os.getenv("MLFLOW_ENABLE_SYSTEM_METRICS_LOGGING", "false")
-
-    @contextmanager
-    def yield_for_execution(self, context: InitResourceContext):
-        """Context manager to yield the MLflow client with the run name set."""
-        should_skip_run = [Jobnames.fingerprint_inference, Jobnames.autocalibration_inference]
-
-        experiment_name = get_experiment_name(context.run.job_name)
-        mlflow_config = {
-            "tracking_uri": self.tracking_uri,
-            "experiment_name": experiment_name,
-        }
-        inner_context = context.replace_config(mlflow_config)
-
-        if context.run.job_name in should_skip_run:
-            context.log.info(
-                f"Providing MLflow client without starting run for job: {context.run.job_name}"
-            )
-            yield ConfiguredDagsterMlflow(inner_context)
-        else:
-            with contextmanager(mlflow_tracking.resource_fn)(inner_context) as mlflow_client:
-                context.log.info("MLflow run started. Setting run name...")
-                set_mlflow_run_name(
-                    dagster_job_name=context.run.job_name,
-                )
-                context.log.info(f"MLflow run name set for experiment '{experiment_name}'.")
-                yield mlflow_client
+@resource(config_schema=MLflowConfig.to_config_schema())
+def mlflow_resource(context: AssetExecutionContext) -> mlflow:
+    """Asset to create an MLflow client instance."""
+    config = MLflowConfig.from_context(context)
+    mlflow.set_tracking_uri(config.tracking_uri)
+    if mlflow.get_experiment_by_name(config.experiment_name) is None:
+        mlflow.create_experiment(
+            config.experiment_name,
+            artifact_location=config.artifact_location,
+        )
+    else:
+        mlflow.set_experiment(config.experiment_name)
+    os.environ["MLFLOW_ENABLE_SYSTEM_METRICS_LOGGING"] = config.system_metric_logging
+    mlflow.set_experiment(config.experiment_name)
+    return mlflow

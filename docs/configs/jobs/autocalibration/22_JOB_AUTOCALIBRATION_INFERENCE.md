@@ -70,10 +70,10 @@ Configures the aggregation of embeddings for inference.
 - **interpolate_reference_data (`bool`)**: Boolean flag to enable interpolation of reference data to a common time base.
 - **separator_sampling_time (`int`)**: Time interval for aggregation in seconds.
 
-#### **ac_embeddings_normalized_train**
+#### **embeddings_preprocessed**
 
 ```yaml
-ac_embeddings_normalized_train:
+embeddings_preprocessed:
   config:
     apply_preprocessing: true
     number_of_selected_features: 100

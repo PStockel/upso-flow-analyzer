@@ -2,14 +2,7 @@ name: 🧪 pytest
 
 on:
   pull_request:
-    # branches:
-    #   - develop
     types: [opened, reopened, synchronize]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-  id-token: write
 
 jobs:
   test:
@@ -24,41 +17,25 @@ jobs:
 
     steps:
       - name: ⬇️ Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
-      # install poetry before running setup-python:
-      # https://github.com/actions/setup-python/blob/main/docs/advanced-usage.md#caching-packages
-      - name: 📦 Install Poetry
-        run: pipx install poetry
-
-      - name: 🐍 Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v6
+      - name: 🐍 Setup Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-          cache: poetry
 
-      - name: 🔐 Login to Azure
-        uses: azure/login@v2
+      - name: 🔨 Setup Poetry
+        uses: abatilo/actions-poetry@v3
         with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
-      - name: 🔑 Get Azure CLI Access Token
-        id: get_access_token
-        shell: bash
-        run: |
-          AZ_TOKEN=$(az account get-access-token --query accessToken -o tsv)
-          echo "::add-mask::$AZ_TOKEN"
-          echo "AZ_TOKEN=$AZ_TOKEN" >> "$GITHUB_OUTPUT"
+          poetry-version: "2.1.2"
 
       - name: 🔨 Install dependencies
         env:
-          POETRY_HTTP_BASIC_AZ_SLID_USERNAME: user
-          POETRY_HTTP_BASIC_AZ_SLID_PASSWORD: ${{ steps.get_access_token.outputs.AZ_TOKEN }}
+          POETRY_HTTP_BASIC_AZ_SLID_USERNAME: ${{ secrets.POETRY_HTTP_BASIC_AZ_SLID_USERNAME }}
+          POETRY_HTTP_BASIC_AZ_SLID_PASSWORD: ${{ secrets.POETRY_HTTP_BASIC_AZ_SLID_PASSWORD }}
         run: |
           poetry config virtualenvs.create false
-          poetry install --with dev,ml-cpu --no-interaction
+          poetry install --with dev
           poetry run pip list
 
       - name: 🧪 Run tests
@@ -67,7 +44,7 @@ jobs:
           poetry run pytest --junitxml=results/test-results-${{ matrix.python-version }}-${{matrix.os}}.xml
 
       - name: ⬆️ Upload pytest results
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v4
         with:
           name: pytest-results-${{ matrix.python-version }}-${{matrix.os}}
           path: results/test-results-${{ matrix.python-version }}-${{matrix.os}}.xml

@@ -1,10 +1,9 @@
 """Module for Embedding and its utility functions."""
 
+import io
 import logging
 import os
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 import h5py
 import numpy as np
@@ -12,11 +11,9 @@ from git import Repo
 
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.model.versionedmodel import VersionedModel
 from flowanalyzer.utils.filenames import Dirnames
 
 
-@dataclass
 class Embedding:
     """
     Class representing an embedding.
@@ -41,22 +38,9 @@ class Embedding:
         self.timestamp = timestamp
         self.source_file = source_file
 
-    def to_dict(self) -> dict:
-        """Convert the Embedding instance to a dictionary."""
-        return {
-            "timestamp": self.timestamp,
-            "filepath": str(self.source_file.filepath) if self.source_file else None,
-            "storage_base_path": str(self.source_file.storage.base_path)
-            if self.source_file
-            else None,
-            "filename": self.source_file.filename if self.source_file else None,
-        }
-
 
 def get_embeddings_in_time(
-    embeddings: list[Embedding],
-    start_time: int,
-    end_time: int | None,
+    embeddings: list[Embedding], start_time: int, end_time: int | None
 ) -> list[Embedding]:
     """
     Get the Embedding objects from a given time range. If end_time is None, it will return all
@@ -89,7 +73,6 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
     logger: logging.Logger,
     run_id: str = "",
     job_name: str = "",
-    embedding_model: VersionedModel = None,
     postprocessed: bool = True,
 ):
     """
@@ -102,8 +85,6 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
         logger: Logger instance for warnings and infos
         run_id (str): ID of the Dagster run.
         job_name (str): Name of the Dagster job to store the embeddings in.
-        embedding_model (AbstractFingerprintModel): Embedding model used to generate the embeddings.
-        postprocessed (bool): Whether the embeddings are postprocessed or not.
     """
 
     if postprocessed:
@@ -111,7 +92,7 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
     else:
         filepath = Path(*[job_name, Dirnames.embedding, filename])
 
-    with data_storage.open_write_stream(filepath) as file:
+    with io.BytesIO() as file:
         with h5py.File(file, "w") as h5file:
             data_group_in_hdf5 = h5file.create_group("data")
 
@@ -119,28 +100,23 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
                 group_name = f"embedding_{embedding_idx:03d}"
                 group = data_group_in_hdf5.create_group(group_name)
                 group.attrs["timestamp"] = embedding.timestamp
-                group.create_dataset("data", data=embedding.embedding_data, compression="gzip")
+                group.create_dataset("data", data=embedding.embedding_data)
 
             config_grp = h5file.create_group("config")
 
             image_name = os.getenv("DAGSTER_CURRENT_IMAGE", None)
             config_grp.create_dataset(
-                "code_version",
-                data=image_name if image_name else Repo(".").head.commit.hexsha[:7],
+                "code_version", data=image_name if image_name else Repo(".").head.commit.hexsha[:7]
             )
             config_grp.create_dataset("dagster_run_id", data=run_id)
-            mlflow_fitting_run_id = embedding_model.run_id if embedding_model else "unknown"
-            config_grp.create_dataset("fingerprint_fitting_mlflow_run", data=mlflow_fitting_run_id)
-            fingerprint_model_name = (
-                embedding_model.registered_name if embedding_model else "unknown"
-            )
-            config_grp.create_dataset("fingerprint_model_name", data=fingerprint_model_name)
+        file.seek(0)
+        data_storage.put(filepath, file)
 
     logger.info(f"Saving {len(file_embeddings)} Embedding objects to {filepath}")
 
 
 def load_embeddings_from_file(
-    embedding_file: DataFile,
+    data_storage: DataStorage, embedding_file: DataFile
 ) -> list[Embedding]:
     """
     Load embeddings from a file.
@@ -151,45 +127,6 @@ def load_embeddings_from_file(
 
     Returns:
         list[Embedding]: List of Embedding objects loaded from the file.
-    """
-
-    embeddings = []
-
-    with embedding_file.get() as file:
-        with h5py.File(file, "r") as hdf5_file:
-            data_group_in_hdf5 = hdf5_file["data"]
-            for group_name in data_group_in_hdf5.keys():
-                group = data_group_in_hdf5[group_name]
-                timestamp = group.attrs["timestamp"]
-                embedding_data = group["data"][:]
-                embeddings.append(
-                    Embedding(
-                        timestamp=timestamp,
-                        embedding_data=embedding_data,
-                        source_file=embedding_file,
-                    ),
-                )
-    return embeddings
-
-
-def load_embeddings_from_file_with_model_info(
-    data_storage: DataStorage,
-    embedding_file: DataFile,
-    logger: Optional[logging.Logger] = None,
-) -> tuple[list[Embedding], dict]:
-    """
-    Load embeddings from a file and retrieve embedding model information.
-
-    Args:
-        data_storage: DataStorage instance to read the file.
-        embedding_file: Path to the embedding file.
-        logger: Logger instance for warnings and infos
-
-    Returns:
-        list[Embedding]: List of Embedding objects loaded from the file.
-        dict: Dictionary containing embedding model information:
-            model_name: Name of the embedding model used to generate the embeddings.
-            run_id: MLflow run ID of the embedding model used to generate the embeddings.
     """
 
     embeddings = []
@@ -206,26 +143,7 @@ def load_embeddings_from_file_with_model_info(
                         timestamp=timestamp,
                         embedding_data=embedding_data,
                         source_file=embedding_file,
-                    ),
-                )
-            config_group = hdf5_file.get("config", None)
-            if (
-                "fingerprint_fitting_mlflow_run" in config_group.keys()
-                and "fingerprint_model_name" in config_group.keys()
-            ):
-                embedding_model_run_id = config_group.get("fingerprint_fitting_mlflow_run").asstr()[
-                    ()
-                ]
-                embedding_model_name = config_group.get("fingerprint_model_name").asstr()[()]
-                embedding_model_dict = {
-                    "model_name": embedding_model_name,
-                    "run_id": embedding_model_run_id,
-                }
-            else:
-                embedding_model_dict = {"model_name": "unknown", "run_id": "unknown"}
-                if logger:
-                    logger.warning(
-                        f"Embedding model information not found in {embedding_file.filepath}. "
-                        f"Returning empty dictionary.",
                     )
-    return embeddings, embedding_model_dict
+                )
+
+    return embeddings

@@ -39,10 +39,7 @@ class Benchmarker:
     """
 
     def integrate_segment(
-        self,
-        X_time: np.ndarray,  # noqa: N803
-        X_vals: np.ndarray,  # noqa: N803
-        y_time: np.ndarray,
+        self, X_time: np.ndarray, X_vals: np.ndarray, y_time: np.ndarray
     ) -> np.ndarray:
         """
         Integrate the embedding sectionwise according to timestamps of prediction
@@ -56,7 +53,7 @@ class Benchmarker:
         return: X_vals_integrated (np.ndarray)
         """
 
-        X_vals_integrated = np.empty(y_time.shape[0])  # noqa: N806
+        X_vals_integrated = np.empty(y_time.shape[0])
 
         for separator_measurement_idx in range(
             y_time.shape[0]
@@ -69,7 +66,7 @@ class Benchmarker:
 
             # Select corresponding values in time range
             condition = (X_time >= min_time) & (X_time < max_time)
-            current_X_time, current_X_vals_embedded = (  # noqa: N806
+            current_X_time, current_X_vals_embedded = (
                 X_time[condition],
                 X_vals[condition],
             )
@@ -81,14 +78,14 @@ class Benchmarker:
 
         return X_vals_integrated
 
-    @staticmethod
     def plot_data(
-        X_times: np.ndarray,  # noqa: N803
-        X_vals: np.ndarray,  # noqa: N803
+        self,
+        X_times: np.ndarray,
+        X_vals: np.ndarray,
         y_times: np.ndarray,
         y_pred: np.ndarray,
         y_vals: np.ndarray,
-    ):
+    ) -> None:
         """
         Plots the predicted flows and ground-truth data and saves the figure temporarily.
 
@@ -201,10 +198,7 @@ class Benchmarker:
         plt.savefig(plot_filename, format="png")  # Save as png file
 
     def compute_statistics(
-        self,
-        X_vals: np.ndarray,  # noqa: N803
-        y_pred: np.ndarray,
-        y_vals: np.ndarray,
+        self, X_vals: np.ndarray, y_pred: np.ndarray, y_vals: np.ndarray
     ) -> dict:
         """
         Computes descriptive and correlated statistics of inputs
@@ -274,7 +268,7 @@ class Benchmarker:
 
         return stats
 
-    def create_pdf(  # noqa: PLR0915
+    def create_pdf(
         self,
         stats: dict,
         info: dict,
@@ -517,8 +511,8 @@ class Benchmarker:
 
     def benchmark_prediction(
         self,
-        X_times: np.ndarray,  # noqa: N803
-        X_vals: np.ndarray,  # noqa: N803
+        X_times: np.ndarray,
+        X_vals: np.ndarray,
         y_times: np.ndarray,
         y_vals: np.ndarray,
         info: dict,

@@ -166,7 +166,7 @@ def _setup_azure_blob_storage(container_name: str, blob_path: str = "") -> Azure
                 "Environment variable AZURE_STORAGE_ACCOUNT_NAME_IN must be set for Azure Blob "
                 f"Storage access for container '{container_name}'."
             )
-    elif container_name in ["results", "models", "reference", "datasets"]:
+    elif container_name in ["results", "models", "reference"]:
         account_name = os.environ.get("AZURE_STORAGE_ACCOUNT_NAME_OUT")
         if not account_name:
             raise ValueError(
@@ -176,7 +176,7 @@ def _setup_azure_blob_storage(container_name: str, blob_path: str = "") -> Azure
     else:
         raise ValueError(
             f"Invalid container name '{container_name}'. "
-            "Expected 'iothub', 'results', 'models', 'datasets' or 'reference'."
+            "Expected 'iothub', 'results', 'models', or 'reference'."
         )
 
     try:

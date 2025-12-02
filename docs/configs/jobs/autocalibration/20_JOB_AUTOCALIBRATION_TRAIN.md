@@ -54,10 +54,10 @@ Configures the loading of embedding files for autocalibration. You can filter by
 - **start_time (`str`)/stop_time (`str`)**: Defines the time window for loading files.
 - **use_full_embeddings (`bool`)**: Whether to use full or postprocessed embeddings.
 
-#### **ac_embedding_references**
+#### **references_loaded**
 
 ```yaml
-ac_embedding_references:
+references_loaded:
   config:
     config_type: single_state
     file_extension: .hdf5
@@ -91,10 +91,10 @@ Configures the aggregation of training data and references.
 - **interpolate_reference_data (`bool`)**: Boolean flag to enable interpolation of reference data to a common time base.
 - **separator_sampling_time (`int`)**: Time interval for aggregation in seconds.
 
-#### **ac_embeddings_preprocessed_train**
+#### **embeddings_preprocessed_train**
 
 ```yaml
-ac_embeddings_preprocessed_train:
+embeddings_preprocessed_train:
   config:
     apply_preprocessing: true
     number_of_selected_features: 100
@@ -105,10 +105,10 @@ Configures feature selection for embeddings using correlation with reference dat
 - **apply_preprocessing (`bool`)**: Enables or disables feature selection preprocessing.
 - **number_of_selected_features (`int`)**: Number of features to select based on correlation.
 
-#### **ac_model**
+#### **autocalibration_model**
 
 ```yaml
-ac_model:
+autocalibration_model:
   config:
     bayes_alpha_1: 0.001
     bayes_alpha_2: 0.01

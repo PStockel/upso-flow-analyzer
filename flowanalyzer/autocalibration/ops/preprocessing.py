@@ -12,22 +12,19 @@ from sklearn.preprocessing import StandardScaler
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.utils.arrayutils import calculate_corration
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 
 
-class EmbeddingPreprocessionParameters:
+class PreprocessingParameters:
     """
-    Class handling the preproccesing of fingerprint embeddings in the
-    autocalibration model. The PreprocessionParameters class supports
-    different parameters for the different flow phases.
+    Class to hold preprocessing parameters for different phases.
     """
 
     feature_indices: dict[str, list[int]]
 
     def __init__(self, feature_indices: Optional[dict[str, list[int]]] = None):
         """
-        Initialize the Autocalibration EmbeddingPreprocessionParameters instance.
+        Initialize the Autocalibration Preprocessing Parameters instance.
 
         Args:
             feature_indices: indexes of features to extract.
@@ -35,11 +32,11 @@ class EmbeddingPreprocessionParameters:
         self.feature_indices = feature_indices if feature_indices is not None else {}
 
     @classmethod
-    def get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
+    def _get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
         """
         Helper class method to get the common save/load file path.
-        File path is defined as subdir/Dirnames.parameters/Filenames.
-        preprocessing_parameters.
+        File path is defined as subdir/Dirnames.autocalibration_parameters/Filenames.
+        autocalibration_preprocessing_parameters.
 
         Args:
             subdir: Subdirectory where the parameters should be saved or loaded from.
@@ -50,21 +47,82 @@ class EmbeddingPreprocessionParameters:
         return Path(
             *[
                 subdir,
-                Dirnames.parameters,
+                Dirnames.autocalibration_parameters,
                 Filenames.preprocessing_parameters,
             ]
         )
 
     def as_dict(self) -> dict[str, dict[str, list[int]]]:
         """
-        Convert the EmbeddingPreprocessionParameters instance to a dictionary.
+        Convert the PreprocessingParameters instance to a dictionary.
 
         Returns:
             dict: Dictionary representation of the preprocessing parameters.
         """
-        return {
-            "feature_indices": self.feature_indices,
-        }
+        return {"feature_indices": self.feature_indices}
+
+    def save(
+        self,
+        data_storage: DataStorage,
+        subdir: Optional[str | Path] = "",
+        logger: Optional[logging.Logger] = None,
+    ):
+        """
+        Save the preprocessing parameters to a file.
+        Output path is defined as subdir/Dirnames.autocalibration_parameters/Filenames.
+        autocalibration_preprocessing_parameters.
+
+        Args:
+            data_storage: DataStorage object to use for saving the parameters.
+            subdir: Subdirectory where the parameters should be saved.
+                     E.G. Job_name of dagster run. Optional defaults to empty string.
+            logger: A logger object to use for logging messages.
+        """
+        file_path = self._get_file_path(subdir=subdir)
+        with data_storage.open_write_stream(file_path) as file:
+            np.save(file, self.as_dict(), allow_pickle=True)
+        if logger:
+            logger.info(f"Autocalibration preprocessing parameters saved to: {file_path}")
+
+    @classmethod
+    def load(
+        cls,
+        data_storage: DataStorage,
+        subdir: Optional[str | Path] = "",
+        logger: Optional[logging.Logger] = None,
+    ) -> "PreprocessingParameters":
+        """
+        Load the preprocessing parameters from a file and return a
+        PreprocessingParameters instance.
+
+        Args:
+            data_storage: DataStorage object to use for loading the parameters.
+            subdir: Subdirectory where the parameters should be loaded from.
+                        E.G. Job_name of dagster run. Optional defaults to empty string.
+            logger: A logger object to use for logging messages.
+
+        Returns:
+            PreprocessingParameters: An instance of PreprocessingParameters
+                                     with loaded data, or a new instance if
+                                     the file doesn't exist or loading fails.
+        """
+        file_path = cls._get_file_path(subdir=subdir)
+        try:
+            with data_storage.get(file_path) as data:
+                loaded_data = np.load(data, allow_pickle=True).item()
+            log_msg = f"Preprocessing parameters loaded from: {file_path}"
+            logger.info(log_msg) if logger else print(log_msg)
+            return cls(**loaded_data)
+        except FileNotFoundError:
+            error_msg = (
+                f"Preprocessing parameters file not found at {file_path}. Returning new instance."
+            )
+            logger.warning(error_msg) if logger else print(error_msg)
+            return cls()
+        except Exception as e:
+            error_msg = f"Failed to load preprocessing parameters from {file_path}: {e}."
+            logger.error(error_msg)
+            raise Exception(error_msg)
 
     def update(
         self,
@@ -101,7 +159,7 @@ class EmbeddingPreprocessionParameters:
         correlations = []
         for idx_in_embedding in range(embeddings_array.shape[1]):
             v1 = embeddings_array[:, idx_in_embedding]
-            corr = calculate_corration(v1, reference_array)
+            corr = get_corr(v1, reference_array)
             correlations.append([idx_in_embedding, corr])
         # select the data
         vector = sorted(correlations, key=lambda x: x[1], reverse=True)
@@ -130,7 +188,7 @@ class EmbeddingPreprocessionParameters:
 
 
 def preprocess_embeddings(
-    phase: str, embedding: Embedding, preprocessing_parameters: EmbeddingPreprocessionParameters
+    phase: str, embedding: Embedding, preprocessing_parameters: PreprocessingParameters
 ) -> Embedding:
     """
     Preprocess the embedding data using the provided preprocessing parameters.
@@ -149,3 +207,17 @@ def preprocess_embeddings(
         embedding_data=preprocessed_data,
         source_file=embedding.source_file,
     )
+
+
+def get_corr(v1, v2):
+    """Calculate the correlation between two vectors.
+    Args:
+        v1 (np.ndarray): First vector.
+        v2 (np.ndarray): Second vector.
+    Returns:
+        float: Correlation coefficient between the two vectors.
+    """
+    corr = np.dot(v1, v2)
+    if corr != 0:
+        corr = corr / np.linalg.norm(v1) / np.linalg.norm(v2)
+    return corr

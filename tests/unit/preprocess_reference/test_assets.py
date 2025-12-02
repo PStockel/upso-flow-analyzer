@@ -1,163 +1,175 @@
-"""Unit tests for preprocess_reference assets using real functions and temporary files."""
-
-from pathlib import Path
-from unittest.mock import MagicMock
+import importlib
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 import pandas as pd
 import pytest
-from dagster import build_op_context
-
-from flowanalyzer.datastorage.localdatastorage import LocalDataStorage
-from flowanalyzer.preprocess_reference import assets
-from flowanalyzer.preprocess_reference.configs import (
-    AlignTimeConfig,
-    CleanedReferenceOutputConfig,
-    ComputeUnixTimestampConfig,
-    LoadRawReferencesConfig,
-    TimeWindowConfig,
-)
-from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
-
-# ----------------------------- Real Resources with Temp Files ----------------------------- #
 
 
+# ---------- tiny helper for a fake Dagster context ----------
+def make_context(*, resources=None, job_name="test-job"):
+    log = MagicMock()
+    res_ns = SimpleNamespace(**(resources or {}))
+    return SimpleNamespace(log=log, resources=res_ns, job_name=job_name)
+
+
+# ---------- fixture: neutralize @asset and import module-under-test ----------
 @pytest.fixture
-def seed_reference_files(tmp_path) -> tuple[LocalDataStorage, dict]:
-    """Create a temporary CSV containing time + phase volume columns for water/oil/gas.
-    Returns storage and expected group names derived from config indices.
+def mut(monkeypatch):
     """
-    storage_path = tmp_path / "raw"
-    storage_path.mkdir()
-    # Minimal time series within default time window
-    times = [
-        "2025-07-01 00:00:00",
-        "2025-07-01 00:10:00",
-        "2025-07-01 00:20:00",
-        "2025-07-01 00:30:00",
-    ]
-    df = pd.DataFrame(
-        {
-            "datetime": times,
-            "water": [100.0, 110.0, 125.0, 140.0],  # cumulative volumes
-            "oil": [50.0, 55.0, 60.0, 66.0],
-            "gas": [10.0, 12.0, 15.0, 17.0],
-        }
-    )
-    file_path = storage_path / "Foster_reference.csv"
-    df.to_csv(file_path, index=False)
-    storage = LocalDataStorage(base_path=str(storage_path))
-    expected_groups = {"foster_reference_water", "foster_reference_oil", "foster_reference_gas"}
-    return storage, {"expected_groups": expected_groups, "raw_file": file_path}
+    Make dagster.asset a no-op so the decorated functions become plain callables.
+    Then import (reload) the assets module under test.
+    """
+    import dagster
+
+    def noop_asset(*args, **kwargs):
+        def _decorator(fn):
+            return fn
+
+        return _decorator
+
+    # neutralize BEFORE importing the module under test
+    monkeypatch.setattr(dagster, "asset", noop_asset, raising=False)
+
+    # <<< UPDATE THIS PATH IF NEEDED >>>
+    import flowanalyzer.preprocess_reference.assets as assets_module
+
+    importlib.reload(assets_module)
+    return assets_module
+
+
+# ---------- common fixtures ----------
+@pytest.fixture
+def sample_df():
+    return pd.DataFrame({"x": [1, 2, 3], "y": [10, 20, 30]})
 
 
 @pytest.fixture
-def output_storage(tmp_path) -> LocalDataStorage:
-    out_path = tmp_path / "out"
-    out_path.mkdir()
-    return LocalDataStorage(base_path=str(out_path))
-
-
-@pytest.fixture
-def resources(seed_reference_files, output_storage):
-    storage, _ = seed_reference_files
-    return {"reference_storage": storage, "reference_output_storage": output_storage}
-
-
-@pytest.fixture
-def ctx(resources, monkeypatch):
-    context = build_op_context(resources=resources)
-    monkeypatch.setattr(
-        type(context),
-        "job_name",
-        property(lambda self: "10_job_preprocess_reference"),
-        raising=False,
-    )
-    # Spy logger to ensure info statements executed (not strictly needed, but keeps parity)
-    info_spy = MagicMock()
-    monkeypatch.setattr(context.log, "info", info_spy)
-    context._info_spy = info_spy
-    return context
-
-
-@pytest.fixture
-def align_cfg():
-    return AlignTimeConfig(
-        time_window=TimeWindowConfig(), compute_unix_timestamp=ComputeUnixTimestampConfig()
+def reference_pipeline_mock():
+    """
+    Provides a resource with the four config getters your assets call.
+    Each returns a plain object (namespace) so we can pass it through to the ops.
+    """
+    return SimpleNamespace(
+        get_standardize_config=lambda: SimpleNamespace(name="std_cfg"),
+        get_filter_config=lambda: SimpleNamespace(name="flt_cfg"),
+        get_transform_config=lambda: SimpleNamespace(name="xform_cfg"),
+        get_group_config=lambda: SimpleNamespace(name="grp_cfg"),
+        get_cleaned_reference_output_config=lambda: SimpleNamespace(name="out_cfg"),
     )
 
 
-# ----------------------------- Tests Using Real Functions ----------------------------- #
+# -------------------- tests --------------------
 
 
-def test_reference_raw_real(seed_reference_files, ctx):
-    groups_meta = seed_reference_files[1]
-    raw = assets.reference_raw(ctx, config=LoadRawReferencesConfig())
-    assert set(raw.keys()) == groups_meta["expected_groups"]
-    assert all(isinstance(g, ReferenceDataGroup) for g in raw.values())
+def test_reference_standardized(mut, sample_df, reference_pipeline_mock):
+    ctx = make_context(resources={"reference_pipeline": reference_pipeline_mock})
+    reference_raw = {"a": sample_df, "b": sample_df.copy()}
+
+    with patch.object(
+        mut, "standardize_reference_data", side_effect=[sample_df, sample_df]
+    ) as mock_std:
+        out = mut.reference_standardized(ctx, reference_raw)
+
+    # output mirrors input keys, values are results from op
+    assert set(out.keys()) == {"a", "b"}
+    pd.testing.assert_frame_equal(out["a"], sample_df)
+
+    # op called with correct args + config from resource
+    assert mock_std.call_count == 2
+    for call in mock_std.call_args_list:
+        assert call.kwargs["standardize_config"].name == "std_cfg"
+        assert call.kwargs["logger"] is ctx.log
+
+    ctx.log.info.assert_called()
 
 
-def test_time_alignment_and_flow_chain(seed_reference_files, ctx, align_cfg):
-    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
-    aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
-    for g in aligned.values():
-        assert "time" in g.data.columns
-        assert "unix_timestamp" in g.data.columns
-        # unix timestamps should be ints seconds
-        assert pd.api.types.is_integer_dtype(aligned[next(iter(aligned))].data["unix_timestamp"])
+def test_reference_filtered(mut, sample_df, reference_pipeline_mock):
+    ctx = make_context(resources={"reference_pipeline": reference_pipeline_mock})
+    reference_standardized = {"a": sample_df, "b": sample_df.copy()}
 
-    standardized = assets.reference_standardized(ctx, aligned)
-    for g in standardized.values():
-        assert "volume" in g.data.columns  # renamed second column
+    with patch.object(
+        mut, "filter_reference_data", side_effect=[sample_df, sample_df]
+    ) as mock_filter:
+        out = mut.reference_filtered(ctx, reference_standardized)
 
-    filtered = assets.reference_filtered(ctx, standardized)
-    # Filtering may do nothing (default config); ensure shape > 0
-    for name, g in filtered.items():
-        assert not g.data.empty
+    assert set(out.keys()) == {"a", "b"}
+    pd.testing.assert_frame_equal(out["b"], sample_df)
 
-    flow_calc = assets.reference_flow_calculated(ctx, filtered)
-    for name, df in flow_calc.items():
-        # flowrate might have fewer rows due to diff + interval validation
-        if not df.empty:
-            assert "flowrate" in df.columns
+    assert mock_filter.call_count == 2
+    for call in mock_filter.call_args_list:
+        assert call.kwargs["filter_config"].name == "flt_cfg"
+        assert call.kwargs["logger"] is ctx.log
 
-    grouped = assets.reference_grouped(ctx, flow_calc)
-    # Default GroupConfig has no grouping -> returns original names
-    assert set(grouped.keys()) == set(flow_calc.keys())
+    ctx.log.info.assert_called()
 
 
-def test_reference_output_writes_files(seed_reference_files, ctx, align_cfg, resources):
-    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
-    aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
-    standardized = assets.reference_standardized(ctx, aligned)
-    filtered = assets.reference_filtered(ctx, standardized)
-    flow_calc = assets.reference_flow_calculated(ctx, filtered)
-    grouped = assets.reference_grouped(ctx, flow_calc)
-    assets.reference_output(ctx, grouped, CleanedReferenceOutputConfig())
-    out_storage: LocalDataStorage = resources["reference_output_storage"]
-    # Expect files under job_name/cleaned_reference
-    cleaned_dir = Path(out_storage.base_path) / "10_job_preprocess_reference" / "cleaned_reference"
-    assert cleaned_dir.exists()
-    written = list(cleaned_dir.glob("*.parquet"))
-    assert len(written) >= 1
-    # Basic validation: parquet file can be read
-    import pyarrow.parquet as pq  # type: ignore
+def test_reference_transformed(mut, sample_df, reference_pipeline_mock):
+    ctx = make_context(resources={"reference_pipeline": reference_pipeline_mock})
+    reference_filtered = {"k": sample_df}
 
-    table = pq.read_table(written[0])
-    assert "time" in table.column_names
+    with patch.object(mut, "transform_reference_data", return_value=sample_df) as mock_xform:
+        out = mut.reference_transformed(ctx, reference_filtered)
+
+    assert list(out.keys()) == ["k"]
+    pd.testing.assert_frame_equal(out["k"], sample_df)
+
+    mock_xform.assert_called_once()
+    call = mock_xform.call_args
+    assert call.kwargs["transform_config"].name == "xform_cfg"
+    assert call.kwargs["logger"] is ctx.log
+
+    ctx.log.info.assert_called()
 
 
-def test_no_files_raises(resources, tmp_path, monkeypatch):
-    """Verify that referencing an empty directory raises FileNotFoundError."""
-    empty_dir = tmp_path / "empty"
-    empty_dir.mkdir()
-    resources_override = dict(resources)
-    resources_override["reference_storage"] = LocalDataStorage(base_path=str(empty_dir))
-    context = build_op_context(resources=resources_override)
-    monkeypatch.setattr(
-        type(context),
-        "job_name",
-        property(lambda self: "10_job_preprocess_reference"),
-        raising=False,
+def test_reference_grouped(mut, sample_df, reference_pipeline_mock):
+    ctx = make_context(resources={"reference_pipeline": reference_pipeline_mock})
+    # two inputs: produce two group dicts and ensure merged correctly
+    reference_transformed = {"A": sample_df.iloc[:2], "B": sample_df.iloc[2:]}
+
+    grouped_a = {"A_2025-01-01": sample_df.iloc[:2]}
+    grouped_b = {"B_2025-01-02": sample_df.iloc[2:]}
+
+    with patch.object(
+        mut, "group_reference_data", side_effect=[grouped_a, grouped_b]
+    ) as mock_group:
+        out = mut.reference_grouped(ctx, reference_transformed)
+
+    assert set(out.keys()) == {"A_2025-01-01", "B_2025-01-02"}
+    pd.testing.assert_frame_equal(out["A_2025-01-01"], sample_df.iloc[:2])
+    pd.testing.assert_frame_equal(out["B_2025-01-02"], sample_df.iloc[2:])
+
+    # verify prefix and config usage
+    calls = mock_group.call_args_list
+    assert calls[0].kwargs["prefix"] == "A"
+    assert calls[1].kwargs["prefix"] == "B"
+    for call in calls:
+        assert call.kwargs["grouping_config"].name == "grp_cfg"
+        assert call.kwargs["logger"] is ctx.log
+
+    ctx.log.info.assert_called()
+
+
+def test_reference_output(mut, sample_df, reference_pipeline_mock):
+    # include both pipeline + output storage resources
+    reference_output_storage = SimpleNamespace()
+    ctx = make_context(
+        resources={
+            "reference_pipeline": reference_pipeline_mock,
+            "reference_output_storage": reference_output_storage,
+        },
+        job_name="job-42",
     )
-    with pytest.raises(FileNotFoundError):
-        assets.reference_raw(context, LoadRawReferencesConfig())
+    grouped = {"g": sample_df}
+
+    with patch.object(mut, "save_reference_data") as mock_save:
+        mut.reference_output(ctx, grouped)
+
+    mock_save.assert_called_once_with(
+        data_storage=reference_output_storage,
+        reference_data_dict=grouped,
+        config=SimpleNamespace(name="out_cfg"),  # returned fresh each call
+        logger=ctx.log,
+        job_name="job-42",
+    )
+    ctx.log.info.assert_called()

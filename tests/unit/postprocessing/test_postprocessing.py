@@ -4,10 +4,7 @@ from sklearn.decomposition import PCA
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage
-from flowanalyzer.fingerprint.ops.postprocessing import (
-    EmbeddingPostprocessionParameters,
-    reduce_embeddings,
-)
+from flowanalyzer.fingerprint.ops.postprocessing import reduce_embeddings
 
 
 def mock_data(num_of_embeddings=100, num_of_dimensions=512):
@@ -49,17 +46,9 @@ def test_reduce_embedding():
 
         embeddings.append(current_embedding)
 
-    pca: PCA = PCA().fit(mock_scan_data[:, 0, :])
+    pca = PCA().fit(mock_scan_data[:, 0, :])
 
-    postprocessing_parameters = EmbeddingPostprocessionParameters(
-        embedding_list=embeddings,
-        pca=pca,
-        dims_to_keep=12,
-    )
-
-    embeddings_reduced = reduce_embeddings(
-        embeddings=embeddings, postprocessing_parameters=postprocessing_parameters
-    )
+    embeddings_reduced = reduce_embeddings(embeddings=embeddings, pca=pca, dims_to_keep=12)
 
     assert len(embeddings_reduced) == len(embeddings), (
         f"Wrong length of embeddings_reduced. Got {len(embeddings_reduced)} "

@@ -1,9 +1,8 @@
 """Module for BScan for EMAT sensor data and its utility functions."""
 
 import json
-import random
+from abc import ABC
 from collections import defaultdict
-from dataclasses import dataclass
 from logging import Logger
 from pathlib import Path
 from typing import Optional
@@ -11,16 +10,14 @@ from typing import Optional
 import h5py
 import numpy as np
 import torch
-from torch.utils.data import Dataset, Sampler
 
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, UnknownStateError
-from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.schema import Measurements
 
 
-@dataclass
-class BScan:
+class BScan(ABC):
     """Class representing a superloop in the EMAT sensor data."""
 
     timestamp: float
@@ -28,16 +25,14 @@ class BScan:
     scan_data: np.ndarray
     source_file: EmatSensorDataFile
     measurement_names: list[str]
-    temperature: Optional[float]
 
-    def __init__(  # noqa: PLR0913
+    def __init__(
         self,
         timestamp: float,
         scan_data: np.ndarray,
         ascan_sampling_time: float,
         source_file: EmatSensorDataFile,
         measurement_names: list[str] = [],
-        temperature: Optional[float] = None,
     ):
         """
         Initialize a BScan instance.
@@ -48,7 +43,6 @@ class BScan:
             ascan_sampling_time: Sampling time of the ascans in seconds
             source_file: DataFile object of data source
             measurement_names: List of measurement names
-            temperature: Temperature value associated with the BScan
         """
 
         self.timestamp = timestamp
@@ -56,7 +50,6 @@ class BScan:
         self.ascan_sampling_time = ascan_sampling_time
         self.source_file = source_file
         self.measurement_names = measurement_names
-        self.temperature = temperature
 
     def __len__(self):
         """Get the number of ascans in the BScan."""
@@ -67,13 +60,10 @@ class BScan:
         return {
             "timestamp": self.timestamp,
             "ascan_sampling_time": self.ascan_sampling_time,
-            "filepath": str(self.source_file.filepath) if self.source_file else None,
-            "storage_base_path": str(self.source_file.storage.base_path)
-            if self.source_file
-            else None,
-            "filename": self.source_file.filename if self.source_file else None,
+            "filepath": str(self.source_file.filepath),
+            "storage_base_path": str(self.source_file.storage.base_path),
+            "filename": self.source_file.filename,
             "measurement_names": self.measurement_names,
-            "temperature": self.temperature,
         }
 
 
@@ -136,7 +126,7 @@ def save_bscans_to_hdf5(
         bscans_by_file[bscan.source_file.filename].append(bscan)
 
     for filename, bscans_in_file in bscans_by_file.items():
-        filepath = Path(subdir, filename)
+        filepath = Path(subdir, Dirnames.iq_cleaned, filename)
 
         with data_storage.open_write_stream(filepath) as file:
             with h5py.File(file, "w") as h5_file:
@@ -147,17 +137,10 @@ def save_bscans_to_hdf5(
                     group = data_group_in_hdf5.create_group(group_name)
                     group.attrs["timestamp"] = bscan.timestamp
                     group.attrs["ascan_sampling_time"] = bscan.ascan_sampling_time
-
-                    scan_data = bscan.scan_data.real.astype(
-                        np.float16,
-                    ) + 1j * bscan.scan_data.imag.astype(np.float16)
-                    group.create_dataset("data", data=scan_data, compression="gzip")
+                    group.create_dataset("data", data=bscan.scan_data)
                     group.create_dataset(
-                        "measurement_names",
-                        data=np.array(bscan.measurement_names, dtype="S"),
+                        "measurement_names", data=np.array(bscan.measurement_names, dtype="S")
                     )
-                    if bscan.temperature is not None:
-                        group.attrs["temperature"] = bscan.temperature
 
         logger.info(f"Saving {len(bscans_in_file)} BScan objects to {filepath}")
 
@@ -165,38 +148,39 @@ def save_bscans_to_hdf5(
 def load_bscans_from_file_list(
     sensor_files: list[EmatSensorDataFile],
     measurements_to_load: list[str],
-    cleaned: bool = False,
-    logger: Optional[Logger] = None,
+    random_sampling: bool = False,
 ) -> list[BScan]:
     """
-    Load all bscans from the sensor HDF5 file. Can load either cleaned or raw bscans.
-    Loads measurements as specified in measurements_to_load.
+    Load bscans from the sensor HDF5 file. When random_sampling is True, the bscans are randomly
+    sampled to achieve a broader coverage. The sampling factor is calculated based on the number
+    of measurements and the total number of bscans.
 
     Args:
         sensor_files: List of EmatSensorDataFile to be loaded into a list of BScans
         measurements_to_load: List of measurement indices that are loaded
-        cleaned: If True, load cleaned bscans from the cleaned data group.
-        logger: Logger instance for warnings and infos.
+        random_sampling: If True, the bscans are randomly sampled to achieve a broader coverage
 
     Returns:
         list[BScan]: list of BScan objects.
     """
+    np.random.seed(42)  # For reproducibility
+
+    if random_sampling:
+        max_meas_num = 2.5 * 3600 / 66
+        meas_num = len(sensor_files) * 10
+        sampling_factor = max(1.0, meas_num / max_meas_num)
+    else:
+        sampling_factor = 1
+
     bscans_loaded = []
+
     for sensor_file in sensor_files:
-        if cleaned:
-            loaded_bscans = load_cleaned_bscans_from_file(
-                sensor_file=sensor_file,
-                measurements_to_load=measurements_to_load,
-                bscans_to_load=None,
-            )
-        else:
-            loaded_bscans = load_bscans_from_file(
-                sensor_file=sensor_file,
-                measurements_to_load=measurements_to_load,
-                bscans_to_load=None,
-            )
-        if logger:
-            logger.info(f"Loaded {len(loaded_bscans)} BScans from file {sensor_file.filepath}")
+        loaded_bscans = load_bscans(
+            sensor_file=sensor_file,
+            measurements_to_load=measurements_to_load,
+            sampling_factor=sampling_factor,
+        )
+
         bscans_loaded.extend(loaded_bscans)
 
     return bscans_loaded
@@ -243,20 +227,20 @@ def get_sampling_time(sensor_file: h5py._hl.files.File) -> float:
     return sampling_time
 
 
-def load_bscans_from_file(
+def load_bscans(
     sensor_file: EmatSensorDataFile,
     measurements_to_load: list[str],
-    bscans_to_load: Optional[list[int]] = None,
+    sampling_factor: float = 1,
 ) -> list[BScan]:
     """
     Load bscans from sensor_file (hdf5). Multiple bscans per sensor_file are possible.
-    If bscans_to_load is None, all bscans are loaded, otherwise only the specified bscan indices
-    are loaded.
+    If sampling_factor is > 1, only the data is downsampled randomly with the sampling factor.
 
     Args:
         sensor_file: EmatSensorDataFile object containing storage and file information.
         measurements_to_load: List of measurement names to be loaded.
-        bscans_to_load: List of bscan indices to be loaded. If None, all bscans are loaded.
+        sampling_factor: Factor to randomly sample the bscans. sampling_factor = 1 means all
+        bscans are loaded. (eg. sampling_factor = 2 means on average every second bscan is loaded).
 
     Returns:
         list[BScan]: List of BScan objects.
@@ -264,12 +248,14 @@ def load_bscans_from_file(
 
     if sensor_file.filepath.suffix not in [".hdf5", ".hdf5.keep"]:
         raise ValueError(
-            f"Path must end with '.hdf5' or 'hdf5.keep', got {sensor_file.filepath.suffix}.",
+            f"Path must end with '.hdf5' or 'hdf5.keep', got {sensor_file.filepath.suffix}."
         )
 
     indices_to_load = Measurements().get_index_from_names(measurements_to_load)
 
     with sensor_file.open_hdf5() as h5_file:
+        state_data = h5_file["state_data"]
+
         if len(h5_file["meta"]["states"]) > 1:
             raise UnknownStateError(state_cnt=len(h5_file["meta"]["states"]))
 
@@ -277,281 +263,28 @@ def load_bscans_from_file(
 
         ascan_sampling_time = get_sampling_time(sensor_file=h5_file)
 
-        # filter for the bscans/state_names which should be loaded
-        state_names = list(h5_file["state_data"].keys())
-        state_names_to_load = (
-            [state_names[i] for i in bscans_to_load] if bscans_to_load else state_names
-        )
-        for state_name in state_names_to_load:
-            current_state_data = h5_file["state_data"][state_name]
+        for state_idx, state_name in enumerate(state_data.keys()):
+            # Loads all bscans if sampling_factor is 1. Otherwise, it randomly samples bscans
+            # with a probability of 1/sampling_factor to downsample the dataset.
+            if sampling_factor == 1 or np.random.uniform(0, 1, 1) < 1 / sampling_factor:
+                current_state_data = state_data[state_name]
 
-            current_scan_data = (
-                current_state_data[()].view(dtype=">i2").astype(dtype=float).view(dtype=complex)
-            )
+                current_scan_data = (
+                    current_state_data[()].view(dtype=">i2").astype(dtype=float).view(dtype=complex)
+                )
 
-            current_scan_data = current_scan_data[indices_to_load]
+                current_scan_data = current_scan_data[indices_to_load]
 
-            current_timestamp = current_state_data.attrs["timestamp"]
+                current_timestamp = current_state_data.attrs["timestamp"]
 
-            current_bscan = BScan(
-                timestamp=current_timestamp,
-                scan_data=current_scan_data,
-                ascan_sampling_time=ascan_sampling_time,
-                source_file=sensor_file,
-                measurement_names=measurements_to_load,
-            )
+                current_bscan = BScan(
+                    timestamp=current_timestamp,
+                    scan_data=current_scan_data,
+                    ascan_sampling_time=ascan_sampling_time,
+                    source_file=sensor_file,
+                    measurement_names=measurements_to_load,
+                )
 
-            bscans.append(current_bscan)
+                bscans.append(current_bscan)
 
     return bscans
-
-
-def load_cleaned_bscans_from_file(
-    sensor_file: EmatSensorDataFile,
-    measurements_to_load: list[str],
-    bscans_to_load: Optional[list[int]] = None,
-) -> list[BScan]:
-    """
-    Load cleaned bscans from sensor_file (hdf5). Multiple bscans per sensor_file are possible.
-    If bscans_to_load is None, all bscans are loaded, otherwise only the specified bscan indices
-    are loaded.
-    It is assumed that all measurements in the file are desired since they were already processed
-
-    Args:
-        sensor_file: EmatSensorDataFile object containing storage and file information.
-        measurements_to_load: List of measurement names to be loaded.
-        bscans_to_load: List of bscan indices to be loaded. If None, all bscans are loaded.
-
-    Returns:
-        list[BScan]: List of BScan objects.
-    """
-
-    if sensor_file.filepath.suffix not in [".hdf5", ".hdf5.keep"]:
-        raise ValueError(
-            f"Path must end with '.hdf5' or 'hdf5.keep', got {sensor_file.filepath.suffix}.",
-        )
-    measurement_indices_to_load: list[int] = []
-    with sensor_file.open_hdf5() as h5_file:
-        data_group = h5_file["data"]
-
-        bscans: list[BScan] = []
-        if not bscans_to_load:
-            # load all bscans if no specific indices are provided
-            bscans_to_load = data_group.keys()
-        for bscan_idx in bscans_to_load:
-            bscan_data = (
-                data_group[f"bscan_{bscan_idx:03d}"]
-                if isinstance(bscan_idx, int)
-                else data_group[bscan_idx]
-            )
-            if not measurement_indices_to_load:
-                measurement_indices_to_load = get_measurement_indices_to_load(
-                    bscan_data=bscan_data,
-                    measurements_to_load=measurements_to_load,
-                )
-            scan_data = bscan_data["data"][()][measurement_indices_to_load]
-            temperature = bscan_data.attrs.get("temperature", None)
-            bscan = BScan(
-                timestamp=bscan_data.attrs["timestamp"],
-                scan_data=scan_data,
-                ascan_sampling_time=bscan_data.attrs["ascan_sampling_time"],
-                source_file=sensor_file,
-                measurement_names=measurements_to_load,
-                temperature=temperature,
-            )
-            bscans.append(bscan)
-
-    return bscans
-
-
-def get_measurement_indices_to_load(bscan_data, measurements_to_load: list[str]) -> list[int]:
-    """
-    Get the BScan specific measurement indices to load from the bscan data based on the
-    measurement names.
-
-    Args:
-        bscan_data: Example BScan data group from HDF5 file.
-        measurements_to_load: List of measurement names to be loaded.
-
-    Returns:
-        Measurement indices to load from the bscan data group.
-    """
-    cleaned_measurement_names = bscan_data["measurement_names"][()].astype(str).tolist()
-    measurement_mapping = Measurements().re_init__(
-        name_to_index_dict={name: idx for idx, name in enumerate(cleaned_measurement_names)},
-    )
-    measurement_indices_to_load = measurement_mapping.get_index_from_names(measurements_to_load)
-    return measurement_indices_to_load
-
-
-def get_measurement_indices(bscan: BScan, measurements_to_load: list[str]) -> list[int]:
-    """
-    Get the BScan specific measurement indices to load from the bscan data based on the
-    measurement names.
-
-    Args:
-        bscan_data: Example BScan data group from HDF5 file.
-        measurements_to_load: List of measurement names to be loaded.
-
-    Returns:
-        Measurement indices to load from the bscan data group.
-    """
-    cleaned_measurement_names = bscan.measurement_names
-    measurement_mapping = Measurements().re_init__(
-        name_to_index_dict={name: idx for idx, name in enumerate(cleaned_measurement_names)},
-    )
-    measurement_indices_to_load = measurement_mapping.get_index_from_names(measurements_to_load)
-    return measurement_indices_to_load
-
-
-class BScanInfo:
-    """Class representing metadata information of a BScan in the EMAT sensor data."""
-
-    file: EmatSensorDataFile
-    index: int
-
-
-def get_all_bscans_of_files(emat_sensor_files: list[EmatSensorDataFile]) -> list[BScanInfo]:
-    """Get all BScans from a list of EMAT sensor data files.
-
-    Args:
-        emat_sensor_files: List of EMAT sensor data files.
-
-    Returns:
-        List of BScanInfo objects representing all BScans in the files.
-    """
-    bscan_list = []
-    for sensor_file in emat_sensor_files:
-        num_bscans = sensor_file.get_bscan_count()
-        for bscan_index in range(num_bscans):
-            bscan_info = BScanInfo()
-            bscan_info.file = sensor_file
-            bscan_info.index = bscan_index
-            bscan_list.append(bscan_info)
-    return bscan_list
-
-
-class BscanDataset(Dataset):
-    """Dataset for loading cleaned BScans from EMAT sensor data files."""
-
-    dataset_metadata: DatasetMetadata | None = None
-    bscan_list: list[BScanInfo]
-    shuffle: bool
-    measurements_to_load: list[str]
-
-    def __init__(
-        self,
-        files: list[EmatSensorDataFile],
-        measurements_to_load: list[str],
-        shuffle: bool = False,
-        dataset_metadata: DatasetMetadata | None = None,
-    ):
-        """Initialize the BscanDataset."""
-        self.dataset_metadata = dataset_metadata
-        self.bscan_list = get_all_bscans_of_files(emat_sensor_files=files)
-        self.shuffle = shuffle
-        if self.shuffle:
-            random.shuffle(self.bscan_list)
-        self.measurements_to_load = measurements_to_load
-
-    def __getitem__(self, idx):
-        """Return BScans from the dataset."""
-        bscan_info = self.bscan_list[idx]
-        loaded_bscan = load_cleaned_bscans_from_file(
-            sensor_file=bscan_info.file,
-            measurements_to_load=self.measurements_to_load,
-            bscans_to_load=[bscan_info.index],
-        )
-        return loaded_bscan[0]
-
-    def __len__(self):
-        """Return the number of BScans in the dataset."""
-        return len(self.bscan_list)
-
-
-class BscanSampler(Sampler):
-    """Sampler for BScans loaded from EMAT sensor data files."""
-
-    len_dataset: int
-    len_sampler: int
-    indices: np.ndarray[int]
-
-    def __init__(self, dataset: Dataset, fraction: float = 0.0, max_samples: Optional[int] = None):
-        """
-        Initialize the BscanSampler to sample BScan data from a dataset.
-
-        Args:
-            dataset: Dataset to be sampled from.
-            fraction: Fraction of dataset to return as sample (optional). Ignored if
-                max_samples is provided.
-            max_samples: Maximum number of BScans to return as sample (optional).
-                If None, fraction must be provided. If max_samples is bigger than
-                len(dataset), the maximum available number of BScans is used.
-        Raises:
-            ValueError: If fraction results in no samples or fraction and max_samples are not
-                provided.
-        """
-        super().__init__()
-        self.len_dataset = len(dataset)
-        if max_samples:
-            samples = min(max_samples, self.len_dataset)
-        else:
-            if fraction == 0.0:
-                raise ValueError(
-                    "Either max_samples or fraction must be provided to create valid Sampler."
-                )
-            samples = int(self.len_dataset * fraction)
-
-        self.len_sampler = samples
-
-        if self.len_sampler == 0:
-            raise ValueError(
-                f"Fraction {fraction} too small for dataset of size {self.len_dataset}."
-                f"Fraction must be at larger than {1.0 / self.len_dataset}.",
-            )
-
-        self.indices = np.sort(np.random.choice(self.len_dataset, self.len_sampler, replace=False))
-
-    def __iter__(self):
-        """Iterate over the indices in the dataset."""
-        return iter(self.indices)
-
-    def __len__(self):
-        """Return the number of BScans in the sampled dataset."""
-        return self.len_sampler
-
-
-class RawBscanDataset(Dataset):
-    """Dataset for loading raw BScans from Emat sensor data files."""
-
-    bscan_list: list[BScanInfo]
-    shuffle: bool
-    measurements_to_load: list[str]
-
-    def __init__(
-        self,
-        files: list[EmatSensorDataFile],
-        measurements_to_load: list[str],
-        shuffle: bool = False,
-    ):
-        """Initialize the RawBscanDataset."""
-        self.bscan_list = get_all_bscans_of_files(emat_sensor_files=files)
-        self.shuffle = shuffle
-        if self.shuffle:
-            random.shuffle(self.bscan_list)
-        self.measurements_to_load = measurements_to_load
-
-    def __getitem__(self, idx):
-        """Return BScans from the dataset."""
-        bscan_info = self.bscan_list[idx]
-
-        loaded_bscan = load_bscans_from_file(
-            sensor_file=bscan_info.file,
-            measurements_to_load=self.measurements_to_load,
-            bscans_to_load=[bscan_info.index],
-        )
-        return loaded_bscan[0]
-
-    def __len__(self):
-        """Return the number of BScans in the dataset."""
-        return len(self.bscan_list)

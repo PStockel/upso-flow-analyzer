@@ -24,10 +24,10 @@ ______________________________________________________________________
 
 Defines the operations (assets) and their parameters.
 
-#### **fp_bscans_cleaned**
+#### **emat_sensor_data_cleaned**
 
 ```yaml
-fp_bscans_cleaned:
+emat_sensor_data_cleaned:
   config:
     interpolate: true
     interpolation_type: nearest
@@ -45,10 +45,10 @@ EMAT sensor data is cleaned of possible NaN values, which can optionally be inte
   - 'cubic'
   - 'quintic'
 
-#### **fb_bscans_sampled**
+#### **emat_sensor_data_sampled**
 
 ```yaml
-fb_bscans_sampled:
+emat_sensor_data_sampled:
   config:
     a_scan_stride: 4
     ascan_start: 5
@@ -64,10 +64,10 @@ Configures the sampling of cleaned EMAT sensor data (B-Scan). You can crop each 
 - **num_of_partitions (`int`)**: Splits each B-Scan into the specified number of partitions for sampling.
 - **save (`bool`)**: Enables or disables saving the sampled data to output storage.
 
-#### **fp_load_bscans**
+#### **load_emat_sensor_files**
 
 ```yaml
-fp_load_bscans:
+load_emat_sensor_files:
   config:
     config_type: short_config
     filter_string: state_config

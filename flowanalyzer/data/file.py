@@ -23,7 +23,7 @@ class DataFile:
 
     def __init__(self, filepath: str | Path, storage: DataStorage):
         """
-        Initialize a DataFile instance.
+        Initialize an DataFile instance.
 
         Args:
             filepath: path to the data file.
@@ -79,15 +79,6 @@ class DataFile:
             FileNotFoundError: If the file is not found.
         """
         return self.storage.get_metadata(self.filepath)
-
-    def to_dict(self) -> dict:
-        """Convert the DataFile instance to a dictionary."""
-        # typing to string is necessary for mlflow logging functionality
-        return {
-            "filepath": str(self.filepath),
-            "filename": str(self.filename),
-            "storage_base_path": str(self.storage.base_path),
-        }
 
 
 def collect_files(
