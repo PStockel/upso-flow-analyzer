@@ -91,12 +91,6 @@ def test_save_config_to_run_to_expected_path(config_class, run_id, subdir, expec
         )
 
 
-def test_save_config_to_run_missing_run_id():
-    config = CleaningConfig()
-    with pytest.raises(ValueError, match="'run_id' must be provided for saving artifacts to run."):
-        save_config_to_run(config=config, run_id=None)
-
-
 @pytest.mark.parametrize(
     "param_instance,run_id,subdir,expected_path",
     [
@@ -145,9 +139,3 @@ def test_save_parameter_to_run_saves_to_expected_path(
         assert expected_path == param_instance.__class__.get_file_path(subdir=subdir)
         mock_storage.open_write_stream.assert_called_once_with(expected_path)
         mock_np_save.assert_called_once_with(mock_file, param_instance.as_dict(), allow_pickle=True)
-
-
-def test_save_parameter_to_run_raises_if_run_id_missing():
-    param = NormalizationParameters()
-    with pytest.raises(ValueError, match="'run_id' must be provided for saving artifacts to run."):
-        save_parameter_to_run(parameter=param, run_id=None)

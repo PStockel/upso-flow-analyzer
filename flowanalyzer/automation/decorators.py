@@ -91,7 +91,7 @@ def with_mlflow_parameter_saving(func: Callable) -> Callable:
                 return
 
             if isinstance(obj, Output):
-                obj = (obj.value,)
+                obj = obj.value
 
             if obj is None:
                 if context:
