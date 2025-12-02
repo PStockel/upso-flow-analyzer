@@ -2,7 +2,7 @@
 
 ## 1. Description
 
-The `10_job_preprocess_reference` job is designed to run the full reference data ingestion pipeline. It automates the workflow of loading raw reference data provided by customers, organizing it into structured dataframes (oil, gas, water, misc), and applying a series of preprocessing steps—including standardization, filtering, transformation, and grouping.
+The `10_job_preprocess_reference` job is designed to run the full reference data ingestion pipeline. It automates the workflow of loading raw reference data provided by customers, organizing it into structured dataframes (oil, gas, water), and applying a series of preprocessing steps—including standardization, filtering, flow calculation, and grouping.
 
 Once processed, the data is stored in the desired output format at the specified experiment location, ensuring consistency and reproducibility across workflows.
 
@@ -25,21 +25,25 @@ The `10_job_preprocess_reference` job leverages several configurable assets. The
 
 Here are the key configuration options:
 
-- **`reference_pipeline`**:
+- **`reference_raw`**:
 
   - `file_extension` (str): Type of input file (currently CSV and XLSX).
   - `filter_string` (str): Filters file names using the provided string.
   - `gas_data_column` (int): Column number of gas data.
   - `gas_time_column` (int): Column number of timestamp.
-  - `gas_unit` (str): Unit of gas data (eg. mcf, m3).
+  - `gas_unit` (str): Unit of gas data (eg. "mscf" [1000 * cubic feet], "m3" [cubic meter]).
   - `oil_data_column` (int): Column number of oil data.
   - `oil_time_column` (int): Column number of timestamp.
-  - `oil_unit` (str): Unit of oil data (eg. bbl, m3).
+  - `oil_unit` (str): Unit of oil data (eg. "bbl" [barrel of oil ~ 0.159m3], "m3").
   - `water_data_column` (int): Column number of water data.
   - `water_time_column` (int): Column number of timestamp.
-  - `water_unit` (str): Unit of water data (eg. bbl, m3).
+  - `water_unit` (str): Unit of water data (eg. "m3").
+
+- **`reference_time_aligned`**:
+
   - `start_time` (str): Starting timestamp used to filter data.
   - `stop_time` (str): End timestamp used to filter data.
+  - `timezone` (str): Timezone of the dataset.
 
 - **`reference_storage`**:
 

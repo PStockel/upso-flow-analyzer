@@ -6,10 +6,11 @@ resources:
 - ../../base
 - config.yaml
 - secret.yaml
+- secret-store.yaml
 
 images:
 - name: acrbasedevnortheuzm72.azurecr.io/flowmeter-nxt/upso-flow-analyzer
-  newTag: sha-71d157802d54c61eba276e4a64a456ae665acd08
+  newTag: sha-e4789cbe6d7dfd2517f6734ec870080fdbf954bf
 
 replacements:
 - source:

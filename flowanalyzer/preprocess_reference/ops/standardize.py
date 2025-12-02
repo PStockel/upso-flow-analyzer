@@ -5,27 +5,30 @@ import re
 
 import pandas as pd
 
-from flowanalyzer.preprocess_reference.configs import (
-    ConvertUnitsConfig,
-    ReplaceCharactersConfig,
-    StandardizeColumnNamesConfig,
-    StandardizeConfig,
-    StandardizeTimestampConfig,
+from flowanalyzer.preprocess_reference.configs import StandardizeConfig
+from flowanalyzer.preprocess_reference.constants import (
+    CONVERTERS,
+    SCALAR_FACTORS,
+    STANDARD_RATE_COLUMN,
+    STANDARD_VOLUME_COLUMN,
+    STANDARD_VOLUME_UNIT,
 )
+from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
 
 
 def standardize_reference_data(
-    reference_data: pd.DataFrame, standardize_config: StandardizeConfig, logger: logging.Logger
-) -> pd.DataFrame:
+    reference_group: ReferenceDataGroup,
+    standardize_config: StandardizeConfig,
+    logger: logging.Logger,
+) -> ReferenceDataGroup:
     """
-    Standardize the reference DataFrame, such as renaming columns, converting timestamps and units,
+    Standardize the reference DataFrame, such as renaming data columns, converting units,
     and cleaning data, according to the specified configuration parameters.
 
     Args:
-        reference_data: The DataFrame containing the reference data to be standardized.
+        reference_group: The data group containing the DataFrame and its unit.
         standardize_config: Configuration parameters for standardization operations.
             - standardize_column_names: Configuration for renaming columns.
-            - standardize_timestamp: Configuration for timestamp standardization.
             - clean_redundant_columns: Whether to remove redundant columns.
             - clean_redundant_rows: Whether to remove redundant rows.
             - convert_units: Configuration for unit conversion.
@@ -33,62 +36,81 @@ def standardize_reference_data(
         logger: Logger for logging information during the standardization process.
 
     """
-
-    standardized_data = reference_data.copy()
+    reference_data = reference_group.data.copy()
 
     if standardize_config.standardize_column_names:
         logger.info("Applying standardize_column_names")
-        standardized_data = standardize_column_names(
-            standardized_data, standardize_config.standardize_column_names
-        )
-    if standardize_config.standardize_timestamp:
-        logger.info("Applying standardize_timestamp")
-        standardized_data = standardize_timestamp(
-            standardized_data, standardize_config.standardize_timestamp
+        reference_data = standardize_column_names(
+            reference_data=reference_data,
+            unit=reference_group.unit,
+            index_mappings=standardize_config.standardize_column_names.index_mappings,
+            replacements=standardize_config.standardize_column_names.replacements,
         )
     if standardize_config.clean_redundant_columns:
         logger.info("Applying clean_redundant_columns")
-        standardized_data = clean_redundant_columns(standardized_data)
+        reference_data = clean_redundant_columns(reference_data)
     if standardize_config.clean_redundant_rows:
         logger.info("Applying clean_redundant_rows")
-        standardized_data = clean_redundant_rows(standardized_data)
-    if standardize_config.convert_units:
+        reference_data = clean_redundant_rows(reference_data)
+    if reference_group.unit:
         logger.info("Applying convert_units")
-        standardized_data = convert_units(standardized_data, standardize_config.convert_units)
+        reference_data = convert_units(
+            reference_data=reference_data,
+            unit=reference_group.unit,
+            unit_map=standardize_config.convert_units.unit_map,
+            logger=logger,
+        )
     if standardize_config.replace_characters:
         logger.info("Applying replace_characters")
-        standardized_data = replace_characters(
-            standardized_data, standardize_config.replace_characters
+        reference_data = replace_characters(
+            reference_data=reference_data,
+            columns=standardize_config.replace_characters.columns,
+            characters_to_replace=standardize_config.replace_characters.characters_to_replace,
         )
 
-    return standardized_data
+    return ReferenceDataGroup(data=reference_data, unit=reference_group.unit)
 
 
 ### Utility functions for standardization operations ###
 def standardize_column_names(
-    df: pd.DataFrame, params: StandardizeColumnNamesConfig
+    reference_data: pd.DataFrame,
+    unit: str,
+    index_mappings: dict[int, str] | None = None,
+    replacements: dict[str, str] | None = None,
 ) -> pd.DataFrame:
     """
     Standardize column names by cleaning and renaming them based on specified rules.
 
     Priority order:
         1. Explicit index mappings
-        2. Time column name standardization
-        3. Data column (oil/gas/water volume/rate) name standardization
-        4. Default replacements
+        2. Data column (oil/gas/water volume/rate) name standardization
+        3. Default replacements
 
     Args:
-        df: The DataFrame with non-standard column names.
-        params: Configuration parameters.
-            - replacements: Dict of character replacements.
-            - index_mappings: Dict[int, str] mapping column index → explicit new column name.
+        reference_data: The DataFrame with non-standard column names.
+        unit: The detected unit of the *data* column (e.g., 'bbl', 'bbl/day', 'mcf').
+        index_mappings: Mapping column index → explicit new column name.
+        replacements: Dict of character replacements.
     """
-    df = df.copy()
-    df.columns = [
-        _standardize_column_name(idx, col, params.index_mappings, params.replacements)
-        for idx, col in enumerate(df.columns)
+    ref_df = reference_data.copy()
+
+    if unit:
+        if "/" in unit:
+            # Rate
+            standard_data_col = STANDARD_RATE_COLUMN
+        else:
+            # Volume
+            standard_data_col = STANDARD_VOLUME_COLUMN
+
+    index_mappings = index_mappings or {}
+    if standard_data_col:
+        index_mappings[1] = standard_data_col
+
+    ref_df.columns = [
+        _standardize_column_name(idx, col, index_mappings, replacements)
+        for idx, col in enumerate(ref_df.columns)
     ]
-    return df
+    return ref_df
 
 
 def _standardize_column_name(
@@ -102,12 +124,7 @@ def _standardize_column_name(
 
     cleaned = _clean_raw_column_name(col)
 
-    if _is_time_column(cleaned):
-        return "Time"
-
-    cleaned = _standardize_data_column(cleaned)
-
-    if cleaned != "Time":
+    if cleaned != "time":
         cleaned = _apply_replacements(cleaned, replacements)
 
     return cleaned
@@ -117,89 +134,44 @@ def _clean_raw_column_name(col: str) -> str:
     return re.sub(r":?\s*Unnamed: \d+_level_\d+", "", col).strip().lower()
 
 
-def _is_time_column(name: str) -> bool:
-    return any(keyword in name for keyword in ["t_stamp", "date", "time", "datetime"])
-
-
-def _standardize_data_column(name: str) -> str:
-    rules = [
-        (["oil", "crude"], "volume", "oil volume"),
-        (["oil", "crude"], "rate", "oil rate"),
-        (["water", "h2o"], "volume", "water volume"),
-        (["water", "h2o"], "rate", "water rate"),
-        (["gas"], "volume", "gas volume"),
-        (["gas"], "rate", "gas rate"),
-    ]
-
-    for keywords, suffix, result in rules:
-        if any(k in name for k in keywords) and suffix in name:
-            return result
-
-    return name
-
-
 def _apply_replacements(name: str, replacements: dict[str, str]) -> str:
     for old, new in replacements.items():
         name = name.replace(old.lower(), new)
     return name
 
 
-def standardize_timestamp(df: pd.DataFrame, params: StandardizeTimestampConfig) -> pd.DataFrame:
-    """Standardize timestamp columns by converting them to a consistent timezone and format.
-    Args:
-        df: The DataFrame with timestamp columns.
-        params: Configuration parameters for standardizing timestamps.
-    """
-    df = df.copy()
-    if not pd.api.types.is_datetime64_any_dtype(df[params.time_col]):
-        df[params.time_col] = pd.to_datetime(df[params.time_col])
-
-    if df[params.time_col].dt.tz:
-        df[params.time_col] = df[params.time_col].dt.tz_convert(params.timezone)
-    else:
-        df[params.time_col] = (
-            df[params.time_col]
-            .dt.tz_localize(params.timezone, ambiguous="NaT")
-            .dt.tz_convert(params.timezone)
-        )
-
-    df["Timestamp unix [s]"] = df[params.time_col].astype("int64") // 10**9
-
-    return df
-
-
-def clean_redundant_columns(df: pd.DataFrame) -> pd.DataFrame:
+def clean_redundant_columns(reference_data: pd.DataFrame) -> pd.DataFrame:
     """
     If several columns have the same name, keep the first and drop the rest.
     """
-    df = df.loc[:, ~df.columns.duplicated()]
-    return df
+    ref_df = reference_data.loc[:, ~reference_data.columns.duplicated()]
+    return ref_df
 
 
-def clean_redundant_rows(df: pd.DataFrame) -> pd.DataFrame:
+def clean_redundant_rows(reference_data: pd.DataFrame) -> pd.DataFrame:
     """
     Remove duplicate rows based on specified criteria.
     Currently, it merges the rows with the same Unix timestamp.
     """
-    df = df.loc[~df.duplicated()]
-    df = dedup_by_unix_time(df)
+    ref_df = reference_data.loc[~reference_data.duplicated()]
+    ref_df = _dedup_by_unix_time(ref_df)
     # NOTE: Further deduplication logic can be added here if needed
-    # df = post_dedup_cleanup(df)
-    return df
+    # ref_df = post_dedup_cleanup(ref_df)
+    return ref_df
 
 
-def dedup_by_unix_time(df: pd.DataFrame, time_col: str = "Timestamp unix [s]") -> pd.DataFrame:
+def _dedup_by_unix_time(ref_df: pd.DataFrame, time_col: str = "unix_timestamp") -> pd.DataFrame:
     """
-    Given two rows A and B where Timestamp unix [s](A) == Timestamp unix [s](B):
+    Given two rows A and B where unix_timestamp(A) == unix_timestamp(B):
         1. If row B has the same missing values as A → remove A (keep later row).
         2. If row B has fewer missing values, and all non-NaN values matching
-           (except for 'Time') → remove A.
+           (except for 'time') → remove A.
     """
     # TODO: this does not work if the time_col is not in the DataFrame, which is the case
     # at this point in the pipeline.
-    df = df.copy()
-    df.sort_values(by=[time_col, "Time"], inplace=True)  # sort to keep later row
-    grouped = df.groupby(time_col)
+    ref_df = ref_df.copy()
+    ref_df.sort_values(by=[time_col, "time"], inplace=True)  # sort to keep later row
+    grouped = ref_df.groupby(time_col)
 
     rows_to_keep = []
 
@@ -224,7 +196,7 @@ def dedup_by_unix_time(df: pd.DataFrame, time_col: str = "Timestamp unix [s]") -
 
                 # If B has fewer NaNs
                 if nan_mask_b.sum() < nan_mask_a.sum():
-                    compare_cols = [col for col in df.columns if col not in [time_col, "Time"]]
+                    compare_cols = [col for col in ref_df.columns if col not in [time_col, "Time"]]
                     if all(pd.isna(row_a[col]) or row_a[col] == row_b[col] for col in compare_cols):
                         redundant = True
                         break
@@ -234,53 +206,107 @@ def dedup_by_unix_time(df: pd.DataFrame, time_col: str = "Timestamp unix [s]") -
 
         rows_to_keep.extend(keep_indices)
 
-    return df.loc[rows_to_keep].sort_index().reset_index(drop=True)
+    return ref_df.loc[rows_to_keep].sort_index().reset_index(drop=True)
 
 
-def convert_units(df: pd.DataFrame, param: ConvertUnitsConfig) -> pd.DataFrame:
-    """Convert the unit of the specified columns based on the provided mapping.
-    Args:
-        df: The DataFrame with columns to convert.
-        param: Configuration parameters for unit conversion.
-            - unit_map: dict[str, dict[str, str]]
-                A mapping of column names to their unit conversion mappings.
-                Example: {"pressure": {"psi": "kPa"}, "temperature": {"F": "C"}}
+def convert_units(
+    reference_data: pd.DataFrame,
+    unit: str,
+    unit_map: dict[str, dict[str, str]],
+    logger: logging.Logger,
+) -> pd.DataFrame:
     """
-    df = df.copy()
+    Convert the unit of the specified columns based on the provided mapping.
 
-    if not param.unit_map:
-        return df
+    Args:
+        reference_data: DataFrame to convert units for.
+        unit: The detected unit of the *data* column (e.g., 'bbl', 'bbl/day', 'mcf').
+        unit_map: Mapping of column names to their unit conversion mappings.
+            Example: {"pressure": {"psi": "kPa"}, "temperature": {"F": "C"}}
+        logger: Logger for logging information.
+    """
+    ref_df = reference_data.copy()
 
-    # Example unit conversion logic (to be customized as needed)
-    for col, conversions in param.unit_map.items():
-        if col in df.columns:
-            for old_unit, new_unit in conversions.items():
-                if old_unit == "psi" and new_unit == "kPa":
-                    df[col] = df[col].astype(float) * 6.89476  # PSI to KPa
-                elif old_unit == "F" and new_unit == "C":
-                    df[col] = (df[col].astype(float) - 32) * 5 / 9  # Fahrenheit to Celsius
-                elif "bbl" in old_unit and "m3" in new_unit:
-                    df[col] = df[col].astype(float) * 0.158987  # Barrels to Cubic Meters
-                elif "mcf" in old_unit and "m3" in new_unit:
-                    df[col] = df[col].astype(float) * 0.0283168 * 1000  # Mcf to Cubic Meters
-                # Add more conversions as needed
-                else:
-                    logging.warning(
-                        f"Conversion from {old_unit} to {new_unit} not implemented for column {col}"
-                    )
+    target_col, mapping = _standard_target_from_unit(unit)
+    unit_map[target_col] = mapping
+    logger.info(f"Updated unit_map: {unit_map}")
 
-    return df
+    if not unit_map:
+        return ref_df
+
+    # Apply conversions
+    for col, conversions in unit_map.items():
+        if col not in ref_df.columns:
+            continue
+        for old_unit, new_unit in conversions.items():
+            ref_df[col] = _convert_series(ref_df[col], old_unit, new_unit)
+
+    return ref_df
 
 
-def replace_characters(df: pd.DataFrame, param: ReplaceCharactersConfig) -> pd.DataFrame:
+def _split_unit(u: str) -> tuple[str, str | None]:
+    """Return (base_unit, time_period) from a unit like 'bbl/day' or 'mcf'."""
+    u = (u or "").strip().lower()
+    if "/" in u:
+        base, period = u.split("/", 1)
+        return base, period
+    return u, None
+
+
+def _standard_target_from_unit(unit: str) -> tuple[str, dict[str, str]]:
+    """
+    From a provided unit (e.g., 'bbl/day' or 'mcf'), return:
+    - target column name to convert (e.g., 'flowrate' or 'volume')
+    - a mapping {old_unit: new_unit} to be merged into unit_map
+    """
+    base, period = _split_unit(unit)
+    if period:  # rate
+        return STANDARD_RATE_COLUMN, {unit.lower(): f"{STANDARD_VOLUME_UNIT}/{period}"}
+    else:  # volume
+        return STANDARD_VOLUME_COLUMN, {unit.lower(): STANDARD_VOLUME_UNIT}
+
+
+def _convert_series(series: pd.Series, old_unit: str, new_unit: str) -> pd.Series:
+    """Apply a conversion to a numeric series, using scalar or custom converters."""
+    ou, nu = old_unit.lower(), new_unit.lower()
+
+    if ou == nu:
+        return series
+
+    key = (ou, nu)
+    if key in CONVERTERS:
+        return CONVERTERS[key](series)
+
+    factor = SCALAR_FACTORS.get(key)
+    if factor is not None:
+        return series.astype(float) * factor
+
+    # Handle simple rate conversions like 'bbl/day' -> 'm3/day' by splitting volume part
+    if "/" in ou and "/" in nu:
+        vol_old, per_old = ou.split("/", 1)
+        vol_new, per_new = nu.split("/", 1)
+        if per_old == per_new:
+            # same period; convert only the volume part if we have a factor
+            f = SCALAR_FACTORS.get((vol_old, vol_new))
+            if f is not None:
+                return series.astype(float) * f
+
+    logging.warning(f"Conversion from {old_unit} to {new_unit} not implemented")
+    return series
+
+
+def replace_characters(
+    reference_data: pd.DataFrame, columns: list[str], characters_to_replace: dict[str, str]
+) -> pd.DataFrame:
     """
     Replace specified characters in given columns of a DataFrame.
-    eg. replacements = {"-": "_"}
-
+    Args:
+        reference_data: DataFrame to perform character replacements on.
+        param: Configuration parameters.
+            - columns: List of column names to apply replacements to.
+            - characters_to_replace: Dict of character replacements,
     """
-    columns = param.columns
-    replacements = param.replacements
     for col in columns:
-        for old, new in replacements.items():
-            df[col] = df[col].astype(str).str.replace(old, new)
-    return df
+        for old, new in characters_to_replace.items():
+            reference_data[col] = reference_data[col].astype(str).str.replace(old, new)
+    return reference_data

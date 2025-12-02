@@ -1,0 +1,12 @@
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+#
+# These owners will be the default owners for everything in
+# the repo.
+*                       @flowmeter-nxt/upso-flowanalytics
+
+# protect CODEOWNERS file
+/.github/CODEOWNERS     @flowmeter-nxt/upso-repo-admin
+
+
+# directories with addtional owners
+# /gui/                   @username

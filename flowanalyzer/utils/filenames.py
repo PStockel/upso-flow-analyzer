@@ -7,20 +7,28 @@ class Filenames:
     """
 
     preprocessing_parameters: str = "preprocessing_parameters.npy"
-    normalization_parameters: str = "normalization_parameters.npy"
+    normalization_parameters_embedding: str = "embedding_normalization_parameters.npy"
+    normalization_parameters_flow: str = "flow_normalization_parameters.npy"
     postprocessing_parameters: str = "postprocessing_parameters.npy"
+    normalization_parameters: str = "normalization_parameters.npy"
+    postprocessing_parameters_embedding: str = "postprocessing_parameters_embedding.npy"
+    loading_routine: str = "loading_routine.json"
+    cleaning_routine: str = "cleaning_routine.json"
+    sampling_routine: str = "sampling_routine.json"
+    load_embedding_routine: str = "load_embedding_routine.json"
+    aggregation_routine: str = "aggregation_routine.json"
     model_parameters: str = "param.npy"
     encoder_weights: str = "encoder.pth"
     decoder_weights: str = "decoder.pth"
     autocalibration_model: str = "autocalibration_model.npy"
-    evaluation_metrics: str = "evaluation_metrics.hdf5"
-    flow_estimations: str = "flow_estimations.hdf5"
+    outlier_detection_model: str = "outlier_detection_model.npy"
     evaluation_metrics: str = "evaluation_metrics.hdf5"
     flow_estimations: str = "flow_estimations.hdf5"
     benchmark_results: str = "benchmark_results.hdf5"
     benchmark_plots: str = "benchmark_plots.png"
     processed_files_json: str = "processed_files.json"
     mlflow_model_file: str = "model.pth"
+    dataset_metadata: str = "metadata.json"
 
 
 class Dirnames:
@@ -32,17 +40,34 @@ class Dirnames:
     mlflow_artifact_data: str = "data"
     job_history: str = "_job_history"
     iq_cleaned: str = "cleaned_iq"
-    reference_cleaned: str = "cleaned_reference"
-    parameters: str = "embedding_parameters"
+    sensor_cleaned: str = "cleaned_sensor_data"
+    cleaned_reference: str = "cleaned_reference"
+    cleaned_gaslift: str = "cleaned_gaslift"
     embedding: str = "embeddings"
     embedding_postprocessed: str = "postprocessed_embeddings"
+    flows: str = "flows"
     full_embedding: str = "full_embeddings"
-    autocalibration_parameters: str = "autocalibration_parameters"
-    sensor_configurations: str = "sensor_configurations"
     sensor_configurations: str = "sensor_configurations"
     autocalibration_model: str = "autocalibration_model"
     reference_raw: str = "raw_reference"
     benchmark: str = "model_benchmark"
+    parameters: str = "parameters"
+    routines: str = "routines"
+    evaluation: str = "evaluation"
+    test_dataset: str = "test"
+    validation_dataset: str = "val"
+    train_dataset: str = "train"
+
+    @staticmethod
+    def temp_run(run_id: str) -> str:
+        """
+        Returns temporary run directory name for a given run_id.
+        Run_id is truncated to first 8 characters.
+
+        Args:
+            run_id (str): The unique identifier for the run.
+        """
+        return f"tmp_{run_id[0:8]}"
 
 
 class Jobnames:
@@ -53,7 +78,12 @@ class Jobnames:
     fingerprint_fitting: str = "00_job_fingerprint_fitting"
     fingerprint_inference: str = "01_job_fingerprint_inference"
     preprocess_reference: str = "10_job_preprocess_reference"
+    preprocess_gaslift: str = "11_job_preprocess_gaslift"
     autocalibration_train: str = "20_job_autocalibration_train"
     autocalibration_test: str = "21_job_autocalibration_test"
     autocalibration_inference: str = "22_job_autocalibration_inference"
     model_benchmark: str = "40_job_model_benchmarking"
+    dataset_generation: str = "50_job_dataset_generation"
+    backbone_training: str = "51_job_backbone_training"
+    register_pretrained_backbone: str = "52_job_register_pretrained_backbone"
+    feature_extraction: str = "60_job_feature_extraction"

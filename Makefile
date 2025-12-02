@@ -3,7 +3,7 @@
 .PHONY: test
 
 install:
-	poetry install --with dev
+	poetry install --with dev,ml-cuda
 
 test:
 	poetry run pytest ./tests

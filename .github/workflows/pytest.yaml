@@ -1,8 +1,17 @@
 name: 🧪 pytest
 
 on:
+  push:
+    branches: [ "main", "develop" ]
   pull_request:
     types: [opened, reopened, synchronize]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+  actions: read
 
 jobs:
   test:
@@ -19,32 +28,79 @@ jobs:
       - name: ⬇️ Checkout repository
         uses: actions/checkout@v4
 
-      - name: 🐍 Setup Python ${{ matrix.python-version }}
+      - name: 📦 Install Poetry
+        run: pipx install poetry
+
+      - name: 🐍 Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: poetry
 
-      - name: 🔨 Setup Poetry
-        uses: abatilo/actions-poetry@v3
+      - name: 🔐 Login to Azure
+        uses: azure/login@v2
         with:
-          poetry-version: "2.1.2"
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: 🔑 Get Azure CLI Access Token
+        id: get_access_token
+        shell: bash
+        run: |
+          AZ_TOKEN=$(az account get-access-token --query accessToken -o tsv)
+          echo "::add-mask::$AZ_TOKEN"
+          echo "AZ_TOKEN=$AZ_TOKEN" >> "$GITHUB_OUTPUT"
 
       - name: 🔨 Install dependencies
         env:
-          POETRY_HTTP_BASIC_AZ_SLID_USERNAME: ${{ secrets.POETRY_HTTP_BASIC_AZ_SLID_USERNAME }}
-          POETRY_HTTP_BASIC_AZ_SLID_PASSWORD: ${{ secrets.POETRY_HTTP_BASIC_AZ_SLID_PASSWORD }}
+          POETRY_HTTP_BASIC_AZ_SLID_USERNAME: user
+          POETRY_HTTP_BASIC_AZ_SLID_PASSWORD: ${{ steps.get_access_token.outputs.AZ_TOKEN }}
         run: |
           poetry config virtualenvs.create false
-          poetry install --with dev
+          poetry install --with dev,ml-cpu --no-interaction
           poetry run pip list
 
       - name: 🧪 Run tests
         run: |
           mkdir results
-          poetry run pytest --junitxml=results/test-results-${{ matrix.python-version }}-${{matrix.os}}.xml
+          poetry run pytest --cov-report=term-missing:skip-covered --cov-report=html:htmlcov --cov-report=json:results/coverage.json --cov=flowanalyzer --junitxml=results/test-results-${{ matrix.python-version }}-${{matrix.os}}.xml tests/ | tee pytest-coverage.txt
 
-      - name: ⬆️ Upload pytest results
+      - name: ⬇️ Download Coverage from Target Base
+        if: github.event_name == 'pull_request' && matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_BRANCH: ${{ github.base_ref }}
+        run: |
+          echo "Trying to download coverage from branch: $TARGET_BRANCH"
+          gh run download -n coverage-data -b "$TARGET_BRANCH" --dir results-base || echo "No coverage artifact found on $TARGET_BRANCH yet."
+
+      - name: 📝 Prepare Coverage Comment
+        if: github.event_name == 'pull_request' && matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+
+        run: python .github/scripts/compare_coverage.py
+        env:
+          TARGET_BRANCH: ${{ github.base_ref }}
+
+      - name: 💬 Post Coverage Comment
+        if: github.event_name == 'pull_request' && matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: coverage-report
+          path: coverage-summary.md
+
+      - name: 📤 Upload Coverage Data (Reference)
+        if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v4
         with:
-          name: pytest-results-${{ matrix.python-version }}-${{matrix.os}}
-          path: results/test-results-${{ matrix.python-version }}-${{matrix.os}}.xml
+          name: coverage-data
+          path: results/coverage.json
+          overwrite: true
+          retention-days: 90  # max retention of GitHub Actions artifacts
+
+      - name: 📤 Upload HTML Report
+        if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-html-report
+          path: htmlcov/

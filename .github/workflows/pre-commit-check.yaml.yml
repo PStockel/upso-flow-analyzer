@@ -1,0 +1,57 @@
+name: 🔄 Auto-Fix Code Style
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: write
+
+jobs:
+  autofix:
+    runs-on: ubuntu-latest
+    name: 🪄 Format Code with Pre-Commit
+
+    steps:
+      - name: ⬇️ Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+
+      - name: 🐍 Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: 🛠️ Install dependencies and pre-commit
+        run: pip install pre-commit
+
+      - name: 🔍 Run Pre-Commit Hooks and fix files
+        id: run_hooks
+        run: pre-commit run --all-files || true
+
+      - name: 💾 Commit and Push Fixes
+        run: |
+          if [[ $(git status --porcelain | wc -l) -gt 0 ]]; then
+            echo "::notice::Changes introduced by precommit. Committing and pushing..."
+            
+            git config --global user.name 'GitHub Action'
+            git config --global user.email 'action@github.com'
+            
+            git add .
+            
+            git commit -m "style: pre-commit auto-fix"
+            
+            git push
+            
+            echo "::notice::Code style was automatically fixed and pushed."
+            echo "pushed=true" >> $GITHUB_OUTPUT
+          else
+            echo "::notice::No changes detected by pre-commit. No action needed."
+            echo "pushed=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: 🛑 Final Pre-Commit Check
+        run: |
+          echo "::notice::Run final pre-commit check to ensure all code style issues are resolved."
+          pre-commit run --all-files

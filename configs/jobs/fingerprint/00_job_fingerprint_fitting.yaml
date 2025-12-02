@@ -1,31 +1,26 @@
 ops:
-  emat_sensor_data_cleaned:
+  fp_model:
     config:
-      interpolate: true
-      interpolation_type: nearest
-  emat_sensor_data_normalization_train:
+      alias: champion
+      run_id: ""
+      registered_model_name: bb-ematresnet
+      version: 1
+  get_sensor_files:
     config:
-      reset_parameters: true
-      window_size: 100
-  emat_sensor_data_sampled:
+      file_extension: .hdf5
+      filter_string: mux_config
+      start_time: 2025-08-22 00:00:00
+      stop_time: 2025-08-23 00:00:00
+resources:
+  fp_preprocessing_config:
     config:
       a_scan_stride: 4
       ascan_start: 5
       ascan_stop: 108
-      num_of_partitions: 2
-      save: false
-  embedding_model_train:
-    config:
-      model_class: ResNetAutoEncoder
-      model_id: ""
-      model_name: ResNet18
-      model_params:
-        default: default
-      version: 1
-  load_emat_sensor_files:
-    config:
-      file_extension: .hdf5
-      filter_string: mux_config
+      batch_size: 10
+      fit_postprocessing: true
+      interpolate: true
+      interpolation_type: nearest
       measurements_to_load:
         - 04F_04F_00
         - 03F_03F_00
@@ -43,28 +38,23 @@ ops:
         - 14B_02F_00
         - 06F_10B_00
         - 10B_02F_00
-      start_time: 2025-07-01 00:00:00
-      stop_time: 2025-07-01 03:00:00
-  postprocessing_parameters:
-    config:
-      dims_to_keep: 100
+      normalization_metric: max
+      num_of_partitions: 2
+      pca_dims_to_keep: 100
       reset_parameters: true
-resources:
-  empty_processed:
-    config:
-      empty_processed: false
+      sampling_fraction: 0.5
   input_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
-      sensor_id: rofm-emat-n01-0008
+      sensor_id: rofm-n01-0006
+      subfolder: wf
   mlflow_resource:
     config:
-      experiment_name: fingerprint
-      system_metric_logging: "True"
+      system_metric_logging: 'True'
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
-      sensor_id: rofm-emat-n01-0008
+      sensor_id: rofm-n01-0006
   set_configuration:
     config:
-      set_config: false
+      save_as_sensor_config: false

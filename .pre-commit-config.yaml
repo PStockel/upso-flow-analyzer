@@ -1,3 +1,4 @@
+exclude: ^sandbox
 repos:
 - repo: https://github.com/astral-sh/ruff-pre-commit
   rev: v0.11.5
@@ -23,6 +24,7 @@ repos:
   - id: check-yaml
     types: [yaml]
     name: "📝 yaml · Format yaml"
+    exclude: ^(deployment/kubernetes/overlays/development/config.yaml|deployment/kubernetes/overlays/production/config.yaml|deployment/kubernetes/base/deployment.yaml)
   - id: check-json
     name: "📝 json · Format json"
     types: [json]

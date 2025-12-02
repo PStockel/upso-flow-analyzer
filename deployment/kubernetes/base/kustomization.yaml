@@ -4,4 +4,3 @@ namespace: dagster
 
 resources:
   - deployment.yaml
-  - secret-store.yaml

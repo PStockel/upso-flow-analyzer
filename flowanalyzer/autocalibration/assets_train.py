@@ -1,0 +1,344 @@
+"""Module for AutoCalibration training assets (used in train pipeline)."""
+
+from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
+
+from flowanalyzer.autocalibration.configs import (
+    AcModelConfig,
+    AcPreprocessingConfig,
+    AggregationConfig,
+    EmbeddingNormalizationConfig,
+    OutlierDetectionConfig,
+    ReferencePreprocessingConfig,
+)
+from flowanalyzer.autocalibration.ops.aggregation import aggregate_embeddings_to_reference
+from flowanalyzer.autocalibration.ops.normalization_embedding import (
+    EmbeddingNormalizationParameters,
+    normalize_embeddings,
+)
+from flowanalyzer.autocalibration.ops.normalization_flow import (
+    FlowNormalizationParameters,
+    normalize_flows,
+)
+from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetectionModel
+from flowanalyzer.autocalibration.ops.preprocessing import (
+    EmbeddingPreprocessionParameters,
+    preprocess_embeddings,
+)
+from flowanalyzer.autocalibration.ops.reference_filtering import filter_reference
+from flowanalyzer.automation.decorators import (
+    with_mlflow_config_saving,
+    with_mlflow_parameter_saving,
+)
+from flowanalyzer.data.flow.flowdata import FlowData
+from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
+    AbstractAutoCalibrationModel,
+)
+from flowanalyzer.model.registry import add_description_to_run
+from flowanalyzer.model.utils import get_model_from_class, set_model_name_tag
+from flowanalyzer.model.versioning import (
+    log_abstract_model,
+    log_dagster_run_config,
+)
+from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
+
+
+@asset(required_resource_keys={"output_storage"}, group_name="references")
+def ac_embedding_references_filtered(
+    context: AssetExecutionContext,
+    ac_embedding_references: dict[str, list[FlowData]],
+    config: ReferencePreprocessingConfig,
+) -> dict[str, list[FlowData]]:
+    """Asset to prefilter reference data."""
+
+    prefiltered_references = {}
+    if not config.apply_preprocessing:
+        context.log.info("Reference Prefiltering is disabled. Returning original reference data.")
+        prefiltered_references = ac_embedding_references
+
+    else:
+        context.log.info("Applying prefiltering to reference data.")
+        for phase, flowdata_list in ac_embedding_references.items():
+            prefiltered_references[phase] = filter_reference(
+                flowdata_list=flowdata_list,
+                max_time_diff=config.max_time_diff,
+                window_size=config.median_filter_window_size,
+                logger=context.log,
+            )
+
+    return prefiltered_references
+
+
+@asset(
+    required_resource_keys={"output_storage", "mlflow_resource"},
+    group_name="autocalibration_train",
+)
+@with_mlflow_parameter_saving
+def ac_embedding_normalization_parameters(
+    context: AssetExecutionContext,
+    ac_embeddings_loaded: list[Embedding],
+    config: EmbeddingNormalizationConfig,
+):
+    """Asset to fit normalization parameters for embeddings."""
+
+    embedding_normalization_parameters = EmbeddingNormalizationParameters(
+        scale_metric=config.scale_metric,
+        relative_noise_floor=config.relative_noise_floor,
+    )
+    embedding_normalization_parameters.update(
+        embeddings=ac_embeddings_loaded,
+    )
+
+    return Output(embedding_normalization_parameters)
+
+
+@asset(
+    group_name="autocalibration_train",
+)
+def ac_embeddings_normalized_train(
+    context: AssetExecutionContext,
+    ac_embeddings_loaded: list[Embedding],
+    ac_embedding_normalization_parameters: EmbeddingNormalizationParameters,
+):
+    """Asset to normalize embeddings for training."""
+
+    embeddings_normalized_train = normalize_embeddings(
+        embeddings=ac_embeddings_loaded,
+        normalization_parameters=ac_embedding_normalization_parameters,
+    )
+
+    return embeddings_normalized_train
+
+
+@asset(
+    required_resource_keys={"output_storage", "mlflow_resource"},
+    group_name="autocalibration_train",
+)
+@with_mlflow_parameter_saving
+def ac_outlier_detection_model(
+    context: AssetExecutionContext,
+    ac_embeddings_normalized_train: list[Embedding],
+    config: OutlierDetectionConfig,
+):  # -> OutlierDetectionModel | None (commented out because of dagster Output typing)
+    """Asset to fit the outlier detection model."""
+
+    if not config.apply_outlier_detection:
+        context.log.info("Outlier detection is disabled. Returning None.")
+        outlier_detection_factor = None
+    else:
+        outlier_detection_factor = OutlierDetectionModel(n_neighbors=config.n_neighbors)
+        outlier_detection_factor.fit_to_embeddings(embeddings=ac_embeddings_normalized_train)
+        context.log.info(
+            f"Fitted outlier detection model with {len(ac_embeddings_normalized_train)} "
+            f"embeddings.",
+        )
+    return Output(outlier_detection_factor)
+
+
+@multi_asset(
+    required_resource_keys={"mlflow_resource"},
+    outs={
+        "ac_embeddings_aggregated_with_reference": AssetOut(),
+        "ac_references_aggregated_to_embeddings": AssetOut(),
+        "ac_aggregation_config": AssetOut(),
+    },
+    group_name="autocalibration_train",
+)
+@with_mlflow_config_saving
+def ac_aggregate_embeddings_with_reference(
+    context: AssetExecutionContext,
+    ac_embeddings_normalized_train: list[Embedding],
+    ac_embedding_references_filtered: dict[str, list[FlowData]],
+    config: AggregationConfig,
+):
+    """Asset to aggregate the embeddings according to the reference data timestamps."""
+
+    context.log.info(
+        f"Aggregating {len(ac_embeddings_normalized_train)} embeddings and "
+        f" {len(ac_embedding_references_filtered)} reference data items.",
+    )
+
+    if config.combine_to_liquid:
+        aligned_timestamps = True
+        context.log.info(" For combining to liquid phase, timestamps have to be aligned.")
+    else:
+        aligned_timestamps = config.aligned_timestamps_between_phases
+
+    embeddings_aggregated_with_reference, references_aggregated_to_embeddings = (
+        aggregate_embeddings_to_reference(
+            embeddings=ac_embeddings_normalized_train,
+            reference_flowdata=ac_embedding_references_filtered,
+            separator_sampling_time=config.separator_sampling_time,
+            aligned_timestamps_between_phases=aligned_timestamps,
+            combine_to_liquid=config.combine_to_liquid,
+        )
+    )
+
+    used_config = AggregationConfig(
+        separator_sampling_time=config.separator_sampling_time,
+        combine_to_liquid=config.combine_to_liquid,
+        aligned_timestamps_between_phases=aligned_timestamps,
+    )
+    yield Output(
+        embeddings_aggregated_with_reference,
+        output_name="ac_embeddings_aggregated_with_reference",
+    )
+    yield Output(
+        references_aggregated_to_embeddings,
+        output_name="ac_references_aggregated_to_embeddings",
+    )
+    yield Output(used_config, output_name="ac_aggregation_config")
+
+
+@asset(
+    required_resource_keys={"output_storage", "mlflow_resource"},
+    group_name="autocalibration_train",
+)
+@with_mlflow_parameter_saving
+def ac_flow_normalization_parameters(
+    context: AssetExecutionContext,
+    ac_references_aggregated_to_embeddings: dict[str, list[FlowData]],
+    config: EmbeddingNormalizationConfig,
+):
+    """Asset to fit normalization parameters for reference data ."""
+
+    flow_normalization_parameters = FlowNormalizationParameters(
+        scale_metric=config.scale_metric,
+    )
+    flow_normalization_parameters.update(
+        flowdata_for_phases=ac_references_aggregated_to_embeddings,
+    )
+
+    return Output(flow_normalization_parameters)
+
+
+@asset(
+    group_name="autocalibration_train",
+)
+def ac_references_normalized_train(
+    context: AssetExecutionContext,
+    ac_references_aggregated_to_embeddings: dict[str, list[FlowData]],
+    ac_flow_normalization_parameters: FlowNormalizationParameters,
+):
+    """Asset to normalize flow reference data for training."""
+    references_normalized_train = normalize_flows(
+        flowdata_for_phases=ac_references_aggregated_to_embeddings,
+        normalization_parameters=ac_flow_normalization_parameters,
+    )
+    return references_normalized_train
+
+
+@asset(
+    required_resource_keys={"output_storage", "mlflow_resource"},
+    group_name="autocalibration_train",
+)
+@with_mlflow_parameter_saving
+def ac_preprocessing_parameters(
+    context: AssetExecutionContext,
+    ac_embeddings_aggregated_with_reference: dict[str, list[Embedding]],
+    ac_references_aggregated_to_embeddings: dict[str, list[FlowData]],
+    config: AcPreprocessingConfig,
+):  # -> PreprocessingParameters | None (commented out because of dagster Output typing)
+    """Asset to fit the preprocessing parameters."""
+
+    if not config.apply_preprocessing:
+        context.log.info("Preprocessing is disabled. Returning default PreprocessingParameters.")
+        preprocessing_parameters = None
+    else:
+        preprocessing_parameters = EmbeddingPreprocessionParameters()
+        context.log.info("Applying preprocessing to embeddings.")
+        for phase, embeddings in ac_embeddings_aggregated_with_reference.items():
+            preprocessing_parameters.update(
+                phase=phase,
+                embeddings=embeddings,
+                flow_data_list=ac_references_aggregated_to_embeddings[phase],
+                number_of_selected_features=config.number_of_selected_features,
+                logger=context.log,
+            )
+    return Output(preprocessing_parameters)
+
+
+@asset(
+    required_resource_keys={"output_storage"},
+    group_name="autocalibration_train",
+)
+def ac_embeddings_preprocessed_train(
+    context: AssetExecutionContext,
+    ac_embeddings_aggregated_with_reference: dict[str, list[Embedding]],
+    ac_preprocessing_parameters: EmbeddingPreprocessionParameters | None,
+):
+    """Asset to apply preprocessing to train embeddings."""
+    preprocessed_embeddings = {}
+    if ac_preprocessing_parameters is None:
+        context.log.info("Preprocessing is disabled. Returning original embeddings.")
+        preprocessed_embeddings = ac_embeddings_aggregated_with_reference
+
+    else:
+        context.log.info("Applying preprocessing to embeddings.")
+        for phase, embeddings in ac_embeddings_aggregated_with_reference.items():
+            preprocessed_embeddings[phase] = []
+            for embedding in embeddings:
+                preprocessed_embeddings[phase].append(
+                    preprocess_embeddings(
+                        phase=phase,
+                        embedding=embedding,
+                        preprocessing_parameters=ac_preprocessing_parameters,
+                    ),
+                )
+    return preprocessed_embeddings
+
+
+@asset(
+    required_resource_keys={"mlflow_resource"},
+    group_name="autocalibration_model",
+)
+def ac_model(  # noqa: PLR0913
+    context: AssetExecutionContext,
+    ac_embeddings_preprocessed_train: dict[str, list[Embedding]],
+    ac_references_normalized_train: dict[str, list[FlowData]],
+    ac_aggregation_config: AggregationConfig,
+    ac_embedding_model_dict: dict,
+    config: AcModelConfig,
+) -> AbstractAutoCalibrationModel:
+    """Asset to train the autocalibration model."""
+
+    if ac_aggregation_config.combine_to_liquid:
+        flow_phases = ["gas", "liquid"]
+    else:
+        flow_phases = ["gas", "water", "oil"]
+    autocalibration_model: AbstractAutoCalibrationModel = get_model_from_class(
+        model_name=config.model_name,
+        flow_phases=flow_phases,
+        embedding_model_config=ac_embedding_model_dict,
+        **config.model_params,
+    )
+
+    autocalibration_model.fit(
+        embeddings=ac_embeddings_preprocessed_train,
+        flowdata_reference=ac_references_normalized_train,
+    )
+
+    run_config = get_run_config(context)
+
+    set_model_name_tag(
+        job_name=context.job_name,
+        model=autocalibration_model,
+        job_config=run_config,
+        logger=context.log,
+    )
+
+    log_abstract_model(
+        model=autocalibration_model,
+        run_id=context.resources.mlflow_resource.mlflow_run_id,
+        tags=get_tags(context, run_config=run_config),
+    )
+
+    add_description_to_run(
+        jobname=context.job_name,
+        dagster_run_id=context.dagster_run.run_id,
+        mlflow_run_id=context.resources.mlflow_resource.mlflow_run_id,
+        model=autocalibration_model,
+        run_config=run_config,
+    )
+    log_dagster_run_config(config=run_config)
+    return autocalibration_model

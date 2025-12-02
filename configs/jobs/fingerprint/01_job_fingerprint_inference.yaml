@@ -1,50 +1,19 @@
 ops:
-  emat_sensor_data_cleaned:
+  fp_fingerprints:
     config:
-      interpolate: true
-      interpolation_type: nearest
-  emat_sensor_data_sampled:
+      batch_size: 5
+  fp_model:
     config:
-      a_scan_stride: 4
-      ascan_start: 5
-      ascan_stop: 108
-      num_of_partitions: 2
-      save: false
-  emat_sensor_embeddings:
-    config:
-      model_class: ResNetAutoEncoder
-      model_id: resnet_encoder_v1
-      model_name: ResNet
-      version: 0
-      model_params:
-        default: default
-  emat_sensor_embeddings_postprocessed:
-    config:
-      dims_to_keep: 100
-      reset_parameters: true
-  load_emat_sensor_files:
+      alias: champion
+      registered_model_name: bb-pretrainedresnet
+      run_id: ''
+      version: 1
+  get_sensor_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      measurements_to_load:
-        - 04F_04F_00
-        - 03F_03F_00
-        - 02F_02F_00
-        - 01F_01F_00
-        - 00F_00F_00
-        - 04F_12B_00
-        - 03F_11B_00
-        - 02F_10B_00
-        - 01F_09B_00
-        - 00F_08B_00
-        - 07F_11B_00
-        - 11B_07F_00
-        - 02F_14B_00
-        - 14B_02F_00
-        - 06F_10B_00
-        - 10B_02F_00
-      start_time: 2025-07-01 00:00:00
-      stop_time: 2025-07-01 03:00:00
+      start_time: 2025-08-22 00:00:00
+      stop_time: 2025-08-23 00:00:00
 resources:
   empty_processed:
     config:
@@ -52,15 +21,15 @@ resources:
   input_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
-      sensor_id: rofm-emat-n01-0008
+      sensor_id: rofm-n01-0006
+      subfolder: wf
   mlflow_resource:
     config:
-      experiment_name: Default
-      system_metric_logging: true
+      system_metric_logging: 'True'
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
-      sensor_id: rofm-emat-n01-0008
+      sensor_id: rofm-n01-0006
   set_configuration:
     config:
-      set_config: false
+      save_as_sensor_config: false
