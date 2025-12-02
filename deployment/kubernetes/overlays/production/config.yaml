@@ -35,7 +35,30 @@ data:
         "namespace": "dagster-prod",
         "run_k8s_config": {
           "pod_spec_config": {
-            "automount_service_account_token": true
+            "automount_service_account_token": true,
+            "nodeSelector": {
+              "sku": "Standard_D8as_v4"
+            },
+            "tolerations": [
+              {
+                "key": "sku",
+                "operator": "Equal",
+                "value": "Standard_D8as_v4",
+                "effect": "NoSchedule"
+              }
+            ]
+          },
+          "container_config": {
+            "resources": {
+              "requests": {
+                "memory": "8Gi",
+                "cpu": "4"
+              },
+              "limits": {
+                "memory": "30Gi",
+                "cpu": "8"
+              }
+            }
           }
         },
         "service_account_name": "upso-flow-analyzer-sa"
