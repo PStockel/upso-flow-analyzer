@@ -1,36 +1,26 @@
 ops:
-  ac_aggegate_flowdata_with_reference:
+  embeddings_loaded:
     config:
-      aligned_timestamps_between_phases: false
-      separator_sampling_time: 900
-  ac_embedding_references:
-    config:
-      file_extension: .csv
-  ac_evaluation_results:
-    config:
-      train_test_separation_date: 2025-09-16 00:00:00
-  ac_get_embedding_files:
-    config:
+      filter_string: single_state
       file_extension: .hdf5
-      filter_string: mux_config
-      start_time: 2025-08-22 00:00:00
-      stop_time: 2025-08-23 00:00:00
-      use_features: false
+      start_time: 2025-06-11 12:00:00
+      stop_time: 2025-06-11 17:00:00
       use_full_embeddings: true
-  ac_loaded_model:
+  embeddings_preprocessed:
     config:
-      alias: champion
-      registered_model_name: ac-bayesianridge-Ptn0006-LCU_Foster_Separator_801
-      run_id: ''
-      version: 0
+      apply_preprocessing: true
+      number_of_selected_features: 100
+  data_aggregated_without_reference:
+    config:
+      combine_to_liquid: true
+      aligned_timestamps_between_phases: true
+      separator_sampling_time: 900
 resources:
   output_storage:
     config:
-      experiment_id: LCU_Foster_Separator_801
-      sensor_id: rofm-n01-0006
-  reference_output_storage:
+      experiment_id: default_experiment
+      sensor_id: default_sensor
+  reference_storage:
     config:
-      separator_id: LCU_Foster_Separator_801
-  set_configuration:
-    config:
-      save_as_sensor_config: false
+      experiment_id: default_experiment
+      separator_id: default_separator

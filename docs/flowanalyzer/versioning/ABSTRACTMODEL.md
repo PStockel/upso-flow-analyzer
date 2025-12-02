@@ -79,7 +79,7 @@ This document describes the model versioning system implemented in the `flowanal
 - Retrieve parameters and normalization:
   ```python
   params = MyModelClass.get_model_params(mlflow, run_id="your_run_id")
-  normalization = params["normalization_parameters"]
+  normalization = params["normalization"]
   ```
 
 ### Logging Input Data

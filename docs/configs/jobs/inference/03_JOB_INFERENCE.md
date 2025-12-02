@@ -34,10 +34,10 @@ ______________________________________________________________________
 
 Defines the operations (assets) and their parameters.
 
-#### **fp_bscans_cleaned**
+#### **emat_sensor_data_cleaned**
 
 ```yaml
-fp_bscans_cleaned:
+emat_sensor_data_cleaned:
   config:
     interpolate: true
     interpolation_type: nearest
@@ -55,10 +55,10 @@ EMAT sensor data is cleaned of possible NaN values, which can optionally be inte
   - 'cubic'
   - 'quintic'
 
-#### **fb_bscans_sampled**
+#### **emat_sensor_data_sampled**
 
 ```yaml
-fb_bscans_sampled:
+emat_sensor_data_sampled:
   config:
     a_scan_stride: 4
     ascan_start: 5
@@ -85,7 +85,7 @@ emat_sensor_embeddings:
       input_dim: 1141652
       hidden_dim: 128
       output_dim: 1141652
-      embedding_size: 10
+      encoding_dim: 10
 # Alternative for pretrained ResNet encoder:
 #   id: resnet_encoder_v1
 #   type: resnet
@@ -110,10 +110,10 @@ Configures the postprocessing step for embeddings, such as dimensionality reduct
 
 - **dims_to_keep (`int`)**: Number of dimensions to keep after PCA transformation.
 
-#### **fp_load_bscans**
+#### **load_emat_sensor_files**
 
 ```yaml
-fp_load_bscans:
+load_emat_sensor_files:
   config:
     config_type: single_state
     file_extension: .hdf5

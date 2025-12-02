@@ -1,9 +1,9 @@
 import numpy as np
 
-from flowanalyzer.data.configs import SamplingConfig
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage
+from flowanalyzer.fingerprint.configs import SamplingConfig
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
 
 

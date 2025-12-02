@@ -6,8 +6,8 @@ from flowanalyzer.preprocess_reference.ops import group as group_ops
 
 
 class DummyConfig:
-    def __init__(self, time_column=None, time_group=None, columns=None):
-        self.time_column = time_column
+    def __init__(self, time_col=None, time_group=None, columns=None):
+        self.time_col = time_col
         self.time_group = time_group
         self.columns = columns
 
@@ -20,7 +20,7 @@ def test_group_reference_df():
     df = pd.DataFrame(
         {"date": pd.to_datetime(["2025-01-01", "2025-02-01"]), "A": [1, 2], "B": [3, 4]}
     )
-    params = DummyConfig(time_column="date", time_group="year_month")
+    params = DummyConfig(time_col="date", time_group="year_month")
     result = group_ops.group_reference_data(
         reference_data=df, grouping_config=params, prefix="prefix", logger=context.logger
     )

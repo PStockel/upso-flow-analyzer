@@ -33,10 +33,10 @@ ______________________________________________________________________
 
 Defines the operations (assets) and their parameters.
 
-#### **fp_bscans_cleaned**
+#### **emat_sensor_data_cleaned**
 
 ```yaml
-fp_bscans_cleaned:
+emat_sensor_data_cleaned:
   config:
     interpolate: true
     interpolation_type: nearest
@@ -54,10 +54,10 @@ EMAT sensor data is cleaned of possible NaN values, which can optionally be inte
   - 'cubic'
   - 'quintic'
 
-#### **fb_bscans_sampled**
+#### **emat_sensor_data_sampled**
 
 ```yaml
-fb_bscans_sampled:
+emat_sensor_data_sampled:
   config:
     a_scan_stride: 4
     ascan_start: 5
@@ -85,10 +85,10 @@ emat_sensor_embeddings:
 #    model_id: custom_encoder_v1
 #    type: custom
 #    model_params:
-#      input_size: 1141652
-#      output_channels: 128
-#      output_size: 1141652
-#      embedding_size: 10
+#      input_dim: 1141652
+#      hidden_dim: 128
+#      output_dim: 1141652
+#      encoding_dim: 10
 ```
 
 Configures the embedding generation step using a trained encoder. You can select the encoder type (e.g., ResNet or Custom) and pass additional model parameters.
@@ -97,10 +97,10 @@ Configures the embedding generation step using a trained encoder. You can select
 - **type (`str`)**: Encoder type (`resnet` or `custom`).
 - **model_params (`dict`)**: Dictionary of additional model parameters (for custom models).
 
-#### **fp_load_bscans**
+#### **load_emat_sensor_files**
 
 ```yaml
-fp_load_bscans:
+load_emat_sensor_files:
   config:
     filter_string: state_config
     file_extension: .hdf5

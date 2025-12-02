@@ -29,10 +29,10 @@ ______________________________________________________________________
 
 Defines the operations (assets) and their parameters.
 
-#### **fp_bscans_cleaned**
+#### **emat_sensor_data_cleaned**
 
 ```yaml
-fp_bscans_cleaned:
+emat_sensor_data_cleaned:
   config:
     interpolate: true
     interpolation_type: nearest
@@ -50,10 +50,10 @@ EMAT sensor data is cleaned of possible NaN values, which can optionally be inte
   - 'cubic'
   - 'quintic'
 
-#### **fb_bscans_sampled**
+#### **emat_sensor_data_sampled**
 
 ```yaml
-fb_bscans_sampled:
+emat_sensor_data_sampled:
   config:
     a_scan_stride: 4
     ascan_start: 5
@@ -93,10 +93,10 @@ Configures the encoder training step. You can select the encoder type (e.g., Res
 
 **Note:** Training is only supported for encoders of type `custom`. The pretrained ResNet encoder (`type: resnet`) cannot be trained using this pipeline; it is provided as a fixed model. If you select `type: resnet`, the job will use the pretrained weights and skip the training step. To train your own encoder, set `type: custom` and provide the necessary model parameters.
 
-#### **fp_load_bscans**
+#### **load_emat_sensor_files**
 
 ```yaml
-fp_load_bscans:
+load_emat_sensor_files:
   config:
     filter_string: state_config
     file_extension: .hdf5

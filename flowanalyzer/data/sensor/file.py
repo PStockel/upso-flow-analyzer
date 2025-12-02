@@ -38,8 +38,7 @@ class EmatSensorDataFile(DataFile):
 
         Args:
             filepath: path to the data file.
-            storage: DataStorage instance the file belongs to.
-            config_type: Type of configuration used for the data.
+            data_storage: DataStorage instance the file belongs to.
         """
         super().__init__(filepath, storage)
         self.config_type = config_type
@@ -60,35 +59,6 @@ class EmatSensorDataFile(DataFile):
         with h5py.File(file_obj, "r") as hdf5_file:
             yield hdf5_file
 
-    def get_bscan_count(self) -> int:
-        """
-        Get the number of BScans in the EMAT sensor data file.
-
-        Returns:
-            int: Number of BScans in the file.
-        """
-        with self.open_hdf5() as hdf5_file:
-            # for cleaned data
-            if "data" in hdf5_file.keys():
-                bscan_count = len(hdf5_file["data"])
-            # for raw data
-            elif "state_data" in hdf5_file.keys():
-                bscan_count = len(list(hdf5_file["state_data"].keys()))
-            else:
-                raise KeyError(
-                    "The HDF5 file does not contain 'data' (cleaned input) or 'state_data' "
-                    "(raw input) group. Cannot determine BScan count."
-                )
-        return bscan_count
-
-    def to_dict(self) -> dict:
-        """Convert the EmatSensorDataFile instance to a dictionary."""
-        class_dict = super().to_dict()
-        return {
-            **class_dict,
-            "timestamp": self.unix_timestamp,
-        }
-
 
 class UnknownStateError(Exception):
     """Custom exception for unknown state errors."""
@@ -97,52 +67,6 @@ class UnknownStateError(Exception):
         """Initialize an UnknownStateError instance."""
         super().__init__(f"Unknow number of states: {state_cnt}.")
         self.state_cnt = state_cnt
-
-
-def collect_all_sensor_files(
-    data_storage: DataStorage,
-    sub_directory: Optional[str | Path] = "",
-    filter_str: Optional[str] = None,
-    file_extension: str = ".hdf5",
-    logger: Optional[logging.Logger] = None,
-) -> list[EmatSensorDataFile]:
-    """
-    Collect data files with the specified extension between start and stop time.
-
-    Args:
-        data_storage (DataStorage): Data storage instance to search for files.
-        sub_directory (str | Path): Optional subdirectory within the data storage to search for
-            files.
-        filter_str (str): Optional string to filter files by name.
-        file_extension (str): The file extension to look for.
-        logger (Logger): Logger for logging warnings.
-
-    Returns:
-        List[DataFile]: A list of sensor data files.
-    """
-    file_list = data_storage.ls(path=sub_directory, recursive=True)
-
-    file_list = [file for file in file_list if file.endswith(file_extension)]
-
-    if filter_str:
-        file_list = [file for file in file_list if filter_str in file]
-
-    if not file_list:
-        if not logger:
-            logger = logging.getLogger(__name__)
-        error = FileNotFoundError(
-            f"No files found in {Path(*[data_storage.base_path, sub_directory])!s} with "
-            f"extension '{file_extension}' and filter '{filter_str}'."
-        )
-        logger.warning(error)
-        raise error
-
-    collected_files = [
-        EmatSensorDataFile(filepath=file, storage=data_storage, config_type=filter_str)
-        for file in file_list
-    ]
-
-    return collected_files
 
 
 def collect_sensor_files(  # noqa: PLR0913

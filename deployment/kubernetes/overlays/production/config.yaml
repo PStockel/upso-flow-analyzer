@@ -7,12 +7,10 @@ metadata:
 data:
   AZURE_STORAGE_ACCOUNT_NAME_IN: "stiotdatadevnortheu"
   AZURE_STORAGE_ACCOUNT_NAME_OUT: "stflowanalyzerdevnortheu"
-  DAGSTER_K8S_PIPELINE_RUN_NAMESPACE: "dagster-prod"
   INPUT_DATA_LOCATION: "az://iothub"
   OUTPUT_DATA_LOCATION: "az://results"
   REFERENCE_DATA_LOCATION: "az://reference"
   REFERENCE_OUTPUT_DATA_LOCATION: "az://results"
-  DATASET_LOCATION: "az://datasets"
   MODEL_LOCATION: "az://models"
   MLFLOW_TRACKING_URI: "https://mlflow.dev.flow.rosen-nxt.com/"
   MLFLOW_ARTIFACT_LOCATION: "wasbs://models@stflowanalyzerdevnortheu.blob.core.windows.net"
@@ -32,7 +30,7 @@ data:
           "upso-flow-analyzer-secrets"
         ],
         "image_pull_policy": "Always",
-        "namespace": "dagster-prod",
+        "namespace": "dagster",
         "run_k8s_config": {
           "pod_spec_config": {
             "automount_service_account_token": true

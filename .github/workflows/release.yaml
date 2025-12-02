@@ -1,0 +1,48 @@
+name: 🍦 Create Release
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - closed
+permissions:
+  contents: write
+
+jobs:
+  version_bump:
+    if: ${{ github.event.pull_request.merged }}
+    name: 🏗️ Bump up project version
+    runs-on: ubuntu-latest
+    steps:
+      - name: ⬇️ Checkout repository
+        uses: actions/checkout@v4
+      - name: 🐍Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: 3.11
+      - name: 🔨 Setup poetry
+        uses: abatilo/actions-poetry@v2.0.0
+        with:
+          poetry-version: "2.1.2"
+      - name: 🔨Install dependencies
+        env:
+          POETRY_HTTP_BASIC_AZ_SLID_USERNAME: ${{ secrets.POETRY_HTTP_BASIC_AZ_SLID_USERNAME }}
+          POETRY_HTTP_BASIC_AZ_SLID_PASSWORD: ${{ secrets.POETRY_HTTP_BASIC_AZ_SLID_PASSWORD }}
+        run: |
+          poetry config virtualenvs.create false
+          poetry install --no-interaction --no-ansi --with dev
+          pip install commitizen
+      - name: 🚀 Bump version and update changelog
+        run: |
+          cz bump --changelog
+        env:
+          CZ_SKIP_TAG: true
+
+      - name: ⬆️ Commit changes
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add pyproject.toml CHANGELOG.md
+          git commit -m "ci: update project version and update changelog"
+          git push

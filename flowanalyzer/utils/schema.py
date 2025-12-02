@@ -53,15 +53,6 @@ class Measurements:
         "08F_08F_04": 43,
     }
 
-    def __init__(self):
-        """Initialize the class."""
-        pass
-
-    def re_init__(self, name_to_index_dict: dict[str, int]):
-        """Re-initialize the class."""
-        self.name_to_index_dict = name_to_index_dict
-        return self
-
     def get_index_from_names(self, measurement_names: list[str]) -> list[int]:
         """
         Get list of indices for given measurements by name.
