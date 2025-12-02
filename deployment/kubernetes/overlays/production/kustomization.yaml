@@ -6,6 +6,7 @@ resources:
 - ../../base
 - config.yaml
 - secret.yaml
+- secret-store.yaml
 
 images:
 - name: acrbasedevnortheuzm72.azurecr.io/flowmeter-nxt/upso-flow-analyzer
