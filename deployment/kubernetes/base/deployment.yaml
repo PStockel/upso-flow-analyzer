@@ -131,7 +131,7 @@ spec:
       automountServiceAccountToken: true
       resources:
         requests:
-          memory: "256Mi"
+          memory: "700Mi"
           cpu: "100m"
         limits:
           memory: "1Gi"

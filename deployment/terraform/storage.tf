@@ -1,6 +1,6 @@
 data "azurerm_storage_account" "dagster_logs" {
   resource_group_name = "rg-dagster-${var.environment}-northeu"
-  name                = "strofmdagster${var.environment}northeuw"
+  name                = substr("strofmdagster${var.environment}northeuw", 0, 24)
 }
 
 resource "azurerm_role_assignment" "dagster_logs" {
