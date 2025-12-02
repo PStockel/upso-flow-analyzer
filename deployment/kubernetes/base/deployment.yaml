@@ -129,18 +129,18 @@ spec:
         [ ]
       serviceAccountName: upso-flow-analyzer-sa
       automountServiceAccountToken: true
-      resources:
-        requests:
-          memory: "700Mi"
-          cpu: "100m"
-        limits:
-          memory: "1Gi"
-          cpu: "500m"
       containers:
         - name: dagster-user-deployments
           imagePullPolicy: Always
           image: "acrbasedevnortheuzm72.azurecr.io/flowmeter-nxt/upso-flow-analyzer:placeholder"
           args: [ "dagster", "api", "grpc", "-h", "0.0.0.0", "-p", "3030", "--python-file", "./flowanalyzer/definitions.py" ]
+          resources:
+            requests:
+              memory: "700Mi"
+              cpu: "100m"
+            limits:
+              memory: "1Gi"
+              cpu: "500m"
           env:
             - name: DAGSTER_CURRENT_IMAGE
               value: "acrbasedevnortheuzm72.azurecr.io/flowmeter-nxt/upso-flow-analyzer:placeholder"
