@@ -103,9 +103,10 @@ def ac_load_embeddings(
             if ac_embedding_loading_config.use_features:
                 try:
                     embeddings_extended = add_features_to_embeddings(
-                        embeddings_in_file,
-                        embedding_file,
-                        data_storage,
+                        embeddings_in_file=embeddings_in_file,
+                        embedding_file=embedding_file,
+                        data_storage=data_storage,
+                        feature_selection=ac_embedding_loading_config.feature_selection,
                     )
                     embeddings.extend(embeddings_extended)
                 except Exception as e:

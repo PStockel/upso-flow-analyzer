@@ -1,5 +1,5 @@
 """
-Script to evaluate dataset with embeddings and separator reference data.
+Script to evaluate flowestimations and separator reference data.
 """
 
 import copy

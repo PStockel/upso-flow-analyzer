@@ -9,8 +9,8 @@ readme = "README.md"
 
 ### Core dependencies
 [tool.poetry.dependencies]
-python = ">=3.11, <3.13"
-numpy = "^1.26"
+python = ">3.12, <3.14"
+numpy = ">=2.3"
 scipy = "^1.14"
 h5py = "^3.12.1"
 scikit-learn = "^1.6.0"
@@ -19,7 +19,7 @@ GitPython = "^3.1.44"
 dotenv = "^0.9.9"
 dagster = "^1.11.0"
 dagster-webserver = "^1.10.18"
-flowmeter = { version = "25.6.1", source = "az_slid" }
+flowmeter = { version = "25.11.0", source = "az_slid" }
 openpyxl = "^3.1.5"
 pandas = "^2.2.2"
 matplotlib = "3.9.2"
@@ -35,7 +35,7 @@ pydantic = "^2.12.4"
 [tool.poetry.group.ml-cuda.dependencies]
 torch = [{ version = "^2.5.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'" },
     { version = "2.5.1", markers = "sys_platform == 'darwin'" }]
-torchvision = [{ version = "^0.20.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'" },
+torchvision = [{ version = "0.20.1+cu121", source = "pytorch_cuda121", markers = "sys_platform == 'linux' or sys_platform == 'win32'" },
     { version = "^0.20.1", markers = "sys_platform == 'darwin'" }]
 
 [tool.poetry.group.ml-cuda]
@@ -48,15 +48,14 @@ torchvision = "^0.20.1"
 [tool.poetry.group.ml-cpu]
 optional = true
 
+
 ### Azure ML dependencies
 [tool.poetry.group.azure.dependencies]
-azure-iot-device = "^2.13"
 azure-storage-blob = "^12.19.0"
 azureml-core = "^1.59.0"
 azure-cli = "^2.67.0"
 azure-identity = "^1.19.0"
 azure-ai-ml = "^1.23.1"
-adlfs = "^2024.12.0"
 azureml-mlflow = "^1.60.0.post1"
 
 ### Development dependencies
@@ -64,13 +63,6 @@ azureml-mlflow = "^1.60.0.post1"
 optional = true
 
 [tool.poetry.group.dev.dependencies]
-pyqt5 = "^5.15"
-pyqt5-qt5 = [{ version = "5.15.2", markers = "sys_platform == 'win32'" },
-    { version = "^5.15.2", markers = "sys_platform == 'linux' or sys_platform == 'darwin'" }]
-pyqtwebengine-qt5 = [{ version = "5.15.2", markers = "sys_platform == 'win32'" },
-    { version = "^5.15.2", markers = "sys_platform == 'linux' or sys_platform == 'darwin'" }]
-spyder = "^5.5.5"
-python-pptx = "^0.6.23"
 avro = "^1.11.3"
 pre-commit = ">=4.1.0"
 pytest = ">=8.3.5"

@@ -18,7 +18,7 @@ resources:
   empty_processed:
     config:
       empty_processed: false
-  input_storage:
+  emat_input_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
       sensor_id: rofm-n01-0006

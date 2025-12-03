@@ -54,7 +54,7 @@ from flowanalyzer.datasets.assets import (
     dataset_test_references,
 )
 from flowanalyzer.datasets.configs import DatasetPipelineConfig
-from flowanalyzer.features.assets import human_generated_features
+from flowanalyzer.features.assets import datahandler_features
 from flowanalyzer.fingerprint.assets import (
     fp_model,
 )
@@ -66,6 +66,7 @@ from flowanalyzer.fingerprint.assets_fitting import (
 )
 from flowanalyzer.fingerprint.assets_inference import fp_fingerprints
 from flowanalyzer.fingerprint.configs import FPPreprocessingConfig
+from flowanalyzer.flowregime.assets import datahandler_files, direct_signal_magnitudes
 from flowanalyzer.model.assets_pretrained import pretrained_backbone
 from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
 from flowanalyzer.preprocess_reference.assets import (
@@ -80,9 +81,10 @@ from flowanalyzer.preprocess_reference.assets import (
 from flowanalyzer.resources import (
     MlflowTrackingWithRunName,
     configuration_storage,
+    datahandler_input_storage,
     dataset_storage,
+    emat_input_storage,
     empty_processed,
-    input_storage,
     output_storage,
     reference_output_storage,
     reference_storage,
@@ -219,10 +221,18 @@ job_preprocess_gaslift = define_asset_job(
 
 
 # FEATURE EXTRACTION
-job_feature_extraction = define_asset_job(
-    name=Jobnames.feature_extraction,
-    selection=[get_sensor_files, human_generated_features],
-    description="Job to extract features from the data.",
+job_datahandler_emulation = define_asset_job(
+    name=Jobnames.datahandler_emulation,
+    selection=[get_sensor_files, datahandler_features],
+    description="Job to emulate hu-apps datahandler to extract features.",
+)
+
+
+# FLOWREGIME ESTIMATION
+job_flowregime_estimation = define_asset_job(
+    name=Jobnames.flowregime_estimation,
+    selection=[datahandler_files, direct_signal_magnitudes],
+    description="Job to estimate flow regime from datahandler results.",
 )
 
 
@@ -240,14 +250,16 @@ def get_job_list():
         job_autocalibration_inference,
         job_autocalibration_test,
         job_pretrained_backbone,
-        job_feature_extraction,
+        job_datahandler_emulation,
+        job_flowregime_estimation,
     ]
 
 
 def get_resources():
     """returns a list of all resources"""
     return {
-        "input_storage": input_storage,
+        "emat_input_storage": emat_input_storage,
+        "datahandler_input_storage": datahandler_input_storage,
         "output_storage": output_storage,
         "reference_storage": reference_storage,
         "reference_output_storage": reference_output_storage,
@@ -289,6 +301,7 @@ def get_assets_list():
         backbone_trained_model,
         backbone_evaluated_model,
         backbone_logged_model,
+        pretrained_backbone,
         # FINGERPRINT ASSETS
         fp_model,
         fp_save_fitting_configs,
@@ -317,11 +330,13 @@ def get_assets_list():
         ac_embedding_outliers,
         ac_outlier_detection_model,
         ac_evaluation_results,
+        # DATAHANDLER ASSETS
+        datahandler_features,
+        direct_signal_magnitudes,
+        datahandler_files,
         # OTHER ASSETS
-        human_generated_features,
         sensor_configuration,
         get_sensor_files,
-        pretrained_backbone,
     ]
 
 

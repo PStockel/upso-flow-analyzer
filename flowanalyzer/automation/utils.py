@@ -242,7 +242,7 @@ def get_input_storage_from_job_config(job_config: dict) -> DataStorage:
     Returns:
         DataStorage: The input data storage.
     """
-    resource_config = job_config["resources"]["input_storage"]["config"]
+    resource_config = job_config["resources"]["emat_input_storage"]["config"]
     data_path = get_joined_path(
         resource_config["input_base_path"],
         [

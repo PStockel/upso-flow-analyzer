@@ -21,6 +21,10 @@ class LoadEmbeddingsConfig(EmatSensorFilesConfig):
 
     use_full_embeddings: bool = True
     use_features: bool = False
+    feature_selection: list[str] = [  # noqa: RUF012
+        "DopplerVelocity",
+        "GasVoidFraction_Dir",
+    ]
 
 
 class LoadReferencesConfig(Config):

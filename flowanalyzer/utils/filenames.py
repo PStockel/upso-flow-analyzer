@@ -86,4 +86,5 @@ class Jobnames:
     dataset_generation: str = "50_job_dataset_generation"
     backbone_training: str = "51_job_backbone_training"
     register_pretrained_backbone: str = "52_job_register_pretrained_backbone"
-    feature_extraction: str = "60_job_feature_extraction"
+    datahandler_emulation: str = "60_job_datahandler_emulation"
+    flowregime_estimation: str = "61_job_flowregime_estimation"

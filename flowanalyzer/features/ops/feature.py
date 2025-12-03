@@ -1,18 +1,15 @@
 """Module for Embedding and its utility functions."""
 
-import logging
-import os
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 
-import h5py
 import numpy as np
-from git import Repo
+from scipy.interpolate import interp1d
 
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.features.ops.data import read_result_data_from_hdf5
 from flowanalyzer.utils.filenames import Jobnames
 
 
@@ -24,37 +21,23 @@ class Feature:
     """
 
     timestamp: float
-    direct_signal_features: dict[str, np.ndarray]
-    doppler_features: dict[str, np.ndarray]
+    feature_dict: dict[str, float | np.ndarray]
 
     def __init__(
         self,
         timestamp: float,
-        direct_signal_features: dict[str, np.ndarray],
-        doppler_features: dict[str, np.ndarray] | None = None,
+        feature_dict: dict[str, float | np.ndarray],
     ):
         """
         Initializes the embedding with a numpy array and a timestamp.
 
         Args:
-            embedding_data (np.ndarray): The embedding data.
-            timestamp (float): The timestamp assoc  iated with the embedding.
-            scr_file (str): Source file of bscan data
+            feature_dict (dict[str, float|np.ndarray]): The feature data.
+            timestamp (float): The timestamp associated with the feature.
         """
 
-        self.direct_signal_features = direct_signal_features
-        self.doppler_features = doppler_features
+        self.feature_dict = feature_dict
         self.timestamp = timestamp
-
-    def to_dict(self) -> dict:
-        """Convert the Embedding instance to a dictionary."""
-        return {
-            "timestamp": self.timestamp,
-            "storage_base_path": str(self.source_file.storage.base_path)
-            if self.source_file
-            else None,
-            "filename": self.source_file.filename if self.source_file else None,
-        }
 
 
 def get_features_in_time(
@@ -82,78 +65,13 @@ def get_features_in_time(
     return features_in_file
 
 
-def save_features_to_hdf5(  # noqa: PLR0913
-    data_storage: DataStorage,
-    file_features: list[Feature],
-    filename: str,
-    logger: logging.Logger,
-    run_id: str = "",
-    job_name: str = "",
-):
-    """
-    Save list of Feature objects to an HDF5 file.
-
-    Args:
-        data_storage: DataStorage instance to save the file.
-        file_features: List of Feature objects to save in file
-        filename (str): Name of the output HDF5 file.
-        logger: Logger instance for warnings and infos
-        run_id (str): ID of the Dagster run.
-        job_name (str): Name of the Dagster job to store the features in.
-    """
-
-    filepath = Path(*[job_name, filename])
-
-    with data_storage.open_write_stream(filepath) as file:
-        with h5py.File(file, "w") as h5file:
-            data_group_in_hdf5 = h5file.create_group("data")
-
-            for feature_idx, feature in enumerate(file_features):
-                group_name = f"feature_{feature_idx:03d}"
-                group = data_group_in_hdf5.create_group(group_name)
-                group.attrs["timestamp"] = feature.timestamp
-                direct_signal_features = group.create_group("direct_signal_features")
-                for key, value in feature.direct_signal_features.items():
-                    direct_signal_features.create_dataset(key, data=value)
-                doppler_features = group.create_group("doppler_features")
-                for key, value in feature.doppler_features.items():
-                    doppler_features.create_dataset(key, data=value)
-
-            config_grp = h5file.create_group("config")
-
-            image_name = os.getenv("DAGSTER_CURRENT_IMAGE", None)
-            config_grp.create_dataset(
-                "code_version", data=image_name if image_name else Repo(".").head.commit.hexsha[:7]
-            )
-            config_grp.create_dataset("dagster_run_id", data=run_id)
-
-    logger.info(f"Saving {len(file_features)} Feature objects to {filepath}")
-
-
-def generate_feature_filename(sensor_file: DataFile, timestamp: float) -> str:
-    """
-    Generate a filename for the feature file based on the sensor file and timestamp.
-
-    Args:
-        sensor_file (DataFile): The source sensor file.
-        timestamp (float): The timestamp associated with the feature.
-
-    Returns:
-        str: Generated filename for the feature file.
-    """
-    base_name = Path(sensor_file.filename).stem[:-20]
-    timestamp_str = datetime.fromtimestamp(timestamp).strftime("%Y%m%d_%H%M%S")
-    feature_filename = f"{base_name}_{timestamp_str}.hdf5"
-    return feature_filename
-
-
-def load_features_from_file(data_storage: DataStorage, feature_file: DataFile) -> list[Feature]:
+def load_features_from_file(file: DataFile, feature_selection: list[str]) -> list[Feature]:
     """
     Load features from a file.
 
     Args:
-        data_storage: DataStorage instance to read the file.
-        feature_file: Path to the feature file.
+        file (DataFile): The DataFile object representing the feature file to load.
+        feature_selection (list[str]): List of feature keys to select from the results.
 
     Returns:
         list[Feature]: List of Feature objects loaded from the file.
@@ -161,31 +79,26 @@ def load_features_from_file(data_storage: DataStorage, feature_file: DataFile) -
 
     features = []
 
-    with data_storage.get(feature_file.filepath) as file:
-        with h5py.File(file, "r") as hdf5_file:
-            data_group_in_hdf5 = hdf5_file["data"]
-            for group_name in data_group_in_hdf5.keys():
-                group = data_group_in_hdf5[group_name]
-                timestamp = group.attrs["timestamp"]
+    result_data = read_result_data_from_hdf5(result_file=file)
 
-                doppler_grp = group["doppler_features"]
-                doppler_data = {key: doppler_grp[key][()] for key in doppler_grp.keys()}
-                direct_signal_grp = group["direct_signal_features"]
-                feature_data = {key: direct_signal_grp[key][()] for key in direct_signal_grp.keys()}
-
-                features.append(
-                    Feature(
-                        timestamp=timestamp,
-                        direct_signal_features=feature_data,
-                        doppler_features=doppler_data,
-                    )
-                )
+    for result in result_data:
+        features.append(
+            Feature(
+                timestamp=result.timestamp,
+                feature_dict={
+                    key: value for key, value in result.results.items() if key in feature_selection
+                },
+            )
+        )
 
     return features
 
 
 def add_features_to_embeddings(
-    embeddings_in_file: list[Embedding], embedding_file: DataFile, data_storage: DataStorage
+    embeddings_in_file: list[Embedding],
+    embedding_file: DataFile,
+    data_storage: DataStorage,
+    feature_selection: list[str],
 ) -> list[Embedding]:
     """Add features from a feature file to the corresponding embeddings.
     Args:
@@ -199,30 +112,32 @@ def add_features_to_embeddings(
         filepath=Path(*[Jobnames.feature_extraction, embedding_file.filename]),
         storage=data_storage,
     )
-    features_in_file = load_features_from_file(data_storage=data_storage, feature_file=feature_file)
 
-    embeddings_timestamps = np.array([emb.timestamp for emb in embeddings_in_file])
+    features_in_file: list[Feature] = load_features_from_file(
+        file=feature_file, feature_selection=feature_selection
+    )
+
+    feature_timestamps = np.array([feature.timestamp for feature in features_in_file])
+    feature_array = np.array([list(feature.feature_dict.values()) for feature in features_in_file])
+
+    embedding_timestamps = np.array([embedding.timestamp for embedding in embeddings_in_file])
+    interpolation_function = interp1d(
+        feature_timestamps, feature_array, axis=0, bounds_error=False, fill_value="extrapolate"
+    )
+    feature_array_interpolated = interpolation_function(embedding_timestamps)
+
     embeddings_extended = []
-    for feature_in_file in features_in_file:
-        matching_embedding = embeddings_in_file[
-            np.argwhere(np.abs(embeddings_timestamps - feature_in_file.timestamp) < 1)[0][0]
-        ]
-
-        feature_vectorized = np.concatenate(
-            (
-                np.array(list(feature_in_file.direct_signal_features.values())).flatten(),
-                np.array(list(feature_in_file.doppler_features.values())).flatten(),
-            )
+    for embedding in embeddings_in_file:
+        embedding_array = np.concatenate(
+            np.squeeze(embedding.embedding_data),
+            feature_array_interpolated[
+                np.where(embedding_timestamps == embedding.timestamp)[0][0]
+            ].reshape(-1),
         )
         embedding_extended = Embedding(
-            embedding_data=np.concatenate(
-                (
-                    np.array(matching_embedding.embedding_data).flatten(),
-                    feature_vectorized,
-                )
-            ),
-            timestamp=feature_in_file.timestamp,
-            source_file=matching_embedding.source_file,
+            embedding_data=embedding_array,
+            timestamp=embedding.timestamp,
+            source_file=embedding.source_file,
         )
         embeddings_extended.append(embedding_extended)
     return embeddings_extended

@@ -55,7 +55,11 @@ yaml.SafeLoader.add_constructor("tag:yaml.org,2002:timestamp", no_timestamp_cons
             "configs/jobs/preprocess_reference/11_job_preprocess_gaslift.yaml",
         ),
         # Other
-        (Jobnames.feature_extraction, "configs/jobs/features/60_job_feature_extraction.yaml"),
+        (Jobnames.datahandler_emulation, "configs/jobs/features/60_job_datahandler_emulation.yaml"),
+        (
+            Jobnames.flowregime_estimation,
+            "configs/jobs/flowregime/61_job_flowregime_estimation.yaml",
+        ),
     ],
 )
 def test_job_config_validation(dagster_job: JobDefinition, config_path: str):

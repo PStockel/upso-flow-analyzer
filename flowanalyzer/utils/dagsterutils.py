@@ -153,9 +153,9 @@ def get_tags(context: AssetExecutionContext, run_config: dict[str, Any]) -> dict
     tags["dagster_job_name"] = run.job_name
 
     try:
-        if "input_storage" in run_config["resources"]:
-            tags["sensor_id"] = run_config["resources"]["input_storage"]["config"]["sensor_id"]
-            tags["experiment_id"] = run_config["resources"]["input_storage"]["config"][
+        if "emat_input_storage" in run_config["resources"]:
+            tags["sensor_id"] = run_config["resources"]["emat_input_storage"]["config"]["sensor_id"]
+            tags["experiment_id"] = run_config["resources"]["emat_input_storage"]["config"][
                 "experiment_id"
             ]
         if "dataset_storage" in run_config["resources"]:

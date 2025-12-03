@@ -27,7 +27,6 @@ from flowanalyzer.versioning.utils import load_config_from_run, load_parameters_
     required_resource_keys={
         "output_storage",
         "mlflow_resource",
-        "input_storage",
         "set_configuration",
     },
     group_name="fingerprints",

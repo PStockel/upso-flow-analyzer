@@ -56,6 +56,7 @@ def load_cleaned_gaslift_from_file(  # noqa: PLR0913
         gaslift_files=gaslift_files,
         time_of_first_measurement=time_of_first_measurement,
         time_of_last_measurement=time_of_last_measurement,
+        file_extension=file_extension,
     )
 
     return gaslift_data
@@ -66,6 +67,7 @@ def get_gaslift_data_in_timerange(
     gaslift_files: list[DataFile],
     time_of_first_measurement: float,
     time_of_last_measurement: float,
+    file_extension: str = ".csv",
 ) -> dict[str, tuple[pd.Series, pd.Series]]:
     """
     Load and aggregate cleaned gaslift data from multiple files within the specified time range.
@@ -81,8 +83,11 @@ def get_gaslift_data_in_timerange(
     aggregated_dict = defaultdict(list)
     for gaslift_file in gaslift_files:
         with data_storage.get(gaslift_file.filepath) as file:
-            gaslift_dict = read_gaslift_csv_as_series(
-                file, time_of_first_measurement, time_of_last_measurement
+            gaslift_dict = read_gaslift_as_series(
+                file=file,
+                time_of_first_measurement=time_of_first_measurement,
+                time_of_last_measurement=time_of_last_measurement,
+                file_extension=file_extension,
             )
 
         for attr, (times, values) in gaslift_dict.items():
@@ -105,25 +110,32 @@ def get_gaslift_data_in_timerange(
     return gaslift_data
 
 
-def read_gaslift_csv_as_series(
+def read_gaslift_as_series(
     file: BinaryIO,
     time_of_first_measurement: float,
     time_of_last_measurement: float,
     time_col: str = "unix_timestamp",
+    file_extension: str = "csv",
 ) -> dict[str, tuple[pd.Series, pd.Series]]:
     """
-    Read single gaslift CSV file and return data as a dict of pd.Series
+    Read single gaslift CSV or parquet file and return data as a dict of pd.Series
     within the specified time range.
     Args:
-        file (BinaryIO): The CSV file object to read.
+        file (BinaryIO): The CSV or parquet file object to read.
         time_of_first_measurement (float): Start time for filtering the data (unix).
         time_of_last_measurement (float): End time for filtering the data (unix).
-        time_col (str): The name of the time column in the CSV file.
+        time_col (str): The name of the time column in the CSV or parquet file.
+        file_extension (str): The file extension indicating the file type ("csv" or "parquet").
     Returns:
         dict[str, tuple[pd.Series, pd.Series]]: A dictionary where keys are attribute names
         and values are tuples of (timestamps, values) as pd.Series.
     """
-    gaslift_df = pd.read_csv(file)
+    if file_extension in {"csv", ".csv"}:
+        gaslift_df = pd.read_csv(file)
+    elif file_extension in {"parquet", ".parquet"}:
+        gaslift_df = pd.read_parquet(file)
+    else:
+        raise ValueError(f"{file_extension=} not supported. Use 'parquet' or 'csv' instead.")
 
     if time_col not in gaslift_df.columns:
         raise ValueError(f"Missing time column '{time_col}' in gaslift data.")

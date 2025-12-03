@@ -43,7 +43,7 @@ resources:
       pca_dims_to_keep: 100
       reset_parameters: true
       sampling_fraction: 0.5
-  input_storage:
+  emat_input_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
       sensor_id: rofm-n01-0006

@@ -108,10 +108,10 @@ def check_sensorid_and_experimentid(run_config: dict[str, Any], model_name: str)
     model_sensor_id = name_parts[2]
     model_experiment_id = name_parts[3]
 
-    input_sensor_id = run_config["resources"]["input_storage"]["config"]["sensor_id"]
+    input_sensor_id = run_config["resources"]["emat_input_storage"]["config"]["sensor_id"]
     input_sensor_id_num = input_sensor_id.split("-")[-1]
     input_sensor_id = f"Ptn{input_sensor_id_num}"
-    input_experiment_id = run_config["resources"]["input_storage"]["config"]["experiment_id"]
+    input_experiment_id = run_config["resources"]["emat_input_storage"]["config"]["experiment_id"]
     if model_experiment_id != input_experiment_id:
         raise ValueError(
             f"Experiment ID mismatch: model has {model_experiment_id}, "
@@ -144,7 +144,7 @@ def get_sensorid_and_experimentid_from_config(
     if model_type == "ac":
         input_config: dict = job_config["resources"]["output_storage"]["config"]
     elif model_type == "fp":
-        input_config: dict = job_config["resources"]["input_storage"]["config"]
+        input_config: dict = job_config["resources"]["emat_input_storage"]["config"]
     else:
         err_msg = f"Unsupported model_type: {model_type}. Expected 'ac' or 'fp'."
         if logger:
