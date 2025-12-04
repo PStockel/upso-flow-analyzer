@@ -28,7 +28,7 @@ jobs:
       id-token: write
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
         with:
           ref: ${{ github.head_ref }}
         name: ⬇️ Checkout repository
@@ -91,7 +91,7 @@ jobs:
         run: |
           go install sigs.k8s.io/kustomize/kustomize/v5@v5.0.1
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
         with:
           ref: ${{ github.head_ref }}
         name: ⬇️ Checkout repository

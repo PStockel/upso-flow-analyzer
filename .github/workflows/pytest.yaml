@@ -26,7 +26,7 @@ jobs:
 
     steps:
       - name: ⬇️ Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: 📦 Install Poetry
         run: pipx install poetry
@@ -62,8 +62,11 @@ jobs:
           poetry run pip list
 
       - name: 🧪 Run tests
+        shell: bash
         run: |
-          mkdir results
+          set -o pipefail # to ensure the script fails if any command fails
+          
+          mkdir -p results
           poetry run pytest --cov-report=term-missing:skip-covered --cov-report=html:htmlcov --cov-report=json:results/coverage.json --cov=flowanalyzer --junitxml=results/test-results-${{ matrix.python-version }}-${{matrix.os}}.xml tests/ | tee pytest-coverage.txt
 
       - name: ⬇️ Download Coverage from Target Base
