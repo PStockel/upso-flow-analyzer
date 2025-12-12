@@ -1,11 +1,11 @@
 import numpy as np
 
 from flowanalyzer.autocalibration.ops.normalization_embedding import (
-    EmbeddingNormalizationParameters,
+    EmbeddingNormalizationParams,
     normalize_embeddings,
 )
 from flowanalyzer.autocalibration.ops.normalization_flow import (
-    FlowNormalizationParameters,
+    FlowNormalizationParams,
     normalize_flows,
 )
 from flowanalyzer.data.flow.flowdata import FlowData
@@ -40,7 +40,7 @@ def test_normalization():
     embedding_dim = 100
     embeddings = []
     references = []
-    phase = "test"
+    phase = "oil"
 
     for _ in range(num_of_embeddings):
         embeddings.append(
@@ -62,14 +62,16 @@ def test_normalization():
         ]
     }
 
-    embedding_normalization_parameters = EmbeddingNormalizationParameters(
+    embedding_normalization_parameters = EmbeddingNormalizationParams(
         embedding_shift=np.zeros((num_of_embeddings, 1)),
         embedding_scale=np.ones((num_of_embeddings, 1)),
         dims_to_ignore=np.array([], dtype=int),
+        total_data_seen=1,
     )
-    flow_normalization_parameters = FlowNormalizationParameters(
-        flow_shift={phase: 0.0},
-        flow_scale={phase: 1.0},
+    flow_normalization_parameters = FlowNormalizationParams(
+        flow_shift={phase: np.array(0.0)},
+        flow_scale={phase: np.array(1.0)},
+        total_data_seen=1,
     )
 
     embeddings_normalized = normalize_embeddings(

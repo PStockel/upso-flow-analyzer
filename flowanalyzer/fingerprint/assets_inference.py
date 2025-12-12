@@ -10,11 +10,11 @@ from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.fingerprint.configs import FingerprintProcessingConfig
 from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
 from flowanalyzer.fingerprint.ops.normalization import (
-    NormalizationParameters,
+    BscanNormalizationParams,
     normalize_emat_sensor_data,
 )
 from flowanalyzer.fingerprint.ops.postprocessing import (
-    EmbeddingPostprocessionParameters,
+    EmbeddingPostprocessingParams,
     reduce_embeddings,
 )
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
@@ -93,7 +93,7 @@ def fp_fingerprints(
             bscans_normalized = normalize_emat_sensor_data(
                 bscans=bscans_sampled,
                 normalization_parameters=load_parameters_from_run(
-                    parameters_class=NormalizationParameters,
+                    parameters_class=BscanNormalizationParams,
                     run_id=fp_model.run_id,
                     subdir="",
                     logger=context.log,
@@ -133,7 +133,7 @@ def fp_fingerprints(
                 embeddings_postprocessed = reduce_embeddings(
                     embeddings=embeddings,
                     postprocessing_parameters=load_parameters_from_run(
-                        parameters_class=EmbeddingPostprocessionParameters,
+                        parameters_class=EmbeddingPostprocessingParams,
                         run_id=fp_model.run_id,
                         subdir="",
                         logger=context.log,

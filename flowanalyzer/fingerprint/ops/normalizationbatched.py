@@ -9,7 +9,7 @@ from flowanalyzer.data.sensor.bscan import BScan, save_bscans_to_hdf5
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
-from flowanalyzer.fingerprint.ops.normalization import NormalizationParameters
+from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
 from flowanalyzer.utils.filenames import Dirnames
 
@@ -18,12 +18,12 @@ def fit_normalization_in_batches(  # noqa: PLR0913
     data_loader: DataLoader,
     cleaning_dict: dict,
     sampling_dict: dict,
-    normalization_parameters: NormalizationParameters,
+    normalization_parameters: BscanNormalizationParams,
     logger: logging.Logger,
     save: bool = False,
     data_storage: DataStorage | None = None,
     subdir: str | Path = "",
-) -> tuple[NormalizationParameters, list[EmatSensorDataFile]]:
+) -> tuple[BscanNormalizationParams, list[EmatSensorDataFile]]:
     """
     Preprocess bscan sensor data in batches and fit normalization parameters to this data.
     Optionally save the preprocessed data (without normalization) to the data storage.
@@ -65,7 +65,7 @@ def fit_normalization_in_batches(  # noqa: PLR0913
             num_of_partitions=sampling_dict["num_of_partitions"],
         )
         normalization_parameters.update(
-            bscans=bscans_sampled,
+            data=bscans_sampled,
             logger=logger,
         )
         batch_subdir = (

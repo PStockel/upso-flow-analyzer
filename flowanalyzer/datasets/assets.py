@@ -25,7 +25,7 @@ from flowanalyzer.datasets.ops.datasetmetadata import (
 from flowanalyzer.datasets.ops.preprocessing import preprocess_sensor_files
 from flowanalyzer.datasets.ops.temperature_data import fetch_temperature_data_from_api
 from flowanalyzer.datasets.ops.utils import get_dataset_config_dict
-from flowanalyzer.fingerprint.ops.normalization import NormalizationParameters
+from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
 from flowanalyzer.fingerprint.ops.normalizationbatched import fit_normalization_in_batches
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 from flowanalyzer.utils.ioutils import check_batch_size
@@ -57,7 +57,7 @@ def dataset_normalization_parameters(
         logger=context.log,
     )
 
-    normalization_parameters = NormalizationParameters(
+    normalization_parameters = BscanNormalizationParams(
         metric=preprocessing_config.normalization_metric
     )
     dataset = RawBscanDataset(
@@ -96,10 +96,10 @@ def dataset_normalization_parameters(
 def dataset_preprocessed(
     context: AssetExecutionContext,
     sensor_files: list[EmatSensorDataFile],
-    dataset_normalization_parameters: NormalizationParameters,
+    dataset_normalization_parameters: BscanNormalizationParams,
     config: BatchDatasetConfig,
 ) -> Output[DatasetMetadata]:
-    """Asset to preprocess EMAT sensor data with given NormalizationParameters."""
+    """Asset to preprocess EMAT sensor data with given BscanNormalizationParams."""
 
     if config.sub_folder not in [
         Dirnames.train_dataset,

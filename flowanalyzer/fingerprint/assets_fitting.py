@@ -28,11 +28,11 @@ from flowanalyzer.data.sensor.bscan import BScan, BscanDataset, BscanSampler, Ra
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.fingerprint.configs import FPPreprocessingConfig, ModelLoggingConfig
 from flowanalyzer.fingerprint.ops.normalization import (
-    NormalizationParameters,
+    BscanNormalizationParams,
     normalize_emat_sensor_data,
 )
 from flowanalyzer.fingerprint.ops.normalizationbatched import fit_normalization_in_batches
-from flowanalyzer.fingerprint.ops.postprocessing import EmbeddingPostprocessionParameters
+from flowanalyzer.fingerprint.ops.postprocessing import EmbeddingPostprocessingParams
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.registry import register_fingerprintfitting_run
 from flowanalyzer.model.utils import set_model_name_tag
@@ -140,14 +140,14 @@ def fp_fit_normalization(  # noqa: PLR0913
         cleaned=False,
     )
 
-    normalization_parameters = NormalizationParameters(
+    normalization_parameters = BscanNormalizationParams(
         metric=preprocessing_config.normalization_metric,
     )
     if not preprocessing_config.reset_parameters:
         try:
             normalization_parameters = load_parameters_from_run(
                 run_id=fp_model.run_id,
-                parameters_class=NormalizationParameters,
+                parameters_class=BscanNormalizationParams,
                 subdir="",
                 logger=context.log,
             )
@@ -162,7 +162,7 @@ def fp_fit_normalization(  # noqa: PLR0913
                 "Normalization parameters not found in model run artifacts. "
                 "Fitting new normalization parameters.",
             )
-            normalization_parameters = NormalizationParameters(
+            normalization_parameters = BscanNormalizationParams(
                 metric=preprocessing_config.normalization_metric
             )
 
@@ -211,7 +211,7 @@ def fp_fit_postprocessing(
     context: AssetExecutionContext,
     fp_model: BaseAutoEncoder,
     fp_preprocessed_bscans: list[EmatSensorDataFile],
-    fp_normalization_parameters: NormalizationParameters,
+    fp_normalization_parameters: BscanNormalizationParams,
     fp_bscan_loading_config: LoadMeasurementsConfig,
 ):
     """
@@ -220,12 +220,12 @@ def fp_fit_postprocessing(
     """
     preprocessing_config: FPPreprocessingConfig = context.resources.fp_preprocessing_config
 
-    postprocessing_parameters = EmbeddingPostprocessionParameters(
+    postprocessing_parameters = EmbeddingPostprocessingParams(
         dims_to_keep=preprocessing_config.pca_dims_to_keep,
     )
     if not preprocessing_config.reset_parameters:
         postprocessing_parameters = load_parameters_from_run(
-            parameters_class=EmbeddingPostprocessionParameters,
+            parameters_class=EmbeddingPostprocessingParams,
             run_id=fp_model.run_id,
             subdir="",
             logger=context.log,
@@ -274,7 +274,7 @@ def fp_fit_postprocessing(
             embeddings = fp_model.embed_bscans(bscans_channeled)
 
             postprocessing_parameters.update(
-                embeddings=embeddings,
+                data=embeddings,
                 logger=context.log,
             )
 

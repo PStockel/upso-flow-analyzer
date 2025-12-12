@@ -118,16 +118,16 @@ def compose_bscans_to_tensor(batch: list[BScan]) -> dict:
     return out
 
 
-def calculate_correlation(v1, v2):
+def calculate_cosine_similarity(v1, v2):
     """
-    Calculate the correlation between two vectors.
+    Calculate the cosine similarity between two vectors.
 
     Args:
         v1 (np.ndarray): First vector.
         v2 (np.ndarray): Second vector.
 
     Returns:
-        float: Correlation coefficient between the two vectors.
+        float: Cosine similarity between the two vectors.
     """
     corr = np.dot(v1, v2)
     if corr != 0:

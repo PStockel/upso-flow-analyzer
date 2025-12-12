@@ -4,7 +4,7 @@ from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage
 from flowanalyzer.fingerprint.ops.normalization import (
-    NormalizationParameters,
+    BscanNormalizationParams,
     normalize_emat_sensor_data,
 )
 
@@ -56,8 +56,11 @@ def test_normalize_emat_sensor_data():
 
         bscans.append(current_bscan)
 
-    normalization_parameters = NormalizationParameters(
-        mean=0.5003914657421691 + 0.4998149850148897j, max=0.706143719913616
+    normalization_parameters = BscanNormalizationParams(
+        mean=np.array([[0.5003914657421691 + 0.4998149850148897j]]),
+        maximum=np.array([[0.706143719913616]]),
+        total_data_seen=100,
+        metric="max",
     )
 
     bscans_normalized = normalize_emat_sensor_data(

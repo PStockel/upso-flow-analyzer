@@ -1,16 +1,19 @@
 """This module provides functionality for normalizing and de-normalizing embedding data"""
 
+import logging
+import warnings
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
 
+from flowanalyzer.data.baseparameters import BaseParameters
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.utils.arrayutils import norm_to_standard
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 
 
-class EmbeddingNormalizationParameters:
+class EmbeddingNormalizationParams(BaseParameters):
     """
     Class to hold normalization parameters for embedding data.
     """
@@ -21,18 +24,20 @@ class EmbeddingNormalizationParameters:
     scale_metric: str
     relative_noise_floor: float
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
-        embedding_shift: Optional[np.ndarray] = np.array([[0.0]]),
-        embedding_scale: Optional[np.ndarray] = np.array([[1.0]]),
-        dims_to_ignore: Optional[np.ndarray] = np.array([[]]),
+        total_data_seen: int = 0,
+        embedding_shift: Optional[np.ndarray] = None,
+        embedding_scale: Optional[np.ndarray] = None,
+        dims_to_ignore: Optional[np.ndarray] = None,
         scale_metric: str = "std",
         relative_noise_floor: float = 0.1,
     ):
         """
-        Initialize the EmbeddingNormalizationParameters instance.
+        Initialize the EmbeddingNormalizationParams instance.
 
         Args:
+            total_data_seen: Total amount of data seen for these parameters. Default is 0.
             embedding_shift: Shift value (e.g., mean or median) for embedding normalization,
                 as a NumPy array. Default to a 1x1 zero array.
             embedding_scale: Scale value (e.g., std: standard deviation or iqr: interquartile range)
@@ -44,10 +49,20 @@ class EmbeddingNormalizationParameters:
             relative_noise_floor: Factor to determine low-variance features for clipping.
         """
 
-        self.embedding_shift = embedding_shift
-        self.embedding_scale = embedding_scale
-        self.dims_to_ignore = dims_to_ignore
+        self.embedding_shift = (
+            embedding_shift if embedding_shift is not None else np.array([[0.0]], dtype=np.float64)
+        )
+
+        self.embedding_scale = (
+            embedding_scale if embedding_scale is not None else np.array([[1.0]], dtype=np.float64)
+        )
+
+        self.dims_to_ignore = (
+            dims_to_ignore if dims_to_ignore is not None else np.array([[]], dtype=int)
+        )
+
         self.scale_metric = scale_metric
+        self.total_data_seen = total_data_seen
         self.relative_noise_floor = relative_noise_floor
 
     @classmethod
@@ -78,6 +93,7 @@ class EmbeddingNormalizationParameters:
             dict: Dictionary representation of the normalization parameters.
         """
         return {
+            "total_data_seen": self.total_data_seen,
             "embedding_shift": self.embedding_shift,
             "embedding_scale": self.embedding_scale,
             "dims_to_ignore": self.dims_to_ignore,
@@ -85,39 +101,202 @@ class EmbeddingNormalizationParameters:
             "relative_noise_floor": self.relative_noise_floor,
         }
 
-    def update(self, embeddings: list[Embedding]):
+    def update(
+        self, data: list[Embedding], logger: Optional[logging.Logger] = None, **kwargs
+    ) -> None:
         """
         Update the normalization parameters based on the provided embedding data.
 
         Args:
-            embeddings: List of Embedding objects containing the embedding data to use for
+            data: List of Embedding objects containing the embedding data to use for
                 fitting.
+            logger: Optional logger for logging information during the update process.
+
+        Raises:
+            ValueError: If scale_metric is not 'std' or 'iqr'.
         """
-        embeddings_array = np.array([embedding.embedding_data for embedding in embeddings])
+        embeddings_array = np.array([embedding.embedding_data for embedding in data])
+        new_data_cnt = len(data)
 
         if self.scale_metric == "iqr":
-            self.embedding_shift = np.median(embeddings_array, axis=0, keepdims=True)
-            self.embedding_scale = np.percentile(
+            new_embedding_shift = np.median(embeddings_array, axis=0, keepdims=True)
+            new_embedding_scale = np.percentile(
                 embeddings_array, 75, axis=0, keepdims=True
             ) - np.percentile(embeddings_array, 25, axis=0, keepdims=True)
         elif self.scale_metric == "std":
-            self.embedding_shift = np.mean(embeddings_array, axis=0, keepdims=True)
-            self.embedding_scale = np.std(embeddings_array, axis=0, keepdims=True)
+            new_embedding_shift = np.mean(embeddings_array, axis=0, keepdims=True)
+            new_embedding_scale = np.std(embeddings_array, axis=0, keepdims=True)
         else:
             raise ValueError(
                 f"'scale_metric' must be either 'std' or 'iqr'. Got {self.scale_metric}"
             )
 
-        mean_scale = np.mean(self.embedding_scale)
+        if self.total_data_seen == 0:
+            self.embedding_shift = new_embedding_shift
+            self.embedding_scale = new_embedding_scale
+            total_data_cnt = new_data_cnt
+        else:
+            total_data_cnt = self.total_data_seen + new_data_cnt
 
+            self.embedding_shift = self.embedding_shift * (
+                self.total_data_seen / total_data_cnt
+            ) + new_embedding_shift * (new_data_cnt / total_data_cnt)
+
+            self.embedding_scale = self.embedding_scale * (
+                self.total_data_seen / total_data_cnt
+            ) + new_embedding_scale * (new_data_cnt / total_data_cnt)
+
+        if np.any(self.embedding_scale <= 0):
+            zero_indices = np.where(self.embedding_scale == 0)
+            self.embedding_scale[zero_indices] = 1.0
+            log_msg = (
+                f"{len(zero_indices[0])} embedding dimensions have zero or negative variance "
+                f"at indices: {zero_indices[1]}. Setting scale to 1.0 to "
+                f"prevent division by zero for these dimensions."
+            )
+            logger.warning(log_msg) if logger else warnings.warn(
+                log_msg, RuntimeWarning, stacklevel=2
+            )
+
+        mean_scale = np.mean(self.embedding_scale)
         self.dims_to_ignore = np.argwhere(
             np.squeeze(self.embedding_scale) < mean_scale * self.relative_noise_floor
         )
 
+        self.total_data_seen = total_data_cnt
+        self.validate()
+
+        log_msg = (
+            f"{self.__class__.__name__} updated by {new_data_cnt} embeddings. "
+            f"Total data seen: {self.total_data_seen}."
+        )
+        logger.info(log_msg) if logger else print(log_msg)
+
+    def validate(self) -> bool:
+        """
+        Validate the normalization parameters.
+
+        Returns:
+            bool: True if parameters are valid
+
+        Raises:
+            ValueError: if parameters are invalid
+        """
+        if self.scale_metric not in {"std", "iqr"}:
+            raise ValueError(
+                f"scale_metric for EmbeddingNormalizationParams "
+                f"must be 'std' or 'iqr', got {self.scale_metric}"
+            )
+
+        # reuse basic checks for data qualitiy and state consistency
+        super().validate()
+
+        self._validate_relative_noise_floor()
+        self._validate_embedding_shift()
+        self._validate_embedding_scale()
+        self._validate_dims_to_ignore()
+        self._validate_state_consistency(skip_keys=["scale_metric", "relative_noise_floor"])
+        self._validate_data_quality(skip_keys=["scale_metric", "relative_noise_floor"])
+
+        if self.embedding_shift.shape != self.embedding_scale.shape:
+            raise ValueError(
+                f"Shape mismatch between embedding_shift {self.embedding_shift.shape} "
+                f"and embedding_scale {self.embedding_scale.shape}"
+            )
+
+        return True
+
+    def _validate_relative_noise_floor(self) -> None:
+        """
+        Validate relative_noise_floor parameter.
+        Raises:
+            ValueError: If relative_noise_floor is invalid.
+        """
+        if not isinstance(self.relative_noise_floor, (float, int)):
+            raise ValueError("relative_noise_floor must be a float or int.")
+        if self.relative_noise_floor < 0:
+            raise ValueError("relative_noise_floor must be non-negative factor.")
+        if self.relative_noise_floor > 1.0:
+            raise ValueError("relative_noise_floor should typically be <= 1.0")
+
+    def _validate_dims_to_ignore(self) -> None:
+        """
+        Validate dims_to_ignore parameter.
+        Raises:
+            ValueError: If dims_to_ignore is invalid.
+        """
+        if not isinstance(self.dims_to_ignore, np.ndarray):
+            raise ValueError("dims_to_ignore must be a numpy ndarray.")
+
+        if not np.issubdtype(self.dims_to_ignore.dtype, np.integer):
+            raise ValueError("dims_to_ignore must be of integer dtype.")
+
+        # Skip validation for empty arrays
+        if self.dims_to_ignore.size == 0:
+            return
+
+        # Handle both 1D and 2D arrays (argwhere returns 2D)
+        indices = (
+            self.dims_to_ignore.flatten() if self.dims_to_ignore.ndim > 1 else self.dims_to_ignore
+        )
+
+        if np.any(indices < 0):
+            raise ValueError("dims_to_ignore contains negative indices.")
+
+        # Check bounds against embedding dimensions
+        max_dim = self.embedding_shift.shape[1]  # Both shift and scale should have same shape
+        if np.any(indices >= max_dim):
+            raise ValueError(
+                f"dims_to_ignore contains indices out of bounds. "
+                f"Max valid index: {max_dim - 1}, "
+                f"Found: {indices[indices >= max_dim]}"
+            )
+
+    def _validate_embedding_scale(self) -> None:
+        """
+        Validate embedding_scale parameter.
+
+        Raises:
+            ValueError: If embedding_scale is invalid.
+        """
+        if not isinstance(self.embedding_scale, np.ndarray):
+            raise ValueError("embedding_scale must be a numpy ndarray.")
+
+        if not np.issubdtype(self.embedding_scale.dtype, np.floating):
+            raise ValueError("embedding_scale must be of floating point dtype.")
+
+        # Check for finite values
+        if not np.all(np.isfinite(self.embedding_scale)):
+            raise ValueError("embedding_scale contains non-finite values (NaN or infinity).")
+        # Scale validation depends on metric
+        if self.scale_metric == "std":
+            if np.any(self.embedding_scale <= 0):
+                raise ValueError("embedding_scale must be positive when scale_metric is 'std'.")
+        elif self.scale_metric == "iqr":
+            if np.any(self.embedding_scale < 0):
+                raise ValueError("embedding_scale must be non-negative when scale_metric is 'iqr'.")
+
+    def _validate_embedding_shift(self) -> None:
+        """
+        Validate embedding_shift parameter.
+
+        Raises:
+            ValueError: If embedding_shift is invalid.
+        """
+        if not isinstance(self.embedding_shift, np.ndarray):
+            raise ValueError("embedding_shift must be a numpy ndarray.")
+
+        if not np.issubdtype(self.embedding_shift.dtype, np.floating):
+            raise ValueError("embedding_shift must be of floating point dtype.")
+
+        # Check for finite values
+        if not np.all(np.isfinite(self.embedding_shift)):
+            raise ValueError("embedding_shift contains non-finite values (NaN or infinity).")
+
 
 def normalize_embeddings(
     embeddings: list[Embedding],
-    normalization_parameters: EmbeddingNormalizationParameters,
+    normalization_parameters: EmbeddingNormalizationParams,
 ) -> list[Embedding]:
     """
     Normalize the embedding data using the shift and scale values from the normalization parameters.
@@ -130,7 +309,6 @@ def normalize_embeddings(
     Returns:
         list[Embedding]: The normalized data.
     """
-
     embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
     embedding_array = norm_to_standard(
         array=embedding_array,

@@ -5,7 +5,7 @@ from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage
 from flowanalyzer.fingerprint.ops.postprocessing import (
-    EmbeddingPostprocessionParameters,
+    EmbeddingPostprocessingParams,
     reduce_embeddings,
 )
 
@@ -51,10 +51,11 @@ def test_reduce_embedding():
 
     pca: PCA = PCA().fit(mock_scan_data[:, 0, :])
 
-    postprocessing_parameters = EmbeddingPostprocessionParameters(
+    postprocessing_parameters = EmbeddingPostprocessingParams(
         embedding_list=embeddings,
         pca=pca,
         dims_to_keep=12,
+        total_data_seen=1,
     )
 
     embeddings_reduced = reduce_embeddings(

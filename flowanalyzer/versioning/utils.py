@@ -10,15 +10,9 @@ import mlflow
 import numpy as np
 from dagster import Config
 
-from flowanalyzer.autocalibration.ops.normalization_embedding import (
-    EmbeddingNormalizationParameters,
-)
-from flowanalyzer.autocalibration.ops.normalization_flow import FlowNormalizationParameters
 from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetectionModel
-from flowanalyzer.autocalibration.ops.preprocessing import EmbeddingPreprocessionParameters
+from flowanalyzer.data.baseparameters import BaseParameters
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.fingerprint.ops.normalization import NormalizationParameters
-from flowanalyzer.fingerprint.ops.postprocessing import EmbeddingPostprocessionParameters
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 from flowanalyzer.utils.mlflowutils import get_run_artifact_storage
 from flowanalyzer.utils.storeutils import save_numpy, store_in_json, store_in_yaml
@@ -113,12 +107,7 @@ def save_config_to_run(
 
 
 def save_parameter_to_run(
-    parameter: NormalizationParameters
-    | EmbeddingPostprocessionParameters
-    | EmbeddingNormalizationParameters
-    | EmbeddingPreprocessionParameters
-    | OutlierDetectionModel
-    | FlowNormalizationParameters,
+    parameter: BaseParameters,
     run_id: str,
     subdir: str = "",
     logger: Optional[logging.Logger] = None,
@@ -127,8 +116,7 @@ def save_parameter_to_run(
     Logs the parameter object to artifact of the MLFlow run.
 
     Args:
-        parameter: Parameters object to save (EmbeddingNormalizationParameters,
-            NormalizationParameters or EmbeddingPostprocessionParameters).
+        parameter: Parameters object to save (Children of BaseParameters).
         run_id: The MLFlow run ID to log the routine under.
         subdir: Subdirectory where the parameter file should be located.
         logger: A logger object to use for logging messages.
@@ -203,37 +191,26 @@ def load_config_from_run(
 
 
 def load_parameters(
-    parameters_class: type[
-        NormalizationParameters
-        | EmbeddingPostprocessionParameters
-        | EmbeddingNormalizationParameters
-        | FlowNormalizationParameters
-        | OutlierDetectionModel
-        | EmbeddingPreprocessionParameters
-    ],
+    parameters_class: type[BaseParameters | OutlierDetectionModel],
     data_storage: DataStorage,
     subdir: Optional[str | Path] = "",
     logger: Optional[logging.Logger] = None,
-) -> (
-    NormalizationParameters
-    | EmbeddingPostprocessionParameters
-    | EmbeddingNormalizationParameters
-    | FlowNormalizationParameters
-    | OutlierDetectionModel
-    | EmbeddingPreprocessionParameters
-):
+) -> BaseParameters | OutlierDetectionModel:
     """
     Load the parameter object from a specified file path in the given data storage.
 
     Args:
-        parameters_class: The parameter class to instantiate (NormalizationParameters,
-            EmbeddingPostprocessionParameters or EmbeddingNormalizationParameters).
+        parameters_class: The parameter class to instantiate
+        (BaseParameters or OutlierDetectionModel).
         subdir: Subdirectory where the parameter file are located.
         data_storage: The data storage backend to use for saving the parameters.
         logger: A logger object to use for logging messages.
 
     Returns:
         An instance of the specified parameters_class loaded from the data storage.
+
+    Raises:
+        ValueError: If the loaded data type does not match the expected type.
     """
     file_path = parameters_class.get_file_path(subdir=subdir)
     with data_storage.get(file_path) as data:
@@ -241,8 +218,13 @@ def load_parameters(
     log_msg = f"{parameters_class.__class__.__name__} loaded from: {file_path}"
     logger.info(log_msg) if logger else print(log_msg)
     if isinstance(loaded_data, dict):
-        return parameters_class(**loaded_data)
+        parameters_instance = parameters_class(**loaded_data)
+        if isinstance(parameters_instance, BaseParameters):
+            parameters_instance.validate()
+        return parameters_instance
     if isinstance(loaded_data, parameters_class):
+        if isinstance(loaded_data, BaseParameters):
+            loaded_data.validate()
         return loaded_data
     raise ValueError(
         f"Loaded data type {type(loaded_data)} does not match expected "
@@ -251,37 +233,26 @@ def load_parameters(
 
 
 def load_parameters_from_run(
-    parameters_class: type[
-        NormalizationParameters
-        | EmbeddingPostprocessionParameters
-        | EmbeddingNormalizationParameters
-        | FlowNormalizationParameters
-        | OutlierDetectionModel
-        | EmbeddingPreprocessionParameters
-    ],
+    parameters_class: type[BaseParameters | OutlierDetectionModel],
     run_id: str,
     subdir: Optional[str | Path] = "",
     logger: Optional[logging.Logger] = None,
-) -> (
-    NormalizationParameters
-    | EmbeddingPostprocessionParameters
-    | EmbeddingNormalizationParameters
-    | FlowNormalizationParameters
-    | OutlierDetectionModel
-    | EmbeddingPreprocessionParameters
-):
+) -> BaseParameters | OutlierDetectionModel:
     """
     Load the parameter object from artifact of the MLFlow run.
 
     Args:
-        parameters_class: The parameter class to instantiate (NormalizationParameters or
-            EmbeddingPostprocessionParameters).
+        parameters_class: The parameter class to instantiate (BaseParameters
+            or OutlierDetectionModel).
         run_id: The MLFlow run ID to load the parameters from.
         subdir: Subdirectory where the parameter file is located.
         logger: A logger object to use for logging messages.
 
     Returns:
         An instance of the specified parameters_class loaded from the MLFlow run artifacts.
+
+    Raises:
+        FileNotFoundError: If the parameter file is not found in the MLFlow run artifacts
     """
     data_storage = get_run_artifact_storage(run_id=run_id)
     try:
