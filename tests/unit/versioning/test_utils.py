@@ -21,7 +21,6 @@ from flowanalyzer.data.configs import (
     SamplingConfig,
 )
 from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
-from flowanalyzer.fingerprint.ops.postprocessing import EmbeddingPostprocessingParams
 from flowanalyzer.resources import ResourceConfig
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 from flowanalyzer.versioning.utils import get_config_path, save_config_to_run, save_parameter_to_run
@@ -99,12 +98,6 @@ def test_save_config_to_run_to_expected_path(config_class, run_id, subdir, expec
             "run1",
             "sub",
             BscanNormalizationParams.get_file_path("sub"),
-        ),
-        (
-            EmbeddingPostprocessingParams(),
-            "run2",
-            "",
-            EmbeddingPostprocessingParams.get_file_path(""),
         ),
         (
             EmbeddingNormalizationParams(),

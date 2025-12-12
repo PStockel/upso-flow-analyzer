@@ -36,21 +36,81 @@ def get_max_batch_size(bscan_memory: int, device_type: str = "cuda") -> int:
     return max_batch_size
 
 
-def check_batch_size(
+def check_batch_size_for_bscan(  # noqa PLR0913
     sensor_files: list[EmatSensorDataFile],
     measurements_to_load: list[str],
     batch_size_in: int,
     cleaned: bool = False,
+    device_type: Optional[str] = "cpu",
     logger: Optional[Logger] = None,
 ) -> int:
     """
-    Check given batch size and adjust based on available memory and input bscan size.
+    Check given batch size for loading individual bscans and adjust based on available memory and
+    input bscan size.
+
+    Args:
+        sensor_files (list[EmatSensorDataFile]): The sensor files to load.
+        measurements_to_load (list[str]): The measurements to load.
+        batch_size_in (int): The initial batch size.
+        cleaned (bool, optional): Whether the input bscan are cleaned or raw. Defaults to False.
+        device_type (Optional[str], optional): The device for computation. Defaults to "cpu".
+        logger (Logger): The logger to use for warnings.
+
+    Returns:
+        int: The adjusted batch size.
+    """
+
+    for sensor_file in sensor_files:
+        try:
+            bscans = load_bscans_from_file_list(
+                sensor_files=[sensor_file],
+                measurements_to_load=measurements_to_load,
+                cleaned=cleaned,
+            )
+            if len(bscans) > 0:
+                break
+        except Exception as e:
+            logger.warning(f"Could not load bscans from file {sensor_file.filename}: {e}")
+            continue
+
+    bscan_memory = (
+        int(np.prod(bscans[0].scan_data.shape))  # bscan shape
+        * np.dtype(bscans[0].scan_data.dtype).itemsize
+    )
+    max_batch_size = get_max_batch_size(
+        bscan_memory=bscan_memory,
+        device_type=device_type,
+    )
+    logger.info(f"Maximum batch size for current configuration: {max_batch_size}")
+    batch_size = min(
+        batch_size_in,
+        max_batch_size,
+    )
+    if batch_size < batch_size_in:
+        logger.warning(
+            f"Reducing batch size from {batch_size_in} to {batch_size} due to memory constraints.",
+        )
+    return batch_size
+
+
+def check_batch_size_for_file(  # noqa PLR0913
+    sensor_files: list[EmatSensorDataFile],
+    measurements_to_load: list[str],
+    batch_size_in: int,
+    cleaned: bool = False,
+    device_type: Optional[str] = "cpu",
+    logger: Optional[Logger] = None,
+) -> int:
+    """
+    Check given batch size for loading complete files and adjust based on available memory and
+    input file size.
 
     Args:
         sensor_files (list[EmatSensorDataFile]): The sensor files to load.
         measurements_to_load (int): The number of measurements to load.
         batch_size_in (int): The initial batch size.
         cleaned (bool, optional): Whether the input bscan are cleaned or raw. Defaults to False.
+        device_type (Optional[str], optional): The device for computation. Defaults to "cpu".
         logger (Logger): The logger to use for warnings.
 
     Returns:
@@ -77,7 +137,7 @@ def check_batch_size(
     )
     max_batch_size = get_max_batch_size(
         bscan_memory=bscan_memory,
-        device_type="cpu",
+        device_type=device_type,
     )
     logger.info(f"Maximum batch size for current configuration: {max_batch_size}")
     batch_size = min(

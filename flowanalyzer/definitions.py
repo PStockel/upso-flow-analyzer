@@ -59,9 +59,8 @@ from flowanalyzer.fingerprint.assets import (
     fp_model,
 )
 from flowanalyzer.fingerprint.assets_fitting import (
-    fp_fit_normalization,
-    fp_fit_postprocessing,
     fp_model_logged,
+    fp_normalization_parameters,
     fp_save_fitting_configs,
 )
 from flowanalyzer.fingerprint.assets_inference import fp_fingerprints
@@ -132,8 +131,7 @@ job_fingerprint_fitting = define_asset_job(
     selection=[
         get_sensor_files,
         fp_save_fitting_configs,
-        fp_fit_normalization,
-        fp_fit_postprocessing,
+        fp_normalization_parameters,
         fp_model,
         fp_model_logged,
     ],
@@ -305,8 +303,7 @@ def get_assets_list():
         # FINGERPRINT ASSETS
         fp_model,
         fp_save_fitting_configs,
-        fp_fit_postprocessing,
-        fp_fit_normalization,
+        fp_normalization_parameters,
         fp_model_logged,
         fp_fingerprints,
         # AUTOCALIBRATION ASSETS

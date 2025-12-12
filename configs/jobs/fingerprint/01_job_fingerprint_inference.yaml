@@ -7,7 +7,7 @@ ops:
       alias: champion
       registered_model_name: bb-pretrainedresnet
       run_id: ''
-      version: 1
+      version: 0
   get_sensor_files:
     config:
       file_extension: .hdf5
@@ -15,17 +15,14 @@ ops:
       start_time: 2025-08-22 00:00:00
       stop_time: 2025-08-23 00:00:00
 resources:
-  empty_processed:
-    config:
-      empty_processed: false
   emat_input_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
       sensor_id: rofm-n01-0006
       subfolder: wf
-  mlflow_resource:
+  empty_processed:
     config:
-      system_metric_logging: 'True'
+      empty_processed: false
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
