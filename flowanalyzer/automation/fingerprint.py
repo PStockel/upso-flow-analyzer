@@ -3,8 +3,8 @@ Function for triggering fingerprint pipelines/jobs from a sensor
 (train and inference)
 """
 
+import datetime
 import logging
-from datetime import datetime, timezone
 
 from dagster import RunRequest, SensorEvaluationContext
 
@@ -53,7 +53,7 @@ def fingerprint_job_sensor(
         )
         return []
 
-    current_time = datetime.now(tz=timezone.utc)
+    current_time = datetime.datetime.now(tz=datetime.UTC)
     run_requests = []
     for job_config in job_configurations:
         job_config["ops"]["get_sensor_files"]["config"]["stop_time"] = current_time.strftime(

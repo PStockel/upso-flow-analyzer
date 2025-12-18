@@ -2,7 +2,6 @@
 
 import logging
 from pathlib import Path
-from typing import Optional
 
 import pandas as pd
 
@@ -27,8 +26,8 @@ class FlowData:
         phase_name: str,
         timestamp: float,
         flowrate: float,
-        outlier_score: Optional[float] = 0.0,
-        source_file: Optional[DataFile] = None,
+        outlier_score: float | None = 0.0,
+        source_file: DataFile | None = None,
     ):
         """
         Initialize the FlowData object with timestamps and flow rates.

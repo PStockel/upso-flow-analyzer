@@ -4,7 +4,6 @@ preprocessing the embeddings before applying the autocalibration model.
 
 import logging
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 
@@ -30,10 +29,10 @@ class EmbeddingPreprocessingParams(BaseParameters):
     def __init__(
         self,
         total_data_seen: int = 0,
-        feature_indices: Optional[dict[str, list[int]]] = None,
-        previous_idx_embedding_norms: Optional[dict[str, list[np.floating]]] = None,
-        previous_reference_norm: Optional[dict[str, np.floating]] = None,
-        previous_correlations: Optional[dict[str, list[list[np.floating]]]] = None,
+        feature_indices: dict[str, list[int]] | None = None,
+        previous_idx_embedding_norms: dict[str, list[np.floating]] | None = None,
+        previous_reference_norm: dict[str, np.floating] | None = None,
+        previous_correlations: dict[str, list[list[np.floating]]] | None = None,
     ):
         """
         Initialize the Autocalibration EmbeddingPreprocessingParams instance.
@@ -46,8 +45,8 @@ class EmbeddingPreprocessingParams(BaseParameters):
                 of previous data used for correlation calculation.
             previous_reference_norm: Norm of the reference data vector. Contains information
                 of previous data used for correlation calculation.
-            previous_correlations: Correlations between embedding vectors and reference data vector.
-                Contains information of previous data used for correlation calculation.
+            previous_correlations: Correlations between embedding vectors and reference data
+                vector. Contains information of previous data used for correlation calculation.
         """
         self.feature_indices = feature_indices if feature_indices is not None else {}
         self.total_data_seen = total_data_seen
@@ -62,7 +61,7 @@ class EmbeddingPreprocessingParams(BaseParameters):
         )
 
     @classmethod
-    def get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
+    def get_file_path(cls, subdir: str | Path = "") -> Path:
         """
         Helper class method to get the common save/load file path.
         File path is defined as subdir/Dirnames.parameters/Filenames.
@@ -100,9 +99,9 @@ class EmbeddingPreprocessingParams(BaseParameters):
     def update(
         self,
         data: dict[str, list[Embedding]],
-        logger: Optional[logging.Logger] = None,
-        number_of_selected_features: Optional[int] = None,
-        flow_references: Optional[dict[str, list[FlowData]]] = None,
+        logger: logging.Logger | None = None,
+        number_of_selected_features: int | None = None,
+        flow_references: dict[str, list[FlowData]] | None = None,
         **kwargs,
     ) -> None:
         """

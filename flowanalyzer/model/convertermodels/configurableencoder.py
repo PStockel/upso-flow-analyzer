@@ -1,7 +1,5 @@
 """Configurable ResNet encoder model"""
 
-from typing import Optional
-
 import numpy as np
 import torch
 from torch import nn
@@ -25,9 +23,9 @@ class ConfigurableEncoder(BaseEncoderModel):
         base_channels: int,
         num_stages: int,
         blocks_per_stage: int,
-        name: Optional[str] = None,
-        run_id: Optional[str] = None,
-        version: Optional[int] = 0,
+        name: str | None = None,
+        run_id: str | None = None,
+        version: int = 0,
         **kwargs,
     ):
         """

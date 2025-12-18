@@ -2,7 +2,6 @@
 
 import difflib
 from os import environ
-from typing import Optional
 
 import mlflow
 from dagster import InitResourceContext
@@ -14,10 +13,10 @@ from flowanalyzer.datastorage.datastoragefactory import create_data_storage
 
 
 def get_model_run(
-    run_id: Optional[str] = None,
-    model_name: Optional[str] = None,
-    version: Optional[int] = 0,
-    alias: Optional[str] = "",
+    run_id: str | None = None,
+    model_name: str | None = None,
+    version: int = 0,
+    alias: str = "",
 ) -> Run:
     """
     Retrieves the MLflow run for the given parameters.
@@ -38,8 +37,8 @@ def get_model_run(
 
 def get_model_version(
     model_name: str,
-    version: Optional[int] = None,
-    alias: Optional[str] = None,
+    version: int | None = None,
+    alias: str | None = None,
 ):
     """Retrieves the run associated with a registered model.
 
@@ -65,8 +64,8 @@ def get_model_version(
 
 def get_run_from_registered_model(
     model_name: str,
-    version: Optional[int] = None,
-    alias: Optional[str] = None,
+    version: int | None = None,
+    alias: str | None = None,
 ) -> Run:
     """Retrieves the run associated with a registered model.
 

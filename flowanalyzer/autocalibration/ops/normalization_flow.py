@@ -2,7 +2,6 @@
 
 import logging
 from pathlib import Path
-from typing import Optional, Union
 
 import numpy as np
 
@@ -27,9 +26,9 @@ class FlowNormalizationParams(BaseParameters):
     def __init__(
         self,
         total_data_seen: int = 0,
-        flow_shift: Optional[dict[str, np.ndarray]] = None,
-        flow_scale: Optional[dict[str, np.ndarray]] = None,
-        phase_cnts: Optional[dict[str, int]] = None,
+        flow_shift: dict[str, np.ndarray | float] | None = None,
+        flow_scale: dict[str, np.ndarray | float] | None = None,
+        phase_cnts: dict[str, int] | None = None,
         scale_metric: str = "std",
     ):
         """
@@ -53,7 +52,7 @@ class FlowNormalizationParams(BaseParameters):
         self.scale_metric = scale_metric
 
     @classmethod
-    def get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
+    def get_file_path(cls, subdir: str | Path = "") -> Path:
         """
         Helper class method to get the common save/load file path.
         File path is defined as subdir/Dirnames.parameters/Filenames.normalization_parameters_flow.
@@ -88,7 +87,7 @@ class FlowNormalizationParams(BaseParameters):
         }
 
     def update(
-        self, data: dict[str, list[FlowData]], logger: Optional[logging.Logger] = None, **kwargs
+        self, data: dict[str, list[FlowData]], logger: logging.Logger | None = None, **kwargs
     ) -> None:
         """
         Fit the normalization parameters for each phase based on the provided flow data.
@@ -293,9 +292,9 @@ def normalize_flows(
 
 def denormalize_flows(
     phase: str,
-    flow: Union[float, np.ndarray],
+    flow: float | np.ndarray,
     normalization_parameters: FlowNormalizationParams,
-) -> Union[float, np.ndarray]:
+) -> float | np.ndarray:
     """
     Denormalize the flow data using the shift and scale values from the normalization parameters.
 
@@ -305,7 +304,7 @@ def denormalize_flows(
         normalization_parameters: FlowNormalizationParams object containing the
             normalization parameters (shift and scale).
     Returns:
-        Union[float, np.ndarray]: The denormalized flow
+        float | np.ndarray: The denormalized flow
     """
     denormalized_flow = denorm_from_standard(
         array=flow,

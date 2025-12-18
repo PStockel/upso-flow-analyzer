@@ -8,7 +8,7 @@ file and directory operations on the local filesystem.
 import logging
 import shutil
 from pathlib import Path
-from typing import BinaryIO, Union
+from typing import BinaryIO
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 
@@ -90,12 +90,12 @@ class LocalDataStorage(DataStorage):
         except FileNotFoundError as e:
             raise FileNotFoundError(f"File not found: {path} (local)") from e
 
-    def put(self, path: str | Path, data: Union[BinaryIO, bytes]):
+    def put(self, path: str | Path, data: BinaryIO | bytes):
         """Saves data to the specified path. Creates parent directories if necessary.
 
         Args:
             path (str | Path): The path where the data should be saved.
-            data (Union[BinaryIO, bytes]): The data to be saved, either as a
+            data (BinaryIO | bytes): The data to be saved, either as a
                 file-like object (in binary read mode) or as bytes.
         """
         full_path = self._resolve_path(path)

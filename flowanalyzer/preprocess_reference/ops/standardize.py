@@ -259,7 +259,7 @@ def _standard_target_from_unit(unit: str) -> tuple[str, dict[str, str]]:
     - target column name to convert (e.g., 'flowrate' or 'volume')
     - a mapping {old_unit: new_unit} to be merged into unit_map
     """
-    base, period = _split_unit(unit)
+    _, period = _split_unit(unit)
     if period:  # rate
         return STANDARD_RATE_COLUMN, {unit.lower(): f"{STANDARD_VOLUME_UNIT}/{period}"}
     else:  # volume

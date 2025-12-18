@@ -2,7 +2,8 @@
 
 import functools
 import inspect
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from dagster import AssetExecutionContext, Output
 
@@ -108,7 +109,7 @@ def with_mlflow_parameter_saving(func: Callable) -> Callable:
 
 
 # --- Helper Functions ---
-def _get_context(args: tuple, kwargs: dict) -> Optional[AssetExecutionContext]:
+def _get_context(args: tuple, kwargs: dict) -> AssetExecutionContext | None:
     """Extracts the Dagster AssetExecutionContext from arguments.
 
     Iterates through positional arguments to find an instance of AssetExecutionContext.
@@ -119,7 +120,7 @@ def _get_context(args: tuple, kwargs: dict) -> Optional[AssetExecutionContext]:
         kwargs (dict): Keyword arguments passed to the decorated function.
 
     Returns:
-        Optional[AssetExecutionContext]: The execution context if found, else None.
+        AssetExecutionContext: The execution context if found, else None.
     """
     context = next((arg for arg in args if isinstance(arg, AssetExecutionContext)), None)
     if not context:
@@ -161,7 +162,7 @@ def _save_artifact(
 
 
 def _handle_asset_result(
-    result: Any, context: Optional[AssetExecutionContext], save_logic: Callable
+    result: Any, context: AssetExecutionContext | None, save_logic: Callable
 ) -> Any:
     """Handles the result of the asset execution, supporting both generators and direct returns.
 
@@ -172,7 +173,7 @@ def _handle_asset_result(
 
     Args:
         result (Any): The return value of the decorated asset function.
-        context (Optional[AssetExecutionContext]): The execution context.
+        context (AssetExecutionContext, optional): The execution context.
         save_logic (Callable): A callback function (obj, name) -> None that contains the
             specific saving criteria and logic for the decorator.
 

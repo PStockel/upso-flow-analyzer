@@ -190,7 +190,6 @@ class MlflowTrackingWithRunName(ConfigurableResource):
 
     tracking_uri: str = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
     artifact_location: str = os.getenv("MLFLOW_ARTIFACT_LOCATION", "./data/models")
-    system_metric_logging: str = os.getenv("MLFLOW_ENABLE_SYSTEM_METRICS_LOGGING", "false")
 
     @contextmanager
     def yield_for_execution(self, context: InitResourceContext):

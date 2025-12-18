@@ -45,7 +45,7 @@ def test_create_azure_blob_storage_with_account_name(monkeypatch, path, expected
 
         assert storage is mock_instance
         mock_azureblobstorage.assert_called_once()
-        args, kwargs = mock_azureblobstorage.call_args
+        _, kwargs = mock_azureblobstorage.call_args
         assert kwargs["config"].container_name == expected_container
 
 
@@ -55,8 +55,8 @@ def test_create_azure_blob_storage_invalid_container(monkeypatch):
     monkeypatch.delenv("AZURE_STORAGE_ACCOUNT_NAME_OUT", raising=False)
     with pytest.raises(
         ValueError,
-        match="Invalid container name 'test-container'. Expected 'iothub', 'results', 'models', "
-        "'datasets' or 'reference'.",
+        match=r"Invalid container name 'test-container'. Expected 'iothub', 'results', 'models', "
+        r"'datasets' or 'reference'.",
     ):
         create_data_storage("az://test-container/test_blob")
 
@@ -67,14 +67,14 @@ def test_create_azure_blob_storage_no_credentials(monkeypatch):
     monkeypatch.delenv("AZURE_STORAGE_ACCOUNT_NAME_OUT", raising=False)
     with pytest.raises(
         ValueError,
-        match="Environment variable AZURE_STORAGE_ACCOUNT_NAME_IN must be set for Azure Blob "
-        "Storage access for container 'iothub'.",
+        match=r"Environment variable AZURE_STORAGE_ACCOUNT_NAME_IN must be set for Azure Blob "
+        r"Storage access for container 'iothub'.",
     ):
         create_data_storage("az://iothub/test_blob")
     with pytest.raises(
         ValueError,
-        match="Environment variable AZURE_STORAGE_ACCOUNT_NAME_OUT must be set for Azure Blob "
-        "Storage access for container 'results'.",
+        match=r"Environment variable AZURE_STORAGE_ACCOUNT_NAME_OUT must be set for Azure Blob "
+        r"Storage access for container 'results'.",
     ):
         create_data_storage("az://results/test_blob")
 

@@ -1,6 +1,6 @@
 """Utility functions for validation purposes."""
 
-from typing import Any, Optional
+from typing import Any
 
 import numpy as np
 import torch
@@ -12,7 +12,7 @@ SIMPLE_TYPES = (str, bool, set)
 ALL_SIMPLE_TYPES = FLOAT_TYPES + INT_TYPES + COMPLEX_TYPES + SIMPLE_TYPES
 
 
-def are_equal(ref_vals: Any, target_vals: Any, tolerance: Optional[float] = None) -> bool:
+def are_equal(ref_vals: Any, target_vals: Any, tolerance: float | None = None) -> bool:
     """
     Validates that two sets of values are equal.
 
@@ -46,7 +46,7 @@ def are_equal(ref_vals: Any, target_vals: Any, tolerance: Optional[float] = None
     return _compare_values(ref_vals, target_vals, tolerance)
 
 
-def _compare_values(ref_vals: Any, target_vals: Any, tolerance: Optional[float] = None) -> bool:
+def _compare_values(ref_vals: Any, target_vals: Any, tolerance: float | None = None) -> bool:
     """Helper function to compare two values for equality.
 
     Args:
@@ -80,7 +80,7 @@ def _compare_values(ref_vals: Any, target_vals: Any, tolerance: Optional[float] 
     )
 
 
-def are_simple_types_equal(ref_val: Any, target_val: Any, tolerance: Optional[float] = None):
+def are_simple_types_equal(ref_val: Any, target_val: Any, tolerance: float | None = None):
     """Compare two simple type values for equality.
 
     Args:
@@ -105,7 +105,7 @@ def are_simple_types_equal(ref_val: Any, target_val: Any, tolerance: Optional[fl
 
 
 def are_tensors_equal(
-    ref_tensor: torch.Tensor, target_tensor: torch.Tensor, tolerance: Optional[float] = None
+    ref_tensor: torch.Tensor, target_tensor: torch.Tensor, tolerance: float | None = None
 ) -> bool:
     """Compare two PyTorch tensors for equality.
     Args:
@@ -136,7 +136,7 @@ def are_tensors_equal(
 
 
 def are_arrays_equal(
-    ref_array: np.ndarray, target_array: np.ndarray, tolerance: Optional[float] = None
+    ref_array: np.ndarray, target_array: np.ndarray, tolerance: float | None = None
 ) -> bool:
     """Compare two NumPy arrays for equality.
 
@@ -169,7 +169,7 @@ def are_arrays_equal(
 
 
 def are_sequences_equal(
-    ref_list: list | tuple, target_list: list | tuple, tolerance: Optional[float] = None
+    ref_list: list | tuple, target_list: list | tuple, tolerance: float | None = None
 ) -> bool:
     """Compare two lists for equality.
 
@@ -189,12 +189,14 @@ def are_sequences_equal(
     return all(are_equal(ref, target, tolerance) for ref, target in zip(ref_list, target_list))
 
 
-def are_dicts_equal(ref_dict: dict, target_dict: dict, tolerance: Optional[float] = None) -> bool:
+def are_dicts_equal(ref_dict: dict, target_dict: dict, tolerance: float | None = None) -> bool:
     """Compare two dictionaries for equality.
 
     Args:
         ref_dict: Reference dictionary.
         target_dict: Target dictionary to compare against the reference.
+        tolerance: Optional tolerance for floating point comparisons.
+            If None, machine precision is used.
 
     Returns:
         bool: True if the dictionaries are equal, False otherwise.

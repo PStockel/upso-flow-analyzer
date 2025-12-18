@@ -6,7 +6,6 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from logging import Logger
 from pathlib import Path
-from typing import Optional
 
 import h5py
 import numpy as np
@@ -28,7 +27,7 @@ class BScan:
     scan_data: np.ndarray
     source_file: EmatSensorDataFile
     measurement_names: list[str]
-    temperature: Optional[float]
+    temperature: float | None = None
 
     def __init__(  # noqa: PLR0913
         self,
@@ -37,7 +36,7 @@ class BScan:
         ascan_sampling_time: float,
         source_file: EmatSensorDataFile,
         measurement_names: list[str] = [],
-        temperature: Optional[float] = None,
+        temperature: float | None = None,
     ):
         """
         Initialize a BScan instance.
@@ -118,7 +117,7 @@ def save_bscans_to_hdf5(
     data_storage: DataStorage,
     logger: Logger,
     bscans: list[BScan],
-    subdir: Optional[str | Path] = "",
+    subdir: str | Path = "",
 ):
     """
     Save groupings of BScan objects from the same EmatSensorFile source to a new HDF5
@@ -166,7 +165,7 @@ def load_bscans_from_file_list(
     sensor_files: list[EmatSensorDataFile],
     measurements_to_load: list[str],
     cleaned: bool = False,
-    logger: Optional[Logger] = None,
+    logger: Logger | None = None,
 ) -> list[BScan]:
     """
     Load all bscans from the sensor HDF5 file. Can load either cleaned or raw bscans.
@@ -246,8 +245,8 @@ def get_sampling_time(sensor_file: h5py._hl.files.File) -> float:
 def load_bscans_from_file(
     sensor_file: EmatSensorDataFile,
     measurements_to_load: list[str],
-    bscans_to_load: Optional[list[int]] = None,
-    logger: Optional[Logger] = None,
+    bscans_to_load: list[int] | None = None,
+    logger: Logger | None = None,
 ) -> list[BScan]:
     """
     Load bscans from sensor_file (hdf5). Multiple bscans per sensor_file are possible.
@@ -320,8 +319,8 @@ def load_bscans_from_file(
 def load_cleaned_bscans_from_file(
     sensor_file: EmatSensorDataFile,
     measurements_to_load: list[str],
-    bscans_to_load: Optional[list[int]] = None,
-    logger: Optional[Logger] = None,
+    bscans_to_load: list[int] | None = None,
+    logger: Logger | None = None,
 ) -> list[BScan]:
     """
     Load cleaned bscans from sensor_file (hdf5). Multiple bscans per sensor_file are possible.
@@ -510,7 +509,7 @@ class BscanSampler(Sampler):
     len_sampler: int
     indices: np.ndarray[int]
 
-    def __init__(self, dataset: Dataset, fraction: float = 0.0, max_samples: Optional[int] = None):
+    def __init__(self, dataset: Dataset, fraction: float = 0.0, max_samples: int | None = None):
         """
         Initialize the BscanSampler to sample BScan data from a dataset.
 

@@ -2,7 +2,6 @@
 
 import logging
 from pathlib import Path
-from typing import Optional
 
 import pandas as pd
 
@@ -28,9 +27,9 @@ def preprocess_sensor_files(  # noqa: PLR0913
     sampling_config: SamplingConfig,
     dataset_normalization_parameters: BscanNormalizationParams,
     output_storage: DataStorage,
-    temperature_data: Optional[pd.DataFrame] = None,
-    sub_folder: Optional[str] = None,
-    logger: Optional[logging.Logger] = None,
+    temperature_data: pd.DataFrame | None = None,
+    sub_folder: str | None = None,
+    logger: logging.Logger | None = None,
 ):
     """Preprocess EMAT sensor data files.
     The preprocessing includes loading, cleaning, sampling, normalizing, and saving the data.

@@ -1,5 +1,7 @@
 """Comprehensive test suite for validation utilities."""
 
+import re
+
 import numpy as np
 import pytest
 import torch
@@ -772,7 +774,8 @@ class TestValidateFiniteValuesNestedStructures:
             }
         }
         with pytest.raises(
-            ValueError, match="Parameter 'model_config.layers.dropout' contains non-finite value"
+            ValueError,
+            match=re.escape("Parameter 'model_config.layers.dropout' contains non-finite value"),
         ):
             validate_finite_values(invalid_params)
 
@@ -785,7 +788,7 @@ class TestValidateFiniteValuesNestedStructures:
         """Test validation fails for nested list with non-finite values."""
         invalid_params = [[1.0, 2.0, 3.0], [4.0, float("nan"), 6.0]]
         with pytest.raises(
-            ValueError, match="Parameter 'index_1.index_1' contains non-finite value"
+            ValueError, match=re.escape("Parameter 'index_1.index_1' contains non-finite value")
         ):
             validate_finite_values(invalid_params)
 
@@ -895,14 +898,16 @@ class TestValidateFiniteValuesWhereParameter:
     def test_where_parameter_in_nested_dict(self):
         """Test where parameter provides proper context in nested dictionaries."""
         invalid_params = {"nested": {"param": float("inf")}}
-        with pytest.raises(ValueError, match="Parameter 'nested.param' contains non-finite value"):
+        with pytest.raises(
+            ValueError, match=re.escape("Parameter 'nested.param' contains non-finite value")
+        ):
             validate_finite_values(invalid_params)
 
     def test_where_parameter_in_nested_list(self):
         """Test where parameter provides proper context in nested lists."""
         invalid_params = [1.0, [2.0, float("inf")]]
         with pytest.raises(
-            ValueError, match="Parameter 'index_1.index_1' contains non-finite value"
+            ValueError, match=re.escape("Parameter 'index_1.index_1' contains non-finite value")
         ):
             validate_finite_values(invalid_params)
 
@@ -910,6 +915,7 @@ class TestValidateFiniteValuesWhereParameter:
         """Test where parameter with deeply nested structures."""
         invalid_params = {"level1": {"level2": [{"param": float("nan")}]}}
         with pytest.raises(
-            ValueError, match="Parameter 'level1.level2.index_0.param' contains non-finite value"
+            ValueError,
+            match=re.escape("Parameter 'level1.level2.index_0.param' contains non-finite value"),
         ):
             validate_finite_values(invalid_params)

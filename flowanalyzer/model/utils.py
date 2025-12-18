@@ -1,7 +1,7 @@
 """Model utility functions."""
 
 from logging import Logger
-from typing import Any, Optional, Union
+from typing import Any
 
 import mlflow
 
@@ -37,22 +37,23 @@ AUTOCALIBRATION_CLASSES = {
 
 def get_model_class_from_model_name(
     model_name: str,
-    logger: Optional[Logger] = None,
-) -> Union[
-    PretrainedResNetAutoEncoder,
-    PretrainedViTAutoEncoder,
-    EmatResNetAutoEncoder,
-    ConditionalEmatResNetAutoEncoder,
-    BetaVariationalAutoEncoder,
-    BayesianRidgeModel,
-    GaussianProcessModel,
-    RandomForestModel,
-]:
+    logger: Logger | None = None,
+) -> (
+    PretrainedResNetAutoEncoder
+    | PretrainedViTAutoEncoder
+    | EmatResNetAutoEncoder
+    | ConditionalEmatResNetAutoEncoder
+    | BetaVariationalAutoEncoder
+    | BayesianRidgeModel
+    | GaussianProcessModel
+    | RandomForestModel
+):
     """
     Get the model class from the model name.
 
     Args:
         model_name: Name of the model.
+        logger: Optional logger for logging information.
 
     Returns:
         Model class.
@@ -126,9 +127,9 @@ def check_sensorid_and_experimentid(run_config: dict[str, Any], model_name: str)
 
 def get_sensorid_and_experimentid_from_config(
     model_type: str,
-    job_config: Union[dict[str, dict[str, dict[str, dict[str, str]]]], None],
-    logger: Optional[Logger] = None,
-) -> tuple[Optional[str], Optional[str]]:
+    job_config: dict[str, dict[str, dict[str, dict[str, str]]]] | None,
+    logger: Logger | None = None,
+) -> tuple[str | None, str | None]:
     """
     Extracts sensor and experiment identifiers from job configuration.
 
@@ -178,8 +179,8 @@ def get_sensorid_and_experimentid_from_config(
 def set_model_name_tag(
     job_name: str,
     model: VersionedModel,
-    job_config: Optional[dict[str, str]],
-    logger: Optional[Logger],
+    job_config: dict[str, str] | None,
+    logger: Logger | None,
 ) -> str:
     """
     Logs the model as tag in MLFlow.
@@ -254,21 +255,21 @@ def set_model_name_tag(
 
 
 def get_model_from_class(
-    model_name: Optional[str] = None,
-    run_id: Optional[str] = "",
-    version: Optional[int] = 0,
-    alias: Optional[str] = "",
+    model_name: str | None = None,
+    run_id: str = "",
+    version: int = 0,
+    alias: str = "",
     logger: Logger | None = None,
     **kwargs,
-) -> Union[
-    PretrainedResNetAutoEncoder,
-    PretrainedViTAutoEncoder,
-    BayesianRidgeModel,
-    GaussianProcessModel,
-    RandomForestModel,
-    EmatResNetAutoEncoder,
-    BetaVariationalAutoEncoder,
-]:
+) -> (
+    PretrainedResNetAutoEncoder
+    | PretrainedViTAutoEncoder
+    | BayesianRidgeModel
+    | GaussianProcessModel
+    | RandomForestModel
+    | EmatResNetAutoEncoder
+    | BetaVariationalAutoEncoder
+):
     """
     Factory function to get an encoder based on the model type. Either a run_id or a model_name with
     a version or an alias has to be provided.

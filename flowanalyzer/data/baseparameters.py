@@ -3,7 +3,7 @@
 import logging
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any
 
 from flowanalyzer.utils.validationutils import are_equal, validate_finite_values
 
@@ -32,7 +32,7 @@ class BaseParameters(ABC):
 
     @classmethod
     @abstractmethod
-    def get_file_path(cls, subdir: Optional[Union[str, Path]] = "") -> Path:
+    def get_file_path(cls, subdir: str | Path = "") -> Path:
         """
         Get the file path for saving/loading parameters.
 
@@ -55,7 +55,7 @@ class BaseParameters(ABC):
         pass
 
     @abstractmethod
-    def update(self, data: list | dict, logger: Optional[logging.Logger] = None, **kwargs) -> None:
+    def update(self, data: list | dict, logger: logging.Logger | None = None, **kwargs) -> None:
         """
         Update/fit the parameters based on provided data.
 
@@ -95,7 +95,7 @@ class BaseParameters(ABC):
 
         return True
 
-    def _validate_data_quality(self, skip_keys: Optional[list[str]] = None) -> None:
+    def _validate_data_quality(self, skip_keys: list[str] | None = None) -> None:
         """Validate data quality of parameters
 
         Args:
@@ -114,7 +114,7 @@ class BaseParameters(ABC):
         except ValueError as e:
             raise ValueError(f"{self.__class__.__name__} contains non-finite values: {e}") from e
 
-    def _validate_state_consistency(self, skip_keys: Optional[list[str]] = None) -> None:
+    def _validate_state_consistency(self, skip_keys: list[str] | None = None) -> None:
         """Validate initial and processed state of parameters. Compares the default initialization
         state of the parameters to the current state. In this valdidation, it is assumed that
         numeric parameters should be at their default values when no data has been processed

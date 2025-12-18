@@ -1,6 +1,6 @@
 """Module for registering models in MLflow Model Registry and adding descriptions to runs."""
 
-from typing import Any, Optional
+from typing import Any
 
 import mlflow
 
@@ -119,7 +119,7 @@ def get_fingerprint_run_description(
     dagster_run_id: str,
     mlflow_run_id: str,
     model: AbstractFingerprintModel,
-    run_config: Optional[dict[str, str]],
+    run_config: dict[str, str] | None = None,
 ) -> str:
     """Generates a description for the fingerprint model run.
 
@@ -158,7 +158,7 @@ def get_autocalibration_run_description(
     dagster_run_id: str,
     mlflow_run_id: str,
     model: AbstractAutoCalibrationModel,
-    run_config: Optional[dict[str, str]],
+    run_config: dict[str, str] | None = None,
 ) -> str:
     """Generates a description for the autocalibration model run.
 
@@ -217,7 +217,7 @@ def get_backbone_run_description(
     dagster_run_id: str,
     mlflow_run_id: str,
     model: VersionedModel,
-    run_config: Optional[dict[str, str]],
+    run_config: dict[str, str] | None = None,
 ) -> str:
     """Generates a description for the backbone model run.
 

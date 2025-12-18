@@ -52,7 +52,7 @@ def create_data_storage(path: str) -> DataStorage:
         the base.
 
     For Azure Blob Storage, authentication is attempted using the
-    'AZURE_STORAGE_ACCOUNT_NAME' environment variable
+    'AZURE_STORAGE_ACCOUNT_NAME_IN' and 'AZURE_STORAGE_ACCOUNT_NAME_OUT' environment variables
     (in which case DefaultAzureCredential is used).
 
     Args:
@@ -154,7 +154,7 @@ def _setup_azure_blob_storage(container_name: str, blob_path: str = "") -> Azure
         AzureBlobDataStorage: An instance of AzureBlobDataStorage configured with the provided
             container name and blob path.
     Raises:
-        ValueError: If AZURE_STORAGE_ACCOUNT_NAME is not set
+        ValueError: If AZURE_STORAGE_ACCOUNT_NAME_IN or AZURE_STORAGE_ACCOUNT_NAME_OUT is not set
             environment variables are set, or if the provided container name or blob path are
             invalid.
         ImportError: If the 'azure-storage-blob' or 'azure-identity' packages are not installed.

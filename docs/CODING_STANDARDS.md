@@ -80,12 +80,12 @@ For further documentation on how to install and use pre-commit have a look at th
 
 ## Dependencies
 
-- Use [Poetry](https://python-poetry.org/) for managing project dependencies.
+- Use [UV](https://github.com/astral-sh/uv) for managing project dependencies.
 - Document dependencies in the `pyproject.toml` file.
-- [Pin versions](https://python-poetry.org/docs/cli/#add) to ensure consistent behavior across environments.
+- Pin versions to ensure consistent behavior across environments.
 
 ```bash
-poetry add <new-package>
+uv add <new-package>
 ```
 
 ## Security

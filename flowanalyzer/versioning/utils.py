@@ -4,7 +4,6 @@ processing routines."""
 import json
 import logging
 from pathlib import Path
-from typing import Optional
 
 import mlflow
 import numpy as np
@@ -48,7 +47,7 @@ def save_standard_config(
     config: Config | dict,
     file_path: Path,
     data_storage: DataStorage,
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> None:
     """
     Save a standard config object to a specified file path in the given data storage.
@@ -83,7 +82,7 @@ def save_config_to_run(
     config: Config,
     run_id: str,
     subdir: str | Path = "",
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ):
     """
     Logs the config parameters to artifact of the MLFlow run.
@@ -110,7 +109,7 @@ def save_parameter_to_run(
     parameter: BaseParameters,
     run_id: str,
     subdir: str = "",
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ):
     """
     Logs the parameter object to artifact of the MLFlow run.
@@ -136,7 +135,7 @@ def load_standard_config(
     config_class: type[Config],
     file_path: Path,
     data_storage: DataStorage,
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> Config:
     """
     Load the routine from MLFlow artifact file.
@@ -164,8 +163,8 @@ def load_standard_config(
 def load_config_from_run(
     config_class: type[Config],
     run_id: str,
-    subdir: Optional[str | Path] = "",
-    logger: Optional[logging.Logger] = None,
+    subdir: str | Path = "",
+    logger: logging.Logger | None = None,
 ) -> Config:
     """
     Load the config parameters from artifact of the MLFlow run.
@@ -193,8 +192,8 @@ def load_config_from_run(
 def load_parameters(
     parameters_class: type[BaseParameters | OutlierDetectionModel],
     data_storage: DataStorage,
-    subdir: Optional[str | Path] = "",
-    logger: Optional[logging.Logger] = None,
+    subdir: str | Path = "",
+    logger: logging.Logger | None = None,
 ) -> BaseParameters | OutlierDetectionModel:
     """
     Load the parameter object from a specified file path in the given data storage.
@@ -235,8 +234,8 @@ def load_parameters(
 def load_parameters_from_run(
     parameters_class: type[BaseParameters | OutlierDetectionModel],
     run_id: str,
-    subdir: Optional[str | Path] = "",
-    logger: Optional[logging.Logger] = None,
+    subdir: str | Path = "",
+    logger: logging.Logger | None = None,
 ) -> BaseParameters | OutlierDetectionModel:
     """
     Load the parameter object from artifact of the MLFlow run.

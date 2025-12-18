@@ -3,7 +3,6 @@
 import logging
 import warnings
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 
@@ -27,9 +26,9 @@ class EmbeddingNormalizationParams(BaseParameters):
     def __init__(  # noqa: PLR0913
         self,
         total_data_seen: int = 0,
-        embedding_shift: Optional[np.ndarray] = None,
-        embedding_scale: Optional[np.ndarray] = None,
-        dims_to_ignore: Optional[np.ndarray] = None,
+        embedding_shift: np.ndarray = None,
+        embedding_scale: np.ndarray = None,
+        dims_to_ignore: np.ndarray = None,
         scale_metric: str = "std",
         relative_noise_floor: float = 0.1,
     ):
@@ -66,7 +65,7 @@ class EmbeddingNormalizationParams(BaseParameters):
         self.relative_noise_floor = relative_noise_floor
 
     @classmethod
-    def get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
+    def get_file_path(cls, subdir: str | Path = "") -> Path:
         """
         Helper class method to get the common save/load file path.
         File path is defined as
@@ -101,9 +100,7 @@ class EmbeddingNormalizationParams(BaseParameters):
             "relative_noise_floor": self.relative_noise_floor,
         }
 
-    def update(
-        self, data: list[Embedding], logger: Optional[logging.Logger] = None, **kwargs
-    ) -> None:
+    def update(self, data: list[Embedding], logger: logging.Logger | None = None, **kwargs) -> None:
         """
         Update the normalization parameters based on the provided embedding data.
 

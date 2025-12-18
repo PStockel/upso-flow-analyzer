@@ -3,7 +3,6 @@
 import logging
 from abc import abstractmethod
 from logging import Logger
-from typing import Optional
 
 import mlflow
 import numpy as np
@@ -31,9 +30,9 @@ class BaseAutoEncoder(AbstractFingerprintModel):
 
     def __init__(
         self,
-        name: Optional[str] = None,
-        run_id: Optional[str] = None,
-        version: Optional[int] = 0,
+        name: str | None = None,
+        run_id: str | None = None,
+        version: int = 0,
         **kwargs,
     ):
         """
@@ -115,7 +114,7 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         return decoded_tensor
 
     def log_metric_to_mlflow(
-        self, metric_dict: dict, evaluation_type: str, logger: Optional[Logger] = None, **kwargs
+        self, metric_dict: dict, evaluation_type: str, logger: Logger | None = None, **kwargs
     ):
         """
         Logs the given metrics from metric_dict to mlflow run.
@@ -198,11 +197,11 @@ class BaseAutoEncoder(AbstractFingerprintModel):
     @classmethod
     def get_model(
         cls,
-        run_id: Optional[str] = None,
-        artifact_path: Optional[str] = None,
-        registered_model_name: Optional[str] = None,
-        version: Optional[int] = 0,
-        alias: Optional[str] = "",
+        run_id: str | None = None,
+        artifact_path: str | None = None,
+        registered_model_name: str | None = None,
+        version: int = 0,
+        alias: str = "",
     ):
         """
         Retrieves a logged or registered model from MLflow. Requires either the run_id the trained
@@ -248,8 +247,8 @@ class BaseAutoEncoder(AbstractFingerprintModel):
 
     def log_model(  # TODO: move to separate function?
         self,
-        input_tensor: Optional[torch.Tensor] = None,
-        artifact_path: Optional[str] = None,
+        input_tensor: torch.Tensor | None = None,
+        artifact_path: str | None = None,
         **kwargs,
     ):
         """Logs the model to MLflow.

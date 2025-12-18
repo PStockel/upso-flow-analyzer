@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pandas as pd
+import pyarrow.parquet as pq
 import pytest
 from dagster import build_op_context
 
@@ -139,8 +140,6 @@ def test_reference_output_writes_files(seed_reference_files, ctx, align_cfg, res
     assert cleaned_dir.exists()
     written = list(cleaned_dir.glob("*.parquet"))
     assert len(written) >= 1
-    # Basic validation: parquet file can be read
-    import pyarrow.parquet as pq  # type: ignore
 
     table = pq.read_table(written[0])
     assert "time" in table.column_names

@@ -1,7 +1,6 @@
 """Utils for IO operations"""
 
 from logging import Logger
-from typing import Optional
 
 import numpy as np
 import psutil
@@ -41,8 +40,8 @@ def check_batch_size_for_bscan(  # noqa PLR0913
     measurements_to_load: list[str],
     batch_size_in: int,
     cleaned: bool = False,
-    device_type: Optional[str] = "cpu",
-    logger: Optional[Logger] = None,
+    device_type: str = "cpu",
+    logger: Logger | None = None,
 ) -> int:
     """
     Check given batch size for loading individual bscans and adjust based on available memory and
@@ -98,8 +97,8 @@ def check_batch_size_for_file(  # noqa PLR0913
     measurements_to_load: list[str],
     batch_size_in: int,
     cleaned: bool = False,
-    device_type: Optional[str] = "cpu",
-    logger: Optional[Logger] = None,
+    device_type: str = "cpu",
+    logger: Logger | None = None,
 ) -> int:
     """
     Check given batch size for loading complete files and adjust based on available memory and
@@ -117,6 +116,8 @@ def check_batch_size_for_file(  # noqa PLR0913
         int: The adjusted batch size.
     """
 
+    # get bscans of one file to estimate memory usage
+    bscans = []
     for sensor_file in sensor_files:
         try:
             bscans = load_bscans_from_file_list(
@@ -130,6 +131,8 @@ def check_batch_size_for_file(  # noqa PLR0913
             logger.warning(f"Could not load bscans from file {sensor_file.filename}: {e}")
             continue
 
+    if len(bscans) == 0:
+        raise ValueError("No bscans could be loaded from the provided sensor files.")
     bscan_memory = (
         int(np.prod(bscans[0].scan_data.shape))  # bscan shape
         * len(bscans)  # number of bscans in file

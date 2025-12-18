@@ -1,62 +1,68 @@
 exclude: ^sandbox
 repos:
-- repo: https://github.com/astral-sh/ruff-pre-commit
-  rev: v0.11.5
-  hooks:
-    - id: ruff
-      args: [ --fix ]
-      name: "🐍 python · Lint and security check with Ruff"
-    - id: ruff-format
-      name: "🐍 python · Format with Ruff"
-- repo: https://github.com/hukkin/mdformat
-  rev: 0.7.21
-  hooks:
-    - id: mdformat
-      name: "📝 markdown · Format markdown"
-      additional_dependencies:
-        - mdformat-gfm          # GitHub-Flavored Markdown support
-        - mdformat-ruff         # Python code formatting
-        - mdformat-frontmatter  # YAML frontmatter support
-        - ruff                  # Required for mdformat-ruff
-- repo: https://github.com/pre-commit/pre-commit-hooks
-  rev: v4.4.0
-  hooks:
-  - id: check-yaml
-    types: [yaml]
-    name: "📝 yaml · Format yaml"
-    exclude: ^(deployment/kubernetes/overlays/development/config.yaml|deployment/kubernetes/overlays/production/config.yaml|deployment/kubernetes/base/deployment.yaml)
-  - id: check-json
-    name: "📝 json · Format json"
-    types: [json]
-  - id: check-toml
-    name: "📝 toml · Format toml"
-    types: [toml]
-  - id: end-of-file-fixer
-    name: "📝 all files · Format end of files"
-  - id: no-commit-to-branch
-    name: "🌳 git · Protect main branches"
-    args: ["--branch", "main", "--branch", "develop"]
-  - id: check-added-large-files
-    name: "🌳 git · Block large file commits"
-    args: ['--maxkb=5000']
-- repo: https://github.com/mrtazz/checkmake.git
-  rev: 0.2.2
-  hooks:
-    - id: checkmake
-      name: "🐮 Makefile · Lint Makefile"
-- repo: https://github.com/nbQA-dev/nbQA
-  rev: 1.9.1
-  hooks:
-    - id: nbqa
-      entry: nbqa mdformat
-      name: "📓 notebook · Format markdown cells"
-      args: ["--nbqa-md"]
-      types: [jupyter]
-      additional_dependencies:
-        - mdformat
-        - mdformat-gfm
-        - mdformat-ruff
-        - mdformat-frontmatter
-        - ruff
-    - id: nbqa-mypy
-      name: "📓 notebook · Type-check cells"
+  - repo: local
+    hooks:
+      - id: ruff
+        name: "🐍 python · Lint and security check with Ruff"
+        entry: uv tool run ruff check --fix --force-exclude
+        language: system
+        types: [ python ]
+        require_serial: true
+      - id: ruff-format
+        name: "🐍 python · Format with Ruff"
+        entry: uv tool run ruff format --force-exclude
+        language: system
+        types: [ python ]
+        require_serial: true
+  - repo: https://github.com/hukkin/mdformat
+    rev: 0.7.21
+    hooks:
+      - id: mdformat
+        name: "📝 markdown · Format markdown"
+        additional_dependencies:
+          - mdformat-gfm          # GitHub-Flavored Markdown support
+          - mdformat-ruff         # Python code formatting
+          - mdformat-frontmatter  # YAML frontmatter support
+          - ruff                  # Required for mdformat-ruff, independent of the ruff hook
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+        types: [ yaml ]
+        name: "📝 yaml · Format yaml"
+        exclude: ^(deployment/kubernetes/overlays/development/config.yaml|deployment/kubernetes/overlays/production/config.yaml|deployment/kubernetes/base/deployment.yaml)
+      - id: check-json
+        name: "📝 json · Format json"
+        types: [ json ]
+      - id: check-toml
+        name: "📝 toml · Format toml"
+        types: [ toml ]
+      - id: end-of-file-fixer
+        name: "📝 all files · Format end of files"
+      - id: no-commit-to-branch
+        name: "🌳 git · Protect main branches"
+        args: [ "--branch", "main", "--branch", "develop" ]
+      - id: check-added-large-files
+        name: "🌳 git · Block large file commits"
+        args: [ '--maxkb=5000' ]
+  - repo: https://github.com/mrtazz/checkmake.git
+    rev: 0.2.2
+    hooks:
+      - id: checkmake
+        name: "🐮 Makefile · Lint Makefile"
+  - repo: https://github.com/nbQA-dev/nbQA
+    rev: 1.9.1
+    hooks:
+      - id: nbqa
+        entry: nbqa mdformat
+        name: "📓 notebook · Format markdown cells"
+        args: [ "--nbqa-md" ]
+        types: [ jupyter ]
+        additional_dependencies:
+          - mdformat
+          - mdformat-gfm
+          - mdformat-ruff
+          - mdformat-frontmatter
+          - ruff
+      - id: nbqa-mypy
+        name: "📓 notebook · Type-check cells"

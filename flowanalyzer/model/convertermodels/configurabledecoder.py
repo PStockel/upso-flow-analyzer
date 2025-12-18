@@ -1,7 +1,5 @@
 """Configurable ResNet decoder model"""
 
-from typing import Optional
-
 from torch import nn
 
 from flowanalyzer.model.convertermodels.configurableencoder import ResidualBlock
@@ -28,9 +26,9 @@ class ConfigurableDecoder(BaseDecoderModel):
         blocks_per_stage: int,
         image_heights: list[int],
         image_widths: list[int],
-        name: Optional[str] = None,
-        run_id: Optional[str] = None,
-        version: Optional[int] = 0,
+        name: str | None = None,
+        run_id: str | None = None,
+        version: int = 0,
         **kwargs,
     ):
         """

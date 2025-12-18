@@ -3,8 +3,7 @@ name: 🧪 pytest
 on:
   push:
     branches: [ "main", "develop" ]
-  pull_request:
-    types: [opened, reopened, synchronize]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -28,14 +27,12 @@ jobs:
       - name: ⬇️ Checkout repository
         uses: actions/checkout@v6
 
-      - name: 📦 Install Poetry
-        run: pipx install poetry
-
-      - name: 🐍 Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - name: 📦 Install uv
+        uses: astral-sh/setup-uv@v6
         with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
           python-version: ${{ matrix.python-version }}
-          cache: poetry
 
       - name: 🔐 Login to Azure
         uses: azure/login@v2
@@ -54,20 +51,20 @@ jobs:
 
       - name: 🔨 Install dependencies
         env:
-          POETRY_HTTP_BASIC_AZ_SLID_USERNAME: user
-          POETRY_HTTP_BASIC_AZ_SLID_PASSWORD: ${{ steps.get_access_token.outputs.AZ_TOKEN }}
+          UV_INDEX_AZ_SLID_USERNAME: user
+          UV_INDEX_AZ_SLID_PASSWORD: ${{ steps.get_access_token.outputs.AZ_TOKEN }}
         run: |
-          poetry config virtualenvs.create false
-          poetry install --with dev,ml-cpu --no-interaction
-          poetry run pip list
+          uv sync --frozen --extra ml-cpu --group dev --group azure
+          uv pip list
 
       - name: 🧪 Run tests
         shell: bash
         run: |
-          set -o pipefail # to ensure the script fails if any command fails
+          # to ensure the script fails if any command fails
+          set -o pipefail
           
           mkdir -p results
-          poetry run pytest --cov-report=term-missing:skip-covered --cov-report=html:htmlcov --cov-report=json:results/coverage.json --cov=flowanalyzer --junitxml=results/test-results-${{ matrix.python-version }}-${{matrix.os}}.xml tests/ | tee pytest-coverage.txt
+          uv run pytest --cov-report=term-missing:skip-covered --cov-report=html:htmlcov --cov-report=json:results/coverage.json --cov=flowanalyzer --junitxml=results/test-results-${{ matrix.python-version }}-${{matrix.os}}.xml tests/ | tee pytest-coverage.txt
 
       - name: ⬇️ Download Coverage from Target Base
         if: github.event_name == 'pull_request' && matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
@@ -81,7 +78,7 @@ jobs:
       - name: 📝 Prepare Coverage Comment
         if: github.event_name == 'pull_request' && matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
 
-        run: python .github/scripts/compare_coverage.py
+        run: uv run .github/scripts/compare_coverage.py
         env:
           TARGET_BRANCH: ${{ github.base_ref }}
 

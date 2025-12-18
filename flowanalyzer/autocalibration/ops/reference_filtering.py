@@ -1,7 +1,6 @@
 """This module contains functions for detecting and filtering outliers in reference data."""
 
 from logging import Logger
-from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -58,7 +57,7 @@ def detect_temporal_outliers(time: list | np.ndarray, threshold: float = 25 * 60
 
 
 def filter_reference(
-    flowdata_list: list[FlowData], max_time_diff: float, window_size: int, logger: Optional[Logger]
+    flowdata_list: list[FlowData], max_time_diff: float, window_size: int, logger: Logger | None
 ) -> list[FlowData]:
     """
     Preprocesses reference flow data by removing temporal and median outliers.
@@ -69,7 +68,7 @@ def filter_reference(
                        on both sides of a point before classifying it as an outlier.
                        (Default: 1500 seconds or 25 minutes).
         window_size (int): Number of samples in outlier detection window.
-        logger (Optional[Logger]): Logger for warning messages.
+        logger (Logger | None): Logger for warning messages.
     Returns:
         list[FlowData]: List of Flow data without flow or time outliers
     """

@@ -2,7 +2,6 @@
 
 from logging import Logger
 from pathlib import Path
-from typing import Optional
 
 import pandas as pd
 
@@ -27,7 +26,7 @@ class DatasetMetadata:
         config: dict,
         sub_dir: str,
         logged_bscans: pd.DataFrame = pd.DataFrame(),
-        contained_runs: Optional[set[str]] = None,
+        contained_runs: set[str] | None = None,
     ):
         """Initialize the DatasetMetadata object."""
         self.name = name
@@ -133,7 +132,7 @@ def save_dataset_metadata(
 
 
 def load_dataset_metadata(
-    dataset_storage: DataStorage, name: str, sub_dir: Optional[str] = None
+    dataset_storage: DataStorage, name: str, sub_dir: str | None = None
 ) -> DatasetMetadata:
     """
     Load metadata of a dataset stored in the given data storage and sub dir.

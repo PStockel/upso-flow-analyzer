@@ -2,7 +2,7 @@
 
 import logging
 from abc import abstractmethod
-from typing import Any, Optional
+from typing import Any
 
 import mlflow
 import torch
@@ -24,11 +24,11 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
     def __init__(
         self,
-        name: Optional[str] = None,
-        run_id: Optional[str] = None,
-        version: Optional[int] = 0,
+        name: str | None = None,
+        run_id: str | None = None,
+        version: int = 0,
         flow_phases: list[str] | None = None,
-        embedding_model_config: Optional[dict] = {"model_name": "unknown", "run_id": "unknown"},
+        embedding_model_config: dict = {"model_name": "unknown", "run_id": "unknown"},
         **kwargs,
     ):
         """
@@ -55,7 +55,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         self,
         embeddings: dict[str, list[Embedding]],
         flowdata_reference: dict[str, list[FlowData]],
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
     ):
         """
         Fit the AutoCalibration model for the considered phase based on the provided embeddings.
@@ -90,10 +90,10 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
     @classmethod
     def get_model_params(
         cls,
-        model_name: Optional[str] = None,
-        run_id: Optional[str] = None,
-        version: Optional[int] = 0,
-        alias: Optional[str] = "",
+        model_name: str | None = None,
+        run_id: str | None = None,
+        version: int = 0,
+        alias: str = "",
     ) -> dict[str, Any]:
         """Retrieves the parameters logged during the MLflow run.
 
@@ -146,8 +146,8 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
     def log_model(  # TODO: move to non-model function?
         self,
-        input_tensor: Optional[torch.Tensor] = None,
-        artifact_path: Optional[str] = None,
+        input_tensor: torch.Tensor | None = None,
+        artifact_path: str | None = None,
     ):
         """Logs the model to MLflow.
 
@@ -176,10 +176,10 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
     @classmethod
     def get_model(
         cls,
-        run_id: Optional[str] = None,
-        registered_model_name: Optional[str] = None,
-        version: Optional[int] = 0,
-        alias: Optional[str] = "",
+        run_id: str | None = None,
+        registered_model_name: str | None = None,
+        version: int = 0,
+        alias: str = "",
     ):
         """Retrieves a logged or registered model from MLflow. Requires either the
         run_id the trained model was trained in (equals its run_id) or the name the model

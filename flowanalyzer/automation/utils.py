@@ -2,8 +2,8 @@
 Functions needed for  applying sensors for the purpose of scheduling and triggering pipelines.
 """
 
+import datetime
 import logging
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from dagster import (
@@ -70,7 +70,11 @@ def convert_datetime_entries_to_str(data: dict | list, time_format: str = "%Y-%m
     if isinstance(data, dict):
         new_dict = {}
         for key, value in data.items():
-            if isinstance(value, datetime) and isinstance(key, str) and key.endswith("_time"):
+            if (
+                isinstance(value, datetime.datetime)
+                and isinstance(key, str)
+                and key.endswith("_time")
+            ):
                 # Konvertierung in den gewünschten String
                 new_dict[key] = value.strftime(time_format)
             else:
@@ -133,7 +137,7 @@ def get_oldest_unprocessed_hour(
     output_storage: DataStorage,
     job_name: str,
     logger: logging.Logger,
-) -> tuple[datetime | None, datetime | None]:
+) -> tuple[datetime.datetime | None, datetime.datetime | None]:
     """
     Get the oldest unprocessed hour (start and stop time) of input file timestamps. Comparing input
     file timestamps with the list of unprocessed file timestamps loaded "processed_files.json" in
@@ -165,7 +169,7 @@ def get_oldest_unprocessed_hour(
     if not unprocessed_hours:
         return None, None
     oldest_unprocessed_hour_start = sorted(list(unprocessed_hours))[0]
-    oldest_unprocessed_hour_stop = oldest_unprocessed_hour_start + timedelta(hours=1)
+    oldest_unprocessed_hour_stop = oldest_unprocessed_hour_start + datetime.timedelta(hours=1)
 
     return oldest_unprocessed_hour_start, oldest_unprocessed_hour_stop
 
@@ -175,8 +179,8 @@ def get_processed_timestamps(
     output_storage: DataStorage,
     logger: logging.Logger,
     time_format: str = "%Y-%m-%d %H:%M:%S",
-    time_zone: timezone = timezone.utc,
-) -> list[datetime | None]:
+    time_zone: datetime.timezone = datetime.UTC,
+) -> list[datetime.datetime | None]:
     """
     Returns list of processed timestamps from given output data storage and job name.
 
@@ -188,13 +192,13 @@ def get_processed_timestamps(
         time_zone: The time zone of stored timestamps. Default to UTC
 
     Returns:
-        list[datetime]: Timestamp list of previously processed files.
+        list[datetime.datetime]: Timestamp list of previously processed files.
     """
     processed_file_path = Path(job_name, Filenames.processed_files_json)
     try:
         processed_timestamps = load_from_json(output_storage, processed_file_path)
         processed_timestamps_utc = [
-            datetime.strptime(timestamp, time_format).replace(tzinfo=time_zone)
+            datetime.datetime.strptime(timestamp, time_format).replace(tzinfo=time_zone)
             for timestamp in processed_timestamps
         ]
     except FileNotFoundError:

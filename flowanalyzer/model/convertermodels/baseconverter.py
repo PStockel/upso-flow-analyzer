@@ -2,7 +2,6 @@
 a decoder."""
 
 from abc import ABC
-from typing import Optional
 
 import mlflow
 import torch
@@ -27,9 +26,9 @@ class BaseConverterModel(torch.nn.Module, VersionedModel, ABC):
 
     def __init__(
         self,
-        name: Optional[str] = None,
-        run_id: Optional[str] = None,
-        version: Optional[int] = 0,
+        name: str | None = None,
+        run_id: str | None = None,
+        version: int = 0,
         **kwargs,
     ):
         """
@@ -65,10 +64,10 @@ class BaseConverterModel(torch.nn.Module, VersionedModel, ABC):
     @classmethod
     def get_model(
         cls,
-        run_id: Optional[str] = None,
-        artifact_path: Optional[str] = None,
-        registered_model_name: Optional[str] = None,
-        version: Optional[int] = 0,
+        run_id: str | None = None,
+        artifact_path: str | None = None,
+        registered_model_name: str | None = None,
+        version: int = 0,
     ):
         """Gets a logged or registered Pytorch Model from mlflow.
         Converts the loaded model into the current class instance.
@@ -109,9 +108,9 @@ class BaseConverterModel(torch.nn.Module, VersionedModel, ABC):
 
     def log_model(  # TODO: do this in function instead? Where is this used?
         self,
-        input_tensor: Optional[torch.Tensor] = None,
-        output_tensor: Optional[torch.Tensor] = None,
-        artifact_path: Optional[str] = None,
+        input_tensor: torch.Tensor | None = None,
+        output_tensor: torch.Tensor | None = None,
+        artifact_path: str | None = None,
     ):
         """Logs the model to MLflow.
 

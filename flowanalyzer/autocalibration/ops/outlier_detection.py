@@ -2,7 +2,6 @@
 
 import logging
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 from sklearn.neighbors import LocalOutlierFactor
@@ -26,7 +25,7 @@ class OutlierDetectionModel(LocalOutlierFactor):
         super().__init__(novelty=True, n_neighbors=n_neighbors, contamination="auto")
 
     @classmethod
-    def get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
+    def get_file_path(cls, subdir: str | Path = "") -> Path:
         """
         Helper class method to get the common save/load file path.
         File path is defined as
@@ -65,7 +64,7 @@ class OutlierDetectionModel(LocalOutlierFactor):
     def detect_outliers(
         self,
         embeddings: list[Embedding],
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
     ) -> list[float]:
         """
         Detects outliers in the provided embeddings using the specified outlier detection model.

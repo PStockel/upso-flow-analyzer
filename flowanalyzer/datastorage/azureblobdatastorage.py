@@ -11,7 +11,7 @@ import logging
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import BinaryIO, Optional, Union
+from typing import BinaryIO
 
 from azure.core.exceptions import ResourceNotFoundError
 from azure.identity import DefaultAzureCredential
@@ -40,11 +40,11 @@ class AzureBlobConfig:
     """
 
     container_name: str
-    account_url: Optional[str] = None
+    account_url: str | None = None
     credential: DefaultAzureCredential | None = None
-    connection_string: Optional[str] = None
+    connection_string: str | None = None
     blob_service_client: BlobServiceClient = None
-    blob_path: Optional[str] = ""
+    blob_path: str = ""
 
     def __post_init__(self):
         """Post-initialization to ensure that either connection_string or
@@ -182,12 +182,12 @@ class AzureBlobDataStorage(DataStorage):
         except Exception as e:
             raise Exception(f"Error retrieving '{path}' (Azure Blob Storage): {e}") from e
 
-    def put(self, path: str | Path, data: Union[BinaryIO, bytes]):
+    def put(self, path: str | Path, data: BinaryIO | bytes):
         """Saves data to a blob at the specified path.
 
         Args:
             path (str | Path): The path where the blob should be saved.
-            data (Union[BinaryIO, bytes]): The data to be saved, either as a
+            data (BinaryIO | bytes): The data to be saved, either as a
                 file-like object (in binary read mode) or as bytes.
 
         Raises:

@@ -1,20 +1,17 @@
-FROM python:3.12-slim AS python-base
+FROM python:3.12-slim-bookworm AS python-base
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=off \
-    PIP_DISABLE_PIP_VERSION_CHECK=on \
-    PIP_DEFAULT_TIMEOUT=100 \
-    POETRY_VERSION=2.1.2  \
-    POETRY_HOME="/opt/poetry" \
-    POETRY_VIRTUALENVS_IN_PROJECT=true \
-    POETRY_NO_INTERACTION=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
     PYSETUP_PATH="/code" \
     VENV_PATH="/code/.venv"
 
-ENV PATH="$POETRY_HOME/bin:$VENV_PATH/bin:$PATH"
+ENV PATH="$VENV_PATH/bin:$PATH"
+ENV UV_PYTHON_DOWNLOADS=0
 
 FROM python-base AS builder-base
+
 RUN apt-get update \
     && apt-get install --no-install-recommends -y \
     curl \
@@ -24,31 +21,26 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
 
-RUN curl -sSL https://install.python-poetry.org | python3 - && \
-    poetry config virtualenvs.in-project true
-
 WORKDIR $PYSETUP_PATH
 
-COPY README.md poetry.lock pyproject.toml ./
+COPY README.md uv.lock pyproject.toml ./
 
-RUN --mount=type=secret,id=POETRY_HTTP_BASIC_AZ_SLID_USERNAME \
-    --mount=type=secret,id=POETRY_HTTP_BASIC_AZ_SLID_PASSWORD \
-    export POETRY_HTTP_BASIC_AZ_SLID_USERNAME=$(cat /run/secrets/POETRY_HTTP_BASIC_AZ_SLID_USERNAME) && \
-    export POETRY_HTTP_BASIC_AZ_SLID_PASSWORD=$(cat /run/secrets/POETRY_HTTP_BASIC_AZ_SLID_PASSWORD) && \
-    poetry install --with azure,dagster-k8s,ml-cpu --no-root --without dev --no-interaction --no-ansi && \
-    find $VENV_PATH -name "*.pyc" -delete && \
-    find $VENV_PATH -name "__pycache__" -delete
+RUN --mount=from=ghcr.io/astral-sh/uv,source=/uv,target=/bin/uv \
+    --mount=type=secret,id=UV_INDEX_AZ_SLID_PASSWORD \
+    export UV_INDEX_AZ_SLID_USERNAME="user" && \
+    export UV_INDEX_AZ_SLID_PASSWORD=$(cat /run/secrets/UV_INDEX_AZ_SLID_PASSWORD) && \
+    uv sync --frozen --no-install-project --extra ml-cpu --group azure --group dagster-k8s
 
 COPY ./flowanalyzer ./flowanalyzer/
-RUN --mount=type=secret,id=POETRY_HTTP_BASIC_AZ_SLID_USERNAME \
-    --mount=type=secret,id=POETRY_HTTP_BASIC_AZ_SLID_PASSWORD \
-    export POETRY_HTTP_BASIC_AZ_SLID_USERNAME=$(cat /run/secrets/POETRY_HTTP_BASIC_AZ_SLID_USERNAME) && \
-    export POETRY_HTTP_BASIC_AZ_SLID_PASSWORD=$(cat /run/secrets/POETRY_HTTP_BASIC_AZ_SLID_PASSWORD) && \
-    poetry install --with azure,dagster-k8s,ml-cpu --without dev --no-interaction --no-ansi && \
-    find $VENV_PATH -name "*.pyc" -delete && \
-    find $VENV_PATH -name "__pycache__" -delete
 
-FROM python:3.12-slim AS production
+RUN --mount=from=ghcr.io/astral-sh/uv,source=/uv,target=/bin/uv \
+    --mount=type=secret,id=UV_INDEX_AZ_SLID_PASSWORD \
+    export UV_INDEX_AZ_SLID_USERNAME="user" && \
+    export UV_INDEX_AZ_SLID_PASSWORD=$(cat /run/secrets/UV_INDEX_AZ_SLID_PASSWORD) && \
+    uv sync --frozen --extra ml-cpu --group azure --group dagster-k8s
+
+
+FROM python:3.12-slim-bookworm AS production
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -68,6 +60,6 @@ RUN apt-get update \
 COPY --from=builder-base $VENV_PATH $VENV_PATH
 
 COPY ./flowanalyzer ./flowanalyzer/
-COPY poetry.lock pyproject.toml ./
+COPY uv.lock pyproject.toml ./
 
 CMD [ "dagster", "api", "grpc", "-h", "0.0.0.0", "-p", "3030", "--python-file", "./flowanalyzer/definitions.py" ]

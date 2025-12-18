@@ -3,23 +3,33 @@
 .PHONY: test
 
 install:
-	poetry install --with dev,ml-cuda
+	uv sync --frozen --extra ml-cpu --group dev --group azure
+
+install_cuda:
+	uv sync --frozen --extra ml-cuda --group dev --group azure
 
 test:
-	poetry run pytest ./tests
+	uv run pytest ./tests
 
 pre-commit:
-	pre-commit run
+	uv run pre-commit run
 
 pre-commit_all:
-	pre-commit run -a
+	uv run pre-commit run -a
 
 # Format and checking the quality of your code
 qc:
-	ruff format
-	ruff check
+	uv run ruff format
+	uv run ruff check
 
 # Format and fix quality errors where possible
 qc_fix:
-	ruff format
-	ruff check --fix
+	uv run ruff format
+	uv run ruff check --fix
+
+# Start local UIs for Dagster and MLflow
+dagster_ui:
+	uv run dagster dev -f flowanalyzer/definitions.py
+
+mlflow_ui:
+	uv run mlflow ui

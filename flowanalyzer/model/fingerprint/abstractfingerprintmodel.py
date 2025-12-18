@@ -2,7 +2,7 @@
 
 import ast
 from abc import abstractmethod
-from typing import Any, Optional
+from typing import Any
 
 import mlflow
 
@@ -17,12 +17,12 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
     def __init__(  # noqa: PLR0913
         self,
-        name: Optional[str] = None,
-        run_id: Optional[str] = None,
-        version: Optional[int] = 0,
-        cleaning: Optional[dict] = None,
-        sampling: Optional[dict] = None,
-        emat_loading: Optional[dict] = None,
+        name: str | None = None,
+        run_id: str | None = None,
+        version: int = 0,
+        cleaning: dict | None = None,
+        sampling: dict | None = None,
+        emat_loading: dict | None = None,
         **kwargs,
     ):
         """
@@ -75,10 +75,10 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
     @classmethod
     def get_model_params(
         cls,
-        model_name: Optional[str] = None,
-        run_id: Optional[str] = None,
-        version: Optional[int] = 0,
-        alias: Optional[str] = "",
+        model_name: str | None = None,
+        run_id: str | None = None,
+        version: int = 0,
+        alias: str = "",
     ) -> dict[str, Any]:
         """Retrieves the parameters logged during the MLflow run.
 

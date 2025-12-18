@@ -4,7 +4,6 @@ import logging
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 import h5py
 import numpy as np
@@ -175,7 +174,7 @@ def load_embeddings_from_file(
 def load_embeddings_from_file_with_model_info(
     data_storage: DataStorage,
     embedding_file: DataFile,
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> tuple[list[Embedding], dict]:
     """
     Load embeddings from a file and retrieve embedding model information.

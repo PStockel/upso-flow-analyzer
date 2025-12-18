@@ -2,7 +2,6 @@
 
 import logging
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 
@@ -52,7 +51,7 @@ class BscanNormalizationParams(BaseParameters):
         self.metric = metric
 
     @classmethod
-    def get_file_path(cls, subdir: Optional[str | Path] = "") -> Path:
+    def get_file_path(cls, subdir: str | Path = "") -> Path:
         """
         Helper class method to get the common save/load file path.
         File path is defined as subdir/Dirnames.parameters/Filenames.normalization_parameters.
@@ -83,7 +82,7 @@ class BscanNormalizationParams(BaseParameters):
     def update(
         self,
         data: list[BScan],
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         **kwargs,
     ):
         """
@@ -229,7 +228,7 @@ class BscanNormalizationParams(BaseParameters):
 def normalize_emat_sensor_data(
     bscans: list[BScan],
     normalization_parameters: BscanNormalizationParams,
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> list[BScan]:
     """
     Normalize the input data using the mean and max values of an exponential-

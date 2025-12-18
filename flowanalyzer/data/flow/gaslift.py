@@ -3,7 +3,7 @@
 import logging
 from collections import defaultdict
 from pathlib import Path
-from typing import BinaryIO, Optional
+from typing import BinaryIO
 
 import pandas as pd
 
@@ -25,7 +25,7 @@ def load_cleaned_gaslift_from_file(  # noqa: PLR0913
     time_of_last_measurement: float,
     file_extension: str = ".csv",
     sub_directory: str | Path = "",
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> dict[str, tuple[pd.Series, pd.Series]]:
     """
     Load the gaslift data from a files that were preprocessed by the gaslift pipeline.

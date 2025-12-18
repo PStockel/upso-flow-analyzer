@@ -1,7 +1,7 @@
 """This module provides functions to group reference data based on specified time group."""
 
 import logging
-from typing import Callable, Union
+from collections.abc import Callable
 
 import pandas as pd
 
@@ -76,8 +76,8 @@ def group_by_time(
 
 
 def group_by_columns(
-    dfs: Union[pd.DataFrame, list[pd.DataFrame]],
-    group_keys: Union[str, list[str], Callable[[pd.DataFrame], Union[pd.Series, list[str]]]],
+    dfs: pd.DataFrame | list[pd.DataFrame],
+    group_keys: str | list[str] | Callable[[pd.DataFrame], pd.Series | list[str]],
 ) -> dict[str, pd.DataFrame]:
     """
     Group one or more DataFrames using specified column names or a custom grouping function.

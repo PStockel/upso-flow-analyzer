@@ -123,7 +123,7 @@ def load_temperature_data(
         stop_time (int): Stop time in unix timestamp.
         latitude (float): Latitude of the location.
         longitude (float): Longitude of the location.
-        logger (Optional[Logger], optional): Logger for logging messages. Defaults to None.
+        logger (Logger | None, optional): Logger for logging messages. Defaults to None.
     Returns:
         pd.DataFrame: DataFrame containing the temperature data
     """
