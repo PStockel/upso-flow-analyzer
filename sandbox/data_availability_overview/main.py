@@ -1,9 +1,8 @@
 """
 Module to give an overview of the available data on the iothub.
 """
-
+import datetime
 import os
-from datetime import datetime, timedelta
 
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
@@ -156,7 +155,7 @@ def get_data_timestamps(  # noqa PLR0913
     subfolder: str,
     sensor_file_extension: str,
     reference_file_extension: str,
-) -> tuple[list[datetime]]:
+) -> tuple[list[datetime.datetime]]:
     """
     This function checks the sensor and reference data availability on the iothub by crawling
     through the iothub for the given sensor and experiment IDs. If no data is found, an empty
@@ -240,11 +239,11 @@ def get_data_timestamps(  # noqa PLR0913
     )
 
 
-def extract_timestamp_from_sensor(input_str: str) -> datetime:
+def extract_timestamp_from_sensor(input_str: str) -> datetime.datetime:
     """
     Extracts a timestamp from a string formatted as
     filename_YYYYMMDD_hhmmss_msmsms.hdf5 and converts it into a Python
-    datetime object. Note that this method may raise a ValueError if the
+    datetime.datetime object. Note that this method may raise a ValueError if the
     filename format changes in the future.
 
     Args:
@@ -270,7 +269,7 @@ def extract_timestamp_from_sensor(input_str: str) -> datetime:
 
     # Parse into datetime object
     try:
-        dt = datetime.strptime(full_str, "%Y%m%d%H%M%S%f")
+        dt = datetime.datetime.strptime(full_str, "%Y%m%d%H%M%S%f")
     except Exception:
         raise ValueError(
             f"Cannot convert string to datetime object. Consider checking"
@@ -279,7 +278,7 @@ def extract_timestamp_from_sensor(input_str: str) -> datetime:
     return dt
 
 
-def extract_timestamp_from_reference(input_str: str) -> datetime:
+def extract_timestamp_from_reference(input_str: str) -> tuple[str, list[datetime.datetime]]:
     """
     Extracts a timestamp from a string formatted as 'experiment_id/
     10_job_preprocess_reference/cleaned reference/filename.fileextension
@@ -292,7 +291,9 @@ def extract_timestamp_from_reference(input_str: str) -> datetime:
             the filename prefix and .hdf5 file extension.
 
     Returns:
-        datetime.datetime: A datetime object representing the extracted timestamp.
+        tuple[str, list[datetime.datetime]]: A tuple containing the phase
+            (water, oil, gas) and a list of datetime objects representing
+            the extracted timestamps.
 
     Raises:
         ValueError if input_str format does not match expected format
@@ -320,8 +321,8 @@ def extract_timestamp_from_reference(input_str: str) -> datetime:
 
     # Create datetime object
     try:
-        start_dt = datetime(start_year, start_month, start_day, start_hour, start_minute)
-        end_dt = datetime(end_year, end_month, end_day, end_hour, end_minute)
+        start_dt = datetime.datetime(start_year, start_month, start_day, start_hour, start_minute)
+        end_dt = datetime.datetime(end_year, end_month, end_day, end_hour, end_minute)
     except Exception:
         raise ValueError(
             f"Cannot convert string to datetime object. Consider checking"
@@ -333,14 +334,14 @@ def extract_timestamp_from_reference(input_str: str) -> datetime:
     current = start_dt
     while current <= end_dt:
         dt.append(current)
-        current += timedelta(hours=1)
+        current += datetime.timedelta(hours=1)
 
-    return (phase, dt)
+    return phase, dt
 
 
 def get_embedded_sensor_data_list(
     sensor_id: str, experiment_id: str, filter_str: str, file_extension: str
-) -> list[datetime]:
+) -> list[datetime.datetime]:
     """
     Extracts a list of datetime objects where embedding data was found in the iothub.
 
@@ -374,7 +375,7 @@ def get_embedded_sensor_data_list(
 
 def get_raw_sensor_data_list(
     sensor_id: str, experiment_id: str, filter_str: str, file_extension: str, subfolder: str
-) -> list[datetime]:
+) -> list[datetime.datetime]:
     """
     Extracts a list of datetime objects where sensor data was found in the iothub.
 
@@ -414,7 +415,7 @@ def get_reference_data_list(
     subfolder: str = "cleaned_reference",
     reference_filter_str: str = "fosterctb",
     reference_file_extension: str = "parquet",
-) -> list[datetime]:
+) -> dict[str, list[datetime.datetime]]:
     """
     Extracts a list of datetime objects where reference data was found in the iothub.
 
@@ -422,9 +423,12 @@ def get_reference_data_list(
         separator_id (str): The ID of the separator to be checked
         job_id (str): Name of the job
         subfolder (str): Name of the subfolder (if applicable)
+        reference_filter_str (str): String to filter filenames
+        reference_file_extension (str): String to filter for file extensions
 
     Returns:
-        list[datetime.datetime]: A list of datetime objects representing the extracted timestamps.
+        dict[str, list[datetime.datetime]]: A dictionary with keys 'water', 'oil', and 'gas',
+            each containing a list of datetime objects representing the extracted timestamps.
     """
 
     reference_data_path = get_joined_path(

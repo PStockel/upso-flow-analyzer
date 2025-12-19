@@ -149,7 +149,7 @@ def _auto_detect_header_rows(
         str_like_ratio = row.apply(lambda x: isinstance(x, str) or pd.isna(x)).mean()
 
         # Check 2: % of numeric-like cells
-        num_like_ratio = row.apply(lambda x: isinstance(x, (int, float)) and not pd.isna(x)).mean()
+        num_like_ratio = row.apply(lambda x: isinstance(x, int | float) and not pd.isna(x)).mean()
 
         if str_like_ratio > str_like_threshold and num_like_ratio < num_like_threshold:
             header_rows.append(i)

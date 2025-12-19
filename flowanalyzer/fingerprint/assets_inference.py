@@ -10,16 +10,12 @@ from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.fingerprint.configs import FingerprintProcessingConfig
 from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
 from flowanalyzer.fingerprint.ops.normalization import (
-    NormalizationParameters,
+    BscanNormalizationParams,
     normalize_emat_sensor_data,
-)
-from flowanalyzer.fingerprint.ops.postprocessing import (
-    EmbeddingPostprocessionParameters,
-    reduce_embeddings,
 )
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
-from flowanalyzer.utils.ioutils import check_batch_size
+from flowanalyzer.utils.ioutils import check_batch_size_for_file
 from flowanalyzer.versioning.utils import load_config_from_run, load_parameters_from_run
 
 
@@ -27,7 +23,6 @@ from flowanalyzer.versioning.utils import load_config_from_run, load_parameters_
     required_resource_keys={
         "output_storage",
         "mlflow_resource",
-        "input_storage",
         "set_configuration",
     },
     group_name="fingerprints",
@@ -59,7 +54,7 @@ def fp_fingerprints(
             logger=context.log,
         )
 
-        batch_size = check_batch_size(
+        batch_size = check_batch_size_for_file(
             sensor_files=sensor_files,
             measurements_to_load=loading_config.measurements_to_load,
             batch_size_in=config.batch_size,
@@ -94,7 +89,7 @@ def fp_fingerprints(
             bscans_normalized = normalize_emat_sensor_data(
                 bscans=bscans_sampled,
                 normalization_parameters=load_parameters_from_run(
-                    parameters_class=NormalizationParameters,
+                    parameters_class=BscanNormalizationParams,
                     run_id=fp_model.run_id,
                     subdir="",
                     logger=context.log,
@@ -129,36 +124,6 @@ def fp_fingerprints(
                 job_name=context.job_name,
                 output_storage=context.resources.output_storage,
             )
-
-            if config.apply_postprocessing:
-                embeddings_postprocessed = reduce_embeddings(
-                    embeddings=embeddings,
-                    postprocessing_parameters=load_parameters_from_run(
-                        parameters_class=EmbeddingPostprocessionParameters,
-                        run_id=fp_model.run_id,
-                        subdir="",
-                        logger=context.log,
-                    ),
-                    logger=context.log,
-                )
-
-                for sensor_file in batch_files:
-                    embeddings_in_file = [
-                        embedding
-                        for embedding in embeddings_postprocessed
-                        if embedding.source_file.filename == sensor_file.filename
-                    ]
-
-                    save_embeddings_to_hdf5(
-                        data_storage=context.resources.output_storage,
-                        logger=context.log,
-                        file_embeddings=embeddings_in_file,
-                        filename=sensor_file.filename,
-                        run_id=context.run_id,
-                        job_name=context.job_name,
-                        embedding_model=fp_model,
-                        postprocessed=True,
-                    )
 
             context.log.info(f"Finished processing batch {batch_index + 1} of {len(batch_list)}")
     context.log.info("Finished processing all batches.")

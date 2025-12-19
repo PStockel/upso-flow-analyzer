@@ -1,6 +1,6 @@
 """Module for registering models in MLflow Model Registry and adding descriptions to runs."""
 
-from typing import Any, Optional
+from typing import Any
 
 import mlflow
 
@@ -34,23 +34,12 @@ def register_fingerprintfitting_run(  # noqa: PLR0913
         name=model_name,
     )
 
-    run_description = get_run_description(
+    add_description_to_run(
         jobname=jobname,
         dagster_run_id=dagster_run_id,
         mlflow_run_id=mlflow_run_id,
         model=model,
         run_config=run_config,
-    )
-
-    # add description to run
-    mlflow.end_run()
-    mlflow.start_run(run_id=mlflow_run_id, description=run_description)
-
-    # add description to registered model
-    client = mlflow.MlflowClient()
-    client.update_registered_model(
-        name=model_name,
-        description=run_description,
     )
 
 
@@ -130,7 +119,7 @@ def get_fingerprint_run_description(
     dagster_run_id: str,
     mlflow_run_id: str,
     model: AbstractFingerprintModel,
-    run_config: Optional[dict[str, str]],
+    run_config: dict[str, str] | None = None,
 ) -> str:
     """Generates a description for the fingerprint model run.
 
@@ -147,8 +136,8 @@ def get_fingerprint_run_description(
 
     description = f"Model of class {type(model).__name__}. \n"
 
-    sensor_id = run_config["resources"]["input_storage"]["config"]["sensor_id"]
-    experiment_id = run_config["resources"]["input_storage"]["config"]["experiment_id"]
+    sensor_id = run_config["resources"]["emat_input_storage"]["config"]["sensor_id"]
+    experiment_id = run_config["resources"]["emat_input_storage"]["config"]["experiment_id"]
     description += (
         f"Fitted using the job {jobname} to sensor {sensor_id} and experiment {experiment_id}. \n"
         f"Dagster run ID: {dagster_run_id}, MLflow run ID: {mlflow_run_id}. \n \n"
@@ -169,7 +158,7 @@ def get_autocalibration_run_description(
     dagster_run_id: str,
     mlflow_run_id: str,
     model: AbstractAutoCalibrationModel,
-    run_config: Optional[dict[str, str]],
+    run_config: dict[str, str] | None = None,
 ) -> str:
     """Generates a description for the autocalibration model run.
 
@@ -228,7 +217,7 @@ def get_backbone_run_description(
     dagster_run_id: str,
     mlflow_run_id: str,
     model: VersionedModel,
-    run_config: Optional[dict[str, str]],
+    run_config: dict[str, str] | None = None,
 ) -> str:
     """Generates a description for the backbone model run.
 

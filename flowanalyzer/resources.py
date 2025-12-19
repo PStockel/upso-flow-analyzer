@@ -53,12 +53,21 @@ class DatasetStorageConfig(ResourceConfig):
     dataset_base_path: str = os.getenv("DATASET_LOCATION")
 
 
-class InputStorageConfig(ResourceConfig):
+class EmatInputStorageConfig(ResourceConfig):
     """Configuration for input data storage."""
 
     input_base_path: str = os.getenv("INPUT_DATA_LOCATION")
     sensor_id: str = "rofm-n01-0006"
     subfolder: str = "wf"
+    experiment_id: str = "LCU_Foster_Separator_801"
+
+
+class DatahandlerInputStorageConfig(ResourceConfig):
+    """Configuration for input data storage."""
+
+    input_base_path: str = os.getenv("INPUT_DATA_LOCATION")
+    sensor_id: str = "rofm-n01-0006"
+    subfolder: str = "res"
     experiment_id: str = "LCU_Foster_Separator_801"
 
 
@@ -108,10 +117,24 @@ def configuration_storage(context: InitResourceContext) -> DataStorage:
     return storage
 
 
-@resource(config_schema=InputStorageConfig.to_config_schema())
-def input_storage(context: InitResourceContext) -> DataStorage:
+@resource(config_schema=EmatInputStorageConfig.to_config_schema())
+def emat_input_storage(context: InitResourceContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the input data path."""
-    config = InputStorageConfig.from_context(context)
+    config = EmatInputStorageConfig.from_context(context)
+    data_path = get_joined_path(
+        config.input_base_path,
+        [config.sensor_id, config.subfolder, config.experiment_id]
+        if config.subfolder
+        else [config.sensor_id, config.experiment_id],
+    )
+    storage = create_data_storage(data_path)
+    return storage
+
+
+@resource(config_schema=DatahandlerInputStorageConfig.to_config_schema())
+def datahandler_input_storage(context: InitResourceContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the input data path."""
+    config = DatahandlerInputStorageConfig.from_context(context)
     data_path = get_joined_path(
         config.input_base_path,
         [config.sensor_id, config.subfolder, config.experiment_id]
@@ -167,7 +190,6 @@ class MlflowTrackingWithRunName(ConfigurableResource):
 
     tracking_uri: str = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
     artifact_location: str = os.getenv("MLFLOW_ARTIFACT_LOCATION", "./data/models")
-    system_metric_logging: str = os.getenv("MLFLOW_ENABLE_SYSTEM_METRICS_LOGGING", "false")
 
     @contextmanager
     def yield_for_execution(self, context: InitResourceContext):

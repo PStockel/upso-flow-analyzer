@@ -1,9 +1,9 @@
 """Module for general file representation."""
 
+import datetime
 import logging
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import BinaryIO, Optional
+from typing import BinaryIO
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 
@@ -51,9 +51,9 @@ class DataFile:
         Returns the timestamp of the file as a datetime object.
         """
         date_str, time_str = self.filename.rsplit("_", 3)[-3:-1]
-        dt_timestamp = datetime.strptime(f"{date_str}_{time_str}", "%Y%m%d_%H%M%S").replace(
-            tzinfo=timezone.utc
-        )
+        dt_timestamp = datetime.datetime.strptime(
+            f"{date_str}_{time_str}", "%Y%m%d_%H%M%S"
+        ).replace(tzinfo=datetime.UTC)
         return int(dt_timestamp.timestamp())
 
     def get(self) -> BinaryIO:
@@ -92,10 +92,10 @@ class DataFile:
 
 def collect_files(
     data_storage: DataStorage,
-    sub_directory: Optional[str | Path] = "",
-    filter_str: Optional[str] = None,
+    sub_directory: str | Path = "",
+    filter_str: str | None = None,
     file_extension: str = ".hdf5",
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> list[DataFile]:
     """
     Collect data files with the specified extension between start and stop time.

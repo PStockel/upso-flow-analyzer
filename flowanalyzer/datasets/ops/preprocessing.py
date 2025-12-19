@@ -2,7 +2,6 @@
 
 import logging
 from pathlib import Path
-from typing import Optional
 
 import pandas as pd
 
@@ -13,7 +12,7 @@ from flowanalyzer.datasets.ops.temperature_data import add_temperature_to_bscans
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
 from flowanalyzer.fingerprint.ops.normalization import (
-    NormalizationParameters,
+    BscanNormalizationParams,
     normalize_emat_sensor_data,
 )
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
@@ -26,11 +25,11 @@ def preprocess_sensor_files(  # noqa: PLR0913
     measurements_config: LoadMeasurementsConfig,
     cleaning_config: CleaningConfig,
     sampling_config: SamplingConfig,
-    dataset_normalization_parameters: NormalizationParameters,
+    dataset_normalization_parameters: BscanNormalizationParams,
     output_storage: DataStorage,
-    temperature_data: Optional[pd.DataFrame] = None,
-    sub_folder: Optional[str] = None,
-    logger: Optional[logging.Logger] = None,
+    temperature_data: pd.DataFrame | None = None,
+    sub_folder: str | None = None,
+    logger: logging.Logger | None = None,
 ):
     """Preprocess EMAT sensor data files.
     The preprocessing includes loading, cleaning, sampling, normalizing, and saving the data.
@@ -41,7 +40,7 @@ def preprocess_sensor_files(  # noqa: PLR0913
         measurements_config (LoadMeasurementsConfig): Configuration for loading measurements.
         cleaning_config (CleaningConfig): Configuration for cleaning the data.
         sampling_config (SamplingConfig): Configuration for sampling the data.
-        dataset_normalization_parameters (NormalizationParameters): Normalization parameters.
+        dataset_normalization_parameters (BscanNormalizationParams): Normalization parameters.
         output_storage (DataStorage): Data storage to save the preprocessed data.
         temperature_data (pd.DataFrame, optional): Temperature data for correction.
             Defaults to None.

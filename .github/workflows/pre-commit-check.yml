@@ -1,8 +1,8 @@
 name: 🔄 Auto-Fix Code Style
 
 on:
-  pull_request:
-    types: [opened, reopened, synchronize]
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -14,38 +14,40 @@ jobs:
 
     steps:
       - name: ⬇️ Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v6
         with:
           ref: ${{ github.event.pull_request.head.ref }}
 
-      - name: 🐍 Set up Python 3.12
-        uses: actions/setup-python@v6
+      - name: 📦 Install uv
+        uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
 
-      - name: 🛠️ Install dependencies and pre-commit
-        run: pip install pre-commit
+      - name: 🛠️ Install pre-commit
+        run: uv tool install pre-commit
 
-      - name: 🔍 Run Pre-Commit Hooks and fix files
+      - name: 🔍 Run Pre-Commit Hooks
         id: run_hooks
-        run: pre-commit run --all-files || true
+        run: |
+          pre-commit run --all-files || true
 
       - name: 💾 Commit and Push Fixes
         run: |
           if [[ $(git status --porcelain | wc -l) -gt 0 ]]; then
             echo "::notice::Changes introduced by precommit. Committing and pushing..."
-            
+
             git config --global user.name 'GitHub Action'
             git config --global user.email 'action@github.com'
-            
+
             git add .
-            
+
             git commit -m "style: pre-commit auto-fix"
-            
+
             git push
-            
+
             echo "::notice::Code style was automatically fixed and pushed."
-            echo "pushed=true" >> $GITHUB_OUTPUT
+
           else
             echo "::notice::No changes detected by pre-commit. No action needed."
             echo "pushed=false" >> $GITHUB_OUTPUT

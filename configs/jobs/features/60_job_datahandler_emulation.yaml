@@ -1,0 +1,20 @@
+ops:
+  get_sensor_files:
+    config:
+      file_extension: .hdf5
+      filter_string: mux_config
+      start_time: 2025-10-24 11:00:00
+      stop_time: 2025-10-24 13:00:00
+resources:
+  emat_input_storage:
+    config:
+      experiment_id: XTO_Muller_12F
+      sensor_id: rofm-n01-0013
+      subfolder: wf
+  output_storage:
+    config:
+      experiment_id: XTO_Muller_12F
+      sensor_id: rofm-n01-0013
+  set_configuration:
+    config:
+      save_as_sensor_config: false

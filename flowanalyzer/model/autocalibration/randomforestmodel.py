@@ -1,7 +1,6 @@
 """RandomForest model implementation for auto-calibration with MLflow integration."""
 
 import logging
-from typing import Optional
 
 import mlflow
 import numpy as np
@@ -58,7 +57,7 @@ class RandomForestModel(AbstractAutoCalibrationModel):
         self,
         embeddings: dict[str, list[Embedding]],
         flowdata_reference: dict[str, list[FlowData]],
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
     ):
         """
         Fit the RandomForest model for the considered phase based on the provided embeddings.

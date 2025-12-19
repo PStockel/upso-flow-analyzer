@@ -10,7 +10,7 @@ from flowanalyzer.data.flow.reference import (
     load_cleaned_reference_dataframe_from_file,
     save_reference_data,
 )
-from flowanalyzer.data.sensor.bscan import BscanSampler, RawBscanDataset
+from flowanalyzer.data.sensor.bscan import BscanSampler, RawBscanDataset, collate_skip_none
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datasets.configs import (
     BatchDatasetConfig,
@@ -25,10 +25,10 @@ from flowanalyzer.datasets.ops.datasetmetadata import (
 from flowanalyzer.datasets.ops.preprocessing import preprocess_sensor_files
 from flowanalyzer.datasets.ops.temperature_data import fetch_temperature_data_from_api
 from flowanalyzer.datasets.ops.utils import get_dataset_config_dict
-from flowanalyzer.fingerprint.ops.normalization import NormalizationParameters
+from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
 from flowanalyzer.fingerprint.ops.normalizationbatched import fit_normalization_in_batches
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
-from flowanalyzer.utils.ioutils import check_batch_size
+from flowanalyzer.utils.ioutils import check_batch_size_for_bscan, check_batch_size_for_file
 
 
 @asset(
@@ -49,7 +49,7 @@ def dataset_normalization_parameters(
         f" {len(sensor_files)} sensor files."
     )
 
-    batch_size = check_batch_size(
+    batch_size = check_batch_size_for_bscan(
         sensor_files=sensor_files,
         measurements_to_load=measurements_config.measurements_to_load,
         batch_size_in=preprocessing_config.batch_size,
@@ -57,13 +57,14 @@ def dataset_normalization_parameters(
         logger=context.log,
     )
 
-    normalization_parameters = NormalizationParameters(
+    normalization_parameters = BscanNormalizationParams(
         metric=preprocessing_config.normalization_metric
     )
     dataset = RawBscanDataset(
         files=sensor_files,
         shuffle=True,
         measurements_to_load=measurements_config.measurements_to_load,
+        logger=context.log,
     )
     sampler = BscanSampler(
         dataset=dataset,
@@ -73,17 +74,14 @@ def dataset_normalization_parameters(
         dataset=dataset,
         sampler=sampler,
         batch_size=batch_size,
-        collate_fn=lambda batch: batch,
+        collate_fn=collate_skip_none,
     )
-    normalization_parameters, _ = fit_normalization_in_batches(
+    normalization_parameters = fit_normalization_in_batches(
         data_loader=data_loader,
         cleaning_dict=cleaning_config.model_dump(),
         sampling_dict=sampling_config.model_dump(),
-        data_storage=None,
-        subdir=context.job_name,
         logger=context.log,
         normalization_parameters=normalization_parameters,
-        save=False,
     )
 
     return normalization_parameters
@@ -96,10 +94,10 @@ def dataset_normalization_parameters(
 def dataset_preprocessed(
     context: AssetExecutionContext,
     sensor_files: list[EmatSensorDataFile],
-    dataset_normalization_parameters: NormalizationParameters,
+    dataset_normalization_parameters: BscanNormalizationParams,
     config: BatchDatasetConfig,
 ) -> Output[DatasetMetadata]:
-    """Asset to preprocess EMAT sensor data with given NormalizationParameters."""
+    """Asset to preprocess EMAT sensor data with given BscanNormalizationParams."""
 
     if config.sub_folder not in [
         Dirnames.train_dataset,
@@ -143,7 +141,7 @@ def dataset_preprocessed(
     else:
         temperature_data = None
 
-    batch_size = check_batch_size(
+    batch_size = check_batch_size_for_file(
         sensor_files=sensor_files,
         measurements_to_load=measurements_config.measurements_to_load,
         batch_size_in=preprocessing_config.batch_size,

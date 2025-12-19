@@ -10,7 +10,7 @@ import io
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from pathlib import Path
-from typing import BinaryIO, Union
+from typing import BinaryIO
 
 
 class DataStorage(ABC):
@@ -72,12 +72,12 @@ class DataStorage(ABC):
         pass
 
     @abstractmethod
-    def put(self, path: str | Path, data: Union[BinaryIO, bytes]):
+    def put(self, path: str | Path, data: BinaryIO | bytes):
         """Saves data to the specified path.
 
         Args:
             path (str | Path): The path where the data should be saved.
-            data (Union[BinaryIO, bytes]): The data to be saved, either as a
+            data (BinaryIO | bytes): The data to be saved, either as a
                 file-like object (in binary read mode) or as bytes.
         """
         pass

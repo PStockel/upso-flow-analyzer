@@ -11,17 +11,16 @@ from flowanalyzer.autocalibration.configs import (
     LoadModelConfig,
 )
 from flowanalyzer.autocalibration.ops.normalization_embedding import (
-    EmbeddingNormalizationParameters,
+    EmbeddingNormalizationParams,
 )
-from flowanalyzer.autocalibration.ops.normalization_flow import FlowNormalizationParameters
+from flowanalyzer.autocalibration.ops.normalization_flow import FlowNormalizationParams
 from flowanalyzer.data.configs import (
     CleaningConfig,
     LoadEmbeddingsConfig,
     LoadMeasurementsConfig,
     SamplingConfig,
 )
-from flowanalyzer.fingerprint.ops.normalization import NormalizationParameters
-from flowanalyzer.fingerprint.ops.postprocessing import EmbeddingPostprocessionParameters
+from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
 from flowanalyzer.resources import ResourceConfig
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 from flowanalyzer.versioning.utils import get_config_path, save_config_to_run, save_parameter_to_run
@@ -95,28 +94,22 @@ def test_save_config_to_run_to_expected_path(config_class, run_id, subdir, expec
     "param_instance,run_id,subdir,expected_path",
     [
         (
-            NormalizationParameters(),
+            BscanNormalizationParams(),
             "run1",
             "sub",
-            NormalizationParameters.get_file_path("sub"),
+            BscanNormalizationParams.get_file_path("sub"),
         ),
         (
-            EmbeddingPostprocessionParameters(),
-            "run2",
-            "",
-            EmbeddingPostprocessionParameters.get_file_path(""),
-        ),
-        (
-            EmbeddingNormalizationParameters(),
+            EmbeddingNormalizationParams(),
             "run3",
             "abc",
-            EmbeddingNormalizationParameters.get_file_path("abc"),
+            EmbeddingNormalizationParams.get_file_path("abc"),
         ),
         (
-            FlowNormalizationParameters(),
+            FlowNormalizationParams(),
             "run4",
             "",
-            FlowNormalizationParameters.get_file_path(),
+            FlowNormalizationParams.get_file_path(),
         ),
     ],
 )

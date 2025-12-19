@@ -21,6 +21,10 @@ class LoadEmbeddingsConfig(EmatSensorFilesConfig):
 
     use_full_embeddings: bool = True
     use_features: bool = False
+    feature_selection: list[str] = [  # noqa: RUF012
+        "DopplerVelocity",
+        "GasVoidFraction_Dir",
+    ]
 
 
 class LoadReferencesConfig(Config):
@@ -75,8 +79,8 @@ class SamplingConfig(Config):
 class PreprocessingConfig(ConfigurableResource, ABC):
     """Base class for preprocessing EMAT sensor data."""
 
-    batch_size: int = 10  # Number of files to process in each batch
-    sampling_fraction: float = 1.0  # Fraction of files to use for fitting parameters
+    batch_size: int = 100  # Number of files to process in each batch
+    sampling_fraction: float = 0.1  # Fraction of files to use for fitting parameters
 
     ascan_start: int = 5
     ascan_stop: int = 108

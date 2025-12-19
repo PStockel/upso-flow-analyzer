@@ -4,16 +4,16 @@ from dagster import AssetExecutionContext, Output, asset
 
 from flowanalyzer.autocalibration.configs import LoadModelConfig
 from flowanalyzer.autocalibration.ops.normalization_embedding import (
-    EmbeddingNormalizationParameters,
+    EmbeddingNormalizationParams,
     normalize_embeddings,
 )
 from flowanalyzer.autocalibration.ops.normalization_flow import (
-    FlowNormalizationParameters,
+    FlowNormalizationParams,
     denormalize_flows,
 )
 from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetectionModel
 from flowanalyzer.autocalibration.ops.preprocessing import (
-    EmbeddingPreprocessionParameters,
+    EmbeddingPreprocessingParams,
     preprocess_embeddings,
 )
 from flowanalyzer.automation.utils import update_processed_timestamps
@@ -125,7 +125,7 @@ def ac_embeddings_normalized(
     else:
         metadata = None
         normalization_parameters = load_parameters_from_run(
-            parameters_class=EmbeddingNormalizationParameters,
+            parameters_class=EmbeddingNormalizationParams,
             run_id=ac_loaded_model.run_id,
             subdir="",
             logger=context.log,
@@ -192,13 +192,11 @@ def ac_embeddings_preprocessed(
     else:
         metadata = None
         try:
-            model_preprocessing_parameters: EmbeddingPreprocessionParameters = (
-                load_parameters_from_run(
-                    parameters_class=EmbeddingPreprocessionParameters,
-                    run_id=ac_loaded_model.run_id,
-                    subdir="",
-                    logger=context.log,
-                )
+            model_preprocessing_parameters: EmbeddingPreprocessingParams = load_parameters_from_run(
+                parameters_class=EmbeddingPreprocessingParams,
+                run_id=ac_loaded_model.run_id,
+                subdir="",
+                logger=context.log,
             )
         except FileNotFoundError:
             context.log.info("Preprocessing is disabled. Returning original embeddings.")
@@ -233,8 +231,8 @@ def ac_flow_estimations(
         metadata = {"sensor_config_run": "true"}
     else:
         metadata = None
-        flow_normalization_parameters: FlowNormalizationParameters = load_parameters_from_run(
-            parameters_class=FlowNormalizationParameters,
+        flow_normalization_parameters: FlowNormalizationParams = load_parameters_from_run(
+            parameters_class=FlowNormalizationParams,
             run_id=ac_loaded_model.run_id,
             subdir="",
             logger=context.log,

@@ -108,7 +108,7 @@ class Benchmarker:
         plt.rcParams["font.family"] = "DejaVu Sans Mono"  # Set font according to pdf font
 
         # Create figure and axes objects
-        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4))
+        _, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4))
         ax1_twin = ax1.twinx()
 
         # Plot predicted flow rates
@@ -305,7 +305,7 @@ class Benchmarker:
 
         # Create doc template
         doc = SimpleDocTemplate(report_name, pagesize=A4)
-        page_width, page_height = A4
+        page_width, _ = A4
 
         elements = []
 

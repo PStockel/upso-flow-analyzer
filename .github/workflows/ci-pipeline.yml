@@ -1,0 +1,30 @@
+name: 🛠 CI Pipeline
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+    paths:
+      - flowanalyzer/**
+      - uv.lock
+      - pyproject.toml
+      - .github/workflows/pytest.yml
+      - .github/workflows/pre-commit-check.yml
+      - .github/workflows/ci-pipeline.yml
+
+permissions:
+  contents: write
+  id-token: write
+  pull-requests: write
+  actions: read
+
+jobs:
+  call-pre-commit:
+    name: 🔄 Auto-Fix Code Style
+    uses: ./.github/workflows/pre-commit-check.yml
+    secrets: inherit
+
+  call-tests:
+    name: 🧪 Run Pytests
+    needs: call-pre-commit
+    uses: ./.github/workflows/pytest.yml
+    secrets: inherit

@@ -75,15 +75,15 @@ if __name__ == "__main__":
     GENERATE_CSV_OUTPUT = True
 
     sensor_id = "rofm-n01-0006"
-    separator_id = "LCU_Foster_Separator_801__1"
+    separator_id = "LCU_Foster_Separator_801"
 
     reference_id = "LCU_Foster_Separator_801"
 
     input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
     reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
 
-    start_time = "2025-08-22 00:00:00"
-    stop_time = "2025-09-30 12:00:00"
+    start_time = "2025-11-15 00:00:00"
+    stop_time = "2025-11-22 12:00:00"
 
     data_path = get_joined_path(reference_output_base_path, [reference_id])
     reference_storage = create_data_storage(data_path)

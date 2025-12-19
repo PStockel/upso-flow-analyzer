@@ -8,7 +8,7 @@ from flowanalyzer.datastorage.datastoragebase import DataStorage
 
 
 @multi_asset(
-    required_resource_keys={"input_storage", "set_configuration"},
+    required_resource_keys={"emat_input_storage", "set_configuration"},
     group_name="emat_sensor_files",
     outs={
         "sensor_files": AssetOut(),
@@ -24,11 +24,11 @@ def get_sensor_files(
         emat_sensor_files = []
         metadata = {"sensor_config_run": "true"}
     else:
-        input_storage: DataStorage = context.resources.input_storage
+        emat_input_storage: DataStorage = context.resources.emat_input_storage
 
-        context.log.info(f"Looking for EMAT sensor data at {input_storage.base_path}.")
+        context.log.info(f"Looking for EMAT sensor data at {emat_input_storage.base_path}.")
         emat_sensor_files = collect_sensor_files(
-            data_storage=input_storage,
+            data_storage=emat_input_storage,
             start_time=config.start_time,
             stop_time=config.stop_time,
             filter_str=config.filter_string,
@@ -40,7 +40,9 @@ def get_sensor_files(
             "start_time": config.start_time,
             "stop_time": config.stop_time,
         }
-        context.log.info(f"Registered {len(emat_sensor_files)} files in {input_storage.base_path}.")
+        context.log.info(
+            f"Registered {len(emat_sensor_files)} files in {emat_input_storage.base_path}."
+        )
 
     yield Output(emat_sensor_files, metadata=metadata, output_name="sensor_files")
     yield Output(config, output_name="sensor_files_config")

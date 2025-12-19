@@ -17,18 +17,9 @@ class ModelConfig(Config):
     alias: str = "champion"
 
 
-class PostprocessingConfig(Config):
-    """Configuration class for post-processing."""
-
-    fit_postprocessing: bool = True
-    reset_parameters: bool = True
-    dims_to_keep: int = 100
-
-
 class FingerprintProcessingConfig(Config):
     """Configuration class for fingerprint post-processing."""
 
-    apply_postprocessing: bool = True
     batch_size: int = 5
 
 
@@ -44,8 +35,6 @@ class FPPreprocessingConfig(PreprocessingConfig):
     interpolate: bool = True
     interpolation_type: str = "nearest"
     reset_parameters: bool = True
-    fit_postprocessing: bool = True
-    pca_dims_to_keep: int = 100
 
     def get_cleaning_config(self) -> CleaningConfig:
         """Configuration class for cleaning EMAT sensor data."""
@@ -60,6 +49,4 @@ class FPPreprocessingConfig(PreprocessingConfig):
             "interpolate": self.interpolate,
             "interpolation_type": self.interpolation_type,
             "reset_parameters": self.reset_parameters,
-            "fit_postprocessing": self.fit_postprocessing,
-            "pca_dims_to_keep": self.pca_dims_to_keep,
         }

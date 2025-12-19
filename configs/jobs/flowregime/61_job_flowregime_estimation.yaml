@@ -1,0 +1,17 @@
+ops:
+  datahandler_files:
+    config:
+      file_extension: .hdf5
+      filter_string: mux_config
+      start_time: 2025-10-24 07:00:00
+      stop_time: 2025-10-24 09:00:00
+resources:
+  datahandler_input_storage:
+    config:
+      experiment_id: XTO_Muller_12F
+      sensor_id: rofm-n01-0013
+      subfolder: res
+  output_storage:
+    config:
+      experiment_id: XTO_Muller_12F
+      sensor_id: rofm-n01-0013

@@ -1,9 +1,8 @@
 """This module contains the AutoCalibrationModel class and related functions"""
 
+import datetime
 import logging
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
 
 import h5py
 import matplotlib.dates as mdates
@@ -61,7 +60,9 @@ def get_datetime_array(timestamps: np.ndarray):
     """
     return np.array(
         [
-            datetime.fromtimestamp(int(ts), tz=timezone.utc).replace(second=0, microsecond=0)
+            datetime.datetime.fromtimestamp(int(ts), tz=datetime.UTC).replace(
+                second=0, microsecond=0
+            )
             for ts in timestamps
         ]
     )
@@ -70,7 +71,7 @@ def get_datetime_array(timestamps: np.ndarray):
 def split_train_test(
     flowdata_estimations: dict[str, list[FlowData]],
     flowdata_references: dict[str, list[FlowData]],
-    train_test_separation_date: datetime,
+    train_test_separation_date: datetime.datetime,
 ) -> tuple[
     dict[str, np.ndarray],
     dict[str, np.ndarray],
@@ -150,7 +151,7 @@ def log_evaluation_metrics(
 def log_evaluation_figures(
     flowdata_estimations: dict[str, list[FlowData]],
     flowdata_references: dict[str, list[FlowData]],
-    train_test_separation_date: datetime,
+    train_test_separation_date: datetime.datetime,
 ):
     """
     Log evaluation figures to MLflow.
@@ -218,7 +219,7 @@ def evaluate_estimations(
     flowdata_estimations: dict[str, list[FlowData]],
     flowdata_references: dict[str, list[FlowData]],
     train_test_separation_date: str,
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> tuple[dict[str, dict[str, float]], dict[str, dict[str, float]]]:
     """
     Evaluate the flow estimations against the reference data and log the evaluation metrics to
@@ -229,14 +230,16 @@ def evaluate_estimations(
         flowdata_references (FlowData): The reference flow data to compare against.
         train_test_separation_date (str): Date string to separate training and testing data.
         model_run_id (str): The MLflow run ID of the evaluated model.
-        logger (Optional[Logger]): Logger for logging messages.
+        logger (Logger | None): Logger for logging messages.
     Returns:
         tuple: A tuple containing two dictionaries with evaluation metrics for training and testing
             data respectively.
     """
 
-    train_test_separation_date = datetime.strptime(train_test_separation_date, "%Y-%m-%d %H:%M:%S")
-    train_test_separation_date = train_test_separation_date.replace(tzinfo=timezone.utc)
+    train_test_separation_date = datetime.datetime.strptime(
+        train_test_separation_date, "%Y-%m-%d %H:%M:%S"
+    )
+    train_test_separation_date = train_test_separation_date.replace(tzinfo=datetime.UTC)
 
     train_estimations, test_estimations, train_references, test_references = split_train_test(
         flowdata_estimations=flowdata_estimations,
@@ -272,8 +275,8 @@ def save_evaluation_results(  # noqa PLR0913
     evaluation_results_train: dict[str, dict[str, float]],
     evaluation_results_test: dict[str, dict[str, float]],
     data_storage: DataStorage,
-    jobname: Optional[str | Path] = "",
-    logger: Optional[logging.Logger] = None,
+    jobname: str | Path = "",
+    logger: logging.Logger | None = None,
 ):
     """
     Save the flow evaluation results to a file.
@@ -337,7 +340,7 @@ def save_evaluation_results(  # noqa PLR0913
 
 def load_evaluation_results(
     data_storage: DataStorage,
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> tuple[dict[str, float], dict[str, float], dict[str, float], dict[str, dict[str, float]]]:
     """
     Load the flow evaluation results from a file.

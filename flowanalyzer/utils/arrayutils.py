@@ -1,7 +1,5 @@
 """Module for handling numpy arrays"""
 
-from typing import Union
-
 import numpy as np
 import torch
 
@@ -9,7 +7,7 @@ from flowanalyzer.data.sensor.bscan import BScan
 
 
 def norm_from_min_to_max(
-    array: np.ndarray, min_val: Union[float, np.ndarray], max_val: Union[float, np.ndarray]
+    array: np.ndarray, min_val: float | np.ndarray, max_val: float | np.ndarray
 ) -> np.ndarray:
     """
     Rescale the input array between min_val and max_val.
@@ -27,7 +25,7 @@ def norm_from_min_to_max(
 
 
 def norm_to_standard(
-    array: np.ndarray, mean: Union[float, np.ndarray], std: Union[float, np.ndarray]
+    array: np.ndarray, mean: float | np.ndarray, std: float | np.ndarray
 ) -> np.ndarray:
     """
     Rescale the input array to have zero mean and unit variance.
@@ -45,7 +43,7 @@ def norm_to_standard(
 
 
 def denorm_from_standard(
-    array: np.ndarray, mean: Union[float, np.ndarray], std: Union[float, np.ndarray]
+    array: np.ndarray, mean: float | np.ndarray, std: float | np.ndarray
 ) -> np.ndarray:
     """
     Rescale the input array from zero mean and unit variance back to its original scale.
@@ -62,7 +60,7 @@ def denorm_from_standard(
 
 
 def denorm_from_min_to_max(
-    array: np.ndarray, min_val: Union[float, np.ndarray], max_val: Union[float, np.ndarray]
+    array: np.ndarray, min_val: float | np.ndarray, max_val: float | np.ndarray
 ) -> np.ndarray:
     """
     Rescale the input array back to its original scale.
@@ -118,16 +116,16 @@ def compose_bscans_to_tensor(batch: list[BScan]) -> dict:
     return out
 
 
-def calculate_correlation(v1, v2):
+def calculate_cosine_similarity(v1, v2):
     """
-    Calculate the correlation between two vectors.
+    Calculate the cosine similarity between two vectors.
 
     Args:
         v1 (np.ndarray): First vector.
         v2 (np.ndarray): Second vector.
 
     Returns:
-        float: Correlation coefficient between the two vectors.
+        float: Cosine similarity between the two vectors.
     """
     corr = np.dot(v1, v2)
     if corr != 0:

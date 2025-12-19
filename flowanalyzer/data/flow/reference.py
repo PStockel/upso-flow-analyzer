@@ -2,7 +2,6 @@
 
 import logging
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -30,7 +29,7 @@ def load_cleaned_reference_from_file(  # noqa: PLR0913
     time_of_last_measurement: float,
     file_extension: str = ".csv",
     sub_directory: str | Path = "",
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> dict[str, list[FlowData]]:
     """
     Load the reference data from a files that were preprocessed by the reference pipeline.
@@ -78,7 +77,7 @@ def load_cleaned_reference_dataframe_from_file(  # noqa: PLR0913
     time_of_last_measurement: float,
     file_extension: str = ".csv",
     sub_directory: str | Path = "",
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> dict[str, pd.DataFrame]:
     """
     Load the reference data from a files that were preprocessed by the reference pipeline.

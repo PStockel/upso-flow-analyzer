@@ -12,16 +12,16 @@ from flowanalyzer.autocalibration.configs import (
 )
 from flowanalyzer.autocalibration.ops.aggregation import aggregate_embeddings_to_reference
 from flowanalyzer.autocalibration.ops.normalization_embedding import (
-    EmbeddingNormalizationParameters,
+    EmbeddingNormalizationParams,
     normalize_embeddings,
 )
 from flowanalyzer.autocalibration.ops.normalization_flow import (
-    FlowNormalizationParameters,
+    FlowNormalizationParams,
     normalize_flows,
 )
 from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetectionModel
 from flowanalyzer.autocalibration.ops.preprocessing import (
-    EmbeddingPreprocessionParameters,
+    EmbeddingPreprocessingParams,
     preprocess_embeddings,
 )
 from flowanalyzer.autocalibration.ops.reference_filtering import filter_reference
@@ -81,12 +81,13 @@ def ac_embedding_normalization_parameters(
 ):
     """Asset to fit normalization parameters for embeddings."""
 
-    embedding_normalization_parameters = EmbeddingNormalizationParameters(
+    embedding_normalization_parameters = EmbeddingNormalizationParams(
         scale_metric=config.scale_metric,
         relative_noise_floor=config.relative_noise_floor,
     )
     embedding_normalization_parameters.update(
-        embeddings=ac_embeddings_loaded,
+        data=ac_embeddings_loaded,
+        logger=context.log,
     )
 
     return Output(embedding_normalization_parameters)
@@ -98,7 +99,7 @@ def ac_embedding_normalization_parameters(
 def ac_embeddings_normalized_train(
     context: AssetExecutionContext,
     ac_embeddings_loaded: list[Embedding],
-    ac_embedding_normalization_parameters: EmbeddingNormalizationParameters,
+    ac_embedding_normalization_parameters: EmbeddingNormalizationParams,
 ):
     """Asset to normalize embeddings for training."""
 
@@ -202,11 +203,12 @@ def ac_flow_normalization_parameters(
 ):
     """Asset to fit normalization parameters for reference data ."""
 
-    flow_normalization_parameters = FlowNormalizationParameters(
+    flow_normalization_parameters = FlowNormalizationParams(
         scale_metric=config.scale_metric,
     )
     flow_normalization_parameters.update(
-        flowdata_for_phases=ac_references_aggregated_to_embeddings,
+        data=ac_references_aggregated_to_embeddings,
+        logger=context.log,
     )
 
     return Output(flow_normalization_parameters)
@@ -218,7 +220,7 @@ def ac_flow_normalization_parameters(
 def ac_references_normalized_train(
     context: AssetExecutionContext,
     ac_references_aggregated_to_embeddings: dict[str, list[FlowData]],
-    ac_flow_normalization_parameters: FlowNormalizationParameters,
+    ac_flow_normalization_parameters: FlowNormalizationParams,
 ):
     """Asset to normalize flow reference data for training."""
     references_normalized_train = normalize_flows(
@@ -245,16 +247,14 @@ def ac_preprocessing_parameters(
         context.log.info("Preprocessing is disabled. Returning default PreprocessingParameters.")
         preprocessing_parameters = None
     else:
-        preprocessing_parameters = EmbeddingPreprocessionParameters()
+        preprocessing_parameters = EmbeddingPreprocessingParams()
         context.log.info("Applying preprocessing to embeddings.")
-        for phase, embeddings in ac_embeddings_aggregated_with_reference.items():
-            preprocessing_parameters.update(
-                phase=phase,
-                embeddings=embeddings,
-                flow_data_list=ac_references_aggregated_to_embeddings[phase],
-                number_of_selected_features=config.number_of_selected_features,
-                logger=context.log,
-            )
+        preprocessing_parameters.update(
+            data=ac_embeddings_aggregated_with_reference,
+            flow_references=ac_references_aggregated_to_embeddings,
+            number_of_selected_features=config.number_of_selected_features,
+            logger=context.log,
+        )
     return Output(preprocessing_parameters)
 
 
@@ -265,7 +265,7 @@ def ac_preprocessing_parameters(
 def ac_embeddings_preprocessed_train(
     context: AssetExecutionContext,
     ac_embeddings_aggregated_with_reference: dict[str, list[Embedding]],
-    ac_preprocessing_parameters: EmbeddingPreprocessionParameters | None,
+    ac_preprocessing_parameters: EmbeddingPreprocessingParams | None,
 ):
     """Asset to apply preprocessing to train embeddings."""
     preprocessed_embeddings = {}

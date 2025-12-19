@@ -10,7 +10,7 @@ from numpy.testing import assert_array_almost_equal
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.utils.arrayutils import (
-    calculate_correlation,
+    calculate_cosine_similarity,
     compose_bscans_to_tensor,
     denorm_from_min_to_max,
     denorm_from_standard,
@@ -238,12 +238,12 @@ class TestCalculateCorrelation:
     )
     def test_calculate_correlation(self, vec1, vec2, expected_corr):
         """Test correlation calculation for various vector pairs."""
-        result = calculate_correlation(vec1, vec2)
+        result = calculate_cosine_similarity(vec1, vec2)
         assert np.isclose(result, expected_corr)
 
     def test_zero_vector(self):
         """Test correlation calculation for zero vectors."""
-        result = calculate_correlation(np.array([0, 0]), np.array([0, 0]))
+        result = calculate_cosine_similarity(np.array([0, 0]), np.array([0, 0]))
         assert result == 0
 
     def test_length_mismatch_raises(self):
@@ -251,4 +251,4 @@ class TestCalculateCorrelation:
         v1 = np.array([1, 2, 3])
         v2 = np.array([1, 2])
         with pytest.raises(ValueError):
-            calculate_correlation(v1, v2)
+            calculate_cosine_similarity(v1, v2)

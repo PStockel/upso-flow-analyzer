@@ -2,7 +2,6 @@
 
 from datetime import datetime
 from logging import Logger
-from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -16,7 +15,7 @@ def fetch_temperature_data_from_api(
     stop_time: float,
     latitude: float,
     longitude: float,
-    logger: Optional[Logger] = None,
+    logger: Logger | None = None,
 ) -> pd.DataFrame:
     """Fetch temperature data from the Open-Meteo archive API.
 
@@ -25,7 +24,7 @@ def fetch_temperature_data_from_api(
         stop_time (int): Stop time in unix timestamp.
         latitude (float): Latitude of the location.
         longitude (float): Longitude of the location.
-        logger (Optional[Logger], optional): Logger for logging messages. Defaults to None.
+        logger (Logger | None, optional): Logger for logging messages. Defaults to None.
     Returns:
         pd.DataFrame: DataFrame containing the temperature data
     """
@@ -83,14 +82,14 @@ def fetch_temperature_data_from_api(
 
 
 def add_temperature_to_bscans(
-    bscans: list[BScan], temperature_data: pd.DataFrame, logger: Optional[Logger] = None
+    bscans: list[BScan], temperature_data: pd.DataFrame, logger: Logger | None = None
 ) -> list[BScan]:
     """Add temperature data to BScans based on their timestamps.
 
     Args:
         bscans (list[BScan]): List of BScans to add temperature data to.
         temperature_data (pd.DataFrame): DataFrame containing the temperature data.
-        logger (Optional[Logger], optional): Logger for logging messages. Defaults to None.
+        logger (Logger | None, optional): Logger for logging messages. Defaults to None.
 
     Returns:
         list[BScan]: List of BScans with added temperature data.

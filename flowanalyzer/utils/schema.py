@@ -1,5 +1,6 @@
 """Multiphase flow phase handling utilities."""
 
+from enum import Enum
 from typing import ClassVar
 
 
@@ -58,17 +59,44 @@ class Measurements:
         pass
 
     def re_init__(self, name_to_index_dict: dict[str, int]):
-        """Re-initialize the class."""
+        """Re-initialize the class.
+
+        Args:
+            name_to_index_dict (dict[str, int]): Mapping of measurement names to indices.
+
+        Returns:
+            self
+        """
         self.name_to_index_dict = name_to_index_dict
         return self
 
     def get_index_from_names(self, measurement_names: list[str]) -> list[int]:
         """
         Get list of indices for given measurements by name.
+
         Args:
              measurement_names (list[str]): list of names to get the index for
+
         Returns:
-             list of indices for given measurement names
+             list[int]: of indices for given measurement names
         """
 
         return [self.name_to_index_dict[name] for name in measurement_names]
+
+
+class Phase(Enum):
+    """Enum class for different flow phases supported by the upso_flow_analyzer."""
+
+    WATER = "water"
+    OIL = "oil"
+    GAS = "gas"
+    LIQUID = "liquid"
+
+    @classmethod
+    def list_all(cls) -> list[str]:
+        """List all phase names defined in the Phase enum.
+
+        Returns:
+            list[str]: List of all phase names.
+        """
+        return [member.value for member in cls]

@@ -1,7 +1,7 @@
 """VersionedModel as base class for MLflow model versioning of all models inhereting from it"""
 
 from abc import ABC, abstractmethod
-from typing import Any, Optional
+from typing import Any
 
 import torch
 
@@ -19,10 +19,10 @@ class VersionedModel(ABC):
 
     def __init__(
         self,
-        name: Optional[str] = None,
-        registered_name: Optional[str] = None,
-        run_id: Optional[str] = None,
-        version: Optional[int] = 0,
+        name: str | None = None,
+        registered_name: str | None = None,
+        run_id: str | None = None,
+        version: int = 0,
         **kwargs,
     ):
         """
@@ -87,9 +87,9 @@ class VersionedModel(ABC):
     @classmethod
     def get_model_params(  # TODO: separate to non-model function?
         cls,
-        model_name: Optional[str] = None,
-        run_id: Optional[str] = None,
-        version: Optional[int] = 0,
+        model_name: str | None = None,
+        run_id: str | None = None,
+        version: int = 0,
     ) -> dict[str, Any]:
         """Retrieves the model parameters logged during the MLflow run.
         This method has to be adjusted in submodels to correctly retreive more complex parameter
@@ -116,8 +116,8 @@ class VersionedModel(ABC):
     @abstractmethod
     def log_model(  # TODO: why subclass specific?
         self,
-        input_tensor: Optional[torch.Tensor] = None,
-        artifact_path: Optional[str] = None,
+        input_tensor: torch.Tensor | None = None,
+        artifact_path: str | None = None,
     ):
         """Logs the model to MLflow.
 
@@ -134,10 +134,10 @@ class VersionedModel(ABC):
     @abstractmethod
     def get_model(  # TODO: this is very different for every model class->can this be more general?
         cls,
-        run_id: Optional[str] = None,
-        artifact_path: Optional[str] = None,
-        registered_model_name: Optional[str] = None,
-        version: Optional[int] = 0,
+        run_id: str | None = None,
+        artifact_path: str | None = None,
+        registered_model_name: str | None = None,
+        version: int = 0,
     ):
         """Retrieves a logged or registered model from MLflow. Requires either the
         run_id of the mlflow run the trained model was trained in (equals its run_id)

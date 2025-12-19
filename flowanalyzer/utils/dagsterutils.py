@@ -1,9 +1,9 @@
 """Module for utility functions for dagster ops, assets, and jobs."""
 
+import datetime
 import getpass
 import os
-from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
 from dagster import AssetExecutionContext
 
@@ -50,8 +50,8 @@ def get_run_config(context: AssetExecutionContext) -> dict:
 
 def get_output_experiment_dir(
     context: AssetExecutionContext,
-    model_name: Optional[str] = None,
-    sub_folder_name: Optional[str] = None,
+    model_name: str | None = None,
+    sub_folder_name: str | None = None,
 ) -> str:
     """
     Constructs or finds the run-specific output directory.
@@ -81,8 +81,8 @@ def get_output_experiment_dir(
     if not experiment_location:
         raise ValueError("EXPERIMENT_LOCATION environment variable is not set.")
 
-    run_timestamp = datetime.fromtimestamp(
-        context.instance.get_run_stats(context.run_id).start_time, tz=timezone.utc
+    run_timestamp = datetime.datetime.fromtimestamp(
+        context.instance.get_run_stats(context.run_id).start_time, tz=datetime.UTC
     ).strftime("%Y%m%d_%H%M%S")
 
     if not sub_folder_name:
@@ -153,9 +153,9 @@ def get_tags(context: AssetExecutionContext, run_config: dict[str, Any]) -> dict
     tags["dagster_job_name"] = run.job_name
 
     try:
-        if "input_storage" in run_config["resources"]:
-            tags["sensor_id"] = run_config["resources"]["input_storage"]["config"]["sensor_id"]
-            tags["experiment_id"] = run_config["resources"]["input_storage"]["config"][
+        if "emat_input_storage" in run_config["resources"]:
+            tags["sensor_id"] = run_config["resources"]["emat_input_storage"]["config"]["sensor_id"]
+            tags["experiment_id"] = run_config["resources"]["emat_input_storage"]["config"][
                 "experiment_id"
             ]
         if "dataset_storage" in run_config["resources"]:

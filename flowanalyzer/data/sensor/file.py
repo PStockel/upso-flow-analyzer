@@ -1,10 +1,9 @@
 """Module for File representation for EMAT sensor data."""
 
+import datetime
 import logging
 from contextlib import contextmanager
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
 
 import h5py
 
@@ -24,7 +23,7 @@ class EmatSensorDataFile(DataFile):
     """
 
     config_type: str
-    dt_timestamp: datetime
+    dt_timestamp: datetime.datetime
     unix_timestamp: float
 
     def __init__(
@@ -44,9 +43,9 @@ class EmatSensorDataFile(DataFile):
         super().__init__(filepath, storage)
         self.config_type = config_type
         date_str, time_str = self.filename.rsplit("_", 3)[-3:-1]
-        self.dt_timestamp = datetime.strptime(f"{date_str}_{time_str}", "%Y%m%d_%H%M%S").replace(
-            tzinfo=timezone.utc
-        )
+        self.dt_timestamp = datetime.datetime.strptime(
+            f"{date_str}_{time_str}", "%Y%m%d_%H%M%S"
+        ).replace(tzinfo=datetime.UTC)
         self.unix_timestamp = int(self.dt_timestamp.timestamp())
 
     @contextmanager
@@ -101,10 +100,10 @@ class UnknownStateError(Exception):
 
 def collect_all_sensor_files(
     data_storage: DataStorage,
-    sub_directory: Optional[str | Path] = "",
-    filter_str: Optional[str] = None,
+    sub_directory: str | Path = "",
+    filter_str: str | None = None,
     file_extension: str = ".hdf5",
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> list[EmatSensorDataFile]:
     """
     Collect data files with the specified extension between start and stop time.
@@ -149,10 +148,10 @@ def collect_sensor_files(  # noqa: PLR0913
     data_storage: DataStorage,
     start_time: str,
     stop_time: str,
-    sub_directory: Optional[str | Path] = "",
-    filter_str: Optional[str] = "",
+    sub_directory: str | Path = "",
+    filter_str: str = "",
     file_extension: str = ".hdf5",
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> list[EmatSensorDataFile]:
     """
     Collect sensor data files with the specified extension between start and stop time.
@@ -171,11 +170,11 @@ def collect_sensor_files(  # noqa: PLR0913
         List[EmatSensorDataFile]: A list of sensor data files.
     """
 
-    start_time = datetime.strptime(start_time, "%Y-%m-%d %H:%M:%S")
-    start_time = start_time.replace(tzinfo=timezone.utc)
+    start_time = datetime.datetime.strptime(start_time, "%Y-%m-%d %H:%M:%S")
+    start_time = start_time.replace(tzinfo=datetime.UTC)
 
-    stop_time = datetime.strptime(stop_time, "%Y-%m-%d %H:%M:%S")
-    stop_time = stop_time.replace(tzinfo=timezone.utc)
+    stop_time = datetime.datetime.strptime(stop_time, "%Y-%m-%d %H:%M:%S")
+    stop_time = stop_time.replace(tzinfo=datetime.UTC)
 
     file_list = data_storage.ls(path=sub_directory, recursive=True)
     file_list = [file for file in file_list if file.endswith(file_extension)]

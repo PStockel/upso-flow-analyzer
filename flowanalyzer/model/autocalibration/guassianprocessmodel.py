@@ -1,7 +1,6 @@
 """BayesianRidge model implementation for auto-calibration with MLflow integration."""
 
 import logging
-from typing import Optional
 
 import mlflow
 import numpy as np
@@ -63,7 +62,7 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
         self,
         embeddings: dict[str, list[Embedding]],
         flowdata_reference: dict[str, list[FlowData]],
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
     ):
         """
         Fit the GaussianProcess model for the considered phase based on the provided embeddings.
