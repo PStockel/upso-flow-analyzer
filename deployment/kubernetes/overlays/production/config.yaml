@@ -6,7 +6,7 @@ metadata:
     app: dagster-user-deployments
 data:
   AZURE_STORAGE_ACCOUNT_NAME_IN: "stiotdatadevnortheu"
-  AZURE_STORAGE_ACCOUNT_NAME_OUT: "stflowanalyzerprodnortheu"
+  AZURE_STORAGE_ACCOUNT_NAME_OUT: "stflowanalyzerprodnorthe"
   DAGSTER_K8S_PIPELINE_RUN_NAMESPACE: "dagster-prod"
   INPUT_DATA_LOCATION: "az://iothub"
   OUTPUT_DATA_LOCATION: "az://results"
@@ -15,7 +15,7 @@ data:
   DATASET_LOCATION: "az://datasets"
   MODEL_LOCATION: "az://models"
   MLFLOW_TRACKING_URI: "https://mlflow.dev.flow.rosen-nxt.com/"
-  MLFLOW_ARTIFACT_LOCATION: "wasbs://models@stflowanalyzerprodnortheu.blob.core.windows.net"
+  MLFLOW_ARTIFACT_LOCATION: "wasbs://models@stflowanalyzerprodnorthe.blob.core.windows.net"
 ---
 apiVersion: v1
 kind: ConfigMap
