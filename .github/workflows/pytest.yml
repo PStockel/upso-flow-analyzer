@@ -91,7 +91,7 @@ jobs:
 
       - name: 📤 Upload Coverage Data (Reference)
         if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: coverage-data
           path: results/coverage.json
@@ -100,7 +100,7 @@ jobs:
 
       - name: 📤 Upload HTML Report
         if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: coverage-html-report
           path: htmlcov/
