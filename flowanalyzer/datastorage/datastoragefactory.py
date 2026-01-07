@@ -31,6 +31,7 @@ def get_joined_path(base_path: str, subfolders: list[str]) -> str:
     Returns:
         str: The joined path as a string.
     """
+    subfolders = [folder for folder in subfolders if folder]  # Remove empty subfolder names
     if "\\" in base_path:
         return base_path + "\\" + "\\".join(subfolders)
     elif "/" in base_path:

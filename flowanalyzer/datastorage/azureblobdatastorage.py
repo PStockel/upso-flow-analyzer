@@ -225,11 +225,11 @@ class AzureBlobDataStorage(DataStorage):
             raise Exception(f"Error deleting '{path}' (Azure Blob Storage): {e}") from e
 
     def ls(self, path: str | Path = "", recursive: bool = False) -> list[str]:
-        """Lists the blobs and 'subdirectories' directly under the given prefix.
+        """Lists the blobs and 'subdirectories' directly under the given path.
 
         Args:
-            path (str | Path, optional): The prefix to list. Defaults to the root.
-            recursive (bool, optional): If True, lists all blobs recursively under the prefix.
+            path (str | Path, optional): The path to list. Defaults to the root.
+            recursive (bool, optional): If True, lists all blobs recursively under the path.
             If False, lists only immediate children (files and subdirectories).
 
 
@@ -241,21 +241,23 @@ class AzureBlobDataStorage(DataStorage):
             Exception: If there is an error listing the blobs.
         """
         path = self._resolve_path(path)
+        blob_storage_path = path + "/" if path and not path.endswith("/") else ""
         if recursive:
             try:
-                blobs = self.container_client.list_blobs(name_starts_with=path)
-                return sorted([blob.name for blob in blobs if blob.name.startswith(path)])
+                blobs = self.container_client.list_blobs(name_starts_with=blob_storage_path)
+                return sorted(
+                    [blob.name for blob in blobs if blob.name.startswith(blob_storage_path)]
+                )
             except Exception as error:
                 raise Exception(
                     f"Error recursively listing '{path}' (Azure Blob Storage): {error}"
                 ) from error
         else:
             try:
-                prefix = path + "/" if path else ""
-                blobs = self.container_client.list_blobs(name_starts_with=prefix)
+                blobs = self.container_client.list_blobs(name_starts_with=blob_storage_path)
                 items = set()
                 for blob in blobs:
-                    remainder = blob.name[len(prefix) :]
+                    remainder = blob.name[len(blob_storage_path) :]
                     if remainder:
                         items.add(remainder.split("/")[0])
                 return sorted(items)
