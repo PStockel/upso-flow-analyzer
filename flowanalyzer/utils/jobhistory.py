@@ -59,16 +59,17 @@ def extract_run_timestamps(
 ) -> tuple[str | None, str | None]:
     """
     Extracts the start and stop timestamps from the Dagster run.
+    Falls back to None if timestamps cannot be determined.
 
     Args:
         context (RunStatusSensorContext): The context for the run status sensor.
         run (DagsterRun): The Dagster run to extract timestamps from.
 
     Returns:
-        tuple[str, str]: The start and stop timestamps as formatted strings.
+        tuple[str, str] or tuple[None, None]: The start and stop timestamps as formatted strings.
     """
     try:
-        run_record = get_run_record(context, run)
+        run_record = get_run_record(context=context, run=run)
         start_time = datetime.fromtimestamp(run_record.start_time).strftime("%Y%m%d_%H%M%S")
         stop_time = datetime.fromtimestamp(run_record.end_time).strftime("%Y%m%d_%H%M%S")
         return start_time, stop_time
@@ -88,8 +89,8 @@ def store_job_history(context: RunStatusSensorContext):
     run_config = run.run_config or {}
     context.log.info(f"Storing job history for job name {run.job_name} with config: {run_config}")
 
-    storages = rebuild_storage_resources(run_config)
-    output_storage = get_output_storage(storages)
+    storages = rebuild_storage_resources(run_config=run_config, context=context)
+    output_storage = get_output_storage(storages=storages)
 
     tags = run.tags or {}
     user = tags.get("user") or tags.get("User") or getpass.getuser()
@@ -133,8 +134,8 @@ def store_job_history(context: RunStatusSensorContext):
     }
 
     context.log.info(f"Job history output storage base path: {output_storage.base_path}")
-    store_in_yaml(output_storage, job_history_file, job_card)
-    store_in_yaml(output_storage, config_yaml_file, run_config)
+    store_in_yaml(output_storage=output_storage, file_path=job_history_file, data=job_card)
+    store_in_yaml(output_storage=output_storage, file_path=config_yaml_file, data=run_config)
 
 
 def get_error_events(context: RunStatusSensorContext, run: DagsterRun) -> list[EventLogRecord]:
@@ -148,7 +149,7 @@ def get_error_events(context: RunStatusSensorContext, run: DagsterRun) -> list[E
     Returns:
         list[EventLogRecord]: A list of error event records.
     """
-    run_record = get_run_record(context, run)
+    run_record = get_run_record(context=context, run=run)
 
     return list(
         context.instance.get_event_records(
@@ -169,7 +170,9 @@ def store_error_message(context: RunStatusSensorContext):
     """
     run = context.dagster_run
     run_config = run.run_config or {}
-    output_storage = get_output_storage(rebuild_storage_resources(run_config))
+    output_storage = get_output_storage(
+        rebuild_storage_resources(run_config=run_config, context=context)
+    )
 
     error_events = get_error_events(context, run)
     start_time, _ = extract_run_timestamps(context, run)
@@ -204,4 +207,6 @@ def store_error_message(context: RunStatusSensorContext):
             },
         }
 
-    store_in_yaml(output_storage, error_file, {"error_events": error_dict})
+    store_in_yaml(
+        output_storage=output_storage, file_path=error_file, data={"error_events": error_dict}
+    )

@@ -2,6 +2,9 @@
 
 import os
 
+from dagster import RunStatusSensorContext
+
+from flowanalyzer.datastorage.azureblobdatastorage import AzureBlobDataStorage
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
 
@@ -17,43 +20,72 @@ STORAGE_ENV_VAR_BY_KEY: dict[str, str] = {
 }
 
 
-def rebuild_storage_resources(run_config) -> dict[str, DataStorage]:
+def rebuild_storage_resources(
+    run_config: dict, context: RunStatusSensorContext
+) -> dict[str, DataStorage]:
     """
     Rebuilds the output storages for the given context.
 
     Args:
-        run_config (dict): The run configuration dictionary.
+        run_config: The run configuration dictionary.
+        context: The Dagster resource context for logging.
 
     Returns:
-        dict[str, DataStorage]: A dictionary mapping storage names to their DataStorage instances.
+        A dictionary mapping storage names to their DataStorage instances.
     """
     storages = {}
-    for key in run_config["resources"].keys():
-        storage_config = run_config["resources"][key]["config"]
-        storage_name_prefix = key.split("_")[0]
+    for key, resource_run_config in run_config["resources"].items():
+        # lines added for better logging separation between resources
+        context.log.info("--------------------------------")
+        # resource_user_config is the configuration from the input yaml / launchpad for a resource
+        resource_user_config = resource_run_config["config"]
+        if "storage" not in key:
+            context.log.info(f"No storage resource {key}. Skipping for storage rebuild.")
+            continue
+        context.log.info(
+            f"Rebuilding storage for resource '{key}' with config: {resource_user_config}"
+        )
 
-        subfolder = storage_config.get("subfolder", "wf") if storage_name_prefix == "input" else ""
-        base_path = storage_config.get(f"{storage_name_prefix}_base_path", "")
-        if "storage" in key:
-            env_var_name = STORAGE_ENV_VAR_BY_KEY.get(key)
-            if not env_var_name:
-                raise ValueError(f"Unknown storage key {key}. Cannot determine data location.")
-            data_location = os.getenv(env_var_name)
-            if not data_location:
-                raise ValueError(f"Environment variable {env_var_name} for {key} is not set.")
-            data_location_base_path = os.path.join(data_location, base_path)
+        # get resource_user_config entry containing _base_path suffix
+        base_path_keys = [k for k in resource_user_config.keys() if k.endswith("_base_path")]
+        if len(base_path_keys) == 1:
+            base_path = resource_user_config.get(base_path_keys[0])
         else:
-            data_location_base_path = base_path
+            context.log.warning(
+                f"Expected exactly one '_base_path' key for storage resource '{key}', "
+                f"but found {len(base_path_keys)}: {base_path_keys}. Falling back to environment "
+                f"variable if configured."
+            )
+            base_path = None
+        if not base_path:
+            env_var_name = STORAGE_ENV_VAR_BY_KEY.get(key)
+            base_path = os.getenv(env_var_name)
+            if not base_path:
+                raise ValueError(f"Environment variable {env_var_name} for '{key}' is not set.")
+            context.log.info(
+                f"No base path for storage resource '{key}' configured."
+                f" Loaded from base_path from environment variable '{env_var_name}'."
+            )
         data_path = get_joined_path(
-            data_location_base_path,
+            base_path,
             [
-                storage_config.get("sensor_id", ""),
-                subfolder,
-                storage_config.get("experiment_id", ""),
+                resource_user_config.get("sensor_id", ""),
+                resource_user_config.get("subfolder", ""),
+                resource_user_config.get("experiment_id", ""),
             ],
         )
-        storages[key] = create_data_storage(data_path)
-
+        context.log.info(f"Rebuilding resource '{key}' with {base_path = } and {data_path = }")
+        data_storage = create_data_storage(data_path)
+        if isinstance(data_storage, AzureBlobDataStorage):
+            context.log.info(
+                f"Rebuilt Azure data storage for resource '{key}' at "
+                f"path: '{data_storage.base_path}' and "
+                f"container: '{data_storage.container_name}'"
+            )
+        else:
+            context.log.info(f"Rebuilt data storage for {key} at path: {data_storage.base_path}")
+        storages[key] = data_storage
+    context.log.info("--------------------------------")
     return storages
 
 
