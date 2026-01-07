@@ -1,6 +1,7 @@
 """Module for Embedding and its utility functions."""
 
 from dataclasses import dataclass
+from logging import Logger
 from pathlib import Path
 
 import numpy as np
@@ -65,21 +66,49 @@ def get_features_in_time(
     return features_in_file
 
 
-def load_features_from_file(file: DataFile, feature_selection: list[str]) -> list[Feature]:
+def load_features_for_embedding_file(
+    embedding_file: DataFile,
+    feature_selection: list[str],
+    data_storage: DataStorage,
+    logger: Logger | None = None,
+) -> list[Feature]:
     """
-    Load features from a file.
+    Load features from a file. The feature files can be stored either in the provided data_storage
+    (datahandler input storage) or in the storage of the embedding file (datahandler
+    emulation output storage).
 
     Args:
-        file (DataFile): The DataFile object representing the feature file to load.
+        embedding_file (DataFile): The DataFile object representing the feature file to load.
         feature_selection (list[str]): List of feature keys to select from the results.
+        data_storage (DataStorage): The Datahandler DataStorage instance to read the feature file
+            from. The feature files can be stored either in this DataStorage or in the output
+            storage of the embedding file.
+        logger (Logger, optional): Logger for logging messages. Defaults to None.
 
     Returns:
         list[Feature]: List of Feature objects loaded from the file.
     """
+    if data_storage.exists(embedding_file.filename):
+        feature_file = DataFile(
+            filepath=Path(*[embedding_file.filename]),
+            storage=data_storage,
+        )
+    else:
+        if logger:
+            logger.info(
+                f"Datahandler feature files not found in '{data_storage.base_path}'. "
+                f"Searching for emulated feature files in output storage "
+                f"'{embedding_file.storage.base_path}' instead."
+            )
+        # get emulated feature file
+        feature_file = DataFile(
+            filepath=Path(*[Jobnames.datahandler_emulation, embedding_file.filename]),
+            storage=embedding_file.storage,
+        )
 
     features = []
 
-    result_data = read_result_data_from_hdf5(result_file=file)
+    result_data = read_result_data_from_hdf5(result_file=feature_file)
 
     for result in result_data:
         features.append(
@@ -99,22 +128,23 @@ def add_features_to_embeddings(
     embedding_file: DataFile,
     data_storage: DataStorage,
     feature_selection: list[str],
+    logger: Logger | None = None,
 ) -> list[Embedding]:
     """Add features from a feature file to the corresponding embeddings.
     Args:
         embeddings_in_file (list[Embedding]): List of Embedding objects.
         embedding_file (DataFile): The DataFile object containing the embeddings.
         data_storage (DataStorage): The DataStorage instance to read the feature file.
+        feature_selection (list[str]): List of feature keys to select from the results.
+        logger (Logger, optional): Logger for logging messages. Defaults to None.
     Returns:
         list[Embedding]: List of Embedding objects with added features.
     """
-    feature_file = DataFile(
-        filepath=Path(*[Jobnames.feature_extraction, embedding_file.filename]),
-        storage=data_storage,
-    )
-
-    features_in_file: list[Feature] = load_features_from_file(
-        file=feature_file, feature_selection=feature_selection
+    features_in_file: list[Feature] = load_features_for_embedding_file(
+        embedding_file=embedding_file,
+        feature_selection=feature_selection,
+        data_storage=data_storage,
+        logger=logger,
     )
 
     feature_timestamps = np.array([feature.timestamp for feature in features_in_file])
@@ -129,15 +159,19 @@ def add_features_to_embeddings(
     embeddings_extended = []
     for embedding in embeddings_in_file:
         embedding_array = np.concatenate(
-            np.squeeze(embedding.embedding_data),
-            feature_array_interpolated[
-                np.where(embedding_timestamps == embedding.timestamp)[0][0]
-            ].reshape(-1),
+            [
+                embedding.embedding_data.reshape(-1),
+                feature_array_interpolated[
+                    np.where(embedding_timestamps == embedding.timestamp)[0][0]
+                ].reshape(-1),
+            ],
+            axis=0,
         )
         embedding_extended = Embedding(
             embedding_data=embedding_array,
             timestamp=embedding.timestamp,
             source_file=embedding.source_file,
+            temperature=embedding.temperature,
         )
         embeddings_extended.append(embedding_extended)
     return embeddings_extended

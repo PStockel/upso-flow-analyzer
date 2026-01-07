@@ -13,7 +13,7 @@ from flowanalyzer.automation.utils import (
     get_output_storage_from_job_config,
     load_job_configurations,
 )
-from flowanalyzer.data.configs import LoadEmbeddingsConfig
+from flowanalyzer.data.configs import EmatSensorFilesConfig
 from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
@@ -54,21 +54,16 @@ def autocalibration_job_sensor(
     current_time = datetime.datetime.now(tz=datetime.UTC)
     run_requests = []
     for job_config in job_configurations:
-        job_config["ops"]["ac_get_embedding_files"]["config"]["stop_time"] = current_time.strftime(
+        job_config["ops"]["ac_embedding_files"]["config"]["stop_time"] = current_time.strftime(
             "%Y-%m-%d %H:%M:%S"
         )
-        sensor_config = LoadEmbeddingsConfig(
-            **job_config["ops"]["ac_get_embedding_files"]["config"],
+        sensor_config = EmatSensorFilesConfig(
+            **job_config["ops"]["ac_embedding_files"]["config"],
         )
 
         output_storage = get_output_storage_from_job_config(job_config=job_config)
         sub_directory = Path(
-            *[
-                Jobnames.fingerprint_inference,
-                Dirnames.embedding
-                if sensor_config.use_full_embeddings
-                else Dirnames.embedding_postprocessed,
-            ],
+            *[Jobnames.fingerprint_inference, Dirnames.embedding],
         )
         all_sensor_embedding_files = collect_sensor_files(
             data_storage=output_storage,
@@ -133,8 +128,8 @@ def trigger_autocal_inference_job_from_start_time(
     Returns:
         RunRequest: The run request for the triggered pipeline.
     """
-    job_config["ops"]["ac_get_embedding_files"]["config"]["start_time"] = start_time
-    job_config["ops"]["ac_get_embedding_files"]["config"]["stop_time"] = stop_time
+    job_config["ops"]["ac_embedding_files"]["config"]["start_time"] = start_time
+    job_config["ops"]["ac_embedding_files"]["config"]["stop_time"] = stop_time
 
     logger.info(f"Triggering {job_name} for window {start_time} - {stop_time}.")
     return RunRequest(run_config=job_config)

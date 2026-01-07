@@ -33,6 +33,7 @@ def aggregate_embeddings_to_reference(
 
     embedding_timestamps = np.array([embedding.timestamp for embedding in embeddings])
     embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
+    temperature_array = np.array([embedding.temperature for embedding in embeddings])
 
     if aligned_timestamps_between_phases:
         reference_flowdata = interpolate_reference_data(
@@ -71,6 +72,7 @@ def aggregate_embeddings_to_reference(
         embeddings_aggregated = []
         timestamps_aggregated = []
         reference_aggregated = []
+        temperature_aggregated = []
 
         last_timestamp = reference_time[0] - separator_sampling_time
         for reference_idx, timestamp in enumerate(np.squeeze(reference_time)):
@@ -89,6 +91,14 @@ def aggregate_embeddings_to_reference(
                     embeddings_aggregated.append(np.mean(embedding_section, axis=0))
                     timestamps_aggregated.append(timestamp)
                     reference_aggregated.append(reference_array[reference_idx])
+                    if len(temperature_array) > 0 and temperature_array[0] is not None:
+                        temperature_section = temperature_array[
+                            np.bitwise_and(
+                                embedding_timestamps > last_timestamp,
+                                embedding_timestamps <= timestamp,
+                            )
+                        ]
+                        temperature_aggregated.append(np.mean(temperature_section))
 
             last_timestamp = timestamp
 
@@ -102,7 +112,11 @@ def aggregate_embeddings_to_reference(
         ]
 
         embeddings_out[phase] = [
-            Embedding(timestamp=timestamps_aggregated[idx], embedding_data=embedding)
+            Embedding(
+                timestamp=timestamps_aggregated[idx],
+                embedding_data=embedding,
+                temperature=temperature_aggregated[idx] if temperature_aggregated else None,
+            )
             for idx, embedding in enumerate(embeddings_aggregated)
         ]
 

@@ -8,7 +8,7 @@ import pandas as pd
 from flowanalyzer.data.configs import CleaningConfig, LoadMeasurementsConfig, SamplingConfig
 from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list, save_bscans_to_hdf5
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
-from flowanalyzer.datasets.ops.temperature_data import add_temperature_to_bscans
+from flowanalyzer.data.temperature.openmeteo_temperature import add_temperature_to_bscans
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
 from flowanalyzer.fingerprint.ops.normalization import (

@@ -3,27 +3,30 @@ ops:
     config:
       aligned_timestamps_between_phases: false
       separator_sampling_time: 900
-  ac_embedding_references:
-    config:
-      file_extension: .csv
-  ac_evaluation_results:
-    config:
-      train_test_separation_date: 2025-09-16 00:00:00
-  ac_get_embedding_files:
+  ac_embedding_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config
       start_time: 2025-08-22 00:00:00
       stop_time: 2025-08-23 00:00:00
-      use_features: false
-      use_full_embeddings: true
-  ac_loaded_model:
+  ac_embedding_references:
+    config:
+      file_extension: .parquet
+  ac_evaluation_results:
+    config:
+      train_test_separation_date: 2025-09-16 00:00:00
+  ac_load_model:
     config:
       alias: champion
       registered_model_name: ac-bayesianridge-Ptn0006-LCU_Foster_Separator_801
       run_id: ''
       version: 0
 resources:
+  datahandler_input_storage:
+    config:
+      experiment_id: LCU_Foster_Separator_801
+      sensor_id: rofm-n01-0006
+      subfolder: res
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801

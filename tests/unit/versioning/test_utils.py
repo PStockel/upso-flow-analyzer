@@ -8,6 +8,7 @@ import pytest
 from flowanalyzer.autocalibration.configs import (
     AggregationConfig,
     EvaluationConfig,
+    LoadEmbeddingsConfig,
     LoadModelConfig,
 )
 from flowanalyzer.autocalibration.ops.normalization_embedding import (
@@ -16,7 +17,6 @@ from flowanalyzer.autocalibration.ops.normalization_embedding import (
 from flowanalyzer.autocalibration.ops.normalization_flow import FlowNormalizationParams
 from flowanalyzer.data.configs import (
     CleaningConfig,
-    LoadEmbeddingsConfig,
     LoadMeasurementsConfig,
     SamplingConfig,
 )

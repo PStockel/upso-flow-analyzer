@@ -29,6 +29,8 @@ def datahandler_files(
         storage: DataStorage = context.resources.datahandler_input_storage
 
         context.log.info(f"Looking for datahandler output files at {storage.base_path}.")
+        # TODO: handle the case where only some files are not found in datahandler_input_storage
+        # but others are present (file specific check)
         try:
             datahandler_files = collect_sensor_files(
                 data_storage=storage,

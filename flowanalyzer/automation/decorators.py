@@ -7,6 +7,8 @@ from typing import Any
 
 from dagster import AssetExecutionContext, Output
 
+from flowanalyzer.data.baseauxiliarymodel import BaseAuxiliaryModel
+from flowanalyzer.data.baseparameters import BaseParameters
 from flowanalyzer.versioning.utils import save_config_to_run, save_parameter_to_run
 
 
@@ -83,13 +85,7 @@ def with_mlflow_parameter_saving(func: Callable) -> Callable:
         def save_logic(obj: Any, name: str):
             """Saves the object to MLflow if the name matches target criteria."""
             # Filter logic adapted from the hook:
-            # Check if 'parameters' or 'factor' is in the name, OR if name is exactly 'result'
-            is_target = (
-                any(x in name for x in ["parameters", "outlier_detection"]) or name == "result"
-            )
-
-            if not is_target:
-                return
+            # Check if 'parameters' or 'model' is in the name, OR if name is exactly 'result'
 
             if isinstance(obj, Output):
                 obj = obj.value
@@ -97,6 +93,14 @@ def with_mlflow_parameter_saving(func: Callable) -> Callable:
             if obj is None:
                 if context:
                     context.log.warning(f"[Decorator] '{name}' is None, skipping save to mlflow.")
+                return
+
+            if not (isinstance(obj, BaseParameters) or isinstance(obj, BaseAuxiliaryModel)):
+                if context:
+                    context.log.warning(
+                        f"[Decorator] '{name}' is not a parameter or auxiliary "
+                        "model, skipping save to mlflow."
+                    )
                 return
 
             _save_artifact(

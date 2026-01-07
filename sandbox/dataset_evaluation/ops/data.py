@@ -20,9 +20,9 @@ from flowanalyzer.data.flow.gaslift import load_cleaned_gaslift_from_file
 from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file
 from flowanalyzer.data.sensor.file import collect_sensor_files
-from flowanalyzer.datasets.ops.temperature_data import fetch_temperature_data_from_api
+from flowanalyzer.data.temperature.openmeteo_temperature import fetch_temperature_data_from_api
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.features.ops.feature import Feature, load_features_from_file
+from flowanalyzer.features.ops.feature import Feature, load_features_for_embedding_file
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
@@ -238,7 +238,7 @@ def load_features(data_storage: DataStorage, config: LoadEmbeddingsConfig) -> li
     features = []
     for feature_file in collected_feature_files:
         features.extend(
-            load_features_from_file(data_storage=data_storage, feature_file=feature_file)
+            load_features_for_embedding_file(data_storage=data_storage, feature_file=feature_file)
         )
     return features
 

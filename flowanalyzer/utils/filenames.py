@@ -7,6 +7,7 @@ class Filenames:
     """
 
     preprocessing_parameters: str = "preprocessing_parameters.npy"
+    temperature_correction: str = "temperature_correction_model.npy"
     normalization_parameters_embedding: str = "embedding_normalization_parameters.npy"
     normalization_parameters_flow: str = "flow_normalization_parameters.npy"
     normalization_parameters: str = "normalization_parameters.npy"

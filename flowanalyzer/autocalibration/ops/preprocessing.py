@@ -38,7 +38,7 @@ class EmbeddingPreprocessingParams(BaseParameters):
         Initialize the Autocalibration EmbeddingPreprocessingParams instance.
 
         Args:
-            total_data_seen: Total number of data points seen.
+            total_data_seen: Total number of data samples seen so far.
             feature_indices: indexes of features to extract.
             previous_idx_embedding_norms: Norms of the embedding index vectors
                 (vector of all embedding values at one index idx). Contains information
@@ -48,8 +48,8 @@ class EmbeddingPreprocessingParams(BaseParameters):
             previous_correlations: Correlations between embedding vectors and reference data
                 vector. Contains information of previous data used for correlation calculation.
         """
+        super().__init__(total_data_seen=total_data_seen)
         self.feature_indices = feature_indices if feature_indices is not None else {}
-        self.total_data_seen = total_data_seen
         self.previous_idx_embedding_norms = (
             previous_idx_embedding_norms if previous_idx_embedding_norms is not None else {}
         )
@@ -89,7 +89,7 @@ class EmbeddingPreprocessingParams(BaseParameters):
             dict: Dictionary representation of the preprocessing parameters.
         """
         return {
-            "total_data_seen": self.total_data_seen,
+            **super().as_dict(),
             "feature_indices": self.feature_indices,
             "previous_idx_embedding_norms": self.previous_idx_embedding_norms,
             "previous_reference_norm": self.previous_reference_norm,
@@ -510,4 +510,5 @@ def preprocess_embeddings(
         timestamp=embedding.timestamp,
         embedding_data=preprocessed_data,
         source_file=embedding.source_file,
+        temperature=embedding.temperature,
     )
