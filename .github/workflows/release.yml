@@ -1,60 +1,112 @@
-name: 🚀 Production Release
+name: "🚀 Release and Deploy"
 
 on:
   push:
     branches:
       - main
+    paths-ignore:
+      - deployment/**
+  workflow_dispatch:
+    inputs:
+      tf-environment:
+        description: environment to deploy
+        required: true
+        type: choice
+        options:
+          - 'dev'
+          - 'prod'
+        default: 'dev'
 
 permissions:
+  attestations: write
+  packages: write
+  id-token: write
   contents: write
   issues: write
   pull-requests: write
 
+env:
+  IMAGE_REPO: ${{ vars.AZURE_ACR_NAME }}/${{ github.repository }}
+
 jobs:
-  release-and-backmerge:
-    name: 📦 Release & Sync
-    runs-on: ubuntu-latest
-    concurrency: production-release
-
+  release-please:
+    name: Release Please
+    runs-on: ubuntu-slim
+    outputs:
+      releases_created: ${{ steps.release.outputs.releases_created }}
+      released_version: ${{ steps.release.outputs.version }}
     steps:
-      - name: 📥 Checkout Main
-        uses: actions/checkout@v6
+      - uses: actions/create-github-app-token@v2
+        id: app-token
         with:
-          fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: 🐍 Setup Python 3.12
-        uses: actions/setup-python@v6
+          app-id: ${{ vars.RELEASE_PLEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_PLEASE_APP_PK }}
+      - uses: googleapis/release-please-action@v4
+        id: release
         with:
-          python-version: '3.12'
+          token: '${{ steps.app-token.outputs.token }}'
+          target-branch: ${{ github.ref_name }}
+          manifest-file: ".release-please-manifest.json"
+          config-file: 'release-please-config.json'
 
-      - name: 🛠️ Install Semantic Release via pipx
-        run: pipx install python-semantic-release
-
-      - name: 👤 Configure Git User
+  set-environment:
+    name: Set Environment
+    needs: release-please
+    runs-on: ubuntu-slim
+    outputs:
+      environment: ${{ steps.set-env.outputs.environment }}
+    steps:
+      - id: set-env
         run: |
-          git config --global user.name "github-actions"
-          git config --global user.email "github-actions@github.com"
+          if [ -n "${{ inputs.tf-environment }}" ]; then
+            echo "environment=${{ inputs.tf-environment }}" >> $GITHUB_OUTPUT
+          elif [ "${{ needs.release-please.outputs.releases_created }}" == "true" ]; then
+            echo "environment=prod" >> $GITHUB_OUTPUT
+          else
+            echo "environment=dev" >> $GITHUB_OUTPUT
+          fi
 
-      - name: 🔖 Calculate Version & Tag
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: semantic-release version
-
-      - name: 📤 Publish Release Assets
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: semantic-release publish
-
-      - name: 🔄 Back-merge to Develop
-        if: success()
-        env:
-          MERGE_MSG: "chore(release): sync release updates from main to develop [skip ci]"
+  set-image-tag:
+    name: Set Image Tag
+    runs-on: ubuntu-slim
+    needs:
+        - release-please
+    outputs:
+      image-repo: ${{ env.IMAGE_REPO }}
+      image_tag: ${{ steps.set-tag.outputs.image_tag }}
+      full-image: ${{ env.IMAGE_REPO }}:${{ steps.set-tag.outputs.image_tag }}
+    steps:
+      - id: set-tag
         run: |
-          echo "🔄 Switching to develop branch for back-merge..."
-          git fetch origin develop
-          git checkout develop
-          git merge main --no-ff -m "$MERGE_MSG"
-          
-          echo "⬆️ Pushing back-merge to origin/develop..."
-          git push origin develop
+          if [ "${{ needs.release-please.outputs.releases_created }}" == "true" ]; then
+              echo "image_tag=v${{ needs.release-please.outputs.released_version }}" >> $GITHUB_OUTPUT
+          else
+              echo "image_tag=sha-${{ github.sha }}" >> $GITHUB_OUTPUT
+          fi
+
+# Application Deployment Jobs
+  build-and-deploy-image:
+    uses: flowmeter-nxt/.github/.github/workflows/build-and-deploy-container.yml@feat/variables-for-tf-env
+    needs:
+      - set-environment
+      - set-image-tag
+    with:
+      environment: ${{ needs.set-environment.outputs.environment }}
+      dockercontext-path: '.'
+      dockerfile-path: './Dockerfile'
+      kustomize-path: "deployment/kubernetes"
+      image-repo: ${{ needs.set-image-tag.outputs.image-repo }}
+      image-tag: ${{ needs.set-image-tag.outputs.image_tag }}
+    secrets: inherit
+
+  # Infrastructure Deployment Jobs
+  deploy-infrastructure:
+    uses: flowmeter-nxt/.github/.github/workflows/tf-deploy-template.yml@feat/variables-for-tf-env
+    needs:
+      - set-environment
+    with:
+      tf-path: 'deployment/terraform'
+      backend-config-file: 'backend.${{ needs.set-environment.outputs.environment }}.hcl'
+      tf-environment: ${{ needs.set-environment.outputs.environment }}
+      deploy: true
+    secrets: inherit

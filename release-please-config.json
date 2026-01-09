@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "separate-pull-requests": true,
+  "bootstrap-sha": "fdf705d8c904f4b997dba7ce3ab55c7558aa8420",
+  "always-update": true,
+  "include-v-in-tag": true,
+  "include-v-in-release-name": true,
+  "packages": {
+    ".": {
+      "package-name": "flowanalyzer",
+      "release-type": "python",
+      "always-update": true
+    }
+  }
+}
