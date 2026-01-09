@@ -87,7 +87,7 @@ def em_fit_and_log_noise_cleaning_model(
     # Collect all doppler states from sensor files
     for sensor_file in sensor_files[:max_file_num]:
         doppler_states_all_files.extend(
-            read_doppler_signals_from_hdf5(sensor_file, swap_sensors=True)
+            read_doppler_signals_from_hdf5(sensor_file=sensor_file, swap_sensors=True)
         )
 
     noise_cleaning_model.fit(doppler_states=doppler_states_all_files)
@@ -162,7 +162,9 @@ def em_process_doppler_signals(
             timestamps = []
             velocities = []
 
-            doppler_state_dicts = read_doppler_signals_from_hdf5(sensor_file, swap_sensors=True)
+            doppler_state_dicts = read_doppler_signals_from_hdf5(
+                sensor_file=sensor_file, swap_sensors=True
+            )
 
             # 396 to 420 in script
             for i, state in enumerate(doppler_state_dicts):

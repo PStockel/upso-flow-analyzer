@@ -66,7 +66,7 @@ def get_nco_frequency(sensor_file: EmatSensorDataFile) -> float:
 
 
 def read_doppler_signals_from_hdf5(
-    *, sensor_file: EmatSensorDataFile, swap_sensors: bool
+    sensor_file: EmatSensorDataFile, *, swap_sensors: bool
 ) -> Iterator[DopplerStateData]:
     """Read doppler signals from the given EmatSensorDataFile.
     Args:

@@ -6,7 +6,7 @@ ops:
     config:
       alias: champion
       registered_model_name: ex-emlichheimnoisecleaning-Ptn0012-EM71_Doppler
-      run_id: 61b1edf23edb41c0ae943dcb600666f4
+      run_id: 9e0881bcb9bc4e9996592308f7cfb4f8
       version: 0
   get_sensor_files:
     config:
