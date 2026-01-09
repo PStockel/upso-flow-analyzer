@@ -237,4 +237,4 @@ def em_process_doppler_signals(
                     "Delta Lake storage not implemented for the current data storage backend."
                 )
 
-            return None
+        return None
