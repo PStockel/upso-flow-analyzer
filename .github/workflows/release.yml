@@ -97,10 +97,6 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: ☁️ Login to ACR
-        run: |
-          az acr login --name $(echo ${{ env.IMAGE_REPO }} | cut -d'.' -f1)
-
       - name: get Azure CLI access token
         id: get_access_token
         shell: bash
