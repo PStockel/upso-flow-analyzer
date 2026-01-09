@@ -2,35 +2,25 @@
 
 from pathlib import Path
 
-import numpy as np
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 
+from flowanalyzer.autocalibration.configs import LoadEmbeddingsConfig
+from flowanalyzer.autocalibration.ops.loading import load_embeddings_from_files
 from flowanalyzer.automation.decorators import with_mlflow_config_saving
-from flowanalyzer.data.configs import LoadEmbeddingsConfig, LoadReferencesConfig
+from flowanalyzer.data.configs import EmatSensorFilesConfig, LoadReferencesConfig
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
-from flowanalyzer.data.sensor.embedding import (
-    Embedding,
-    load_embeddings_from_file,
-    load_embeddings_from_file_with_model_info,
-)
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
-from flowanalyzer.features.ops.feature import add_features_to_embeddings
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
-@multi_asset(
+@asset(
     required_resource_keys={"output_storage", "set_configuration", "mlflow_resource"},
     group_name="fingerprints",
-    outs={
-        "ac_embedding_files": AssetOut(),
-        "ac_embedding_loading_config": AssetOut(),
-    },
 )
-@with_mlflow_config_saving
-def ac_get_embedding_files(
+def ac_embedding_files(
     context: AssetExecutionContext,
-    config: LoadEmbeddingsConfig,
+    config: EmatSensorFilesConfig,
 ):
     """Asset to collect embedding files."""
     if context.resources.set_configuration:
@@ -40,12 +30,7 @@ def ac_get_embedding_files(
         metadata = None
         data_storage = context.resources.output_storage
         sub_directory = Path(
-            *[
-                Jobnames.fingerprint_inference,
-                Dirnames.embedding
-                if config.use_full_embeddings
-                else Dirnames.embedding_postprocessed,
-            ],
+            *[Jobnames.fingerprint_inference, Dirnames.embedding],
         )
         context.log.info(
             f"Collecting embedding files from {Path(*[data_storage.base_path, sub_directory])!s}",
@@ -61,65 +46,92 @@ def ac_get_embedding_files(
             logger=context.log,
         )
 
-    yield Output(collected_embedding_files, output_name="ac_embedding_files", metadata=metadata)
-    yield Output(config, output_name="ac_embedding_loading_config", metadata=metadata)
+    return Output(collected_embedding_files, metadata=metadata)
 
 
 @multi_asset(
-    required_resource_keys={"output_storage", "set_configuration", "mlflow_resource"},
+    required_resource_keys={
+        "output_storage",
+        "set_configuration",
+        "mlflow_resource",
+        "datahandler_input_storage",
+    },
     group_name="fingerprints",
     outs={
-        "ac_embeddings_loaded": AssetOut(),
+        "ac_embeddings_loaded_train": AssetOut(),
         "ac_embedding_model_dict": AssetOut(),
+        "ac_embedding_loading_config": AssetOut(),
     },
 )
-def ac_load_embeddings(
+@with_mlflow_config_saving
+def ac_load_embeddings_train(
     context,
     ac_embedding_files: list[EmatSensorDataFile],
-    ac_embedding_loading_config: LoadEmbeddingsConfig,
+    config: LoadEmbeddingsConfig,
 ):
     """Asset to load embeddings for autocalibration."""
-    embeddings = []
-    embedding_model_dict = {"model_name": "unknown", "run_id": "unknown"}
+
     if context.resources.set_configuration:
         metadata = {"sensor_config_run": "true"}
     else:
         metadata = None
         data_storage = context.resources.output_storage
-        for embedding_file in ac_embedding_files:
-            if embedding_model_dict == {"model_name": "unknown", "run_id": "unknown"}:
-                embeddings_in_file, embedding_model_dict = (
-                    load_embeddings_from_file_with_model_info(
-                        data_storage=data_storage,
-                        embedding_file=embedding_file,
-                        logger=context.log,
-                    )
-                )
-            else:
-                embeddings_in_file = load_embeddings_from_file(
-                    embedding_file=embedding_file,
-                )
-
-            if ac_embedding_loading_config.use_features:
-                try:
-                    embeddings_extended = add_features_to_embeddings(
-                        embeddings_in_file=embeddings_in_file,
-                        embedding_file=embedding_file,
-                        data_storage=data_storage,
-                        feature_selection=ac_embedding_loading_config.feature_selection,
-                    )
-                    embeddings.extend(embeddings_extended)
-                except Exception as e:
-                    context.log.info(f"No features found for file {embedding_file.filename}: {e}")
-                    continue
-            else:
-                for embedding in embeddings_in_file:
-                    embedding.embedding_data = np.array(embedding.embedding_data).reshape(-1)
-                    embeddings.append(embedding)
+        embeddings, embedding_model_dict = load_embeddings_from_files(
+            embedding_files=ac_embedding_files,
+            loading_config=config,
+            data_storage=data_storage,
+            logger=context.log,
+        )
 
         context.log.info(f"Loaded {len(embeddings)} embeddings for autocalibration.")
-    yield Output(embeddings, output_name="ac_embeddings_loaded", metadata=metadata)
+    yield Output(embeddings, output_name="ac_embeddings_loaded_train", metadata=metadata)
     yield Output(embedding_model_dict, output_name="ac_embedding_model_dict", metadata=metadata)
+    yield Output(config, output_name="ac_embedding_loading_config", metadata=metadata)
+
+
+@asset(
+    required_resource_keys={
+        "output_storage",
+        "set_configuration",
+        "mlflow_resource",
+        "datahandler_input_storage",
+    },
+    group_name="fingerprints",
+)
+def ac_embeddings_loaded(
+    context,
+    ac_embedding_files: list[EmatSensorDataFile],
+    ac_embedding_loading_config_loaded: LoadEmbeddingsConfig,
+    ac_loaded_model,
+):
+    """Asset to load embeddings for autocalibration."""
+
+    if context.resources.set_configuration:
+        embeddings = []
+        metadata = {"sensor_config_run": "true"}
+    else:
+        metadata = None
+        data_storage = context.resources.output_storage
+        embeddings, embedding_model_dict = load_embeddings_from_files(
+            embedding_files=ac_embedding_files,
+            loading_config=ac_embedding_loading_config_loaded,
+            data_storage=data_storage,
+            logger=context.log,
+        )
+
+        if (
+            embedding_model_dict["run_id"]
+            != ac_loaded_model.embedding_model_config["embedding_model_run_id"]
+        ):
+            error_msg = (
+                "The embedding model used to generate the embeddings does not match the "
+                "embedding model stored in the autocalibration model."
+            )
+            context.log.error(error_msg)
+            raise AttributeError(error_msg)
+
+        context.log.info(f"Loaded {len(embeddings)} embeddings for autocalibration.")
+    return Output(embeddings, metadata=metadata)
 
 
 @asset(
@@ -128,13 +140,14 @@ def ac_load_embeddings(
 )
 def ac_embedding_references(
     context: AssetExecutionContext,
-    ac_embeddings_loaded: list[Embedding],
+    ac_embedding_files: list[EmatSensorDataFile],
     config: LoadReferencesConfig,
 ) -> dict[str, list[FlowData]]:
     """Asset to load preprocessed reference data in embedding time range for autocalibration."""
 
-    start_time = ac_embeddings_loaded[0].timestamp
-    stop_time = ac_embeddings_loaded[-1].timestamp
+    timestamps = [file.unix_timestamp for file in ac_embedding_files]
+    start_time = min(timestamps) - 10 * 60  # 10 min buffer
+    stop_time = max(timestamps) + 10 * 60  # 10 min buffer
 
     sub_directory = Path(*[Jobnames.preprocess_reference, Dirnames.cleaned_reference])
 

@@ -6,23 +6,41 @@ from pathlib import Path
 import numpy as np
 from sklearn.neighbors import LocalOutlierFactor
 
+from flowanalyzer.data.baseauxiliarymodel import BaseAuxiliaryModel
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 
 
-class OutlierDetectionModel(LocalOutlierFactor):
+class OutlierDetectionModel(BaseAuxiliaryModel):
     """
     Class to for outlier detection in autocalibration.
     """
 
-    def __init__(self, n_neighbors: int = 20):
+    model: LocalOutlierFactor
+    n_neighbors: int
+
+    def __init__(
+        self,
+        train_data_len: int = 0,
+        model: LocalOutlierFactor | None = None,
+        n_neighbors: int = 20,
+    ):
         """
         Initialize the OutlierDetectionModel instance.
 
         Args:
+            model: Predefined LocalOutlierFactor model. If None, a new model is created.
             n_neighbors: Number of neighbors to use for outlier detection.
         """
-        super().__init__(novelty=True, n_neighbors=n_neighbors, contamination="auto")
+        super().__init__(train_data_len=train_data_len)
+        self.n_neighbors = n_neighbors
+        self.model = (
+            model
+            if model is not None
+            else LocalOutlierFactor(
+                novelty=True, n_neighbors=self.n_neighbors, contamination="auto"
+            )
+        )
 
     @classmethod
     def get_file_path(cls, subdir: str | Path = "") -> Path:
@@ -46,43 +64,70 @@ class OutlierDetectionModel(LocalOutlierFactor):
         Returns:
             self as dict.
         """
-        return self
+        return {**super().as_dict(), "n_neighbors": self.n_neighbors, "model": self.model}
 
-    def fit_to_embeddings(
+    def fit(
         self,
-        embeddings: list[Embedding],
+        data: list[Embedding],
+        logger: logging.Logger | None = None,
     ):
         """
         Fit the outlier detection model for the considered phase based on the provided embeddings.
 
         Args:
-            embeddings: List of Embedding objects containing the embedding data used for fitting.
+            data: List of Embedding objects containing the embedding data used for fitting.
         """
-        embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
-        self.fit(embedding_array.reshape(len(embeddings), -1))
+        embedding_array = np.array([embedding.embedding_data for embedding in data])
+        self.model.fit(embedding_array.reshape(len(data), -1))
+        self.train_data_len = len(data)
+        if logger:
+            logger.info(f"Outlier detection model fitted on {self.train_data_len} embeddings.")
 
-    def detect_outliers(
+    def apply(
         self,
-        embeddings: list[Embedding],
+        data: list[Embedding],
         logger: logging.Logger | None = None,
     ) -> list[float]:
         """
-        Detects outliers in the provided embeddings using the specified outlier detection model.
+        Apply Outlier detection model. Detects outliers in the provided embeddings using the
+            specified outlier detection model.
 
         Args:
-            embeddings: List of embeddings to reduce.
+            data: List of embeddings to reduce.
             logger: A logger object to use for logging messages. Optional defaults to None.
 
         Returns:
             list[float]: List of boolean values indicating the presence of outliers
                         (-1: outlier, 1: inlier).
         """
-        embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
+
+        self.validate()
+
+        embedding_array = np.array([embedding.embedding_data for embedding in data])
         outlier_labels = (
-            self.predict(embedding_array.reshape(len(embeddings), -1)).astype(np.float16).tolist()
+            self.model.predict(embedding_array.reshape(len(data), -1)).astype(np.float16).tolist()
         )
-        logger.info(
-            f"Outlier detection model found {len(outlier_labels)} outlier labels."
-        ) if logger else None
+        if logger:
+            logger.info(f"Outlier detection model calculated {len(outlier_labels)} outlier labels.")
 
         return outlier_labels
+
+    def validate(self) -> bool:
+        """
+        Validate the OutlierDetectionModel instance.
+
+        Raises:
+            ValueError: If any of the model parameters are invalid.
+
+        Returns:
+            bool: True if the model is valid.
+        """
+        super().validate()
+
+        if not isinstance(self.n_neighbors, int) or self.n_neighbors <= 0:
+            raise ValueError(
+                f"OutlierDetectionModel 'n_neighbors' must be a positive integer, "
+                f"got {self.n_neighbors}."
+            )
+
+        return True

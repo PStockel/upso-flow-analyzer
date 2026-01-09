@@ -19,14 +19,12 @@ class BaseParameters(ABC):
 
     total_data_seen: int
 
-    @abstractmethod
-    def __init__(self, total_data_seen: int = 0, **kwargs):
+    def __init__(self, total_data_seen: int = 0):
         """
         Initialize the parameters.
 
         Args:
             total_data_seen: Total amount of data seen for these parameters. Defaults to 0.
-            **kwargs: Keyword arguments specific to each implementation
         """
         self.total_data_seen = total_data_seen
 
@@ -44,7 +42,6 @@ class BaseParameters(ABC):
         """
         pass
 
-    @abstractmethod
     def as_dict(self) -> dict[str, Any]:
         """
         Convert the parameters to a dictionary representation.
@@ -52,17 +49,16 @@ class BaseParameters(ABC):
         Returns:
             dict: Dictionary representation of the parameters
         """
-        pass
+        return {"total_data_seen": self.total_data_seen}
 
     @abstractmethod
-    def update(self, data: list | dict, logger: logging.Logger | None = None, **kwargs) -> None:
+    def update(self, data: list | dict, logger: logging.Logger | None = None) -> None:
         """
         Update/fit the parameters based on provided data.
 
         Args:
             data: List or dictionary of input data to calculate parameters from
             logger: Optional logger for logging information during the update process
-            **kwargs: Additional keyword arguments specific to each implementation
         """
         pass
 

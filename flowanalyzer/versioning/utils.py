@@ -9,7 +9,7 @@ import mlflow
 import numpy as np
 from dagster import Config
 
-from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetectionModel
+from flowanalyzer.data.baseauxiliarymodel import BaseAuxiliaryModel
 from flowanalyzer.data.baseparameters import BaseParameters
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames, Filenames
@@ -106,7 +106,7 @@ def save_config_to_run(
 
 
 def save_parameter_to_run(
-    parameter: BaseParameters,
+    parameter: BaseParameters | BaseAuxiliaryModel,
     run_id: str,
     subdir: str = "",
     logger: logging.Logger | None = None,
@@ -190,11 +190,11 @@ def load_config_from_run(
 
 
 def load_parameters(
-    parameters_class: type[BaseParameters | OutlierDetectionModel],
+    parameters_class: type[BaseParameters | BaseAuxiliaryModel],
     data_storage: DataStorage,
     subdir: str | Path = "",
     logger: logging.Logger | None = None,
-) -> BaseParameters | OutlierDetectionModel:
+) -> BaseParameters | BaseAuxiliaryModel:
     """
     Load the parameter object from a specified file path in the given data storage.
 
@@ -218,12 +218,10 @@ def load_parameters(
     logger.info(log_msg) if logger else print(log_msg)
     if isinstance(loaded_data, dict):
         parameters_instance = parameters_class(**loaded_data)
-        if isinstance(parameters_instance, BaseParameters):
-            parameters_instance.validate()
+        parameters_instance.validate()
         return parameters_instance
     if isinstance(loaded_data, parameters_class):
-        if isinstance(loaded_data, BaseParameters):
-            loaded_data.validate()
+        loaded_data.validate()
         return loaded_data
     raise ValueError(
         f"Loaded data type {type(loaded_data)} does not match expected "
@@ -232,11 +230,11 @@ def load_parameters(
 
 
 def load_parameters_from_run(
-    parameters_class: type[BaseParameters | OutlierDetectionModel],
+    parameters_class: type[BaseParameters | BaseAuxiliaryModel],
     run_id: str,
     subdir: str | Path = "",
     logger: logging.Logger | None = None,
-) -> BaseParameters | OutlierDetectionModel:
+) -> BaseParameters | BaseAuxiliaryModel:
     """
     Load the parameter object from artifact of the MLFlow run.
 

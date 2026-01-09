@@ -5,10 +5,13 @@ from unittest.mock import MagicMock, patch
 import pytest
 from dagster import AssetExecutionContext, AssetKey, Output
 
+from flowanalyzer.autocalibration.ops.normalization_embedding import EmbeddingNormalizationParams
+from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetectionModel
 from flowanalyzer.automation.decorators import (
     with_mlflow_config_saving,
     with_mlflow_parameter_saving,
 )
+from flowanalyzer.model.autocalibration.bayesianridgemodel import BayesianRidgeModel
 
 # --- Fixtures ---
 
@@ -121,28 +124,32 @@ def test_with_mlflow_config_saving_extracts_context_from_kwargs(mock_context, mo
 
 
 def test_with_mlflow_parameter_saving_filters_correctly(mock_context, mock_save_param):
-    """Test the specific name filters: 'parameters', 'outlier_detection', and 'result'."""
+    """Test the class filtering (only parameters and auxillary models should be saved)."""
 
     @with_mlflow_parameter_saving
     def param_asset(context):
         """Yields multiple outputs to test filtering logic."""
-        # 1. Match "parameters"
-        yield Output({"p": 1}, output_name="hyper_parameters")
-        # 2. Match "outlier_detection"
-        yield Output([0.1, 0.9], output_name="outlier_detection_scores")
-        # 3. Match exact "result"
-        yield Output("res", output_name="result")
-        # 4. No Match
-        yield Output(100, output_name="some_other_metric")
+        # 1. save auxiliary model
+        yield Output(OutlierDetectionModel(), output_name="outlier_detection_model")
+        # 2. save params class
+        yield Output(EmbeddingNormalizationParams(), output_name="normalization_parameters")
+        # 3. do not save main model
+        yield Output(
+            BayesianRidgeModel(
+                flow_phases=["test_phase"], bayes_alpha_1=1.0e-3, bayes_alpha_2=1.0e-2
+            ),
+            output_name="bayesian_ridge_model",
+        )
+        yield Output([1, 2, 3], output_name="not_a_model_or_param")
 
     list(param_asset(context=mock_context))
-    assert mock_save_param.call_count == 3
+    assert mock_save_param.call_count == 2
 
     saved_objects = [call_args[0][0] for call_args in mock_save_param.call_args_list]
-    assert {"p": 1} in saved_objects
-    assert [0.1, 0.9] in saved_objects
-    assert "res" in saved_objects
-    assert 100 not in saved_objects
+    assert any(isinstance(obj, OutlierDetectionModel) for obj in saved_objects)
+    assert any(isinstance(obj, EmbeddingNormalizationParams) for obj in saved_objects)
+    assert not any(isinstance(obj, BayesianRidgeModel) for obj in saved_objects)
+    assert not any(isinstance(obj, list) for obj in saved_objects)
 
 
 def test_with_mlflow_parameter_saving_skips_none_values(mock_context, mock_save_param):
@@ -159,22 +166,3 @@ def test_with_mlflow_parameter_saving_skips_none_values(mock_context, mock_save_
     mock_context.log.warning.assert_called_with(
         "[Decorator] 'empty_parameters' is None, skipping save to mlflow."
     )
-
-
-def test_with_mlflow_parameter_saving_return_saves_matching_asset_name(
-    mock_context, mock_save_param
-):
-    """Test parameter saving for simple return assets based on asset name."""
-
-    # Case 1: Asset name contains "outlier_detection"
-    mock_context.asset_key = AssetKey(["analysis", "final_outlier_detection"])
-
-    @with_mlflow_parameter_saving
-    def outlier_func(context):
-        """A simple asset function that returns an outlier detection score."""
-        return 99.9
-
-    outlier_func(context=mock_context)
-
-    mock_save_param.assert_called_once()
-    assert mock_save_param.call_args[0][0] == 99.9

@@ -12,6 +12,7 @@ from flowanalyzer.data.flow.reference import (
 )
 from flowanalyzer.data.sensor.bscan import BscanSampler, RawBscanDataset, collate_skip_none
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
+from flowanalyzer.data.temperature.openmeteo_temperature import fetch_temperature_data_from_api
 from flowanalyzer.datasets.configs import (
     BatchDatasetConfig,
     DatasetPipelineConfig,
@@ -23,7 +24,6 @@ from flowanalyzer.datasets.ops.datasetmetadata import (
     save_dataset_metadata,
 )
 from flowanalyzer.datasets.ops.preprocessing import preprocess_sensor_files
-from flowanalyzer.datasets.ops.temperature_data import fetch_temperature_data_from_api
 from flowanalyzer.datasets.ops.utils import get_dataset_config_dict
 from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
 from flowanalyzer.fingerprint.ops.normalizationbatched import fit_normalization_in_batches

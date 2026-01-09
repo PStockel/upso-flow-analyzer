@@ -1,6 +1,7 @@
 .PHONY: clean
 .PHONY: all
 .PHONY: test
+.PHONY: pc
 
 install:
 	uv sync --frozen --extra ml-cpu --group dev --group azure
@@ -12,7 +13,10 @@ test:
 	uv run pytest ./tests
 
 pre-commit:
-	uv run pre-commit run
+	uv run pre-commit run -a
+
+pc: pre-commit
+
 
 pre-commit_all:
 	uv run pre-commit run -a
@@ -33,3 +37,15 @@ dagster_ui:
 
 mlflow_ui:
 	uv run mlflow ui
+
+download_raw:
+	uv run scripts/download_raw_data.py 2025-12-16 \
+		--source az://iothub/rofm-n01-0012/wf/Harbour_EM71_Doppler \
+		--dest ./data/raw_data \
+		--max-files 4
+
+emlichheim_fitting::
+	dagster job execute -m flowanalyzer.definitions -j 70_job_exp_emlichheim_fitting --config ./configs/jobs/emlichheim/70_job_exp_emlichheim_fitting.yaml
+
+emlichheim_inference:
+	dagster job execute -m flowanalyzer.definitions -j 71_job_exp_emlichheim_inference --config ./configs/jobs/emlichheim/71_job_exp_emlichheim_inference.yaml

@@ -31,6 +31,7 @@ def get_joined_path(base_path: str, subfolders: list[str]) -> str:
     Returns:
         str: The joined path as a string.
     """
+    subfolders = [folder for folder in subfolders if folder]  # Remove empty subfolder names
     if "\\" in base_path:
         return base_path + "\\" + "\\".join(subfolders)
     elif "/" in base_path:
@@ -166,7 +167,7 @@ def _setup_azure_blob_storage(container_name: str, blob_path: str = "") -> Azure
                 "Environment variable AZURE_STORAGE_ACCOUNT_NAME_IN must be set for Azure Blob "
                 f"Storage access for container '{container_name}'."
             )
-    elif container_name in ["results", "models", "reference", "datasets"]:
+    elif container_name in ["results", "models", "reference", "datasets", "deltalake"]:
         account_name = os.environ.get("AZURE_STORAGE_ACCOUNT_NAME_OUT")
         if not account_name:
             raise ValueError(

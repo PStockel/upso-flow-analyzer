@@ -23,7 +23,7 @@ class EmbeddingNormalizationParams(BaseParameters):
     scale_metric: str
     relative_noise_floor: float
 
-    def __init__(  # noqa: PLR0913
+    def __init__(  # noqa PLR0913
         self,
         total_data_seen: int = 0,
         embedding_shift: np.ndarray = None,
@@ -47,6 +47,7 @@ class EmbeddingNormalizationParams(BaseParameters):
                 Can be either 'std' (standard deviation) or 'iqr' (interquartile range)
             relative_noise_floor: Factor to determine low-variance features for clipping.
         """
+        super().__init__(total_data_seen=total_data_seen)
 
         self.embedding_shift = (
             embedding_shift if embedding_shift is not None else np.array([[0.0]], dtype=np.float64)
@@ -61,7 +62,6 @@ class EmbeddingNormalizationParams(BaseParameters):
         )
 
         self.scale_metric = scale_metric
-        self.total_data_seen = total_data_seen
         self.relative_noise_floor = relative_noise_floor
 
     @classmethod
@@ -92,7 +92,7 @@ class EmbeddingNormalizationParams(BaseParameters):
             dict: Dictionary representation of the normalization parameters.
         """
         return {
-            "total_data_seen": self.total_data_seen,
+            **super().as_dict(),
             "embedding_shift": self.embedding_shift,
             "embedding_scale": self.embedding_scale,
             "dims_to_ignore": self.dims_to_ignore,
@@ -320,6 +320,7 @@ def normalize_embeddings(
             timestamp=embedding.timestamp,
             embedding_data=embedding_array[idx],
             source_file=embedding.source_file,
+            temperature=embedding.temperature,
         )
         for idx, embedding in enumerate(embeddings)
     ]

@@ -44,10 +44,10 @@ class BscanNormalizationParams(BaseParameters):
                 1x1 one array of float64 type. Here, absolute values of BScan data are considered.
             metric: Metric for normalization
         """
+        super().__init__(total_data_seen=total_data_seen)
         self.mean = mean if mean is not None else np.zeros((1, 1), dtype=np.complex128)
         self.maximum = maximum if maximum is not None else np.ones((1, 1), dtype=np.float64)
         self.std = std if std is not None else np.ones((1, 1), dtype=np.float64)
-        self.total_data_seen = total_data_seen
         self.metric = metric
 
     @classmethod
@@ -72,10 +72,10 @@ class BscanNormalizationParams(BaseParameters):
             dict: Dictionary representation of the normalization parameters.
         """
         return {
+            **super().as_dict(),
             "mean": self.mean,
             "maximum": self.maximum,
             "std": self.std,
-            "total_data_seen": self.total_data_seen,
             "metric": self.metric,
         }
 

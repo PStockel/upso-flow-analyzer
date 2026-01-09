@@ -40,8 +40,6 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
                 Supported kwargs:
                 - bayes_alpha_1 (float): First BayesianRidge hyperparameter.Defaults to 1e-3
                 - bayes_alpha_2 (float): Second BayesianRidge hyperparameter. Defaults to 1e-2
-                - combine_to_liquid (bool): Whether to combine the phases into a single
-                liquid phase. Defaults to False
 
         """
         self.bayes_alpha_1 = float(kwargs.get("bayes_alpha_1", 1e-3))

@@ -14,8 +14,7 @@ from dagster import (
     RunStatusSensorContext,
 )
 
-from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
+from flowanalyzer.datastorage.utils import get_output_storage, rebuild_storage_resources
 from flowanalyzer.utils.coderversion import get_code_version
 from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.storeutils import store_in_yaml
@@ -26,35 +25,6 @@ def get_history_path(run: DagsterRun, start_time: str) -> Path:
     Constructs the file path for the job history based on the run information.
     """
     return Path(run.job_name) / Dirnames.job_history / f"{start_time}_{run.run_id}"
-
-
-def rebuild_storage_resources(run_config) -> dict[str, DataStorage]:
-    """
-    Rebuilds the output storages for the given context.
-
-    Args:
-        run_config (dict): The run configuration dictionary.
-
-    Returns:
-        dict[str, DataStorage]: A dictionary mapping storage names to their DataStorage instances.
-    """
-    storages = {}
-    for key in run_config["resources"].keys():
-        storage_config = run_config["resources"][key]["config"]
-        storage_name_prefix = key.split("_")[0]
-
-        subfolder = storage_config.get("subfolder", "wf") if storage_name_prefix == "input" else ""
-        data_path = get_joined_path(
-            storage_config.get(f"{storage_name_prefix}_base_path", ""),
-            [
-                storage_config.get("sensor_id", ""),
-                subfolder,
-                storage_config.get("experiment_id", ""),
-            ],
-        )
-        storages[key] = create_data_storage(data_path)
-
-    return storages
 
 
 def get_run_record(context: RunStatusSensorContext, run: DagsterRun) -> RunRecord:
@@ -73,55 +43,38 @@ def get_run_record(context: RunStatusSensorContext, run: DagsterRun) -> RunRecor
     """
     instance = context.instance
     run_records = instance.get_run_records(
-        filters=RunsFilter(run_ids=[run.run_id], job_name=run.job_name)
+        filters=RunsFilter(run_ids=[run.run_id], job_name=run.job_name),
     )
     if not run_records or (isinstance(run_records, list) and len(run_records) == 0):
         raise ValueError(
-            f"No run records found for run_id={run.run_id} and job_name={run.job_name}"
+            f"No run records found for run_id={run.run_id} and job_name={run.job_name}",
         )
 
     run_record = run_records[0] if isinstance(run_records, list) and run_records else run_records
     return run_record
 
 
-def extract_run_timestamps(context: RunStatusSensorContext, run: DagsterRun) -> tuple[str, str]:
+def extract_run_timestamps(
+    context: RunStatusSensorContext, run: DagsterRun
+) -> tuple[str | None, str | None]:
     """
     Extracts the start and stop timestamps from the Dagster run.
+    Falls back to None if timestamps cannot be determined.
 
     Args:
         context (RunStatusSensorContext): The context for the run status sensor.
         run (DagsterRun): The Dagster run to extract timestamps from.
 
     Returns:
-        tuple[str, str]: The start and stop timestamps as formatted strings.
+        tuple[str, str] or tuple[None, None]: The start and stop timestamps as formatted strings.
     """
     try:
-        run_record = get_run_record(context, run)
+        run_record = get_run_record(context=context, run=run)
         start_time = datetime.fromtimestamp(run_record.start_time).strftime("%Y%m%d_%H%M%S")
         stop_time = datetime.fromtimestamp(run_record.end_time).strftime("%Y%m%d_%H%M%S")
         return start_time, stop_time
     except ValueError:
         return None, None
-
-
-def get_output_storage(storages: dict[str, DataStorage]) -> DataStorage:
-    """
-    Retrieves the output storage from the given storage resources.
-
-    Args:
-        storages (dict[str, DataStorage]): The storage resources.
-
-    Returns:
-        DataStorage: The output storage instance.
-    """
-    if not storages or len(storages) == 0:
-        raise ValueError("No storage resources available to get output storage from.")
-    keys = ["output_storage", "dataset_storage"]
-    # Try to get the output storage, if not found, try dataset storage
-    for key in keys:
-        if key in storages:
-            return storages[key]
-    raise ValueError("No valid output storage found.")
 
 
 def store_job_history(context: RunStatusSensorContext):
@@ -136,8 +89,8 @@ def store_job_history(context: RunStatusSensorContext):
     run_config = run.run_config or {}
     context.log.info(f"Storing job history for job name {run.job_name} with config: {run_config}")
 
-    storages = rebuild_storage_resources(run_config)
-    output_storage = get_output_storage(storages)
+    storages = rebuild_storage_resources(run_config=run_config, context=context)
+    output_storage = get_output_storage(storages=storages)
 
     tags = run.tags or {}
     user = tags.get("user") or tags.get("User") or getpass.getuser()
@@ -148,12 +101,23 @@ def store_job_history(context: RunStatusSensorContext):
     asset_names = ["/".join(key.path) for key in asset_keys]
 
     start_time, stop_time = extract_run_timestamps(context, run)
+    if start_time is None:
+        context.log.warning(
+            "Start time for run '%s' (run_id=%s) could not be determined; "
+            "skipping job history storage.",
+            run.job_name,
+            run.run_id,
+        )
+        return
 
     # Job history directory
-    history_dir = get_history_path(run, start_time)
+    history_dir = get_history_path(run=run, start_time=start_time)
+    context.log.info(f"Job history will be stored in: {history_dir}")
 
     job_history_file = history_dir / "job_history.yaml"
+    context.log.info(f"Job history will be stored in: {job_history_file}")
     config_yaml_file = history_dir / f"{run.job_name}.yaml"
+    context.log.info(f"Job history will be stored in: {config_yaml_file}")
 
     job_card = {
         "Job Name": run.job_name,
@@ -169,8 +133,9 @@ def store_job_history(context: RunStatusSensorContext):
         "Assets/ops": asset_names,
     }
 
-    store_in_yaml(output_storage, job_history_file, job_card)
-    store_in_yaml(output_storage, config_yaml_file, run_config)
+    context.log.info(f"Job history output storage base path: {output_storage.base_path}")
+    store_in_yaml(output_storage=output_storage, file_path=job_history_file, data=job_card)
+    store_in_yaml(output_storage=output_storage, file_path=config_yaml_file, data=run_config)
 
 
 def get_error_events(context: RunStatusSensorContext, run: DagsterRun) -> list[EventLogRecord]:
@@ -184,11 +149,14 @@ def get_error_events(context: RunStatusSensorContext, run: DagsterRun) -> list[E
     Returns:
         list[EventLogRecord]: A list of error event records.
     """
-    run_record = get_run_record(context, run)
+    run_record = get_run_record(context=context, run=run)
 
-    return context.instance.get_event_records(
-        event_records_filter=EventRecordsFilter(
-            DagsterEventType.STEP_FAILURE, after_timestamp=run_record.start_time
+    return list(
+        context.instance.get_event_records(
+            event_records_filter=EventRecordsFilter(
+                DagsterEventType.STEP_FAILURE,
+                after_timestamp=run_record.start_time,
+            ),
         )
     )
 
@@ -202,7 +170,9 @@ def store_error_message(context: RunStatusSensorContext):
     """
     run = context.dagster_run
     run_config = run.run_config or {}
-    output_storage = get_output_storage(rebuild_storage_resources(run_config))
+    output_storage = get_output_storage(
+        rebuild_storage_resources(run_config=run_config, context=context)
+    )
 
     error_events = get_error_events(context, run)
     start_time, _ = extract_run_timestamps(context, run)
@@ -222,7 +192,7 @@ def store_error_message(context: RunStatusSensorContext):
                 "level": str(error.event_log_entry.level),
                 "user_message": str(error.event_log_entry.user_message),
                 "timestamp": datetime.fromtimestamp(error.event_log_entry.timestamp).strftime(
-                    "%Y-%m-%d %H:%M:%S"
+                    "%Y-%m-%d %H:%M:%S",
                 ),
                 "run_id": error.event_log_entry.run_id,
                 "step_key": str(error.event_log_entry.step_key)
@@ -237,4 +207,6 @@ def store_error_message(context: RunStatusSensorContext):
             },
         }
 
-    store_in_yaml(output_storage, error_file, {"error_events": error_dict})
+    store_in_yaml(
+        output_storage=output_storage, file_path=error_file, data={"error_events": error_dict}
+    )

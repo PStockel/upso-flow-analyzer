@@ -257,7 +257,7 @@ def test_azure_list_recursive_directory(azure_storage, mock_container_client):
     assert sorted(azure_storage.ls("test_dir", recursive=True)) == sorted(
         ["test_dir/file1.txt", "test_dir/subdir/file2.txt"]
     )
-    mock_container_client.list_blobs.assert_called_once_with(name_starts_with="test_dir")
+    mock_container_client.list_blobs.assert_called_once_with(name_starts_with="test_dir/")
 
 
 def test_azure_mkdir(azure_storage, mock_container_client):

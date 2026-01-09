@@ -5,6 +5,22 @@ from typing import Any
 from dagster import Config
 
 
+class LoadEmbeddingsConfig(Config):
+    """
+    Configuration for the embedding loading.
+    """
+
+    use_features: bool = False
+    feature_selection: list[str] = [  # noqa: RUF012
+        "DopplerVelocity",
+        "GasVoidFraction_Dir",
+    ]
+    add_openmeteo_temperature: bool = False
+    include_temp_in_embedding: bool = False
+    emat_sensor_latitude: float = 48.04951  # Default latitude (e.g., North Dakota)
+    emat_sensor_longitude: float = -103.42707  # Default longitude (e.g., North Dakota)
+
+
 class LoadModelConfig(Config):
     """Configuration for loading a model from MLflow."""
 
@@ -58,6 +74,13 @@ class OutlierDetectionConfig(Config):
 
     n_neighbors: int = 20
     apply_outlier_detection: bool = False
+
+
+class AcTemperatureCorrectionConfig(Config):
+    """Configuration for temperature correction in autocalibration."""
+
+    apply_temperature_correction: bool = False
+    polynom_degree: int = 3
 
 
 class EmbeddingNormalizationConfig(Config):

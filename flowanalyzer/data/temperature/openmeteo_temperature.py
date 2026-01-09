@@ -8,6 +8,7 @@ import pandas as pd
 import requests
 
 from flowanalyzer.data.sensor.bscan import BScan
+from flowanalyzer.data.sensor.embedding import Embedding
 
 
 def fetch_temperature_data_from_api(
@@ -95,6 +96,8 @@ def add_temperature_to_bscans(
         list[BScan]: List of BScans with added temperature data.
     """
     if temperature_data is None or temperature_data.empty:
+        if logger:
+            logger.warning("No temperature data available to add to BScans.")
         return bscans
 
     temp_timestamps = temperature_data["unix_timestamp"].values
@@ -103,3 +106,40 @@ def add_temperature_to_bscans(
     for bscan in bscans:
         bscan.temperature = np.interp(bscan.timestamp, temp_timestamps, temp_values)
     return bscans
+
+
+def add_temperature_to_embeddings(
+    embeddings: list[Embedding],
+    temperature_data: pd.DataFrame,
+    include_in_embedding: bool = False,
+    logger: Logger | None = None,
+) -> list[Embedding]:
+    """Add temperature data to Embeddings based on their timestamps.
+
+    Args:
+        embeddings (list[Embedding]): List of Embeddings to add temperature data to.
+        temperature_data (pd.DataFrame): DataFrame containing the temperature data.
+        include_in_embedding (bool, optional): Whether to include temperature in embedding data.
+                                                Defaults to False.
+        logger (Optional[Logger], optional): Logger for logging messages. Defaults to None.
+
+    Returns:
+        list[Embedding]: List of Embeddings with added temperature data.
+    """
+    if temperature_data is None or temperature_data.empty:
+        if logger:
+            logger.warning("No temperature data available to add to embeddings.")
+        return embeddings
+
+    temp_timestamps = temperature_data["unix_timestamp"].values
+    temp_values = temperature_data["temperature"].values
+
+    for embedding in embeddings:
+        embedding.temperature = np.interp(embedding.timestamp, temp_timestamps, temp_values)
+        if include_in_embedding:
+            # Flatten embedding_data to 1D before appending temperature.
+            # This ensures the resulting array is 1D, but may change the original shape.
+            embedding.embedding_data = np.append(
+                embedding.embedding_data.reshape(-1), embedding.temperature
+            )
+    return embeddings

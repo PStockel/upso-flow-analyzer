@@ -21,7 +21,6 @@ class FlowNormalizationParams(BaseParameters):
     flow_scale: dict[str, np.ndarray]
     phase_cnts: dict[str, int]
     scale_metric: str
-    total_data_seen: int
 
     def __init__(
         self,
@@ -45,7 +44,7 @@ class FlowNormalizationParams(BaseParameters):
                 Can be either 'std' (standart deviation) or 'iqr' (interquartile
                 range)
         """
-        self.total_data_seen = total_data_seen
+        super().__init__(total_data_seen=total_data_seen)
         self.flow_shift = flow_shift if flow_shift is not None else {}
         self.flow_scale = flow_scale if flow_scale is not None else {}
         self.phase_cnts = phase_cnts if phase_cnts is not None else {}
@@ -79,7 +78,7 @@ class FlowNormalizationParams(BaseParameters):
             dict: Dictionary representation of the FlowNormalizationParams.
         """
         return {
-            "total_data_seen": self.total_data_seen,
+            **super().as_dict(),
             "flow_shift": self.flow_shift,
             "flow_scale": self.flow_scale,
             "scale_metric": self.scale_metric,

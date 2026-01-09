@@ -4,7 +4,6 @@ import os
 from contextlib import contextmanager
 
 from dagster import (
-    AssetExecutionContext,
     Config,
     ConfigurableResource,
     InitResourceContext,
@@ -14,6 +13,7 @@ from dagster_mlflow import mlflow_tracking
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
+from flowanalyzer.datastorage.utils import STORAGE_ENV_VAR_BY_KEY
 from flowanalyzer.utils.dagsterutils import get_experiment_name
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 from flowanalyzer.utils.mlflowutils import ConfiguredDagsterMlflow, set_mlflow_run_name
@@ -23,7 +23,7 @@ class ResourceConfig(Config):
     """Base class for resource configurations."""
 
     @classmethod
-    def from_context(cls, context: AssetExecutionContext):
+    def from_context(cls, context: InitResourceContext):
         """Extracts configuration from the context."""
         config_dict = context.resource_config or {}
         return cls(**config_dict)
@@ -32,7 +32,7 @@ class ResourceConfig(Config):
 class ConfigurationStorageConfig(ResourceConfig):
     """Configuration for setting the job configuration."""
 
-    input_base_path: str = os.getenv("OUTPUT_DATA_LOCATION")
+    input_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["configuration_storage"])
 
 
 class SetJobConfigurationConfig(ResourceConfig):
@@ -50,13 +50,13 @@ class EmptyProcessedConfig(ResourceConfig):
 class DatasetStorageConfig(ResourceConfig):
     """Configuration for dataset storage."""
 
-    dataset_base_path: str = os.getenv("DATASET_LOCATION")
+    dataset_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["dataset_storage"])
 
 
 class EmatInputStorageConfig(ResourceConfig):
     """Configuration for input data storage."""
 
-    input_base_path: str = os.getenv("INPUT_DATA_LOCATION")
+    input_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["emat_input_storage"])
     sensor_id: str = "rofm-n01-0006"
     subfolder: str = "wf"
     experiment_id: str = "LCU_Foster_Separator_801"
@@ -65,7 +65,7 @@ class EmatInputStorageConfig(ResourceConfig):
 class DatahandlerInputStorageConfig(ResourceConfig):
     """Configuration for input data storage."""
 
-    input_base_path: str = os.getenv("INPUT_DATA_LOCATION")
+    input_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["datahandler_input_storage"])
     sensor_id: str = "rofm-n01-0006"
     subfolder: str = "res"
     experiment_id: str = "LCU_Foster_Separator_801"
@@ -74,15 +74,21 @@ class DatahandlerInputStorageConfig(ResourceConfig):
 class OutputStorageConfig(ResourceConfig):
     """Configuration for output data storage."""
 
-    output_base_path: str = os.getenv("OUTPUT_DATA_LOCATION")
+    output_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["output_storage"])
     sensor_id: str = "rofm-n01-0006"
     experiment_id: str = "LCU_Foster_Separator_801"
+
+
+class OutputDeltaLakeStorageConfig(ResourceConfig):
+    """Configuration for output data storage."""
+
+    output_base_path: str = os.getenv("OUTPUT_DELTA_LAKE_LOCATION")
 
 
 class ReferenceStorageConfig(ResourceConfig):
     """Configuration for reference data storage."""
 
-    reference_base_path: str = os.getenv("REFERENCE_DATA_LOCATION")
+    reference_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["reference_storage"])
     separator_id: str = "LCU_Foster_Separator_801"
     experiment_id: str = "manual_export"
 
@@ -90,7 +96,7 @@ class ReferenceStorageConfig(ResourceConfig):
 class ReferenceOutputStorageConfig(ResourceConfig):
     """Configuration for reference data storage."""
 
-    reference_out_base_path: str = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
+    reference_out_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["reference_output_storage"])
     separator_id: str = "LCU_Foster_Separator_801"
 
 
@@ -145,11 +151,23 @@ def datahandler_input_storage(context: InitResourceContext) -> DataStorage:
     return storage
 
 
+# TODO (André): This is quite repetitive. Can we apply DRY principles here?
+
+
 @resource(config_schema=OutputStorageConfig.to_config_schema())
 def output_storage(context: InitResourceContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the output data path."""
     config = OutputStorageConfig.from_context(context)
     data_path = get_joined_path(config.output_base_path, [config.sensor_id, config.experiment_id])
+    storage = create_data_storage(data_path)
+    return storage
+
+
+@resource(config_schema=OutputDeltaLakeStorageConfig.to_config_schema())
+def output_delta_lake_storage(context: InitResourceContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the output delta lake data path."""
+    config = OutputDeltaLakeStorageConfig.from_context(context)
+    data_path = config.output_base_path
     storage = create_data_storage(data_path)
     return storage
 
@@ -180,6 +198,8 @@ def dataset_storage(context: InitResourceContext) -> DataStorage:
     return storage
 
 
+# TODO (André): Split up in two resources yielding a client and a run
+# Make sure we have a single run_id per job
 class MlflowTrackingWithRunName(ConfigurableResource):
     """
     Resource for MLflow tracking with automatic run naming.
@@ -194,7 +214,11 @@ class MlflowTrackingWithRunName(ConfigurableResource):
     @contextmanager
     def yield_for_execution(self, context: InitResourceContext):
         """Context manager to yield the MLflow client with the run name set."""
-        should_skip_run = [Jobnames.fingerprint_inference, Jobnames.autocalibration_inference]
+        should_skip_run = [
+            Jobnames.fingerprint_inference,
+            Jobnames.autocalibration_inference,
+            Jobnames.emlichheim_inference,
+        ]
 
         experiment_name = get_experiment_name(context.run.job_name)
         mlflow_config = {

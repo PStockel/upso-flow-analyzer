@@ -8,6 +8,7 @@ import mlflow
 from flowanalyzer.model.autocalibration.bayesianridgemodel import BayesianRidgeModel
 from flowanalyzer.model.autocalibration.guassianprocessmodel import GaussianProcessModel
 from flowanalyzer.model.autocalibration.randomforestmodel import RandomForestModel
+from flowanalyzer.model.emlichheim.noisecleaning import EmlichheimNoiseCleaningModel
 from flowanalyzer.model.fingerprint.betavariationalautoencoder import BetaVariationalAutoEncoder
 from flowanalyzer.model.fingerprint.conditionalematresnetautoencoder import (
     ConditionalEmatResNetAutoEncoder,
@@ -34,6 +35,10 @@ AUTOCALIBRATION_CLASSES = {
     # Add more types as needed
 }
 
+EXPERIMENT_CLASSES = {
+    "emlichheimnoisecleaning": EmlichheimNoiseCleaningModel,
+}
+
 
 def get_model_class_from_model_name(
     model_name: str,
@@ -47,6 +52,7 @@ def get_model_class_from_model_name(
     | BayesianRidgeModel
     | GaussianProcessModel
     | RandomForestModel
+    | EmlichheimNoiseCleaningModel
 ):
     """
     Get the model class from the model name.
@@ -67,6 +73,8 @@ def get_model_class_from_model_name(
         cls = BACKBONE_CLASSES.get(model_class_str.lower())
     elif model_type_str == "ac":
         cls = AUTOCALIBRATION_CLASSES.get(model_class_str.lower())
+    elif model_type_str == "ex":
+        cls = EXPERIMENT_CLASSES.get(model_class_str.lower())
     else:
         err_msg = f"Unknown model type prefix: {model_type_str} in model name: {model_name}"
         if logger:
@@ -146,6 +154,8 @@ def get_sensorid_and_experimentid_from_config(
         input_config: dict = job_config["resources"]["output_storage"]["config"]
     elif model_type == "fp":
         input_config: dict = job_config["resources"]["emat_input_storage"]["config"]
+    elif model_type == "ex":
+        input_config: dict = job_config["resources"]["emat_input_storage"]["config"]
     else:
         err_msg = f"Unsupported model_type: {model_type}. Expected 'ac' or 'fp'."
         if logger:
@@ -176,7 +186,7 @@ def get_sensorid_and_experimentid_from_config(
     return sensor_id, experiment_id
 
 
-def set_model_name_tag(
+def set_model_name_tag(  # noqa C901
     job_name: str,
     model: VersionedModel,
     job_config: dict[str, str] | None,
@@ -242,6 +252,21 @@ def set_model_name_tag(
             logger=logger,
         )
         model_name_tag += f"-{sensor_id}-{experiment_id}"
+    elif "exp" in job_name.lower():
+        model_type_str = "ex"
+        model_class_str = next(
+            (cls_name for cls_name, cls in EXPERIMENT_CLASSES.items() if isinstance(model, cls)),
+            None,
+        )
+        if model_class_str is None:
+            if logger:
+                logger.warning(f"Unknown model class for experiment model: {type(model)}")
+            return
+        model_name_tag = f"{model_type_str}-{model_class_str}"
+        sensor_id, experiment_id = get_sensorid_and_experimentid_from_config(
+            model_type=model_type_str, job_config=job_config, logger=logger
+        )
+        model_name_tag += f"-{sensor_id}-{experiment_id}"
     else:
         raise AttributeError(f"No Model classes for job '{job_name}' found.")
 
@@ -269,6 +294,7 @@ def get_model_from_class(
     | RandomForestModel
     | EmatResNetAutoEncoder
     | BetaVariationalAutoEncoder
+    | EmlichheimNoiseCleaningModel
 ):
     """
     Factory function to get an encoder based on the model type. Either a run_id or a model_name with

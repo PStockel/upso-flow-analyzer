@@ -2,10 +2,12 @@
 
 ## Prerequisites
 
-Before you begin, ensure that you have the following installed on your system:
+Before you begin, ensure that you have the following installed on your system (see also [Getting Startet](https://loop.cloud.microsoft/p/eyJ3Ijp7InUiOiJodHRwczovL3Jvc2VuMi5zaGFyZXBvaW50LmNvbS8%2FbmF2PWN6MGxNa1ltWkQxaUlXTkJhbEkzWW1SVll6QmhSa1ZUY1UxRFpXcDNhVWRMU0UxbU9VaGpNRVpOY21aa1JrdGlNalpMVVhKc2NsOWlXRTlMZEdKVFNVTkRiemwzVlVSMlRUWW1aajB3TVZsUk1rTlFWelZWTnpkTFJqVTNTbG8zUmtkSlFUZFhVRTFXUmt0Q1J6ZFNKbU05Sm1ac2RXbGtQVEUlM0QiLCJyIjpmYWxzZX0sInAiOnsidSI6Imh0dHBzOi8vcm9zZW4yLnNoYXJlcG9pbnQuY29tLzpmbDovci9jb250ZW50c3RvcmFnZS9DU1BfZWRkMTA4NzAtNTRiNy00NjczLTg1MTEtMmE4YzA5ZThmMDg4L0RvY3VtZW50JTIwTGlicmFyeS9Mb29wQXBwRGF0YS9VbnRpdGxlZC5sb29wP2Q9d2VkNWZlOGM0ZWJkOTRiMjE5NjNjNDdlMWQ1NjAwZTVjJmNzZj0xJndlYj0xJm5hdj1jejBsTWtaamIyNTBaVzUwYzNSdmNtRm5aU1V5UmtOVFVGOWxaR1F4TURnM01DMDFOR0kzTFRRMk56TXRPRFV4TVMweVlUaGpNRGxsT0dZd09EZ21aRDFpSVdOQmFsSTNZbVJWWXpCaFJrVlRjVTFEWldwM2FVZExTRTFtT1Voak1FWk5jbVprUmt0aU1qWkxVWEpzY2w5aVdFOUxkR0pUU1VORGJ6bDNWVVIyVFRZbVpqMHdNVmxSTWtOUVZ6WkZOVUpRTmpOWFVFeEZSa1phVFZCRFNEUklTMWRCUkZNMEptTTlKVEpHSm1ac2RXbGtQVEVtWVQxTWIyOXdRWEJ3Sm5BOUpUUXdabXgxYVdSNEpUSkdiRzl2Y0Mxd1lXZGxMV052Ym5SaGFXNWxjaVo0UFNVM1FpVXlNbmNsTWpJbE0wRWxNakpVTUZKVVZVaDRlV0l6VG14aWFrbDFZekpvYUdOdFZuZGlNbXgxWkVNMWFtSXlNVGhaYVVacVVWZHdVMDR5U210V1YwMTNXVlZhUmxVelJrNVJNbFp4WkRKc1NGTXdhRTVhYW14SldYcENSMVJZU20xYVJWcE1XV3BKTWxNeFJubGlTRXBtV1d4b1VGTXpVbWxWTUd4RVVUSTROV1F4VmtWa2F6QXlaa1JCZUZkV1JYbFJNVUpZVGxaVk0wNHdkRWRPVkdSTFYycGtSMUl3YkVKT01XUlJWRlphUjFNd1NraE9NVWtsTTBRbE1qSWxNa01sTWpKcEpUSXlKVE5CSlRJeU5UWTFaVEppTmpVdE9ETXpZaTAwTkRNekxXRmhOVGN0WWpjek5UUXdPV1EwWWpJMUpUSXlKVGRFIiwiciI6ZmFsc2V9LCJpIjp7ImkiOiI1NjVlMmI2NS04MzNiLTQ0MzMtYWE1Ny1iNzM1NDA5ZDRiMjUifX0%3D) ):
 
+- [pipx](https://pipx.pypa.io/stable/installation/)
 - [Git](https://git-scm.com/book/en/v2/Getting-Started-Installing-Git)
 - [UV](https://github.com/astral-sh/uv)
+- [Azure-CLI](https://learn.microsoft.com/de-de/cli/azure/install-azure-cli?view=azure-cli-latest) (without admin rights you can install it using zip-file or by using `pipx install azure-cli` and adding it to PATH)
 
 ## Clone the Repository
 
@@ -19,18 +21,39 @@ cd uspo-flow-analyzer
 See **3. Set up Authentication** in [INSTALL_CUSTOM_PACKAGE.md](./INSTALL_CUSTOM_PACKAGE.md) for
 instructions on how to set up access to the private `flowmeter` package.
 
+### Set Env variables for custom packages
+
+Grant uv [access to the slid custom packages](INSTALL_CUSTOM_PACKAGE.md) by setting the referring Credentials.
+
+```bash
+$env:UV_INDEX_AZ_SLID_USERNAME="unused"
+$env:UV_INDEX_AZ_SLID_PASSWORD="<your_pat>"
+```
+
 ## Install dependencies
 
-If you are working on a Linux or Windows system, run
+If you can use `make` use
 
 ```bash
 make install
 ```
 
-If you are working on Linux and want to use cuda dependencies, run:
+to install the dependencies, if not you can use the uv command from the Makefile directly:
+
+```bash
+uv sync --frozen --extra ml-cpu --group dev --group azure
+```
+
+If you are want to use cuda dependencies, run
 
 ```bash
 make install_cuda
+```
+
+or
+
+```bash
+uv sync --frozen --extra ml-cuda --group dev --group azure
 ```
 
 instead. Unfortunately, you have to install a older pytorch version,

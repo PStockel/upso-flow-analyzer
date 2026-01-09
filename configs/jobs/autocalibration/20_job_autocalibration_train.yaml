@@ -4,30 +4,38 @@ ops:
       aligned_timestamps_between_phases: false
       combine_to_liquid: false
       separator_sampling_time: 900
+  ac_embedding_files:
+    config:
+      file_extension: .hdf5
+      filter_string: mux_config
+      start_time: 2025-08-22 00:00:00
+      stop_time: 2025-08-23 00:00:00
   ac_embedding_normalization_parameters:
     config:
       relative_noise_floor: 0.1
       scale_metric: std
   ac_embedding_references:
     config:
-      file_extension: .csv
+      file_extension: .parquet
   ac_embedding_references_filtered:
     config:
-      apply_preprocessing: true
+      apply_preprocessing: false
       max_time_diff: 1500
       median_filter_window_size: 90
   ac_flow_normalization_parameters:
     config:
       relative_noise_floor: 0.1
       scale_metric: std
-  ac_get_embedding_files:
+  ac_load_embeddings_train:
     config:
-      file_extension: .hdf5
-      filter_string: mux_config
-      start_time: 2025-08-22 00:00:00
-      stop_time: 2025-08-23 00:00:00
+      add_openmeteo_temperature: false
+      emat_sensor_latitude: 48.04951
+      emat_sensor_longitude: -103.42707
+      feature_selection:
+      - DopplerVelocity
+      - GasVoidFraction_Dir
+      include_temp_in_embedding: false
       use_features: false
-      use_full_embeddings: true
   ac_model:
     config:
       model_name: ac-bayesianridge
@@ -42,7 +50,16 @@ ops:
     config:
       apply_preprocessing: false
       number_of_selected_features: 100
+  ac_temperature_correction_model:
+    config:
+      apply_temperature_correction: false
+      polynom_degree: 3
 resources:
+  datahandler_input_storage:
+    config:
+      experiment_id: LCU_Foster_Separator_801
+      sensor_id: rofm-n01-0006
+      subfolder: res
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801

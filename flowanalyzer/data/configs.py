@@ -14,26 +14,13 @@ class EmatSensorFilesConfig(Config):
     file_extension: str = ".hdf5"
 
 
-class LoadEmbeddingsConfig(EmatSensorFilesConfig):
-    """
-    Configuration for the embedding loading.
-    """
-
-    use_full_embeddings: bool = True
-    use_features: bool = False
-    feature_selection: list[str] = [  # noqa: RUF012
-        "DopplerVelocity",
-        "GasVoidFraction_Dir",
-    ]
-
-
 class LoadReferencesConfig(Config):
     """
     Configuration for the reference loading.
     """
 
     filter_str: str | None = None
-    file_extension: str = ".csv"
+    file_extension: str = ".parquet"
 
 
 class LoadMeasurementsConfig(Config):

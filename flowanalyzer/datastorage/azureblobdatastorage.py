@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
+import polars as pl
 from azure.core.exceptions import ResourceNotFoundError
 from azure.identity import DefaultAzureCredential
 from azure.storage.blob import BlobServiceClient
@@ -225,11 +226,11 @@ class AzureBlobDataStorage(DataStorage):
             raise Exception(f"Error deleting '{path}' (Azure Blob Storage): {e}") from e
 
     def ls(self, path: str | Path = "", recursive: bool = False) -> list[str]:
-        """Lists the blobs and 'subdirectories' directly under the given prefix.
+        """Lists the blobs and 'subdirectories' directly under the given path.
 
         Args:
-            path (str | Path, optional): The prefix to list. Defaults to the root.
-            recursive (bool, optional): If True, lists all blobs recursively under the prefix.
+            path (str | Path, optional): The path to list. Defaults to the root.
+            recursive (bool, optional): If True, lists all blobs recursively under the path.
             If False, lists only immediate children (files and subdirectories).
 
 
@@ -241,21 +242,23 @@ class AzureBlobDataStorage(DataStorage):
             Exception: If there is an error listing the blobs.
         """
         path = self._resolve_path(path)
+        blob_storage_path = path + "/" if path and not path.endswith("/") else ""
         if recursive:
             try:
-                blobs = self.container_client.list_blobs(name_starts_with=path)
-                return sorted([blob.name for blob in blobs if blob.name.startswith(path)])
+                blobs = self.container_client.list_blobs(name_starts_with=blob_storage_path)
+                return sorted(
+                    [blob.name for blob in blobs if blob.name.startswith(blob_storage_path)]
+                )
             except Exception as error:
                 raise Exception(
                     f"Error recursively listing '{path}' (Azure Blob Storage): {error}"
                 ) from error
         else:
             try:
-                prefix = path + "/" if path else ""
-                blobs = self.container_client.list_blobs(name_starts_with=prefix)
+                blobs = self.container_client.list_blobs(name_starts_with=blob_storage_path)
                 items = set()
                 for blob in blobs:
-                    remainder = blob.name[len(prefix) :]
+                    remainder = blob.name[len(blob_storage_path) :]
                     if remainder:
                         items.add(remainder.split("/")[0])
                 return sorted(items)
@@ -400,3 +403,39 @@ class AzureBlobDataStorage(DataStorage):
                     f"Error moving '{source_path}' to '{destination_path}' "
                     f"across storage types: {error}"
                 ) from error
+
+    def read_delta(self, path: str | Path) -> pl.DataFrame:
+        """
+        Reads a Delta Lake table from the specified path.
+
+        Args:
+            path (str | Path): The path to the Delta Lake table.
+
+        Returns:
+            pl.DataFrame: The Delta Lake table as a Polars DataFrame.
+        """
+        return super().read_delta(path=path)
+
+    def write_delta(
+        self,
+        path: str | Path,
+        data: pl.DataFrame,
+        delta_merge_options: dict[str, str] | None = None,
+        partition_cols: list[str] | None = None,
+    ):
+        """
+        Writes a Delta Lake table to the specified path.
+
+        Args:
+            path (str | Path): The path to the Delta Lake table.
+            data (pl.DataFrame): The Polars DataFrame to write.
+            delta_merge_options (dict[str, str] | None, optional): Options for delta merge.
+                Defaults to None.
+            partition_cols (list[str] | None, optional): Columns to partition by. Defaults to None.
+        """
+        return super().write_delta(
+            path=path,
+            data=data,
+            delta_merge_options=delta_merge_options,
+            partition_cols=partition_cols,
+        )

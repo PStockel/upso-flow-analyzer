@@ -44,7 +44,7 @@ repos:
         args: [ "--branch", "main", "--branch", "develop" ]
       - id: check-added-large-files
         name: "🌳 git · Block large file commits"
-        args: [ '--maxkb=5000' ]
+        args: [ '--maxkb=1024' ]
   - repo: https://github.com/mrtazz/checkmake.git
     rev: 0.2.2
     hooks:

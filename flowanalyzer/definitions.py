@@ -3,9 +3,10 @@
 from dagster import AssetSelection, Definitions, define_asset_job
 
 from flowanalyzer.autocalibration.assets import (
+    ac_embedding_files,
     ac_embedding_references,
-    ac_get_embedding_files,
-    ac_load_embeddings,
+    ac_embeddings_loaded,
+    ac_load_embeddings_train,
 )
 from flowanalyzer.autocalibration.assets_eval import (
     ac_aggegate_flowdata_with_reference,
@@ -15,8 +16,9 @@ from flowanalyzer.autocalibration.assets_inference import (
     ac_embedding_outliers,
     ac_embeddings_normalized,
     ac_embeddings_preprocessed,
+    ac_embeddings_temperature_corrected,
     ac_flow_estimations,
-    ac_loaded_model,
+    ac_load_model,
 )
 from flowanalyzer.autocalibration.assets_train import (
     ac_aggregate_embeddings_with_reference,
@@ -24,11 +26,13 @@ from flowanalyzer.autocalibration.assets_train import (
     ac_embedding_references_filtered,
     ac_embeddings_normalized_train,
     ac_embeddings_preprocessed_train,
+    ac_embeddings_temperature_corrected_train,
     ac_flow_normalization_parameters,
     ac_model,
     ac_outlier_detection_model,
     ac_preprocessing_parameters,
     ac_references_normalized_train,
+    ac_temperature_correction_model,
 )
 from flowanalyzer.automation.assets import sensor_configuration
 from flowanalyzer.automation.sensors import (
@@ -54,6 +58,11 @@ from flowanalyzer.datasets.assets import (
     dataset_test_references,
 )
 from flowanalyzer.datasets.configs import DatasetPipelineConfig
+from flowanalyzer.emlichheim.assets_emlichheim import (
+    em_fit_and_log_noise_cleaning_model,
+    em_noise_cleaning_model,
+    em_process_doppler_signals,
+)
 from flowanalyzer.features.assets import datahandler_features
 from flowanalyzer.fingerprint.assets import (
     fp_model,
@@ -84,6 +93,7 @@ from flowanalyzer.resources import (
     dataset_storage,
     emat_input_storage,
     empty_processed,
+    output_delta_lake_storage,
     output_storage,
     reference_output_storage,
     reference_storage,
@@ -153,8 +163,8 @@ job_fingerprint_inference = define_asset_job(
 job_autocalibration_train = define_asset_job(
     name=Jobnames.autocalibration_train,
     selection=[
-        ac_get_embedding_files,
-        ac_load_embeddings,
+        ac_embedding_files,
+        ac_load_embeddings_train,
         ac_embedding_references,
         ac_embedding_references_filtered,
         ac_embedding_normalization_parameters,
@@ -164,6 +174,8 @@ job_autocalibration_train = define_asset_job(
         ac_aggregate_embeddings_with_reference,
         ac_preprocessing_parameters,
         ac_embeddings_preprocessed_train,
+        ac_temperature_correction_model,
+        ac_embeddings_temperature_corrected_train,
         ac_outlier_detection_model,
         ac_model,
     ],
@@ -173,13 +185,14 @@ job_autocalibration_train = define_asset_job(
 job_autocalibration_test = define_asset_job(
     name=Jobnames.autocalibration_test,
     selection=[
-        ac_get_embedding_files,
-        ac_load_embeddings,
+        ac_embedding_files,
+        ac_embeddings_loaded,
         ac_embedding_references,
-        ac_loaded_model,
+        ac_load_model,
         ac_embeddings_normalized,
         ac_embedding_outliers,
         ac_embeddings_preprocessed,
+        ac_embeddings_temperature_corrected,
         ac_flow_estimations,
         ac_evaluation_results,
         ac_aggegate_flowdata_with_reference,
@@ -191,12 +204,13 @@ job_autocalibration_inference = define_asset_job(
     name=Jobnames.autocalibration_inference,
     selection=[
         sensor_configuration,
-        ac_get_embedding_files,
-        ac_load_embeddings,
-        ac_loaded_model,
+        ac_embedding_files,
+        ac_embeddings_loaded,
+        ac_load_model,
         ac_embeddings_normalized,
         ac_embedding_outliers,
         ac_embeddings_preprocessed,
+        ac_embeddings_temperature_corrected,
         ac_flow_estimations,
     ],
     description="Job to estimate flows from fingerprints.",
@@ -234,6 +248,27 @@ job_flowregime_estimation = define_asset_job(
 )
 
 
+# EMLICHHEIM DOPPLER EXTRACTION
+job_emlichheim_fitting = define_asset_job(
+    name=Jobnames.emlichheim_fitting,
+    selection=[
+        get_sensor_files,
+        em_fit_and_log_noise_cleaning_model,
+    ],
+    description="Job to fit transfer function for emlichheim doppler extraction.",
+)
+
+job_emlichheim_inference = define_asset_job(
+    name=Jobnames.emlichheim_inference,
+    selection=[
+        get_sensor_files,
+        em_process_doppler_signals,
+        em_noise_cleaning_model,
+    ],
+    description="Job to extract features from the data.",
+)
+
+
 def get_job_list():
     """returns a list of all jobs"""
 
@@ -248,6 +283,8 @@ def get_job_list():
         job_autocalibration_inference,
         job_autocalibration_test,
         job_pretrained_backbone,
+        job_emlichheim_fitting,
+        job_emlichheim_inference,
         job_datahandler_emulation,
         job_flowregime_estimation,
     ]
@@ -259,6 +296,7 @@ def get_resources():
         "emat_input_storage": emat_input_storage,
         "datahandler_input_storage": datahandler_input_storage,
         "output_storage": output_storage,
+        "output_storage_delta_lake": output_delta_lake_storage,
         "reference_storage": reference_storage,
         "reference_output_storage": reference_output_storage,
         "dataset_storage": dataset_storage,
@@ -307,14 +345,15 @@ def get_assets_list():
         fp_model_logged,
         fp_fingerprints,
         # AUTOCALIBRATION ASSETS
-        ac_get_embedding_files,
-        ac_load_embeddings,
+        ac_embedding_files,
+        ac_embeddings_loaded,
+        ac_load_embeddings_train,
         ac_embedding_references,
         ac_embedding_references_filtered,
         ac_references_normalized_train,
         ac_aggregate_embeddings_with_reference,
         ac_aggegate_flowdata_with_reference,
-        ac_loaded_model,
+        ac_load_model,
         ac_preprocessing_parameters,
         ac_embeddings_preprocessed,
         ac_embeddings_preprocessed_train,
@@ -327,6 +366,9 @@ def get_assets_list():
         ac_embedding_outliers,
         ac_outlier_detection_model,
         ac_evaluation_results,
+        ac_temperature_correction_model,
+        ac_embeddings_temperature_corrected,
+        ac_embeddings_temperature_corrected_train,
         # DATAHANDLER ASSETS
         datahandler_features,
         direct_signal_magnitudes,
@@ -334,6 +376,11 @@ def get_assets_list():
         # OTHER ASSETS
         sensor_configuration,
         get_sensor_files,
+        pretrained_backbone,
+        # Ehmlichheim Assets
+        em_process_doppler_signals,
+        em_noise_cleaning_model,
+        em_fit_and_log_noise_cleaning_model,
     ]
 
 

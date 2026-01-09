@@ -25,20 +25,29 @@ class Embedding:
     timestamp: float
     embedding_data: np.ndarray
     source_file: DataFile
+    temperature: float | None = None
 
-    def __init__(self, embedding_data: np.ndarray, timestamp: float, source_file: DataFile = None):
+    def __init__(
+        self,
+        embedding_data: np.ndarray,
+        timestamp: float,
+        source_file: DataFile = None,
+        temperature: float | None = None,
+    ):
         """
         Initializes the embedding with a numpy array and a timestamp.
 
         Args:
             embedding_data (np.ndarray): The embedding data.
             timestamp (float): The timestamp associated with the embedding.
-            scr_file (str): Source file of bscan data
+            source_file (DataFile, optional): Source file from which the embedding was loaded.
+            temperature (Optional[float], optional): Temperature associated with the embedding.
         """
 
         self.embedding_data = embedding_data
         self.timestamp = timestamp
         self.source_file = source_file
+        self.temperature = temperature
 
     def to_dict(self) -> dict:
         """Convert the Embedding instance to a dictionary."""
@@ -49,6 +58,7 @@ class Embedding:
             if self.source_file
             else None,
             "filename": self.source_file.filename if self.source_file else None,
+            "temperature": self.temperature,
         }
 
 
@@ -120,6 +130,9 @@ def save_embeddings_to_hdf5(  # noqa: PLR0913
                 group.attrs["timestamp"] = embedding.timestamp
                 group.create_dataset("data", data=embedding.embedding_data, compression="gzip")
 
+                if embedding.temperature is not None:
+                    group.attrs["temperature"] = embedding.temperature
+
             config_grp = h5file.create_group("config")
 
             image_name = os.getenv("DAGSTER_CURRENT_IMAGE", None)
@@ -166,6 +179,7 @@ def load_embeddings_from_file(
                         timestamp=timestamp,
                         embedding_data=embedding_data,
                         source_file=embedding_file,
+                        temperature=group.attrs.get("temperature", None),
                     ),
                 )
     return embeddings
@@ -200,11 +214,13 @@ def load_embeddings_from_file_with_model_info(
                 group = data_group_in_hdf5[group_name]
                 timestamp = group.attrs["timestamp"]
                 embedding_data = group["data"][:]
+                temperature = group.attrs.get("temperature", None)
                 embeddings.append(
                     Embedding(
                         timestamp=timestamp,
                         embedding_data=embedding_data,
                         source_file=embedding_file,
+                        temperature=temperature,
                     ),
                 )
             config_group = hdf5_file.get("config", None)

@@ -1,0 +1,16 @@
+ops:
+  get_sensor_files:
+    config:
+      file_extension: .hdf5
+      filter_string: doppler_noise
+      start_time: 2025-12-16 00:00:00
+      stop_time: 2025-12-17 12:00:00
+resources:
+  emat_input_storage:
+    config:
+      experiment_id: Harbour_EM71_Doppler
+      sensor_id: rofm-n01-0012
+      subfolder: wf
+  set_configuration:
+    config:
+      save_as_sensor_config: false

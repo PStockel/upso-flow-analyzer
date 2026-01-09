@@ -7,6 +7,7 @@ class Filenames:
     """
 
     preprocessing_parameters: str = "preprocessing_parameters.npy"
+    temperature_correction: str = "temperature_correction_model.npy"
     normalization_parameters_embedding: str = "embedding_normalization_parameters.npy"
     normalization_parameters_flow: str = "flow_normalization_parameters.npy"
     normalization_parameters: str = "normalization_parameters.npy"
@@ -28,6 +29,7 @@ class Filenames:
     processed_files_json: str = "processed_files.json"
     mlflow_model_file: str = "model.pth"
     dataset_metadata: str = "metadata.json"
+    emlichheim_transfer_function: str = "emlichheim_transfer_function.npy"
 
 
 class Dirnames:
@@ -49,6 +51,7 @@ class Dirnames:
     autocalibration_model: str = "autocalibration_model"
     reference_raw: str = "raw_reference"
     benchmark: str = "model_benchmark"
+    emlichheim_parameters: str = "emlichheim_parameters"
     parameters: str = "parameters"
     routines: str = "routines"
     evaluation: str = "evaluation"
@@ -84,5 +87,8 @@ class Jobnames:
     dataset_generation: str = "50_job_dataset_generation"
     backbone_training: str = "51_job_backbone_training"
     register_pretrained_backbone: str = "52_job_register_pretrained_backbone"
+    feature_extraction: str = "60_job_feature_extraction"
+    emlichheim_fitting: str = "70_job_exp_emlichheim_fitting"
+    emlichheim_inference: str = "71_job_exp_emlichheim_inference"
     datahandler_emulation: str = "60_job_datahandler_emulation"
     flowregime_estimation: str = "61_job_flowregime_estimation"

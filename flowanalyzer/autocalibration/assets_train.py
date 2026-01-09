@@ -5,6 +5,7 @@ from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 from flowanalyzer.autocalibration.configs import (
     AcModelConfig,
     AcPreprocessingConfig,
+    AcTemperatureCorrectionConfig,
     AggregationConfig,
     EmbeddingNormalizationConfig,
     OutlierDetectionConfig,
@@ -25,6 +26,9 @@ from flowanalyzer.autocalibration.ops.preprocessing import (
     preprocess_embeddings,
 )
 from flowanalyzer.autocalibration.ops.reference_filtering import filter_reference
+from flowanalyzer.autocalibration.ops.temperature_correction import (
+    TemperatureCorrectionModel,
+)
 from flowanalyzer.automation.decorators import (
     with_mlflow_config_saving,
     with_mlflow_parameter_saving,
@@ -76,7 +80,7 @@ def ac_embedding_references_filtered(
 @with_mlflow_parameter_saving
 def ac_embedding_normalization_parameters(
     context: AssetExecutionContext,
-    ac_embeddings_loaded: list[Embedding],
+    ac_embeddings_loaded_train: list[Embedding],
     config: EmbeddingNormalizationConfig,
 ):
     """Asset to fit normalization parameters for embeddings."""
@@ -86,7 +90,7 @@ def ac_embedding_normalization_parameters(
         relative_noise_floor=config.relative_noise_floor,
     )
     embedding_normalization_parameters.update(
-        data=ac_embeddings_loaded,
+        data=ac_embeddings_loaded_train,
         logger=context.log,
     )
 
@@ -98,13 +102,13 @@ def ac_embedding_normalization_parameters(
 )
 def ac_embeddings_normalized_train(
     context: AssetExecutionContext,
-    ac_embeddings_loaded: list[Embedding],
+    ac_embeddings_loaded_train: list[Embedding],
     ac_embedding_normalization_parameters: EmbeddingNormalizationParams,
 ):
     """Asset to normalize embeddings for training."""
 
     embeddings_normalized_train = normalize_embeddings(
-        embeddings=ac_embeddings_loaded,
+        embeddings=ac_embeddings_loaded_train,
         normalization_parameters=ac_embedding_normalization_parameters,
     )
 
@@ -128,11 +132,7 @@ def ac_outlier_detection_model(
         outlier_detection_factor = None
     else:
         outlier_detection_factor = OutlierDetectionModel(n_neighbors=config.n_neighbors)
-        outlier_detection_factor.fit_to_embeddings(embeddings=ac_embeddings_normalized_train)
-        context.log.info(
-            f"Fitted outlier detection model with {len(ac_embeddings_normalized_train)} "
-            f"embeddings.",
-        )
+        outlier_detection_factor.fit(data=ac_embeddings_normalized_train, logger=context.log)
     return Output(outlier_detection_factor)
 
 
@@ -289,12 +289,65 @@ def ac_embeddings_preprocessed_train(
 
 
 @asset(
+    required_resource_keys={"output_storage", "mlflow_resource"},
+    group_name="autocalibration_train",
+)
+@with_mlflow_parameter_saving
+def ac_temperature_correction_model(
+    context: AssetExecutionContext,
+    ac_embeddings_preprocessed_train: dict[str, list[Embedding]],
+    config: AcTemperatureCorrectionConfig,
+):  # -> TemperatureCorrectionModel | None (commented out because of dagster Output typing)
+    """Asset to fit the temperature correction model."""
+
+    if not config.apply_temperature_correction:
+        context.log.info("Temperature correction is disabled. Returning None.")
+        ac_temperature_correction_model = None
+    else:
+        if next(iter(ac_embeddings_preprocessed_train.values()))[0].temperature is None:
+            log_msg = "Embeddings do not contain temperature data. Skipping temperature correction."
+            context.log.warning(log_msg)
+            return None
+        ac_temperature_correction_model = TemperatureCorrectionModel(
+            polynom_degree=config.polynom_degree
+        )
+        ac_temperature_correction_model.fit(
+            data=ac_embeddings_preprocessed_train, logger=context.log
+        )
+
+    return Output(ac_temperature_correction_model)
+
+
+@asset(
+    required_resource_keys={"output_storage"},
+    group_name="autocalibration_train",
+)
+def ac_embeddings_temperature_corrected_train(
+    context: AssetExecutionContext,
+    ac_embeddings_preprocessed_train: dict[str, list[Embedding]],
+    ac_temperature_correction_model: TemperatureCorrectionModel | None,
+):
+    """Asset to apply temperature correction to training embeddings."""
+    temperature_corrected_embeddings = {}
+    if ac_temperature_correction_model is None:
+        context.log.info("Temperature correction is disabled. Returning original embeddings.")
+        temperature_corrected_embeddings = ac_embeddings_preprocessed_train
+    else:
+        context.log.info("Applying temperature correction to embeddings.")
+        temperature_corrected_embeddings = ac_temperature_correction_model.apply(
+            data=ac_embeddings_preprocessed_train, logger=context.log
+        )
+
+    return temperature_corrected_embeddings
+
+
+@asset(
     required_resource_keys={"mlflow_resource"},
     group_name="autocalibration_model",
 )
 def ac_model(  # noqa: PLR0913
     context: AssetExecutionContext,
-    ac_embeddings_preprocessed_train: dict[str, list[Embedding]],
+    ac_embeddings_temperature_corrected_train: dict[str, list[Embedding]],
     ac_references_normalized_train: dict[str, list[FlowData]],
     ac_aggregation_config: AggregationConfig,
     ac_embedding_model_dict: dict,
@@ -314,7 +367,7 @@ def ac_model(  # noqa: PLR0913
     )
 
     autocalibration_model.fit(
-        embeddings=ac_embeddings_preprocessed_train,
+        embeddings=ac_embeddings_temperature_corrected_train,
         flowdata_reference=ac_references_normalized_train,
     )
 

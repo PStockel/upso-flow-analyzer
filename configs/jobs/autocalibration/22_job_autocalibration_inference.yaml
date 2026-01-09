@@ -1,22 +1,22 @@
 ops:
-  ac_get_embedding_files:
+  ac_embedding_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-09-03 00:00:00
-      stop_time: 2025-09-05 00:00:00
-      use_features: true
-      use_full_embeddings: true
-  ac_loaded_model:
+      start_time: 2025-08-22 00:00:00
+      stop_time: 2025-08-23 00:00:00
+  ac_load_model:
     config:
       alias: champion
       registered_model_name: ac-bayesianridge-Ptn0006-LCU_Foster_Separator_801
       run_id: ''
       version: 0
 resources:
-  configuration_storage:
+  datahandler_input_storage:
     config:
-      input_base_path: az://results
+      experiment_id: LCU_Foster_Separator_801
+      sensor_id: rofm-n01-0006
+      subfolder: res
   empty_processed:
     config:
       empty_processed: false
