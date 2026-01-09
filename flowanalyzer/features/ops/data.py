@@ -20,8 +20,8 @@ def read_state_data_from_hdf5(
         Dictionary of configurations used during data logging.
     """
 
-    with sensor_file.get() as h5file:
-        with Hdf5FileDataRecord.reader(h5file, allow_unsafe_config_reads=True) as data_log:
+    with sensor_file.get() as buffer:
+        with Hdf5FileDataRecord.reader(buffer, allow_unsafe_config_reads=True) as data_log:
             state_data_list = []
             config = data_log.config
             for state_data in data_log.iter_state_data():

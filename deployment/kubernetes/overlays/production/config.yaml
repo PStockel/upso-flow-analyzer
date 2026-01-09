@@ -10,6 +10,7 @@ data:
   DAGSTER_K8S_PIPELINE_RUN_NAMESPACE: "dagster-prod"
   INPUT_DATA_LOCATION: "az://iothub"
   OUTPUT_DATA_LOCATION: "az://results"
+  OUTPUT_DELTA_LAKE_LOCATION: "az://deltalake"
   REFERENCE_DATA_LOCATION: "az://reference"
   REFERENCE_OUTPUT_DATA_LOCATION: "az://results"
   DATASET_LOCATION: "az://datasets"

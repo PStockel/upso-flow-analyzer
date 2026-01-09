@@ -52,6 +52,8 @@ class VersionedModel(ABC):
     def to_params_dict(self, exclude: list[str] = []) -> dict:
         """
         Converts all model parameters to a flat dictionary, flattening nested dicts of any depth.
+        Is mainly used to log attributes of a VersionedModel as params to MLflow.
+
         Args:
             exclude (list[str]): List of parameter names to exclude from the dictionary.
         Returns:

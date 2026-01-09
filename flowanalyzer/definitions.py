@@ -58,6 +58,11 @@ from flowanalyzer.datasets.assets import (
     dataset_test_references,
 )
 from flowanalyzer.datasets.configs import DatasetPipelineConfig
+from flowanalyzer.emlichheim.assets_emlichheim import (
+    em_fit_and_log_noise_cleaning_model,
+    em_noise_cleaning_model,
+    em_process_doppler_signals,
+)
 from flowanalyzer.features.assets import datahandler_features
 from flowanalyzer.fingerprint.assets import (
     fp_model,
@@ -88,6 +93,7 @@ from flowanalyzer.resources import (
     dataset_storage,
     emat_input_storage,
     empty_processed,
+    output_delta_lake_storage,
     output_storage,
     reference_output_storage,
     reference_storage,
@@ -242,6 +248,27 @@ job_flowregime_estimation = define_asset_job(
 )
 
 
+# EMLICHHEIM DOPPLER EXTRACTION
+job_emlichheim_fitting = define_asset_job(
+    name=Jobnames.emlichheim_fitting,
+    selection=[
+        get_sensor_files,
+        em_fit_and_log_noise_cleaning_model,
+    ],
+    description="Job to fit transfer function for emlichheim doppler extraction.",
+)
+
+job_emlichheim_inference = define_asset_job(
+    name=Jobnames.emlichheim_inference,
+    selection=[
+        get_sensor_files,
+        em_process_doppler_signals,
+        em_noise_cleaning_model,
+    ],
+    description="Job to extract features from the data.",
+)
+
+
 def get_job_list():
     """returns a list of all jobs"""
 
@@ -256,6 +283,8 @@ def get_job_list():
         job_autocalibration_inference,
         job_autocalibration_test,
         job_pretrained_backbone,
+        job_emlichheim_fitting,
+        job_emlichheim_inference,
         job_datahandler_emulation,
         job_flowregime_estimation,
     ]
@@ -267,6 +296,7 @@ def get_resources():
         "emat_input_storage": emat_input_storage,
         "datahandler_input_storage": datahandler_input_storage,
         "output_storage": output_storage,
+        "output_storage_delta_lake": output_delta_lake_storage,
         "reference_storage": reference_storage,
         "reference_output_storage": reference_output_storage,
         "dataset_storage": dataset_storage,
@@ -346,6 +376,11 @@ def get_assets_list():
         # OTHER ASSETS
         sensor_configuration,
         get_sensor_files,
+        pretrained_backbone,
+        # Ehmlichheim Assets
+        em_process_doppler_signals,
+        em_noise_cleaning_model,
+        em_fit_and_log_noise_cleaning_model,
     ]
 
 

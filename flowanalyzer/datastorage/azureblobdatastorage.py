@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
+import polars as pl
 from azure.core.exceptions import ResourceNotFoundError
 from azure.identity import DefaultAzureCredential
 from azure.storage.blob import BlobServiceClient
@@ -402,3 +403,25 @@ class AzureBlobDataStorage(DataStorage):
                     f"Error moving '{source_path}' to '{destination_path}' "
                     f"across storage types: {error}"
                 ) from error
+
+    def read_delta(self, path: str | Path) -> pl.DataFrame:
+        """
+        Reads a Delta Lake table from the specified path.
+
+        Args:
+            path (str | Path): The path to the Delta Lake table.
+
+        Returns:
+            pl.DataFrame: The Delta Lake table as a Polars DataFrame.
+        """
+        return super().read_delta(path=path)
+
+    def write_delta(self, path: str | Path, table: pl.DataFrame) -> None:
+        """
+        Writes a Delta Lake table to the specified path.
+
+        Args:
+            path (str | Path): The path to the Delta Lake table.
+            table (pl.DataFrame): The Polars DataFrame to write.
+        """
+        return super().write_delta(path=path, table=table)

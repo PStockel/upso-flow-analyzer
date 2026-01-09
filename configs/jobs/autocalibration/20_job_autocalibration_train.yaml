@@ -19,7 +19,7 @@ ops:
       file_extension: .parquet
   ac_embedding_references_filtered:
     config:
-      apply_preprocessing: true
+      apply_preprocessing: false
       max_time_diff: 1500
       median_filter_window_size: 90
   ac_flow_normalization_parameters:

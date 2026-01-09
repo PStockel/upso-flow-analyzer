@@ -79,6 +79,12 @@ class OutputStorageConfig(ResourceConfig):
     experiment_id: str = "LCU_Foster_Separator_801"
 
 
+class OutputDeltaLakeStorageConfig(ResourceConfig):
+    """Configuration for output data storage."""
+
+    output_base_path: str = os.getenv("OUTPUT_DELTA_LAKE_LOCATION")
+
+
 class ReferenceStorageConfig(ResourceConfig):
     """Configuration for reference data storage."""
 
@@ -145,11 +151,23 @@ def datahandler_input_storage(context: InitResourceContext) -> DataStorage:
     return storage
 
 
+# TODO (André): This is quite repetitive. Can we apply DRY principles here?
+
+
 @resource(config_schema=OutputStorageConfig.to_config_schema())
 def output_storage(context: InitResourceContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the output data path."""
     config = OutputStorageConfig.from_context(context)
     data_path = get_joined_path(config.output_base_path, [config.sensor_id, config.experiment_id])
+    storage = create_data_storage(data_path)
+    return storage
+
+
+@resource(config_schema=OutputDeltaLakeStorageConfig.to_config_schema())
+def output_delta_lake_storage(context: InitResourceContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the output delta lake data path."""
+    config = OutputDeltaLakeStorageConfig.from_context(context)
+    data_path = config.output_base_path
     storage = create_data_storage(data_path)
     return storage
 
@@ -180,6 +198,8 @@ def dataset_storage(context: InitResourceContext) -> DataStorage:
     return storage
 
 
+# TODO (André): Split up in two resources yielding a client and a run
+# Make sure we have a single run_id per job
 class MlflowTrackingWithRunName(ConfigurableResource):
     """
     Resource for MLflow tracking with automatic run naming.
@@ -194,7 +214,11 @@ class MlflowTrackingWithRunName(ConfigurableResource):
     @contextmanager
     def yield_for_execution(self, context: InitResourceContext):
         """Context manager to yield the MLflow client with the run name set."""
-        should_skip_run = [Jobnames.fingerprint_inference, Jobnames.autocalibration_inference]
+        should_skip_run = [
+            Jobnames.fingerprint_inference,
+            Jobnames.autocalibration_inference,
+            Jobnames.emlichheim_inference,
+        ]
 
         experiment_name = get_experiment_name(context.run.job_name)
         mlflow_config = {

@@ -10,6 +10,7 @@ from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 
 
+# TODO (André): Add type hint for model
 def log_abstract_model(model, run_id: str, tags: dict[str, str]):
     """Logs the model to MLflow. This is the standard logging which should be extended for
     special needs of the model

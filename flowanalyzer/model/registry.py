@@ -111,6 +111,12 @@ def get_run_description(
             model=model,
             run_config=run_config,
         )
+    elif "exp" in jobname.lower():
+        return (
+            f"Model of class {type(model).__name__} trained with job {jobname}. \n"
+            f"Dagster run ID: {dagster_run_id}, MLflow run ID: {mlflow_run_id}. \n \n"
+            "This model was trained for an experimental setup. \n"
+        )
     raise ValueError(f"Unknown job type: {jobname}")
 
 

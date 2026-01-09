@@ -12,6 +12,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import BinaryIO
 
+import polars as pl
+
 
 class DataStorage(ABC):
     """
@@ -193,3 +195,64 @@ class DataStorage(ABC):
             yield buffer
             buffer.seek(0)
             self.put(path, buffer)
+
+    def read_parquet(self, path: str | Path) -> pl.DataFrame:
+        """Reads a Parquet file from the specified path into a Polars DataFrame.
+
+        Args:
+            path (str | Path): The path of the Parquet file to read.
+        Returns:
+            pl.DataFrame: The Polars DataFrame read from the Parquet file.
+        """
+        with self.get(path) as read_stream:
+            return pl.read_parquet(read_stream)
+
+    def write_parquet(self, path: str | Path, data: pl.DataFrame) -> None:
+        """Writes a Polars DataFrame to a Parquet file at the specified path.
+
+        Args:
+            path (str | Path): The path (relative to the data storage) where the
+                Parquet file will be written.
+
+            data (pl.DataFrame): The Polars DataFrame to write.
+        """
+        with self.open_write_stream(path) as write_stream:
+            data.write_parquet(write_stream)
+
+    @abstractmethod
+    def read_delta(self, path: str | Path) -> pl.DataFrame:
+        """Reads a Delta table from the specified path into a Polars DataFrame.
+
+        Args:
+            path (str | Path): The path of the Delta table to read.
+
+        Returns:
+            pl.DataFrame: The Polars DataFrame read from the Delta table.
+        """
+        raise NotImplementedError(
+            "Delta Lake reading not implemented for the current data storage backend."
+        )
+
+    @abstractmethod
+    def write_delta(
+        self,
+        path: str | Path,
+        data: pl.DataFrame,
+        delta_merge_options: dict[str, str] | None = None,
+        partition_cols: list[str] | None = None,
+    ) -> None:
+        """Writes a Polars DataFrame to a Delta table at the specified path.
+
+        Args:
+            path (str | Path): The path (relative to the data storage) where the
+                Delta table will be written.
+            data (pl.DataFrame): The Polars DataFrame to write.
+            delta_merge_options (dict[str, str], optional): Additional options for delta merge.
+                Defaults to {}.
+
+        Returns:
+            None
+        """
+        raise NotImplementedError(
+            "Delta Lake writing not implemented for the current data storage backend."
+        )
