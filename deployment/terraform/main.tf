@@ -14,7 +14,7 @@ resource "azurerm_resource_group" "rg" {
 }
 
 module "aks_workload_identity" {
-  source = "git::ssh://git@github.com/gaia-nxt/terraform-modules.git?ref=aks/workload-identity/v1.0.2"
+  source = "git::ssh://git@github.com/flowmeter-nxt/gaia-terraform-modules.git?ref=aks/workload-identity/v1.0.2"
 
   location               = var.resource_group_location
   resource_group_name    = azurerm_resource_group.rg.name
@@ -26,7 +26,7 @@ module "aks_workload_identity" {
 }
 
 module "aks_workload_identity_external_secrets" {
-  source = "git::ssh://git@github.com/gaia-nxt/terraform-modules.git?ref=aks/workload-identity/v1.0.2"
+  source = "git::ssh://git@github.com/flowmeter-nxt/gaia-terraform-modules.git?ref=aks/workload-identity/v1.0.2"
 
   location               = var.resource_group_location
   resource_group_name    = azurerm_resource_group.rg.name
