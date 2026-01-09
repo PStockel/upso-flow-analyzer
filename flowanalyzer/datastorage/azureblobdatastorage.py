@@ -416,12 +416,26 @@ class AzureBlobDataStorage(DataStorage):
         """
         return super().read_delta(path=path)
 
-    def write_delta(self, path: str | Path, table: pl.DataFrame) -> None:
+    def write_delta(
+        self,
+        path: str | Path,
+        data: pl.DataFrame,
+        delta_merge_options: dict[str, str] | None = None,
+        partition_cols: list[str] | None = None,
+    ):
         """
         Writes a Delta Lake table to the specified path.
 
         Args:
             path (str | Path): The path to the Delta Lake table.
-            table (pl.DataFrame): The Polars DataFrame to write.
+            data (pl.DataFrame): The Polars DataFrame to write.
+            delta_merge_options (dict[str, str] | None, optional): Options for delta merge.
+                Defaults to None.
+            partition_cols (list[str] | None, optional): Columns to partition by. Defaults to None.
         """
-        return super().write_delta(path=path, table=table)
+        return super().write_delta(
+            path=path,
+            data=data,
+            delta_merge_options=delta_merge_options,
+            partition_cols=partition_cols,
+        )
