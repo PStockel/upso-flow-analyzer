@@ -106,7 +106,7 @@ jobs:
           echo "::add-mask::$AZ_TOKEN"
           echo "AZ_TOKEN=$AZ_TOKEN" >> "$GITHUB_OUTPUT"
 
-      - uses: flowmeter-nxt/.github/actions/build-and-deploy-container@feat/variables-for-tf-env
+      - uses: flowmeter-nxt/.github/.github/actions/build-and-deploy-container@feat/variables-for-tf-env
         with:
           azure-tenant-id: ${{ vars.AZURE_TENANT_ID }}
           azure-client-id: ${{ vars.AZURE_CLIENT_ID }}
