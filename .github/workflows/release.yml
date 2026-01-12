@@ -86,6 +86,7 @@ jobs:
 
 # Application Deployment Jobs
   build-and-deploy-image:
+    name: 🚀 Release and Deploy Image
     runs-on: ubuntu-latest
     environment: ${{ needs.set-environment.outputs.environment }}
     needs:
@@ -107,7 +108,7 @@ jobs:
           echo "::add-mask::$AZ_TOKEN"
           echo "AZ_TOKEN=$AZ_TOKEN" >> "$GITHUB_OUTPUT"
 
-      - uses: flowmeter-nxt/.github/.github/actions/build-and-deploy-container@feat/variables-for-tf-env
+      - uses: flowmeter-nxt/.github/.github/actions/build-and-deploy-container@v1
         with:
           azure-tenant-id: ${{ vars.AZURE_TENANT_ID }}
           azure-client-id: ${{ vars.AZURE_CLIENT_ID }}
@@ -126,6 +127,7 @@ jobs:
 
   # Infrastructure Deployment Jobs
   deploy-infrastructure:
+    name: 🛠 Terraform Deploy Infrastructure
     uses: flowmeter-nxt/.github/.github/workflows/tf-deploy-template.yml@feat/variables-for-tf-env
     needs:
       - set-environment
