@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.0](https://github.com/flowmeter-nxt/upso-flow-analyzer/compare/v0.2.0...v0.3.0) (2026-01-12)
+
+### Features
+
+- use v1 of gitgh ([#210](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/210)) ([8f7dfc1](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/8f7dfc144eb9226189c48cb2c2d9a39567d97229))
+
+### Bug Fixes
+
+- do not include components in tag ([#208](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/208)) ([1804622](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/1804622f1ec4fbefe43d2263c2314a3e72ba2a03))
+
 ## [0.2.0](https://github.com/flowmeter-nxt/upso-flow-analyzer/compare/flowanalyzer-v0.1.0...flowanalyzer-v0.2.0) (2026-01-12)
 
 ### Features
