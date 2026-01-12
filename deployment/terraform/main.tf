@@ -8,6 +8,14 @@ module "naming" {
   ]
 }
 
+removed {
+  from = azurerm_resource_group.rg
+
+  lifecycle {
+    destroy = false
+  }
+}
+
 data "azurerm_resource_group" "rg" {
   location = var.resource_group_location
   name     = module.naming.resource_group.name
