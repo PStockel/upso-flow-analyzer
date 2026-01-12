@@ -59,6 +59,9 @@ jobs:
 
       - name: 🧪 Run tests
         shell: bash
+        env:
+          UV_INDEX_AZ_SLID_USERNAME: user
+          UV_INDEX_AZ_SLID_PASSWORD: ${{ steps.get_access_token.outputs.AZ_TOKEN }}
         run: |
           # to ensure the script fails if any command fails
           set -o pipefail
