@@ -87,6 +87,7 @@ jobs:
 # Application Deployment Jobs
   build-and-deploy-image:
     runs-on: ubuntu-latest
+    environment: ${{ needs.set-environment.outputs.environment }}
     needs:
       - set-environment
       - set-image-tag
