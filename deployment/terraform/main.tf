@@ -17,8 +17,7 @@ removed {
 }
 
 data "azurerm_resource_group" "rg" {
-  location = var.resource_group_location
-  name     = module.naming.resource_group.name
+  name = module.naming.resource_group.name
 }
 
 module "aks_workload_identity" {
