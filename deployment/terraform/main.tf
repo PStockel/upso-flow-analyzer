@@ -8,7 +8,7 @@ module "naming" {
   ]
 }
 
-resource "azurerm_resource_group" "rg" {
+data "azurerm_resource_group" "rg" {
   location = var.resource_group_location
   name     = module.naming.resource_group.name
 }
@@ -17,7 +17,7 @@ module "aks_workload_identity" {
   source = "git::ssh://git@github.com/flowmeter-nxt/gaia-terraform-modules.git?ref=aks/workload-identity/v1.0.2"
 
   location               = var.resource_group_location
-  resource_group_name    = azurerm_resource_group.rg.name
+  resource_group_name    = data.azurerm_resource_group.rg.name
   cluster_resource_group = data.terraform_remote_state.base_infra.outputs.base_infra.aks_cluster_rg
   cluster_name           = data.terraform_remote_state.base_infra.outputs.base_infra.aks_cluster_name
   cluster_namespace      = "dagster-${var.environment}"
@@ -29,7 +29,7 @@ module "aks_workload_identity_external_secrets" {
   source = "git::ssh://git@github.com/flowmeter-nxt/gaia-terraform-modules.git?ref=aks/workload-identity/v1.0.2"
 
   location               = var.resource_group_location
-  resource_group_name    = azurerm_resource_group.rg.name
+  resource_group_name    = data.azurerm_resource_group.rg.name
   cluster_resource_group = data.terraform_remote_state.base_infra.outputs.base_infra.aks_cluster_rg
   cluster_name           = data.terraform_remote_state.base_infra.outputs.base_infra.aks_cluster_name
   cluster_namespace      = "dagster-${var.environment}"
@@ -41,9 +41,9 @@ module "keyvault" {
   source  = "Azure/avm-res-keyvault-vault/azurerm"
   version = "0.10.1"
 
-  location            = azurerm_resource_group.rg.location
+  location            = data.azurerm_resource_group.rg.location
   name                = module.naming.key_vault.name_unique
-  resource_group_name = azurerm_resource_group.rg.name
+  resource_group_name = data.azurerm_resource_group.rg.name
   tenant_id           = data.azurerm_client_config.current.tenant_id
   private_endpoints = {
     primary = {
