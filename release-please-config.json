@@ -5,6 +5,7 @@
   "always-update": true,
   "include-v-in-tag": true,
   "include-v-in-release-name": true,
+  "include-component-in-tag": false,
   "packages": {
     ".": {
       "package-name": "flowanalyzer",
