@@ -128,7 +128,7 @@ jobs:
   # Infrastructure Deployment Jobs
   deploy-infrastructure:
     name: 🛠 Terraform Deploy Infrastructure
-    uses: flowmeter-nxt/.github/.github/workflows/tf-deploy-template.yml@feat/variables-for-tf-env
+    uses: flowmeter-nxt/.github/.github/workflows/tf-deploy-template.yml@v1
     needs:
       - set-environment
     with:
