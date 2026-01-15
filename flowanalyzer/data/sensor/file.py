@@ -2,6 +2,7 @@
 
 import datetime
 import logging
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -119,16 +120,32 @@ def collect_all_sensor_files(
     Returns:
         List[DataFile]: A list of sensor data files.
     """
-    file_list = data_storage.ls(path=sub_directory, recursive=True)
+    function_start = time.time()
 
+    if not logger:
+        logger = logging.getLogger(__name__)
+
+    logger.info("[TIMING] Starting collect_all_sensor_files")
+
+    ls_start = time.time()
+    file_list = data_storage.ls(path=sub_directory, recursive=True)
+    ls_elapsed = time.time() - ls_start
+    logger.info(
+        f"[TIMING] Storage listing completed: {ls_elapsed:.3f}s ({len(file_list)} files found)"
+    )
+
+    filter_start = time.time()
     file_list = [file for file in file_list if file.endswith(file_extension)]
 
     if filter_str:
         file_list = [file for file in file_list if filter_str in file]
+    filter_elapsed = time.time() - filter_start
+    logger.info(
+        f"[TIMING] File filtering completed: {filter_elapsed:.3f}s "
+        f"({len(file_list)} files after filtering)"
+    )
 
     if not file_list:
-        if not logger:
-            logger = logging.getLogger(__name__)
         error = FileNotFoundError(
             f"No files found in {Path(*[data_storage.base_path, sub_directory])!s} with "
             f"extension '{file_extension}' and filter '{filter_str}'."
@@ -136,10 +153,22 @@ def collect_all_sensor_files(
         logger.warning(error)
         raise error
 
+    create_objects_start = time.time()
     collected_files = [
         EmatSensorDataFile(filepath=file, storage=data_storage, config_type=filter_str)
         for file in file_list
     ]
+    create_objects_elapsed = time.time() - create_objects_start
+    logger.info(
+        f"[TIMING] File object creation: {create_objects_elapsed:.3f}s "
+        f"({len(collected_files)} file objects created)"
+    )
+
+    function_elapsed = time.time() - function_start
+    logger.info(
+        f"[TIMING] collect_all_sensor_files total: {function_elapsed:.3f}s "
+        f"({len(collected_files)} files collected)"
+    )
 
     return collected_files
 
@@ -169,6 +198,12 @@ def collect_sensor_files(  # noqa: PLR0913
     Returns:
         List[EmatSensorDataFile]: A list of sensor data files.
     """
+    function_start = time.time()
+
+    if not logger:
+        logger = logging.getLogger(__name__)
+
+    logger.info("[TIMING] Starting collect_sensor_files")
 
     start_time = datetime.datetime.strptime(start_time, "%Y-%m-%d %H:%M:%S")
     start_time = start_time.replace(tzinfo=datetime.UTC)
@@ -176,15 +211,25 @@ def collect_sensor_files(  # noqa: PLR0913
     stop_time = datetime.datetime.strptime(stop_time, "%Y-%m-%d %H:%M:%S")
     stop_time = stop_time.replace(tzinfo=datetime.UTC)
 
+    ls_start = time.time()
     file_list = data_storage.ls(path=sub_directory, recursive=True)
+    ls_elapsed = time.time() - ls_start
+    logger.info(
+        f"[TIMING] Storage listing completed: {ls_elapsed:.3f}s ({len(file_list)} files found)"
+    )
+
+    filter_start = time.time()
     file_list = [file for file in file_list if file.endswith(file_extension)]
 
     if filter_str:
         file_list = [file for file in file_list if filter_str in file]
+    filter_elapsed = time.time() - filter_start
+    logger.info(
+        f"[TIMING] File filtering completed: {filter_elapsed:.3f}s "
+        f"({len(file_list)} files after filtering)"
+    )
 
     if not file_list:
-        if not logger:
-            logger = logging.getLogger(__name__)
         error = FileNotFoundError(
             f"No sensor files found in {Path(*[data_storage.base_path, sub_directory])} with "
             f"extension {file_extension} and filter '{filter_str}'."
@@ -192,6 +237,7 @@ def collect_sensor_files(  # noqa: PLR0913
         logger.error(error)
         raise error
     else:
+        create_objects_start = time.time()
         sensor_file_list = []
         for file in file_list:
             sensor_file = EmatSensorDataFile(
@@ -200,10 +246,13 @@ def collect_sensor_files(  # noqa: PLR0913
 
             if start_time.timestamp() <= sensor_file.unix_timestamp < stop_time.timestamp():
                 sensor_file_list.append(sensor_file)
+        create_objects_elapsed = time.time() - create_objects_start
+        logger.info(
+            f"[TIMING] File object creation and time filtering: {create_objects_elapsed:.3f}s "
+            f"({len(sensor_file_list)} files in time range)"
+        )
 
         if not sensor_file_list:
-            if not logger:
-                logger = logging.getLogger(__name__)
             error = FileNotFoundError(
                 f"No sensor files found in {Path(*[data_storage.base_path, sub_directory])} "
                 f"between {start_time} and {stop_time} with extension {file_extension} and "
@@ -212,6 +261,15 @@ def collect_sensor_files(  # noqa: PLR0913
             logger.error(error)
             raise error
 
+        sort_start = time.time()
         sensor_file_list = sorted(sensor_file_list, key=lambda file: file.unix_timestamp)
+        sort_elapsed = time.time() - sort_start
+        logger.info(f"[TIMING] File sorting completed: {sort_elapsed:.3f}s")
+
+        function_elapsed = time.time() - function_start
+        logger.info(
+            f"[TIMING] collect_sensor_files total: {function_elapsed:.3f}s "
+            f"({len(sensor_file_list)} files collected)"
+        )
 
         return sensor_file_list

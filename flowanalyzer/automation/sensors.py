@@ -2,6 +2,8 @@
 Dagster sensor module for job automation.
 """
 
+import time
+
 from dagster import (
     DagsterRunStatus,
     DefaultSensorStatus,
@@ -30,6 +32,9 @@ def fingerprint_inference_sensor(context: SensorEvaluationContext):
     and current time.
     If new files are found, the sensor triggers the fingerprint inference job for the new file.
     """
+    start_time = time.time()
+    context.log.info(f"[TIMING] Starting {Jobnames.fingerprint_inference} sensor evaluation")
+
     config_storage = context.resources.configuration_storage
     job_name = Jobnames.fingerprint_inference
 
@@ -37,6 +42,12 @@ def fingerprint_inference_sensor(context: SensorEvaluationContext):
         context=context,
         job_name=job_name,
         config_storage=config_storage,
+    )
+
+    elapsed = time.time() - start_time
+    context.log.info(
+        f"[TIMING] {Jobnames.fingerprint_inference} sensor evaluation completed: "
+        f"{elapsed:.3f}s ({len(run_requests)} run requests)"
     )
     return SensorResult(run_requests=run_requests, cursor=context.cursor)
 
@@ -53,6 +64,9 @@ def autocalibration_inference_sensor(context: SensorEvaluationContext):
     and current time.
     If new files are found, the sensor triggers the autocalibration inference job for the new file.
     """
+    start_time = time.time()
+    context.log.info(f"[TIMING] Starting {Jobnames.autocalibration_inference} sensor evaluation")
+
     config_storage = context.resources.configuration_storage
     job_name = Jobnames.autocalibration_inference
 
@@ -60,6 +74,12 @@ def autocalibration_inference_sensor(context: SensorEvaluationContext):
         context=context,
         job_name=job_name,
         config_storage=config_storage,
+    )
+
+    elapsed = time.time() - start_time
+    context.log.info(
+        f"[TIMING] {Jobnames.autocalibration_inference} sensor evaluation completed: "
+        f"{elapsed:.3f}s ({len(run_requests)} run requests)"
     )
     return SensorResult(run_requests=run_requests, cursor=context.cursor)
 

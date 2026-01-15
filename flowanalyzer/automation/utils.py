@@ -4,6 +4,7 @@ Functions needed for  applying sensors for the purpose of scheduling and trigger
 
 import datetime
 import logging
+import time
 from pathlib import Path
 
 from dagster import (
@@ -103,31 +104,59 @@ def load_job_configurations(
         job_config (list[dict]): List of job configuration dictionaries
             from the loaded yaml file.
     """
+    load_start_time = time.time()
     job_configurations = []
+
+    logger.info("[TIMING] Starting job configuration loading")
+    list_start = time.time()
     file_paths = config_storage.ls()
     job_config_files = [file_path for file_path in file_paths if job_name in file_path]
+    list_elapsed = time.time() - list_start
+    logger.info(
+        f"[TIMING] Config files listing completed: {list_elapsed:.3f}s "
+        f"({len(job_config_files)} config files found)"
+    )
 
     if not job_config_files:
         logger.warning(
             f"No configuration files found in {config_storage.base_path} for job {job_name}."
             f"Skipping load and returning empty configuration.",
         )
+        return job_configurations
 
-    for job_config_file_path in job_config_files:
+    logger.info(f"[TIMING] Loading {len(job_config_files)} config files")
+    load_files_start = time.time()
+    for i, job_config_file_path in enumerate(job_config_files):
         sensor_id = job_config_file_path.split("_sen_")[-1].split("_exp_")[0]
         experiment_id = job_config_file_path.split("_exp_")[-1].split(".")[0]
 
         config_file_path = f"{job_name}_sen_{sensor_id}_exp_{experiment_id}.yaml"
         logger.info(f"Loading configuration from '{config_file_path}'")
 
+        file_load_start = time.time()
         try:
             job_config = load_from_yaml(input_storage=config_storage, file_path=config_file_path)
             job_configurations.append(job_config)
+            file_load_elapsed = time.time() - file_load_start
+            logger.info(
+                f"[TIMING] Config file {i + 1}/{len(job_config_files)} loaded: "
+                f"{file_load_elapsed:.3f}s"
+            )
         except Exception:
+            file_load_elapsed = time.time() - file_load_start
             logger.warning(
                 f"Configuration file with path {config_file_path} could not be loaded. File "
-                f"skipped",
+                f"skipped. Time: {file_load_elapsed:.3f}s",
             )
+
+    load_files_elapsed = time.time() - load_files_start
+    logger.info(
+        f"[TIMING] All config files loading completed: {load_files_elapsed:.3f}s "
+        f"({len(job_configurations)} configs loaded)"
+    )
+
+    load_elapsed = time.time() - load_start_time
+    logger.info(f"[TIMING] load_job_configurations total: {load_elapsed:.3f}s")
 
     return job_configurations
 
@@ -154,12 +183,15 @@ def get_oldest_unprocessed_hour(
         tuple[datetime, datetime]: The oldest unprocessed hour of input file timestamps (start
             and stop time)
     """
+    start_time = time.time()
 
     processed_timestamps = get_processed_timestamps(
         job_name=job_name,
         output_storage=output_storage,
         logger=logger,
     )
+
+    compute_start = time.time()
     input_timestamps = [file.dt_timestamp for file in input_files]
     unprocessed_hours = {
         input_timestamp.replace(minute=0, second=0)
@@ -167,9 +199,20 @@ def get_oldest_unprocessed_hour(
         if input_timestamp not in processed_timestamps
     }
     if not unprocessed_hours:
+        elapsed = time.time() - start_time
+        logger.info(
+            f"[TIMING] get_oldest_unprocessed_hour completed (no unprocessed): {elapsed:.3f}s"
+        )
         return None, None
     oldest_unprocessed_hour_start = sorted(list(unprocessed_hours))[0]
     oldest_unprocessed_hour_stop = oldest_unprocessed_hour_start + datetime.timedelta(hours=1)
+
+    compute_elapsed = time.time() - compute_start
+    elapsed = time.time() - start_time
+    logger.info(
+        f"[TIMING] get_oldest_unprocessed_hour completed: {elapsed:.3f}s "
+        f"(compute: {compute_elapsed:.3f}s, {len(unprocessed_hours)} unprocessed hours)"
+    )
 
     return oldest_unprocessed_hour_start, oldest_unprocessed_hour_stop
 
@@ -194,17 +237,32 @@ def get_processed_timestamps(
     Returns:
         list[datetime.datetime]: Timestamp list of previously processed files.
     """
+    start_time = time.time()
     processed_file_path = Path(job_name, Filenames.processed_files_json)
+
+    load_start = time.time()
     try:
         processed_timestamps = load_from_json(output_storage, processed_file_path)
+        load_elapsed = time.time() - load_start
+
+        parse_start = time.time()
         processed_timestamps_utc = [
             datetime.datetime.strptime(timestamp, time_format).replace(tzinfo=time_zone)
             for timestamp in processed_timestamps
         ]
+        parse_elapsed = time.time() - parse_start
+
+        elapsed = time.time() - start_time
+        logger.info(
+            f"[TIMING] get_processed_timestamps completed: {elapsed:.3f}s "
+            f"(load: {load_elapsed:.3f}s, parse: {parse_elapsed:.3f}s, "
+            f"{len(processed_timestamps_utc)} timestamps)"
+        )
     except FileNotFoundError:
+        load_elapsed = time.time() - load_start
         logger.warning(
             f"Processed timestamps file not found: {processed_file_path}."
-            f" Skipping load and returning empty list.",
+            f" Skipping load and returning empty list. Time: {load_elapsed:.3f}s",
         )
         processed_timestamps_utc = []
     return processed_timestamps_utc
@@ -218,6 +276,7 @@ def get_active_job_runs(context: SensorEvaluationContext, job_name: str) -> list
     Returns:
         active_runs: A list of active runs for the specified job.
     """
+    start_time = time.time()
 
     active_runs = [
         r
@@ -233,6 +292,12 @@ def get_active_job_runs(context: SensorEvaluationContext, job_name: str) -> list
             ),
         )
     ]
+
+    elapsed = time.time() - start_time
+    context.log.info(
+        f"[TIMING] get_active_job_runs completed: {elapsed:.3f}s ({len(active_runs)} active runs)"
+    )
+
     return active_runs
 
 
