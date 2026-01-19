@@ -421,6 +421,7 @@ class AzureBlobDataStorage(DataStorage):
         path: str | Path,
         data: pl.DataFrame,
         delta_merge_options: dict[str, str] | None = None,
+        allow_schema_evolution: bool = False,
         partition_cols: list[str] | None = None,
     ):
         """
@@ -431,11 +432,14 @@ class AzureBlobDataStorage(DataStorage):
             data (pl.DataFrame): The Polars DataFrame to write.
             delta_merge_options (dict[str, str] | None, optional): Options for delta merge.
                 Defaults to None.
+            allow_schema_evolution (bool, optional): If True, allows schema evolution during
+                the write operation. Defaults to False.
             partition_cols (list[str] | None, optional): Columns to partition by. Defaults to None.
         """
         return super().write_delta(
             path=path,
             data=data,
             delta_merge_options=delta_merge_options,
+            allow_schema_evolution=allow_schema_evolution,
             partition_cols=partition_cols,
         )

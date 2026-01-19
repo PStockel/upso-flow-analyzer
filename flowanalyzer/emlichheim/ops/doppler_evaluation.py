@@ -1,5 +1,6 @@
 """Doppler evaluation functions for Emlichheim flow analyzer data."""
 
+import logging
 from collections.abc import Iterator
 
 import numpy as np
@@ -66,8 +67,8 @@ def get_nco_frequency(sensor_file: EmatSensorDataFile) -> float:
 
 
 def read_doppler_signals_from_hdf5(
-    sensor_file: EmatSensorDataFile, *, swap_sensors: bool
-) -> Iterator[DopplerStateData]:
+    sensor_file: EmatSensorDataFile, *, swap_sensors: bool, logger: logging.Logger
+) -> Iterator[DopplerStateData | None]:
     """Read doppler signals from the given EmatSensorDataFile.
     Args:
         sensor_file: EmatSensorDataFile instance to read from.
@@ -75,6 +76,7 @@ def read_doppler_signals_from_hdf5(
 
     Returns:
         Iterator of DopplerStateData instances containing doppler signal data.
+        If a state does not contain meaningful data, None is yielded.
     """
 
     with sensor_file.get() as buffer:
@@ -108,25 +110,32 @@ def read_doppler_signals_from_hdf5(
             key_01_bwd = StateDataKey(0, sensor_a, WaveformDataType.COMPLEX_IQ_BACKWARD)
 
             for state_data in data_log.iter_state_data():
-                should_process = len(tx_sequence) == 1 or (
-                    len(tx_sequence) == MULTI_SEQUENCE_LENGTH and state_data.super_loop_iter == 0
-                )
-
-                if should_process:
-                    doppler_state = DopplerStateData(
-                        timestamps=state_data.get_timestamps(),
-                        iq_noise_fwd=state_data.get_data(key_01_fwd),
-                        iq_noise_bwd=state_data.get_data(key_01_bwd),
-                        iq_doppler_fwd=state_data.get_data(key_00_fwd),
-                        iq_doppler_bwd=state_data.get_data(key_00_bwd),
+                try:
+                    should_process = len(tx_sequence) == 1 or (
+                        len(tx_sequence) == MULTI_SEQUENCE_LENGTH
+                        and state_data.super_loop_iter == 0
                     )
-                    yield doppler_state
+
+                    if should_process:
+                        doppler_state = DopplerStateData(
+                            timestamps=state_data.get_timestamps(),
+                            iq_noise_fwd=state_data.get_data(key_01_fwd),
+                            iq_noise_bwd=state_data.get_data(key_01_bwd),
+                            iq_doppler_fwd=state_data.get_data(key_00_fwd),
+                            iq_doppler_bwd=state_data.get_data(key_00_bwd),
+                        )
+                        yield doppler_state
+                except Exception as e:
+                    logger.warning(
+                        f"Could not read doppler signals from state {state_data.state_iter}: {e}"
+                    )
+                    yield None
 
 
 def check_batch_size_doppler_data(
     sensor_files: list[EmatSensorDataFile],
     batch_size_in: int,
-    logger,
+    logger: logging.Logger,
 ) -> int:
     """Check and adjust the batch size for processing state data from sensor files.
     This assumes that a single file fits into memory.
@@ -144,6 +153,7 @@ def check_batch_size_doppler_data(
                 read_doppler_signals_from_hdf5(
                     sensor_file=sensor_file,
                     swap_sensors=True,
+                    logger=logger,
                 )
             )
             if len(state_dict_list) > 0:
@@ -176,12 +186,15 @@ def check_batch_size_doppler_data(
     return batch_size
 
 
-def evaluate_doppler_signals(cleaned_iq: np.ndarray, nco_frequency: float) -> np.ndarray:
+def evaluate_doppler_signals(
+    cleaned_iq: np.ndarray, nco_frequency: float, channel_slice: slice
+) -> np.ndarray:
     """Evaluate the cleaned doppler signals from a single measurement.
 
     Args:
         cleaned_iq(np.ndarray): Cleaned IQ data of shape (num_samples, num_channels).
         nco_frequency (float): NCO frequency.
+        channel_slice (slice): Slice to select specific channels.
 
     Returns:
         np.ndarray: Evaluated doppler velocity signal.
@@ -192,7 +205,10 @@ def evaluate_doppler_signals(cleaned_iq: np.ndarray, nco_frequency: float) -> np
     doppler_prf = 1.0 / 1.24e-3
     v_ph = 2651.0
 
-    doppler_shift = np.sum(cleaned_iq[:-1, :] * np.conj(cleaned_iq[1:, :]), axis=1)
+    # Apply channel slice
+    cleaned_iq_sliced = cleaned_iq[:, channel_slice]
+
+    doppler_shift = np.sum(cleaned_iq_sliced[:-1, :] * np.conj(cleaned_iq_sliced[1:, :]), axis=1)
 
     n = 500
     b = np.ones(n) / n

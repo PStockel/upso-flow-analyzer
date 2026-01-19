@@ -1,12 +1,12 @@
 ops:
-  em_process_doppler_signals:
+  em_doppler_signals_processed:
     config:
       batch_size: 10
   em_noise_cleaning_model:
     config:
       alias: champion
       registered_model_name: ex-emlichheimnoisecleaning-Ptn0012-EM71_Doppler
-      run_id: 9e0881bcb9bc4e9996592308f7cfb4f8
+      run_id: 3d8ad495c8fa45a788ab226a8c40c793
       version: 0
   get_sensor_files:
     config:
@@ -24,6 +24,9 @@ resources:
     config:
       experiment_id: Harbour_EM71_Doppler
       sensor_id: rofm-n01-0012
+  empty_processed:
+    config:
+      empty_processed: false
   set_configuration:
     config:
       save_as_sensor_config: false

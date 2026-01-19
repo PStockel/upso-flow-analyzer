@@ -273,6 +273,7 @@ class LocalDataStorage(DataStorage):
         path: str | Path,
         data: pl.DataFrame,
         delta_merge_options: dict[str, str] | None = None,
+        allow_schema_evolution: bool = False,
         partition_cols: list[str] | None = None,
     ):
         """Writes a Polars DataFrame to a Delta table at the specified path.
@@ -282,6 +283,8 @@ class LocalDataStorage(DataStorage):
             data (pl.DataFrame): The Polars DataFrame to write.
             partition_cols (list[str], optional): Columns to partition the Delta table by.
                 Only used for initial write. Defaults to None.
+            allow_schema_evolution (bool, optional): If True, allows schema evolution.
+                Defaults to False.
             delta_merge_options (dict[str, str], optional): Options for Delta merge
                 operations. Defaults to None.
 
@@ -295,6 +298,14 @@ class LocalDataStorage(DataStorage):
                 If the DataFrame contains data types that could not be cast to their
                 primitive type.
         """
+
+        if allow_schema_evolution and delta_merge_options is None:
+            raise ValueError(
+                "delta_merge_options must be provided when allow_schema_evolution is True."
+            )
+
+        if allow_schema_evolution:
+            delta_merge_options = delta_merge_options | {"merge_schema": True}
 
         delta_path = self._resolve_path(path)
         delta_path.parent.mkdir(parents=True, exist_ok=True)

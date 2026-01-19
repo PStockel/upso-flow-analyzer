@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.18.4"
+__generated_with = "0.19.4"
 app = marimo.App(width="medium")
 
 
@@ -29,7 +29,7 @@ def _(create_data_storage, os):
     storage = create_data_storage(path=os.getenv("OUTPUT_DELTA_LAKE_LOCATION"))
     type(storage)
 
-    storage.ls(recursive=True)
+    storage.ls(recursive=True)[:10]
     return (storage,)
 
 
@@ -38,6 +38,12 @@ def _(storage):
     df_dagster = storage.read_delta("71_job_exp_emlichheim_inference/doppler_velocities.delta").sort("timestamp", "source_file")
     df_dagster.head()
     return (df_dagster,)
+
+
+@app.cell
+def _(df_dagster):
+    df_dagster.columns
+    return
 
 
 @app.cell
@@ -60,11 +66,6 @@ def _(df_dagster, pl, px):
         y="flow_velocity",
         color="source_file",
     )
-    return
-
-
-@app.cell
-def _():
     return
 
 

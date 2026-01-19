@@ -44,6 +44,13 @@ download_raw:
 		--dest ./data/raw_data \
 		--max-files 4
 
+download_emlichheim_results:
+	uv run scripts/download_raw_data.py 2025-12-16 \
+		--source az://results/rofm-n01-0012/Harbour_EM71_Doppler/71_job_exp_emlichheim_inference/flows \
+		--dest ./data/az/results \
+		--extension .parquet \
+		--max-files 4
+
 emlichheim_fitting::
 	dagster job execute -m flowanalyzer.definitions -j 70_job_exp_emlichheim_fitting --config ./configs/jobs/emlichheim/70_job_exp_emlichheim_fitting.yaml
 

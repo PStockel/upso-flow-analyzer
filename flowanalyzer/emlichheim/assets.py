@@ -1,17 +1,17 @@
 """Assets for calculation of doppler data for the sensors at Emlichheim."""
 
-from datetime import datetime
+from collections.abc import Iterator
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
-import numpy as np
-import polars as pl
 from dagster import AssetExecutionContext, Output, asset
 
+from flowanalyzer.automation.utils import update_processed_timestamps
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.emlichheim.configs import ModelConfig, ProcessingConfig
+from flowanalyzer.emlichheim.data import create_doppler_velocity_dataframe
 from flowanalyzer.emlichheim.ops.doppler_evaluation import (
+    DopplerStateData,
     check_batch_size_doppler_data,
     evaluate_doppler_signals,
     get_nco_frequency,
@@ -50,14 +50,20 @@ def em_noise_cleaning_model(
 
 
 @asset(
-    required_resource_keys={"mlflow_resource"},
+    required_resource_keys={"mlflow_resource", "set_configuration"},
     group_name="emlichheim",
 )
-def em_fit_and_log_noise_cleaning_model(
+def em_logged_noise_cleaning_model(
     context: AssetExecutionContext,
     sensor_files: list[EmatSensorDataFile],
 ):
     """Asset to log the transfer function to MLflow."""
+
+    if context.resources.set_configuration:
+        metadata = {"sensor_config_run": "true"}
+        return Output(None, metadata=metadata)
+    else:
+        metadata = None
 
     nco_frequency = get_nco_frequency(sensor_files[0])
 
@@ -87,7 +93,9 @@ def em_fit_and_log_noise_cleaning_model(
     # Collect all doppler states from sensor files
     for sensor_file in sensor_files[:max_file_num]:
         doppler_states_all_files.extend(
-            read_doppler_signals_from_hdf5(sensor_file=sensor_file, swap_sensors=True)
+            read_doppler_signals_from_hdf5(
+                sensor_file=sensor_file, swap_sensors=True, logger=context.log
+            )
         )
 
     noise_cleaning_model.fit(doppler_states=doppler_states_all_files)
@@ -121,17 +129,19 @@ def em_fit_and_log_noise_cleaning_model(
         run_config=run_config,
     )
 
+    return Output(None, metadata=metadata)
+
 
 @asset(
     required_resource_keys={"output_storage", "output_storage_delta_lake", "set_configuration"},
     group_name="emlichheim",
 )
-def em_process_doppler_signals(
+def em_doppler_signals_processed(
     context: AssetExecutionContext,
     sensor_files: list[EmatSensorDataFile],
-    em_noise_cleaning_model: EmlichheimNoiseCleaningModel,
+    em_noise_cleaning_model: EmlichheimNoiseCleaningModel | None,
     config: ProcessingConfig,
-) -> None:
+) -> Output[None]:
     """
     Asset to calculate the doppler velocity for all loaded sensor files using the transfer model.
 
@@ -145,96 +155,118 @@ def em_process_doppler_signals(
     Args:
         context (AssetExecutionContext): Dagster asset execution context.
         sensor_files (list[EmatSensorDataFile]): List of sensor data files to process.
-        emlichheim_transfer_model (EmlichheimNoiseCleaningModel): Pre-trained transfer model
-            for cleaning doppler data.
+        em_noise_cleaning_model (EmlichheimNoiseCleaningModel): Pre-trained transfer model
+            for cleaning doppler data. None if in sensor_config run.
         config (ProcessingConfig): Configuration parameters for processing.
     Returns:
-        None
+        Output[None]: Output object indicating completion of processing.
     """
 
     if context.resources.set_configuration:
-        pass
+        metadata = {"sensor_config_run": "true"}
+        return Output(None, metadata=metadata)
     else:
-        # We iterate over all sensor files and run the cleaning
-        # for each state in the file. The states are yielded.
+        metadata = None
 
-        for sensor_file in sensor_files:
-            timestamps = []
-            velocities = []
+    # We iterate over all sensor files and run the cleaning
+    # for each state in the file. The states are yielded.
 
-            doppler_state_dicts = read_doppler_signals_from_hdf5(
-                sensor_file=sensor_file, swap_sensors=True
-            )
+    for num_sensor_file, sensor_file in enumerate(sensor_files):
+        context.log.info(
+            f"Processing doppler signals for sensor file {num_sensor_file + 1}/"
+            f"{len(sensor_files)}: {sensor_file.filename}"
+        )
 
-            # 396 to 420 in script
-            for i, state in enumerate(doppler_state_dicts):
-                context.log.info(f"Cleaning doppler state {i + 1} in file {sensor_file.filename}")
+        timestamps = []
+        velocities = []
 
-                timestamps.append(state.timestamps[1:])  # skip first timestamp
+        doppler_state_dicts: Iterator[DopplerStateData | None] = read_doppler_signals_from_hdf5(
+            sensor_file=sensor_file,
+            swap_sensors=True,
+            logger=context.log,
+        )
 
-                # shape (num_samples, num_channels)
-                # corresponds to cleaned_iq in script
-
-                cleaned_doppler_state = em_noise_cleaning_model.transfer_function_model.predict(
-                    [state],
-                )
-
-                velocities.append(
-                    evaluate_doppler_signals(
-                        cleaned_doppler_state[:, 20:30],
-                        nco_frequency=em_noise_cleaning_model.transfer_function_model.unwrap_python_model().nco_frequency,
-                    )
-                )
-
-            job_name = context.job_name
-
-            output_storage: DataStorage = context.resources.output_storage
-            output_storage_delta_lake: DataStorage = context.resources.output_storage_delta_lake
-
-            filename = sensor_file.filename
-
-            parquet_filepath = Path(*[job_name, Dirnames.flows, filename]).with_suffix(".parquet")
-
-            delta_path = Path(*[job_name, "doppler_velocities"]).with_suffix(".delta")
-
-            now = datetime.now(tz=ZoneInfo("UTC"))
-            df = pl.DataFrame(
-                {
-                    "timestamp": np.concatenate(timestamps) * 1e6,
-                    "flow_velocity": np.concatenate(velocities),
-                    "source_file": filename,
-                },
-                schema={
-                    "timestamp": pl.Int64,
-                    "flow_velocity": pl.Float32,
-                    "source_file": pl.Utf8,
-                },
-            ).with_columns(
-                timestamp=pl.from_epoch("timestamp", time_unit="us"),
-                created_at=pl.lit(now),
-            )
-
-            output_storage.write_parquet(
-                data=df,
-                path=parquet_filepath,
-            )
-
-            try:
-                output_storage_delta_lake.write_delta(
-                    data=df,
-                    path=delta_path,
-                    delta_merge_options={
-                        "source_alias": "s",
-                        "target_alias": "t",
-                        "predicate": " AND ".join(
-                            ["s.source_file = t.source_file", "s.timestamp = t.timestamp"]
-                        ),
-                    },
-                )
-
-            except NotImplementedError:
+        for i, state in enumerate(doppler_state_dicts):
+            if state is None:
                 context.log.warning(
-                    "Delta Lake storage not implemented for the current data storage backend."
+                    f"Skipping doppler state {i + 1} in file {sensor_file.filename} "
+                    "due to read error."
                 )
+                continue
 
-        return None
+            context.log.info(f"Cleaning doppler state {i + 1} in file {sensor_file.filename}")
+
+            timestamps.append(state.timestamps[1:])  # skip first timestamp
+
+            # shape (num_samples, num_channels)
+            # corresponds to cleaned_iq in script
+
+            cleaned_doppler_state = em_noise_cleaning_model.transfer_function_model.predict(
+                [state],
+            )
+
+            velocities.append(
+                evaluate_doppler_signals(
+                    cleaned_doppler_state,
+                    nco_frequency=em_noise_cleaning_model.transfer_function_model.unwrap_python_model().nco_frequency,
+                    channel_slice=slice(20, 30),
+                )
+            )
+
+        if not timestamps or not velocities:
+            context.log.warning(
+                f"No valid doppler states processed for file {sensor_file.filename}. Skipping file."
+            )
+            continue
+
+        job_name = context.job_name
+
+        output_storage: DataStorage = context.resources.output_storage
+        output_storage_delta_lake: DataStorage = context.resources.output_storage_delta_lake
+
+        filename = sensor_file.filename
+
+        parquet_filepath = Path(job_name, Dirnames.flows, filename).with_suffix(".parquet")
+
+        delta_path = Path(job_name, "doppler_velocities").with_suffix(".delta")
+
+        df = create_doppler_velocity_dataframe(
+            timestamps=timestamps,
+            velocities=velocities,
+            source_filename=filename,
+            context=context,
+            noise_cleaning_model=em_noise_cleaning_model,
+        )
+
+        output_storage.write_parquet(
+            data=df,
+            path=parquet_filepath,
+        )
+
+        try:
+            merge_keys = ["source_file", "timestamp", "mlflow_model_run_id"]
+
+            output_storage_delta_lake.write_delta(
+                data=df,
+                path=delta_path,
+                delta_merge_options={
+                    "source_alias": "s",
+                    "target_alias": "t",
+                    "predicate": " AND ".join([f"s.{key} = t.{key}" for key in merge_keys]),
+                },
+                allow_schema_evolution=True,
+            )
+
+        except NotImplementedError:
+            context.log.warning(
+                "Delta Lake storage not implemented for the current data storage backend."
+            )
+
+    update_processed_timestamps(
+        files=sensor_files,
+        output_storage=output_storage,
+        job_name=job_name,
+        logger=context.log,
+    )
+
+    return Output(None, metadata=metadata)

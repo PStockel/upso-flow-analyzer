@@ -170,7 +170,7 @@ cython_debug/
 /models
 config.json
 
-.tmp_dagster_home_*
+.*dagster*home*
 experiment_output
 /.vscode
 .tmp*

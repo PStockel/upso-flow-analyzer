@@ -37,6 +37,7 @@ from flowanalyzer.autocalibration.assets_train import (
 from flowanalyzer.automation.assets import sensor_configuration
 from flowanalyzer.automation.sensors import (
     autocalibration_inference_sensor,
+    emlichheim_inference_sensor,
     fingerprint_inference_sensor,
     run_canceled_sensor,
     run_failure_sensor,
@@ -58,10 +59,10 @@ from flowanalyzer.datasets.assets import (
     dataset_test_references,
 )
 from flowanalyzer.datasets.configs import DatasetPipelineConfig
-from flowanalyzer.emlichheim.assets_emlichheim import (
-    em_fit_and_log_noise_cleaning_model,
+from flowanalyzer.emlichheim.assets import (
+    em_doppler_signals_processed,
+    em_logged_noise_cleaning_model,
     em_noise_cleaning_model,
-    em_process_doppler_signals,
 )
 from flowanalyzer.features.assets import datahandler_features
 from flowanalyzer.fingerprint.assets import (
@@ -253,7 +254,7 @@ job_emlichheim_fitting = define_asset_job(
     name=Jobnames.emlichheim_fitting,
     selection=[
         get_sensor_files,
-        em_fit_and_log_noise_cleaning_model,
+        em_logged_noise_cleaning_model,
     ],
     description="Job to fit transfer function for emlichheim doppler extraction.",
 )
@@ -261,8 +262,9 @@ job_emlichheim_fitting = define_asset_job(
 job_emlichheim_inference = define_asset_job(
     name=Jobnames.emlichheim_inference,
     selection=[
+        sensor_configuration,
         get_sensor_files,
-        em_process_doppler_signals,
+        em_doppler_signals_processed,
         em_noise_cleaning_model,
     ],
     description="Job to extract features from the data.",
@@ -378,9 +380,9 @@ def get_assets_list():
         get_sensor_files,
         pretrained_backbone,
         # Ehmlichheim Assets
-        em_process_doppler_signals,
+        em_doppler_signals_processed,
         em_noise_cleaning_model,
-        em_fit_and_log_noise_cleaning_model,
+        em_logged_noise_cleaning_model,
     ]
 
 
@@ -393,6 +395,7 @@ def get_sensors_list():
         run_success_sensor,
         fingerprint_inference_sensor,
         autocalibration_inference_sensor,
+        emlichheim_inference_sensor,
     ]
 
 

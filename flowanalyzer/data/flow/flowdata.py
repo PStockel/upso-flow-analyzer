@@ -2,54 +2,46 @@
 
 import logging
 from pathlib import Path
+from typing import Literal
 
 import pandas as pd
+from pydantic import BaseModel, ConfigDict, Field
 
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames
 
 
-class FlowData:
+# TODO (André): Eventually replace this by a schema and
+# capture the entire dataset instead of a point.
+class FlowData(BaseModel):
     """
     Class to hold flow data of a phase.
     """
 
-    phase: str
-    timestamp: float
-    flowrate: float
-    source_file: DataFile | None
-    outlier_score: float
+    model_config = ConfigDict(arbitrary_types_allowed=True)
 
-    def __init__(
-        self,
-        phase_name: str,
-        timestamp: float,
-        flowrate: float,
-        outlier_score: float | None = 0.0,
-        source_file: DataFile | None = None,
-    ):
-        """
-        Initialize the FlowData object with timestamps and flow rates.
-
-        Args:
-            phase_name (str): Name of the phase (e.g., "gas", "water", "oil, "liquid").
-            timestamp (float): timestamp.
-            flowrate (float): flow rate.
-            outlier_flag (float, optional): Outlier flag for the flow rate. Defaults to 0.0.
-                    smaller 0 if embedding was not represented in training set.
-            source_file (DataFile, optional): DataFile object representing the source file.
-        """
-        self.phase = phase_name
-        self.timestamp = timestamp
-        self.flowrate = flowrate
-        self.source_file = source_file
-        self.outlier_score = outlier_score
+    phase_name: Literal["gas", "water", "oil", "liquid"] = Field(
+        ...,
+        description="Name of the phase",
+    )
+    timestamp: float = Field(..., description="Timestamp")
+    flowrate: float = Field(..., description="Flow rate")
+    source_file: DataFile | None = Field(
+        None, description="DataFile object representing the source file"
+    )
+    outlier_score: float = Field(
+        0.0,
+        description=(
+            "Outlier flag for the flow rate."
+            " Smaller than 0 if embedding was not represented in training set"
+        ),
+    )
 
 
 def save_flowdata_to_files(
     data_storage: DataStorage,
-    multiphase_flowdata: dict[str, list[FlowData]],
+    multiphase_flowdata: dict[Literal["gas", "water", "oil", "liquid"], list[FlowData]],
     filename: str,
     logger: logging.Logger,
     job_name: str = "",

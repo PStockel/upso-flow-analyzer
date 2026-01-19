@@ -50,6 +50,20 @@ def format_size(size_bytes: int) -> str:
     return f"{size_bytes:.2f} TB"
 
 
+def timeit(func):
+    """Decorator to time functions."""
+
+    def wrapper(*args, **kwargs):
+        start_time = datetime.now()
+        result = func(*args, **kwargs)
+        end_time = datetime.now()
+        duration = (end_time - start_time).total_seconds()
+        typer.echo(f"⏱️  Completed {func.__name__}(*{args},**{kwargs}) in {duration:.2f} seconds")
+        return result
+
+    return wrapper
+
+
 @app.command()
 def download(  # noqa
     date: datetime = typer.Argument(
@@ -136,11 +150,14 @@ def download(  # noqa
     typer.echo(f"📦 Source: {source_path}")
     typer.echo(f"💾 Destination: {dest}")
     typer.echo(f"🗓️  Date: {date.strftime('%Y-%m-%d')}")
-
+    typer.echo(f"🔍 Filter: '{filter_str}'")
+    typer.echo(f"📄 Extension: '{extension}'")
+    typer.echo(f"🔢 Max files: {max_files if max_files is not None else 'No limit'}")
+    typer.echo()
     # Create storage instances
     try:
-        source_storage = create_data_storage(source_path)
-        dest_storage = create_data_storage(dest)
+        source_storage = timeit(create_data_storage)(path=source_path)
+        dest_storage = timeit(create_data_storage)(dest)
     except Exception as e:
         typer.secho(f"❌ Error creating storage: {e}", fg=typer.colors.RED, err=True)
         raise typer.Exit(1)
@@ -153,7 +170,7 @@ def download(  # noqa
         # ls(recursive=True) returns full paths including subdirectory structure
         sensor_files = [
             DatedFile(filepath=f)
-            for f in source_storage.ls(recursive=True)
+            for f in timeit(source_storage.ls)(recursive=True)
             if f.endswith(extension) and filter_str in f
         ]
 

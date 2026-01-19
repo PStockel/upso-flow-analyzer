@@ -239,6 +239,7 @@ class DataStorage(ABC):
         path: str | Path,
         data: pl.DataFrame,
         delta_merge_options: dict[str, str] | None = None,
+        allow_schema_evolution: bool = False,
         partition_cols: list[str] | None = None,
     ) -> None:
         """Writes a Polars DataFrame to a Delta table at the specified path.
@@ -249,6 +250,10 @@ class DataStorage(ABC):
             data (pl.DataFrame): The Polars DataFrame to write.
             delta_merge_options (dict[str, str], optional): Additional options for delta merge.
                 Defaults to {}.
+            allow_schema_evolution (bool, optional): If True, allows schema evolution
+                during the write operation. Defaults to False.
+            partition_cols (list[str], optional): List of columns to partition the Delta table by.
+                Defaults to None.
 
         Returns:
             None

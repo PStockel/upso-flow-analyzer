@@ -15,6 +15,7 @@ from dagster import (
 )
 
 from flowanalyzer.automation.autocalibration import autocalibration_job_sensor
+from flowanalyzer.automation.emlichheim import emlichheim_job_sensor
 from flowanalyzer.automation.fingerprint import fingerprint_job_sensor
 from flowanalyzer.utils.filenames import Jobnames
 from flowanalyzer.utils.jobhistory import store_error_message, store_job_history
@@ -80,6 +81,31 @@ def autocalibration_inference_sensor(context: SensorEvaluationContext):
     context.log.info(
         f"[TIMING] {Jobnames.autocalibration_inference} sensor evaluation completed: "
         f"{elapsed:.3f}s ({len(run_requests)} run requests)"
+    )
+    return SensorResult(run_requests=run_requests, cursor=context.cursor)
+
+
+# add sensor for emlichheim jobs
+@sensor(
+    name="emlichheim_inference_sensor",
+    job_name=Jobnames.emlichheim_inference,
+    minimum_interval_seconds=180,
+    required_resource_keys={"emat_input_storage", "output_storage", "configuration_storage"},
+    default_status=DefaultSensorStatus.STOPPED,
+)
+def emlichheim_inference_sensor(context: SensorEvaluationContext):
+    """
+    Sensor checks input_storage for files between a start time (defined in the configuration)
+    and current time.
+    If new files are found, the sensor triggers the emlichheim inference job for the new file.
+    """
+    config_storage = context.resources.configuration_storage
+    job_name = Jobnames.emlichheim_inference
+
+    run_requests = emlichheim_job_sensor(
+        context=context,
+        job_name=job_name,
+        config_storage=config_storage,
     )
     return SensorResult(run_requests=run_requests, cursor=context.cursor)
 

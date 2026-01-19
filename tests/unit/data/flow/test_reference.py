@@ -123,7 +123,7 @@ def test_get_separator_data_in_timerange(  # noqa: PLR0913
         assert actual_flowrates == expected_flowrates
 
         for idx, item in enumerate(result):
-            assert item.phase == phase
+            assert item.phase_name == phase
             assert (
                 expected_source_file_path[idx] == str(item.source_file.filepath)
                 if item.source_file
@@ -138,14 +138,14 @@ def test_data(local_storage):
 
     return {
         "water": [
-            FlowData("water", 100.0, 10.0, file1),
-            FlowData("water", 110.0, 15.0, file1),
-            FlowData("water", 120.0, 20.0, file1),
+            FlowData(phase_name="water", timestamp=100.0, flowrate=10.0, source_file=file1),
+            FlowData(phase_name="water", timestamp=110.0, flowrate=15.0, source_file=file1),
+            FlowData(phase_name="water", timestamp=120.0, flowrate=20.0, source_file=file1),
         ],
         "oil": [
-            FlowData("oil", 102.0, 50.0, file2),
-            FlowData("oil", 112.0, 55.0, file2),
-            FlowData("oil", 122.0, 60.0, file2),
+            FlowData(phase_name="oil", timestamp=102.0, flowrate=50.0, source_file=file2),
+            FlowData(phase_name="oil", timestamp=112.0, flowrate=55.0, source_file=file2),
+            FlowData(phase_name="oil", timestamp=122.0, flowrate=60.0, source_file=file2),
         ],
     }
 
@@ -155,9 +155,9 @@ def single_phase_data(local_storage):
     file1 = DataFile(filepath=join("data", "file1.csv"), storage=local_storage)
     return {
         "gas": [
-            FlowData("gas", 100.0, 10.0, file1),
-            FlowData("gas", 105.0, 15.0, file1),
-            FlowData("gas", 110.0, 20.0, file1),
+            FlowData(phase_name="gas", timestamp=100.0, flowrate=10.0, source_file=file1),
+            FlowData(phase_name="gas", timestamp=105.0, flowrate=15.0, source_file=file1),
+            FlowData(phase_name="gas", timestamp=110.0, flowrate=20.0, source_file=file1),
         ],
     }
 
@@ -168,16 +168,16 @@ def non_overlapping_data(local_storage):
     file2 = DataFile(filepath=join("data", "file2.csv"), storage=local_storage)
     return {
         "water": [
-            FlowData("water", 100.0, 10.0, file1),
-            FlowData("water", 110.0, 20.0, file1),
+            FlowData(phase_name="water", timestamp=100.0, flowrate=10.0, source_file=file1),
+            FlowData(phase_name="water", timestamp=110.0, flowrate=20.0, source_file=file1),
         ],
         "oil": [
-            FlowData("oil", 200.0, 50.0, file2),
-            FlowData("oil", 210.0, 60.0, file2),
+            FlowData(phase_name="oil", timestamp=200.0, flowrate=50.0, source_file=file2),
+            FlowData(phase_name="oil", timestamp=210.0, flowrate=60.0, source_file=file2),
         ],
         "gas": [
-            FlowData("gas", 300.0, 100.0, file2),
-            FlowData("gas", 310.0, 110.0, file2),
+            FlowData(phase_name="gas", timestamp=300.0, flowrate=100.0, source_file=file2),
+            FlowData(phase_name="gas", timestamp=310.0, flowrate=110.0, source_file=file2),
         ],
     }
 

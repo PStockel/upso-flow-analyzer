@@ -16,10 +16,16 @@ from dagster import (
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
+from flowanalyzer.resources import EmatInputStorageConfig, OutputStorageConfig
 from flowanalyzer.utils.filenames import Filenames
 from flowanalyzer.utils.storeutils import load_from_json, load_from_yaml, store_in_json
 
 
+# TODO (André): This does not capture all parameters of the run config,
+# e.g. if a different model is used to process the file, it
+# won't get processed again.
+# TODO (André): Having the timestamp only might lead to issues if
+# file name structure changes. Consider storing file names instead of timestamps.
 def update_processed_timestamps(
     files: list[EmatSensorDataFile],
     output_storage: DataStorage,
@@ -217,6 +223,7 @@ def get_oldest_unprocessed_hour(
     return oldest_unprocessed_hour_start, oldest_unprocessed_hour_stop
 
 
+# (André): Is this better than simply listing the files in the output storage?
 def get_processed_timestamps(
     job_name: str,
     output_storage: DataStorage,
@@ -304,6 +311,7 @@ def get_active_job_runs(context: SensorEvaluationContext, job_name: str) -> list
 def get_input_storage_from_job_config(job_config: dict) -> DataStorage:
     """
     Configure and initialize input storage from a job configuration dictionary.
+    We assume that the input storage is of type EmatInputStorage.
 
     Args:
         job_config: The job configuration dictionary.
@@ -311,16 +319,19 @@ def get_input_storage_from_job_config(job_config: dict) -> DataStorage:
     Returns:
         DataStorage: The input data storage.
     """
-    resource_config = job_config["resources"]["emat_input_storage"]["config"]
+    resource_config = EmatInputStorageConfig(
+        **job_config["resources"]["emat_input_storage"]["config"]
+    )
+
     data_path = get_joined_path(
-        resource_config["input_base_path"],
+        resource_config.input_base_path,
         [
-            resource_config["sensor_id"],
-            resource_config["subfolder"],
-            resource_config["experiment_id"],
+            resource_config.sensor_id,
+            resource_config.subfolder,
+            resource_config.experiment_id,
         ]
-        if resource_config.get("subfolder")
-        else [resource_config["sensor_id"], resource_config["experiment_id"]],
+        if resource_config.subfolder
+        else [resource_config.sensor_id, resource_config.experiment_id],
     )
     input_storage = create_data_storage(data_path)
     return input_storage
@@ -336,10 +347,12 @@ def get_output_storage_from_job_config(job_config: dict) -> DataStorage:
     Returns:
         DataStorage: The output data storage.
     """
-    resource_config = job_config["resources"]["output_storage"]["config"]
+
+    resource_config = OutputStorageConfig(**job_config["resources"]["output_storage"]["config"])
+
     data_path = get_joined_path(
-        resource_config["output_base_path"],
-        [resource_config["sensor_id"], resource_config["experiment_id"]],
+        resource_config.output_base_path,
+        [resource_config.sensor_id, resource_config.experiment_id],
     )
     output_storage = create_data_storage(data_path)
     return output_storage
