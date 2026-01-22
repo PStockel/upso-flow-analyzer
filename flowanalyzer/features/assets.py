@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-from config import MpfConfigType
 from dagster import AssetExecutionContext, asset
 from data_processing.data_handler.flow_eval_handlers.mpf_mux_data_handler_short_config import (
     MpfMuxDataHandlerShortConfig,
@@ -30,9 +29,8 @@ def datahandler_features(
 
     for idx, sensor_file in enumerate(sensor_files):
         state_data_list, configs = read_state_data_from_hdf5(sensor_file)
-
+        data_handler.configure(configs)
         context.log.info(f"Processing file {idx + 1}/{len(sensor_files)}: {sensor_file.filepath}")
-        configs[MpfConfigType.MpfAlgorithm] = data_handler._parameter
 
         filepath = Path(*[Jobnames.datahandler_emulation, sensor_file.filepath.parts[-1]])
 

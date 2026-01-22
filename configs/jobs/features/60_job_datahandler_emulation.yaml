@@ -3,18 +3,18 @@ ops:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-10-24 11:00:00
-      stop_time: 2025-10-24 13:00:00
+      start_time: 2025-09-16 12:00:00
+      stop_time: 2025-09-16 12:10:00
 resources:
   emat_input_storage:
     config:
-      experiment_id: XTO_Muller_12F
-      sensor_id: rofm-n01-0013
+      experiment_id: LCU_Foster_Separator_801
+      sensor_id: rofm-n01-0006
       subfolder: wf
   output_storage:
     config:
-      experiment_id: XTO_Muller_12F
-      sensor_id: rofm-n01-0013
+      experiment_id: LCU_Foster_Separator_801
+      sensor_id: rofm-n01-0006
   set_configuration:
     config:
       save_as_sensor_config: false
