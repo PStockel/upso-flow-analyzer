@@ -14,7 +14,7 @@ from flowanalyzer.autocalibration.ops.aggregation import (
     aggregate_flowdata_to_reference,
 )
 from flowanalyzer.data.configs import (
-    LoadEmbeddingsConfig,
+    EmatSensorFilesConfig,
     LoadReferencesConfig,
 )
 from flowanalyzer.data.flow.reference import interpolate_reference_data
@@ -32,39 +32,7 @@ from sandbox.dataset_evaluation.ops.utils import (
 )
 
 
-def load_dataset(
-    reference_storage: DataStorage,
-    reference_config: LoadReferencesConfig,
-    flow_storage: DataStorage,
-    flow_config: LoadEmbeddingsConfig,
-):
-    """
-    Loads embeddings and reference data using flowanalyzer functions
 
-    Args:
-        reference_storage (DataStorage): The data storage instance to load reference data from.
-        reference_config (LoadReferencesConfig): The configuration for loading reference data.
-        flow_storage (DataStorage): The data storage instance to load flow estimation data from.
-        flow_config (LoadFlowConfig): The configuration for loading flow estimation data.
-
-    Returns:
-        tuple: A tuple containing the loaded embeddings and reference data.
-
-    """
-
-    flowestimations = load_flowestimations(flow_storage, flow_config)
-
-    start_time = flowestimations[next(iter(flowestimations.keys()))][0].timestamp
-    stop_time = flowestimations[next(iter(flowestimations.keys()))][-1].timestamp
-
-    reference_data = load_reference_data(
-        reference_storage=reference_storage,
-        config=reference_config,
-        start_time=start_time,
-        stop_time=stop_time,
-    )
-
-    return reference_data, flowestimations
 
 
 if __name__ == "__main__":
@@ -90,16 +58,23 @@ if __name__ == "__main__":
 
     data_path = get_joined_path(input_base_path, [sensor_id, separator_id])
     embedding_storage = create_data_storage(data_path)
-    embedding_config = LoadEmbeddingsConfig(
+    embedding_config = EmatSensorFilesConfig(
         start_time=start_time,
         stop_time=stop_time,
         filter_string="mux_config",
         file_extension=".hdf5",
-        use_full_embeddings=False,
     )
 
-    reference_data, flowdata = load_dataset(
-        reference_storage, reference_config, embedding_storage, embedding_config
+    flowdata = load_flowestimations(data_storage=embedding_storage, config=embedding_config)
+
+    start_time = flowdata[next(iter(flowdata.keys()))][0].timestamp
+    stop_time = flowdata[next(iter(flowdata.keys()))][-1].timestamp
+
+    reference_data = load_reference_data(
+        reference_storage=reference_storage,
+        config=reference_config,
+        start_time=start_time,
+        stop_time=stop_time,
     )
 
     # train test separation timestamps (red dashed lines in plots)
@@ -111,8 +86,8 @@ if __name__ == "__main__":
 
     # aggregate flowdata to reference timestamps
     flowdata_aggregated, reference_aggregated = aggregate_flowdata_to_reference(
-        copy.deepcopy(flowdata),
-        copy.deepcopy(reference_data),
+        estiomations=copy.deepcopy(flowdata),
+        reference_data=copy.deepcopy(reference_data),
         separator_sampling_time=900,
         aligned_timestamps_between_phases=("liquid" in list(flowdata.keys())),
         combine_to_liquid=("liquid" in list(flowdata.keys())),

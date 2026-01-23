@@ -52,8 +52,10 @@ if __name__ == "__main__":
             get_datetime(timestamps[phase]) < train_test_separation
         ]
 
-    test_evaluation_metrics = evaluate_estimations(test_estimations, test_references)
-    train_evaluation_metrics = evaluate_estimations(train_estimations, train_references)
+    test_evaluation_metrics = evaluate_estimations(estimated_flowrates=test_estimations, 
+                                                   flow_references=test_references)
+    train_evaluation_metrics = evaluate_estimations(estimated_flowrates=train_estimations, 
+                                                    flow_references=train_references)
 
     # Process the loaded results as needed
     for phase, results in train_evaluation_metrics.items():

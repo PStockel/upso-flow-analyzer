@@ -30,7 +30,7 @@ class EmbeddingNormalizationParams(BaseParameters):
         embedding_scale: np.ndarray = None,
         dims_to_ignore: np.ndarray = None,
         scale_metric: str = "std",
-        relative_noise_floor: float = 0.1,
+        relative_noise_floor: float = 0.0,
     ):
         """
         Initialize the EmbeddingNormalizationParams instance.
@@ -41,8 +41,9 @@ class EmbeddingNormalizationParams(BaseParameters):
                 as a NumPy array. Default to a 1x1 zero array.
             embedding_scale: Scale value (e.g., std: standard deviation or iqr: interquartile range)
                 for embedding normalization, as a NumPy array. Default to a 1x1 array with value 1.
-            dims_to_ignore: Indices to clip embedding values, as a NumPy array.
-                Default to an empty array.
+            dims_to_ignore: Indices of embedding dimensions to ignore during normalization since
+                they have low variance (probably noise).
+                Defaults to an empty array.
             scale_metric: Define which metric should be used for scaling the flow.
                 Can be either 'std' (standard deviation) or 'iqr' (interquartile range)
             relative_noise_floor: Factor to determine low-variance features for clipping.
@@ -58,7 +59,7 @@ class EmbeddingNormalizationParams(BaseParameters):
         )
 
         self.dims_to_ignore = (
-            dims_to_ignore if dims_to_ignore is not None else np.array([[]], dtype=int)
+            dims_to_ignore if dims_to_ignore is not None else np.array([], dtype=int)
         )
 
         self.scale_metric = scale_metric
@@ -156,8 +157,10 @@ class EmbeddingNormalizationParams(BaseParameters):
             )
 
         mean_scale = np.mean(self.embedding_scale)
+
+        # Determine dimensions to ignore based on relative noise floor
         self.dims_to_ignore = np.argwhere(
-            np.squeeze(self.embedding_scale) < mean_scale * self.relative_noise_floor
+            np.squeeze(self.embedding_scale) < 3 * mean_scale * self.relative_noise_floor
         )
 
         self.total_data_seen = total_data_cnt
@@ -290,39 +293,53 @@ class EmbeddingNormalizationParams(BaseParameters):
         if not np.all(np.isfinite(self.embedding_shift)):
             raise ValueError("embedding_shift contains non-finite values (NaN or infinity).")
 
+    def apply(self, data: list[Embedding], logger: logging.Logger | None = None) -> list[Embedding]:
+        """
+        Apply embedding preprocessing to a given set of embeddings  for all phases.
 
-def normalize_embeddings(
-    embeddings: list[Embedding],
-    normalization_parameters: EmbeddingNormalizationParams,
-) -> list[Embedding]:
-    """
-    Normalize the embedding data using the shift and scale values from the normalization parameters.
+        Args:
+            data: List of Embedding objects to to apply preprocessing to.
+            logger: A logger object to use for logging messages. Optional defaults to None.
+        Returns:
+            list[Embedding]: A new list of Embeddings with preprocessing
+                applied.
+        """
 
-    Args:
-        embeddings: The embedding data to normalize.
-        normalization_parameters: EmbeddingNormalizationParameters object containing the
-            normalization parameters (shift and scale).
+        self.validate()
 
-    Returns:
-        list[Embedding]: The normalized data.
-    """
-    embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
-    embedding_array = norm_to_standard(
-        array=embedding_array,
-        mean=normalization_parameters.embedding_shift,
-        std=normalization_parameters.embedding_scale,
-    )
-    embedding_array[:, normalization_parameters.dims_to_ignore] = 0.0
-    embedding_array = np.nan_to_num(embedding_array, nan=0.0)
+        normalized_embeddings = self._apply_normalization(embeddings=data)
+        return normalized_embeddings
 
-    normalized_embeddings = [
-        Embedding(
-            timestamp=embedding.timestamp,
-            embedding_data=embedding_array[idx],
-            source_file=embedding.source_file,
-            temperature=embedding.temperature,
+    def _apply_normalization(
+        self,
+        embeddings: list[Embedding],
+    ) -> list[Embedding]:
+        """
+        Normalize the embedding data using the shift and scale values from the normalization
+            parameters. The specified dimensions to ignore will be set to zero.
+        Args:
+            embeddings: The embedding data to normalize.
+
+        Returns:
+            list[Embedding]: The normalized data.
+        """
+        embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
+        embedding_array = norm_to_standard(
+            array=embedding_array,
+            mean=self.embedding_shift,
+            std=self.embedding_scale,
         )
-        for idx, embedding in enumerate(embeddings)
-    ]
+        embedding_array[:, self.dims_to_ignore] = 0.0
+        embedding_array = np.nan_to_num(embedding_array, nan=0.0)
 
-    return normalized_embeddings
+        normalized_embeddings = [
+            Embedding(
+                timestamp=embedding.timestamp,
+                embedding_data=embedding_array[idx],
+                source_file=embedding.source_file,
+                temperature=embedding.temperature,
+            )
+            for idx, embedding in enumerate(embeddings)
+        ]
+
+        return normalized_embeddings

@@ -12,7 +12,7 @@ from flowanalyzer.utils.filenames import Dirnames, Filenames
 
 class BscanNormalizationParams(BaseParameters):
     """
-    Class to hold normalization parameters of an exponential-moving-average over a range of BScans.
+    Class to hold normalization parameters for BScans that can be updated and applied to BScan data.
     """
 
     mean: np.ndarray
@@ -224,55 +224,68 @@ class BscanNormalizationParams(BaseParameters):
             elif self.metric == "max" and np.any(self.maximum <= 0):
                 raise ValueError("Max values must be positive when data has been processed")
 
+    def apply(self, data: list[BScan], logger: logging.Logger | None = None) -> list[BScan]:
+        """
+        Apply normalization to the given BScan data.
 
-def normalize_emat_sensor_data(
-    bscans: list[BScan],
-    normalization_parameters: BscanNormalizationParams,
-    logger: logging.Logger | None = None,
-) -> list[BScan]:
-    """
-    Normalize the input data using the mean and max values of an exponential-
-    moving-average from the normalization parameters.
+        Args:
+            data: List of BScan objects to normalize.
+            logger: A logger object to use for logging messages. Optional defaults to None.
+        Returns:
+            list[BScan]: A new list of BScans with normalization applied.
+        """
 
-    Args:
-        bscans: List of BScan objects to normalize.
-        normalization_parameters: BscanNormalizationParams object containing the
-            normalization parameters (mean and max).
-        logger: A logger object to use for logging messages.
+        self.validate()
 
-    Returns:
-        list[BScan]: List of normalized BScans.
+        normalized_bscans = self._apply_normalization(bscans=data)
+        return normalized_bscans
 
-    Raises:
-        Exception: If an error occurs during normalization of a BScan.
-    """
-    bscans_normalized = []
+    def _apply_normalization(
+        self,
+        bscans: list[BScan],
+        logger: logging.Logger | None = None,
+    ) -> list[BScan]:
+        """
+        Normalize the input data using the mean and max values of an exponential-
+        moving-average from the normalization parameters.
 
-    for idx, bscan in enumerate(bscans):
-        try:
-            current_scan_data = bscan.scan_data.copy() - normalization_parameters.mean
+        Args:
+            bscans: List of BScan objects to normalize.
+            logger: A logger object to use for logging messages.
 
-            if normalization_parameters.metric == "max":
-                current_scan_data /= normalization_parameters.maximum
-            elif normalization_parameters.metric == "std":
-                current_scan_data /= normalization_parameters.std
+        Returns:
+            list[BScan]: List of normalized BScans.
 
-            bscan_normalized = BScan(
-                timestamp=bscan.timestamp,
-                scan_data=current_scan_data,
-                ascan_sampling_time=bscan.ascan_sampling_time,
-                source_file=bscan.source_file,
-                measurement_names=bscan.measurement_names,
-            )
-        except Exception as error:
-            error_msg = (
-                f"Error normalizing BScan index {idx} from {bscan.source_file} at "
-                f"{bscan.timestamp}: {error}"
-            )
-            if logger:
-                logger.error(error_msg)
-            raise Exception(error_msg)
+        Raises:
+            Exception: If an error occurs during normalization of a BScan.
+        """
+        bscans_normalized = []
 
-        bscans_normalized.append(bscan_normalized)
+        for idx, bscan in enumerate(bscans):
+            try:
+                current_scan_data = bscan.scan_data.copy() - self.mean
 
-    return bscans_normalized
+                if self.metric == "max":
+                    current_scan_data /= self.maximum
+                elif self.metric == "std":
+                    current_scan_data /= self.std
+
+                bscan_normalized = BScan(
+                    timestamp=bscan.timestamp,
+                    scan_data=current_scan_data,
+                    ascan_sampling_time=bscan.ascan_sampling_time,
+                    source_file=bscan.source_file,
+                    measurement_names=bscan.measurement_names,
+                )
+            except Exception as error:
+                error_msg = (
+                    f"Error normalizing BScan index {idx} from {bscan.source_file} at "
+                    f"{bscan.timestamp}: {error}"
+                )
+                if logger:
+                    logger.error(error_msg)
+                raise Exception(error_msg)
+
+            bscans_normalized.append(bscan_normalized)
+
+        return bscans_normalized

@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from flowanalyzer.data.configs import (
-    LoadEmbeddingsConfig,
+    EmatSensorFilesConfig,
     LoadReferencesConfig,
 )
 from flowanalyzer.datastorage.datastoragebase import DataStorage
@@ -21,38 +21,7 @@ from sandbox.dataset_evaluation.ops.data import (
 from sandbox.dataset_evaluation.ops.utils import get_datetime, timebased_movmean
 
 
-def load_dataset(
-    reference_storage: DataStorage,
-    reference_config: LoadReferencesConfig,
-    embedding_storage: DataStorage,
-    embedding_config: LoadEmbeddingsConfig,
-):
-    """
-    Loads embeddings and reference data using flowanalyzer functions
 
-    Args:
-        reference_storage (DataStorage): The data storage instance to load reference data from.
-        reference_config (LoadReferencesConfig): The configuration for loading reference data.
-        embedding_storage (DataStorage): The data storage instance to load embedding data from.
-        embedding_config (LoadEmbeddingsConfig): The configuration for loading embedding data.
-
-    Returns:
-        tuple: A tuple containing the loaded embeddings and reference data.
-
-    """
-    embeddings = load_embeddings(embedding_storage, embedding_config)
-
-    start_time = embeddings[0].timestamp
-    stop_time = embeddings[-1].timestamp
-
-    reference_data = load_reference_data(
-        reference_storage=reference_storage,
-        config=reference_config,
-        start_time=start_time,
-        stop_time=stop_time,
-    )
-
-    return embeddings, reference_data
 
 
 if __name__ == "__main__":
@@ -66,24 +35,31 @@ if __name__ == "__main__":
     start_time = "2025-08-22 00:00:00"
     stop_time = "2025-09-30 00:00:00"
 
-    data_path = get_joined_path(reference_output_base_path, [separator_id])
+    data_path = get_joined_path(base_path=reference_output_base_path, subfolders=[separator_id])
     reference_storage = create_data_storage(data_path)
     reference_config = LoadReferencesConfig(
         filter_str="Foster",
     )
 
-    data_path = get_joined_path(input_base_path, [sensor_id, experiment_id])
+    data_path = get_joined_path(base_path=input_base_path, subfolders=[sensor_id, experiment_id])
     embedding_storage = create_data_storage(data_path)
-    embedding_config = LoadEmbeddingsConfig(
+    embedding_config = EmatSensorFilesConfig(
         start_time=start_time,
         stop_time=stop_time,
         filter_string="mux_config",
         file_extension=".hdf5",
-        use_full_embeddings=False,
     )
+    embeddings = load_embeddings(data_storage=embedding_storage, 
+                                 config=embedding_config)
 
-    embeddings, reference_data = load_dataset(
-        reference_storage, reference_config, embedding_storage, embedding_config
+    start_time = embeddings[0].timestamp
+    stop_time = embeddings[-1].timestamp
+
+    reference_data = load_reference_data(
+        reference_storage=reference_storage,
+        config=reference_config,
+        start_time=start_time,
+        stop_time=stop_time,
     )
 
     embedding_timestamps = [emb.timestamp for emb in embeddings]

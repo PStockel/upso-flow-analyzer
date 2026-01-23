@@ -252,31 +252,52 @@ class FlowNormalizationParams(BaseParameters):
                         f"when scale_metric is 'iqr'",
                     )
 
+    def apply(
+        self, data: dict[str, list[FlowData]], logger: logging.Logger | None = None
+    ) -> dict[str, list[FlowData]]:
+        """
+        Apply flow data normalization to a given set of flow data for all phases.
 
-def normalize_flows(
-    flowdata_for_phases: dict[str, list[FlowData]],
-    normalization_parameters: FlowNormalizationParams,
-) -> dict[str, list[FlowData]]:
-    """
-    Normalize the flow data using the shift and scale values from the normalization parameters.
+        Args:
+            data: Dictionary of FlowData lists to apply normalization to
+            logger: A logger object to use for logging messages. Optional defaults to None.
+        Returns:
+            dict[str, list[FlowData]]: Normalized flow data
+                applied.
+        """
 
-    Args:
-        flowdata_for_phases: The flow data to normalize.
-        normalization_parameters: FlowNormalizationParams object containing the
-            normalization parameters (shift and scale).
-    Returns:
-        dict[str, list[FlowData]]: The normalized data.
-    """
-    normalization_parameters.validate()
-    normalized_flowdata = {}
-    for phase, flowdata_per_phase in flowdata_for_phases.items():
-        flowdata_array = np.array([flow.flowrate for flow in flowdata_per_phase])
+        self.validate()
+
+        normalized_flowdata = {}
+        for phase, flowdata in data.items():
+            normalized_flowdata[phase] = self._apply_normalization(
+                phase=phase,
+                flowdata_for_phase=flowdata,
+            )
+        return normalized_flowdata
+
+    def _apply_normalization(
+        self,
+        phase: str,
+        flowdata_for_phase: list[FlowData],
+    ) -> list[FlowData]:
+        """
+        Normalize the flow data using the shift and scale values from the normalization parameters.
+
+        Args:
+            flowdata_for_phase: The flow data to normalize.
+            phase: The phase for which to normalize the data.
+        Returns:
+            list[FlowData]: The normalized data.
+        """
+
+        flowdata_array = np.array([flow.flowrate for flow in flowdata_for_phase])
         normalized_flow_array = norm_to_standard(
             array=flowdata_array,
-            mean=normalization_parameters.flow_shift[phase],
-            std=normalization_parameters.flow_scale[phase],
+            mean=self.flow_shift[phase],
+            std=self.flow_scale[phase],
         )
-        normalized_flowdata[phase] = [
+        normalized_flowdata = [
             FlowData(
                 phase_name=phase,
                 timestamp=flowdata.timestamp,
@@ -284,35 +305,36 @@ def normalize_flows(
                 outlier_score=flowdata.outlier_score,
                 source_file=flowdata.source_file,
             )
-            for idx, flowdata in enumerate(flowdata_per_phase)
+            for idx, flowdata in enumerate(flowdata_for_phase)
         ]
-    return normalized_flowdata
+        return normalized_flowdata
 
+    def apply_denormalization(
+        self,
+        phase: str,
+        flow: float | np.ndarray,
+        logger: logging.Logger | None = None,
+    ) -> float | np.ndarray:
+        """
+        Denormalize the flow data using the shift and scale values from the normalization
+        parameters.
 
-def denormalize_flows(
-    phase: str,
-    flow: float | np.ndarray,
-    normalization_parameters: FlowNormalizationParams,
-) -> float | np.ndarray:
-    """
-    Denormalize the flow data using the shift and scale values from the normalization parameters.
-
-    Args:
-        phase: The phase for which to denormalize the data.
-        flow: The normalized flow data to denormalize.
-        normalization_parameters: FlowNormalizationParams object containing the
-            normalization parameters (shift and scale).
-    Returns:
-        float | np.ndarray: The denormalized flow
-    """
-    denormalized_flow = denorm_from_standard(
-        array=flow,
-        mean=normalization_parameters.flow_shift[phase],
-        std=normalization_parameters.flow_scale[phase],
-    )
-    # denormalize_flows can be called with single float or array, so we need to handle both cases
-    # otherwise output parquet files will have list[float] instead of float values for flowrate
-    if isinstance(flow, float) and isinstance(denormalized_flow, np.ndarray):
-        return denormalized_flow[0]
-    else:
-        return denormalized_flow
+        Args:
+            phase: The phase for which to denormalize the data.
+            flow: The normalized flow data to denormalize.
+            logger: A logger object to use for logging messages. Optional defaults to None.
+        Returns:
+            float | np.ndarray: The denormalized flow
+        """
+        denormalized_flow = denorm_from_standard(
+            array=flow,
+            mean=self.flow_shift[phase],
+            std=self.flow_scale[phase],
+        )
+        # denormalize_flows can be called with single float or array, so we need to handle both
+        # cases, otherwise output parquet files will have list[float] instead of float values for
+        # flowrate
+        if isinstance(flow, float) and denormalized_flow.shape == (1,):
+            return denormalized_flow[0]
+        else:
+            return denormalized_flow

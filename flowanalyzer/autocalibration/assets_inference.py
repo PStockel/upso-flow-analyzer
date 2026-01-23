@@ -2,20 +2,18 @@
 
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 
-from flowanalyzer.autocalibration.configs import LoadEmbeddingsConfig, LoadModelConfig
-from flowanalyzer.autocalibration.ops.normalization_embedding import (
-    EmbeddingNormalizationParams,
-    normalize_embeddings,
+from flowanalyzer.autocalibration.configs import (
+    AcPreprocessingConfig,
+    LoadEmbeddingsConfig,
+    LoadModelConfig,
 )
+from flowanalyzer.autocalibration.ops.normalization_embedding import EmbeddingNormalizationParams
 from flowanalyzer.autocalibration.ops.normalization_flow import (
     FlowNormalizationParams,
-    denormalize_flows,
 )
 from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetectionModel
-from flowanalyzer.autocalibration.ops.preprocessing import (
-    EmbeddingPreprocessingParams,
-    preprocess_embeddings,
-)
+from flowanalyzer.autocalibration.ops.preprocessing.crosscorr import CrossCorrPreprocessing
+from flowanalyzer.autocalibration.ops.preprocessing.gramschmidt import GramSchmidtPreprocessing
 from flowanalyzer.autocalibration.ops.temperature_correction import (
     TemperatureCorrectionModel,
 )
@@ -93,9 +91,8 @@ def ac_embeddings_normalized(
             logger=context.log,
         )
 
-        ac_embeddings_loaded = normalize_embeddings(
-            embeddings=ac_embeddings_loaded,
-            normalization_parameters=normalization_parameters,
+        ac_embeddings_loaded = normalization_parameters.apply(
+            data=ac_embeddings_loaded, logger=context.log
         )
 
     return Output(ac_embeddings_loaded, metadata=metadata)
@@ -153,9 +150,21 @@ def ac_embeddings_preprocessed(
         metadata = {"sensor_config_run": "true"}
     else:
         metadata = None
+
+        preprocessing_config: AcPreprocessingConfig = load_config_from_run(
+            run_id=ac_loaded_model.run_id,
+            config_class=AcPreprocessingConfig,
+            subdir="",
+            logger=context.log,
+        )
+        preprocessing_cls = (
+            GramSchmidtPreprocessing
+            if preprocessing_config.add_gramschmidt_orthogonalization
+            else CrossCorrPreprocessing
+        )
         try:
-            model_preprocessing_parameters: EmbeddingPreprocessingParams = load_parameters_from_run(
-                parameters_class=EmbeddingPreprocessingParams,
+            model_preprocessing_parameters = load_parameters_from_run(
+                parameters_class=preprocessing_cls,
                 run_id=ac_loaded_model.run_id,
                 subdir="",
                 logger=context.log,
@@ -164,15 +173,13 @@ def ac_embeddings_preprocessed(
             context.log.info("Preprocessing is disabled. Returning original embeddings.")
             model_preprocessing_parameters: None = None
 
-        preprocessed_embeddings = {phase: [] for phase in ac_loaded_model.flow_phases}
-        for phase in preprocessed_embeddings.keys():
-            if model_preprocessing_parameters is None:
-                preprocessed_embeddings[phase] = ac_embeddings_normalized.copy()
-                continue
-            for embedding in ac_embeddings_normalized:
-                preprocessed_embeddings[phase].append(
-                    preprocess_embeddings(phase, embedding, model_preprocessing_parameters),
-                )
+        preprocessed_embeddings = {
+            phase: ac_embeddings_normalized.copy() for phase in ac_loaded_model.flow_phases
+        }
+        if model_preprocessing_parameters is not None:
+            preprocessed_embeddings = model_preprocessing_parameters.apply(
+                data=preprocessed_embeddings, logger=context.log
+            )
     return Output(preprocessed_embeddings, metadata=metadata)
 
 
@@ -246,10 +253,10 @@ def ac_flow_estimations(
                     phase=phase,
                     embedding=embedding,
                 )
-                estimated_flowrate = denormalize_flows(
+                estimated_flowrate = flow_normalization_parameters.apply_denormalization(
                     phase=phase,
                     flow=normalized_estimated_flowrate,
-                    normalization_parameters=flow_normalization_parameters,
+                    logger=context.log,
                 )
                 estimations[phase].append(
                     FlowData(

@@ -24,35 +24,6 @@ from sandbox.dataset_evaluation.ops.data import (
 from sandbox.dataset_evaluation.ops.utils import get_datetime
 
 
-def load_dataset(
-    reference_storage: DataStorage,
-    reference_config: LoadReferencesConfig,
-    start_time: float,
-    stop_time: float,
-):
-    """
-    Loads embeddings and reference data using flowanalyzer functions
-
-    Args:
-        reference_storage (DataStorage): The data storage instance to load reference data from.
-        reference_config (LoadReferencesConfig): The configuration for loading reference data.
-        start_time (float): Start time for loading reference data.
-        stop_time (float): Stop time for loading reference data.
-
-    Returns:
-        tuple: A tuple containing the loaded embeddings and reference data.
-
-    """
-
-    reference_data = load_reference_data(
-        reference_storage=reference_storage,
-        config=reference_config,
-        start_time=start_time,
-        stop_time=stop_time,
-    )
-
-    return reference_data
-
 
 if __name__ == "__main__":
     sensor_id = "rofm-n01-0006"
@@ -78,10 +49,12 @@ if __name__ == "__main__":
         datetime.strptime(stop_time, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
     )
 
-    reference_data = load_dataset(
-        reference_storage, reference_config, start_time=start_time, stop_time=stop_time
+    reference_data = load_reference_data(
+        reference_storage=reference_storage,
+        config=reference_config,
+        start_time=start_time,
+        stop_time=stop_time,
     )
-
     reference_arrays = {
         phase: np.array([ref.flowrate for ref in phase_reference])
         for phase, phase_reference in reference_data.items()
@@ -145,7 +118,7 @@ if __name__ == "__main__":
     plt.tight_layout()
 
     outliers = {
-        phase: detect_median_outliers(np.squeeze(reference_array), window_size=4 * 24)
+        phase: detect_median_outliers(signal=np.squeeze(reference_array), window_size=4 * 24)
         for phase, reference_array in reference_arrays.items()
     }
     reference_arrays = {

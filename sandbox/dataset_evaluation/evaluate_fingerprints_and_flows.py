@@ -15,7 +15,7 @@ from flowanalyzer.autocalibration.ops.aggregation import (
     aggregate_flowdata_to_reference,
 )
 from flowanalyzer.data.configs import (
-    LoadEmbeddingsConfig,
+    EmatSensorFilesConfig,
     LoadReferencesConfig,
 )
 from flowanalyzer.data.flow.reference import interpolate_reference_data
@@ -34,41 +34,6 @@ from sandbox.dataset_evaluation.ops.utils import (
 )
 
 
-def load_dataset(
-    reference_storage: DataStorage,
-    reference_config: LoadReferencesConfig,
-    embedding_storage: DataStorage,
-    embedding_config: LoadEmbeddingsConfig,
-):
-    """
-    Loads embeddings and reference data using flowanalyzer functions
-
-    Args:
-        reference_storage (DataStorage): The data storage instance to load reference data from.
-        reference_config (LoadReferencesConfig): The configuration for loading reference data.
-        embedding_storage (DataStorage): The data storage instance to load embedding data from.
-        embedding_config (LoadEmbeddingsConfig): The configuration for loading embedding data.
-
-    Returns:
-        tuple: A tuple containing the loaded embeddings and reference data.
-
-    """
-    embeddings = load_embeddings(embedding_storage, embedding_config)
-
-    flowestimations = load_flowestimations(embedding_storage, embedding_config)
-
-    start_time = embeddings[0].timestamp
-    stop_time = embeddings[-1].timestamp
-
-    reference_data = load_reference_data(
-        reference_storage=reference_storage,
-        config=reference_config,
-        start_time=start_time,
-        stop_time=stop_time,
-    )
-
-    return embeddings, reference_data, flowestimations
-
 
 if __name__ == "__main__":
     # decider if CSV output files for incubation are generated
@@ -85,25 +50,34 @@ if __name__ == "__main__":
     start_time = "2025-11-15 00:00:00"
     stop_time = "2025-11-22 12:00:00"
 
-    data_path = get_joined_path(reference_output_base_path, [reference_id])
+    data_path = get_joined_path(base_path=reference_output_base_path, subfolders=[reference_id])
     reference_storage = create_data_storage(data_path)
     reference_config = LoadReferencesConfig(
         reference_file_pattern="Foster",
     )
 
-    data_path = get_joined_path(input_base_path, [sensor_id, separator_id])
+    data_path = get_joined_path(base_path=input_base_path, subfolders=[sensor_id, separator_id])
     embedding_storage = create_data_storage(data_path)
-    embedding_config = LoadEmbeddingsConfig(
+    embedding_config = EmatSensorFilesConfig(
         start_time=start_time,
         stop_time=stop_time,
         filter_string="mux_config",
         file_extension=".hdf5",
-        use_full_embeddings=True,
     )
 
-    embeddings, reference_data, flowdata = load_dataset(
-        reference_storage, reference_config, embedding_storage, embedding_config
+    embeddings = load_embeddings(data_storage=embedding_storage, config=embedding_config)
+    flowdata = load_flowestimations(data_storage=embedding_storage, config=embedding_config)
+
+    start_time = embeddings[0].timestamp
+    stop_time = embeddings[-1].timestamp
+
+    reference_data = load_reference_data(
+        reference_storage=reference_storage,
+        config=reference_config,
+        start_time=start_time,
+        stop_time=stop_time,
     )
+
 
     # train test separation timestamps (red dashed lines in plots)
     separation_timestamps = [
@@ -395,4 +369,6 @@ if __name__ == "__main__":
                 data.flowrate[0] for data in phase_flowrates
             ]
 
-        save_data_to_csv(output_storage, f"aggregated_data{liquid_postfix}.csv", aggregated_data)
+        save_data_to_csv(data_storage=output_storage, 
+                         file_path=f"aggregated_data{liquid_postfix}.csv", 
+                         data=aggregated_data)

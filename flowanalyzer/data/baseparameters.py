@@ -63,6 +63,20 @@ class BaseParameters(ABC):
         pass
 
     @abstractmethod
+    def apply(self, data: list | dict, logger: logging.Logger | None = None):
+        """
+        Apply the model to new data.
+
+        Args:
+            data: List or dictionary of input data to apply the model to
+            logger: Optional logger for logging information during the application process
+
+        Returns:
+            The processed data after applying the model
+        """
+        pass
+
+    @abstractmethod
     def validate(self) -> bool:
         """
         Validate the parameters. This default implementation covers basic checks for:

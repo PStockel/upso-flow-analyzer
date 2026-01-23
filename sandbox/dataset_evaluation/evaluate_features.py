@@ -3,146 +3,123 @@ Script to evaluate dataset with embeddings and separator reference data.
 """
 
 import os
+from pathlib import Path
 
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 
-from flowanalyzer.data.configs import (
-    LoadEmbeddingsConfig,
-    LoadReferencesConfig,
-)
-from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.data.configs import EmatSensorFilesConfig
+
+
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
+from flowanalyzer.utils.filenames import Jobnames
 from sandbox.dataset_evaluation.ops.data import (
     load_features,
-    load_reference_data,
 )
-from sandbox.dataset_evaluation.ops.utils import get_datetime, timebased_movmean
+from sandbox.dataset_evaluation.ops.utils import get_datetime
 
-
-def load_dataset(
-    reference_storage: DataStorage,
-    reference_config: LoadReferencesConfig,
-    feature_storage: DataStorage,
-    feature_config: LoadEmbeddingsConfig,
-):
-    """
-    Loads embeddings and reference data using flowanalyzer functions
-
-    Args:
-        reference_storage (DataStorage): The data storage instance to load reference data from.
-        reference_config (LoadReferencesConfig): The configuration for loading reference data.
-        embedding_storage (DataStorage): The data storage instance to load embedding data from.
-        embedding_config (LoadEmbeddingsConfig): The configuration for loading embedding data.
-
-    Returns:
-        tuple: A tuple containing the loaded embeddings and reference data.
-
-    """
-    features = load_features(feature_storage, feature_config)
-
-    start_time = features[0].timestamp
-    stop_time = features[-1].timestamp
-
-    reference_data = load_reference_data(
-        reference_storage=reference_storage,
-        config=reference_config,
-        start_time=start_time,
-        stop_time=stop_time,
-    )
-
-    return features, reference_data
 
 
 if __name__ == "__main__":
     sensor_id = "rofm-n01-0006"
     experiment_id = "LCU_Foster_Separator_801"  # "LCU_Foster_2_28H"
-    separator_id = "LCU_Foster_Separator_801"
 
-    input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
-    reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
+    emulated = True
 
-    start_time = "2025-09-01 12:00:00"
-    stop_time = "2025-09-10 00:00:00"
 
-    data_path = get_joined_path(reference_output_base_path, [separator_id])
-    reference_storage = create_data_storage(data_path)
-    reference_config = LoadReferencesConfig(
-        filter_str="Foster",
-    )
+    start_time = "2025-09-03 00:00:00"
+    stop_time = "2025-09-04 00:00:00"
 
-    data_path = get_joined_path(input_base_path, [sensor_id, experiment_id])
+    feature_selection: list[str] = [  # noqa: RUF012
+        "DopplerVelocity",
+        "GasVoidFraction_Dir",
+        "DirectSignalAmplitudesArray",
+    ]
+
+    if emulated:
+        input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
+        data_path = get_joined_path(base_path=input_base_path, 
+                                    subfolders=[sensor_id, experiment_id])
+        sub_directory = Path(
+            *[
+                Jobnames.datahandler_emulation,
+            ]
+        )
+    else:
+        input_base_path = os.getenv("INPUT_DATA_LOCATION")
+        data_path = get_joined_path(base_path=input_base_path, 
+                                    subfolders=[sensor_id,"res" , experiment_id])
+        sub_directory = ""
+
     feature_storage = create_data_storage(data_path)
-    embedding_config = LoadEmbeddingsConfig(
+    feature_config = EmatSensorFilesConfig(
         start_time=start_time,
         stop_time=stop_time,
         filter_string="mux_config",
         file_extension=".hdf5",
-        use_full_embeddings=False,
     )
 
-    features, reference_data = load_dataset(
-        reference_storage, reference_config, feature_storage, embedding_config
-    )
+    features = load_features(data_storage=feature_storage, 
+                             config=feature_config, 
+                             feature_selection=feature_selection, 
+                             sub_directory=sub_directory)
 
     feature_timestamps = [f.timestamp for f in features]
-    feature_dict = {
-        "liquid_velocity": np.array([f.doppler_features["liquid_velocity"] for f in features]),
-        "doppler_validity": np.array([f.doppler_features["validity_factor"] for f in features]),
-        "direct_signal_mean": np.array([f.direct_signal_features["mean"] for f in features]),
-        "direct_signal_std": np.array([f.direct_signal_features["std"] for f in features]),
-        "direct_signal_peak_frequency": np.array(
-            [f.direct_signal_features["spectral_peak_freq"] for f in features]
-        ),
-        "direct_signal_peak_magnitude": np.array(
-            [f.direct_signal_features["spectral_peak_values"] for f in features]
-        ),
-    }
+
+    print("Loaded features:", len(features))
+
+
+    feature_dict = {}    
+    for feature_name in feature_selection:
+        if features[0].feature_dict[feature_name].ndim>1:
+            feature_array = np.concatenate(
+                [f.feature_dict[feature_name] for f in features if feature_name in f.feature_dict],
+                axis=1
+            ).T
+        else:
+            feature_array = np.array(
+                [f.feature_dict[feature_name] for f in features if feature_name in f.feature_dict]
+            )
+        feature_dict[feature_name] = feature_array
 
     for feature_name, feature_array in feature_dict.items():
         plt.figure()
         if feature_array.ndim > 1:
-            for dim in range(feature_array.shape[1]):
+
+            bscan_len = int(feature_array.shape[0]/len(feature_timestamps))
+            dt =np.diff(feature_timestamps).mean()/bscan_len
+            ascan_timestamps = (np.reshape(np.arange(bscan_len)*dt,
+                      (1,-1)) + np.reshape(np.array(feature_timestamps), (-1,1)))
+            ascan_timestamps = np.reshape(ascan_timestamps, (-1,))
+
+            ascan_timestamps = ascan_timestamps[::10]
+            feature_array = feature_array[::10,:]
+            for dim in range(5):
+
                 plt.plot(
-                    get_datetime(feature_timestamps),
-                    timebased_movmean(
-                        np.squeeze(feature_timestamps),
-                        np.squeeze(feature_array[:, dim]),
-                        60 * 5,
-                    ),
+                    get_datetime(ascan_timestamps),
+                    np.squeeze(feature_array[:, dim]),
                     label=f"{feature_name}_dim{dim}",
                 )
+
+            plt.figure()
+            plt.plot(
+                get_datetime(ascan_timestamps),feature_array[:, 0],
+                label=f"{feature_name}_dim0")
+            plt.figure()
+            plt.plot(
+                get_datetime(ascan_timestamps),feature_array[:, 1],
+                label=f"{feature_name}_dim1")
         else:
             plt.plot(
-                get_datetime(feature_timestamps),
-                timebased_movmean(
-                    np.squeeze(feature_timestamps), np.squeeze(feature_array), 60 * 5
-                ),
+                get_datetime(feature_timestamps), np.squeeze(feature_array),
                 label=feature_name,
             )
         date_format = mdates.DateFormatter("%Y-%m-%d %H")  # %H is hour in 24-hour format
         plt.gca().xaxis.set_major_formatter(date_format)
         plt.gca().set_xlabel("Time")
         plt.gca().set_title(feature_name)
-
-    plt.figure()
-    for idx, (phase, phase_reference) in enumerate(reference_data.items()):
-        ax = plt.subplot(3, 1, idx + 1)
-
-        phase_reference_array = [ref.flowrate for ref in phase_reference]
-        phase_reference_timestamps = [ref.timestamp for ref in phase_reference]
-        ax.plot(
-            get_datetime(phase_reference_timestamps),
-            np.squeeze(phase_reference_array),
-            "tab:orange",
-        )
-        date_format = mdates.DateFormatter("%Y-%m-%d %H")  # %H is hour in 24-hour format
-        ax.xaxis.set_major_formatter(date_format)
-        ax.set_ylabel("Reference [m³/h]", color="tab:orange")
-        ax.set_title(f"Phase {phase}")
-        ax.set_xlabel("Time")
-
-    plt.tight_layout()
+        plt.gca().legend()
 
     plt.show()

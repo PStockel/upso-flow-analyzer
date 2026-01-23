@@ -14,10 +14,13 @@ from flowanalyzer.utils.filenames import Dirnames, Filenames
 from flowanalyzer.utils.schema import Phase
 
 
-class EmbeddingPreprocessingParams(BaseParameters):
+class CrossCorrPreprocessing(BaseParameters):
     """
     Class handling the preprocessing of fingerprint embeddings in the
-    autocalibration model. The PreprocessingParams class supports
+    autocalibration model. The preprocessing involves selecting features based on
+    their correlation with flow data using cross-correlation analysis.
+
+    The PreprocessingParams class supports
     different parameters for the different flow phases.
     """
 
@@ -95,6 +98,34 @@ class EmbeddingPreprocessingParams(BaseParameters):
             "previous_reference_norm": self.previous_reference_norm,
             "previous_correlations": self.previous_correlations,
         }
+
+    def fit(
+        self,
+        data: dict[str, list[Embedding]],
+        logger: logging.Logger | None = None,
+        number_of_selected_features: int | None = None,
+        flow_references: dict[str, list[FlowData]] | None = None,
+        **kwargs,
+    ) -> None:
+        """
+        Fit the preprocessing parameters for the considered phase based on the provided data.
+        This method is an alias to the update method.
+
+        Args:
+            data: Dictionary mapping phases to lists of Embedding objects to
+                calculate parameters from.
+            logger: Optional logger for logging information during the update process.
+            number_of_selected_features: Number of features to select based on correlation with
+                flow reference.
+            flow_references: Dictionary mapping phases to lists of FlowData objects.
+        """
+        self.update(
+            data=data,
+            logger=logger,
+            number_of_selected_features=number_of_selected_features,
+            flow_references=flow_references,
+            **kwargs,
+        )
 
     def update(
         self,
@@ -489,26 +520,49 @@ class EmbeddingPreprocessingParams(BaseParameters):
                 f"Out of bounds indices: {out_of_bounds}"
             )
 
+    def apply(
+        self, data: dict[str, list[Embedding]], logger: logging.Logger | None = None
+    ) -> dict[str, list[Embedding]]:
+        """
+        Apply embedding preprocessing to a given set of embeddings  for all phases.
 
-def preprocess_embeddings(
-    phase: str, embedding: Embedding, preprocessing_parameters: EmbeddingPreprocessingParams
-) -> Embedding:
-    """
-    Preprocess the embedding data using the provided preprocessing parameters.
+        Args:
+            data: Dictionary of Embedding lists to use for correction, keyed by phase.
+            logger: A logger object to use for logging messages. Optional defaults to None.
+        Returns:
+            dict[str, list[Embedding]]: A new dictionary of Embeddings with preprocessing
+                applied.
+        """
 
-    Args:
-        phase: Phase for which the preprocessing is being done.
-        embedding: Embedding object containing the embedding data to preprocess.
-        preprocessing_parameters: object containing the parameters for preprocessing.
+        self.validate()
 
-    Returns:
-        Embedding: A new Embedding object with preprocessed data.
-    """
+        preprocessed_embeddings = {}
+        for phase, embeddings in data.items():
+            preprocessed_embeddings[phase] = self._apply_preprocessing(
+                phase=phase,
+                embeddings=embeddings,
+            )
+        return preprocessed_embeddings
 
-    preprocessed_data = embedding.embedding_data[preprocessing_parameters.feature_indices[phase]]
-    return Embedding(
-        timestamp=embedding.timestamp,
-        embedding_data=preprocessed_data,
-        source_file=embedding.source_file,
-        temperature=embedding.temperature,
-    )
+    def _apply_preprocessing(self, phase: str, embeddings: list[Embedding]) -> list[Embedding]:
+        """
+        Preprocess the embedding data using the provided preprocessing parameters.
+
+        Args:
+            phase: Phase for which the preprocessing is being done.
+            embeddings: List of Embedding objects containing the embedding data to preprocess.
+        Returns:
+            list[Embedding]: A new list of Embedding objects with preprocessed data.
+        """
+        preprocessed_embeddings = []
+        for embedding in embeddings:
+            preprocessed_data = embedding.embedding_data[self.feature_indices[phase]]
+            preprocessed_embeddings.append(
+                Embedding(
+                    timestamp=embedding.timestamp,
+                    embedding_data=preprocessed_data,
+                    source_file=embedding.source_file,
+                    temperature=embedding.temperature,
+                )
+            )
+        return preprocessed_embeddings

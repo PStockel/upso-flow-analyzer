@@ -138,11 +138,7 @@ def test_fingerprint_inference_success(
     monkeypatch.setattr(
         fp_assets_inference, "sample_emat_sensor_data", mocks["sample_emat_sensor_data"]
     )
-    mocks["normalize_emat_sensor_data"] = MagicMock(side_effect=lambda bscans, **_: bscans)
-    monkeypatch.setattr(
-        fp_assets_inference, "normalize_emat_sensor_data", mocks["normalize_emat_sensor_data"]
-    )
-    # No postprocessing step in current pipeline
+
     # save and update timestamps
     mocks["save_embeddings_to_hdf5"] = MagicMock(return_value=None)
     monkeypatch.setattr(
@@ -199,7 +195,6 @@ def test_fingerprint_inference_success(
     assert mocks["load_bscans_from_file_list"].call_count == expected_batch_calls
     assert mocks["clean_emat_sensor_data"].call_count == expected_batch_calls
     assert mocks["sample_emat_sensor_data"].call_count == expected_batch_calls
-    assert mocks["normalize_emat_sensor_data"].call_count == expected_batch_calls
     assert mocks["update_processed_timestamps"].call_count == expected_batch_calls
     assert mocks["save_embeddings_to_hdf5"].call_count == expected_save_embeddings_calls
     assert ctx_log_call.call_count >= min_expected_log_calls

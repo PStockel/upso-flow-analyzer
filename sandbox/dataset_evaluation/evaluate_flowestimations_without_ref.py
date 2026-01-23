@@ -8,9 +8,8 @@ import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 
-from flowanalyzer.data.configs import (
-    LoadEmbeddingsConfig,
-)
+
+from flowanalyzer.data.configs import EmatSensorFilesConfig
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
 from sandbox.dataset_evaluation.ops.data import (
     load_flowestimations,
@@ -33,17 +32,16 @@ if __name__ == "__main__":
     start_time = "2025-11-15 00:00:00"
     stop_time = "2025-12-01 00:00:00"
 
-    data_path = get_joined_path(input_base_path, [sensor_id, separator_id])
+    data_path = get_joined_path(base_path=input_base_path, subfolders=[sensor_id, separator_id])
     embedding_storage = create_data_storage(data_path)
-    embedding_config = LoadEmbeddingsConfig(
+    embedding_config = EmatSensorFilesConfig(
         start_time=start_time,
         stop_time=stop_time,
         filter_string="mux_config",
         file_extension=".hdf5",
-        use_full_embeddings=False,
     )
 
-    flowdata = load_flowestimations(embedding_storage, embedding_config)
+    flowdata = load_flowestimations(data_storage=embedding_storage, config=embedding_config)
 
     # train test separation timestamps (red dashed lines in plots)
     separation_timestamps = [
@@ -63,7 +61,8 @@ if __name__ == "__main__":
         phase_flowdata_array = np.squeeze(np.array([flow.flowrate for flow in phase_flowdata]))
 
         # calculate well change indexes for aggregated data
-        well_change_idxs = detect_well_changes(phase_flowdata_timestamps, [phase_flowdata_array])
+        well_change_idxs = detect_well_changes(timestamps=phase_flowdata_timestamps, 
+                                               signals=[phase_flowdata_array])
         well_change_timestamps = phase_flowdata_timestamps[well_change_idxs]
         print(f"Detected well changes at timestamps {well_change_timestamps} for phase {phase}")
 

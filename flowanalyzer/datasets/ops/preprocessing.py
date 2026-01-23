@@ -11,10 +11,7 @@ from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.data.temperature.openmeteo_temperature import add_temperature_to_bscans
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
-from flowanalyzer.fingerprint.ops.normalization import (
-    BscanNormalizationParams,
-    normalize_emat_sensor_data,
-)
+from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
 from flowanalyzer.utils.filenames import Dirnames
 
@@ -68,9 +65,8 @@ def preprocess_sensor_files(  # noqa: PLR0913
         a_scan_stride=sampling_config.a_scan_stride,
         num_of_partitions=sampling_config.num_of_partitions,
     )
-    bscans_normalized = normalize_emat_sensor_data(
-        bscans=bscans_sampled,
-        normalization_parameters=dataset_normalization_parameters,
+    bscans_normalized = dataset_normalization_parameters.apply(
+        data=bscans_sampled,
         logger=logger,
     )
 

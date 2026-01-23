@@ -39,6 +39,8 @@ def get_config_path(config: Config | type[Config], subdir: str | Path = "") -> P
         return Path(*[subdir, Dirnames.routines, Filenames.load_embedding_routine])
     if "aggregation" in config_name.lower():
         return Path(*[subdir, Dirnames.routines, Filenames.aggregation_routine])
+    if "preprocessing" in config_name.lower():
+        return Path(*[subdir, Dirnames.routines, Filenames.preprocessing_routine])
     raise ValueError(f"Unknown config type: {config_name}")
 
 

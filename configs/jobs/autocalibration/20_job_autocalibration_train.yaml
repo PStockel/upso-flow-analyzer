@@ -19,7 +19,7 @@ ops:
       file_extension: .parquet
   ac_embedding_references_filtered:
     config:
-      apply_preprocessing: false
+      apply_preprocessing: true
       max_time_diff: 1500
       median_filter_window_size: 90
   ac_flow_normalization_parameters:
@@ -46,9 +46,10 @@ ops:
     config:
       apply_outlier_detection: false
       n_neighbors: 20
-  ac_preprocessing_parameters:
+  ac_preprocessing:
     config:
       apply_preprocessing: false
+      add_gramschmidt_orthogonalization: true
       number_of_selected_features: 100
   ac_temperature_correction_model:
     config:

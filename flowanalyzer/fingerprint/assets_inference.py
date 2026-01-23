@@ -9,10 +9,7 @@ from flowanalyzer.data.sensor.embedding import save_embeddings_to_hdf5
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.fingerprint.configs import FingerprintProcessingConfig
 from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
-from flowanalyzer.fingerprint.ops.normalization import (
-    BscanNormalizationParams,
-    normalize_emat_sensor_data,
-)
+from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.utils.ioutils import check_batch_size_for_file
@@ -62,6 +59,13 @@ def fp_fingerprints(
             cleaned=False,
         )
 
+        normalization_parameters: BscanNormalizationParams = load_parameters_from_run(
+            parameters_class=BscanNormalizationParams,
+            run_id=fp_model.run_id,
+            subdir="",
+            logger=context.log,
+        )
+
         batch_list = [
             sensor_files[i : i + batch_size] for i in range(0, len(sensor_files), batch_size)
         ]
@@ -86,14 +90,9 @@ def fp_fingerprints(
                 a_scan_stride=sampling_config.a_scan_stride,
                 num_of_partitions=sampling_config.num_of_partitions,
             )
-            bscans_normalized = normalize_emat_sensor_data(
-                bscans=bscans_sampled,
-                normalization_parameters=load_parameters_from_run(
-                    parameters_class=BscanNormalizationParams,
-                    run_id=fp_model.run_id,
-                    subdir="",
-                    logger=context.log,
-                ),
+
+            bscans_normalized = normalization_parameters.apply(
+                data=bscans_sampled,
                 logger=context.log,
             )
 

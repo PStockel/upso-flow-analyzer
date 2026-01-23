@@ -12,7 +12,6 @@ import pandas as pd
 
 from flowanalyzer.data.configs import (
     EmatSensorFilesConfig,
-    LoadEmbeddingsConfig,
     LoadReferencesConfig,
 )
 from flowanalyzer.data.flow.flowdata import FlowData, load_flowdata_from_file
@@ -70,19 +69,19 @@ def save_misc_to_hdf5(
 
 
 def load_embedding_timestamps(
-    data_storage: DataStorage, config: LoadEmbeddingsConfig
+    data_storage: DataStorage, config: EmatSensorFilesConfig
 ) -> list[Embedding]:
     """function to load embeddings from files.
     Args:
         data_storage (DataStorage): The data storage instance to load embeddings from.
-        config (LoadEmbeddingsConfig): The configuration for loading embeddings.
+        config (EmatSensorFilesConfig): The configuration for loading embeddings.
     Returns:
         list[Embedding]: The loaded embeddings.
     """
     sub_directory = Path(
         *[
             Jobnames.fingerprint_inference,
-            Dirnames.embedding_postprocessed,
+            Dirnames.embedding,
         ]
     )
     print(f"Loading embeddings timestamps from {Path(*[data_storage.base_path, sub_directory])!s}")
@@ -180,18 +179,18 @@ def load_bscan_timestamps(
     return bscan_timestamps
 
 
-def load_embeddings(data_storage: DataStorage, config: LoadEmbeddingsConfig) -> list[Embedding]:
+def load_embeddings(data_storage: DataStorage, config: EmatSensorFilesConfig) -> list[Embedding]:
     """function to load embeddings from files.
     Args:
         data_storage (DataStorage): The data storage instance to load embeddings from.
-        config (LoadEmbeddingsConfig): The configuration for loading embeddings.
+        config (EmatSensorFilesConfig): The configuration for loading embeddings.
     Returns:
         list[Embedding]: The loaded embeddings.
     """
     sub_directory = Path(
         *[
             Jobnames.fingerprint_inference,
-            Dirnames.embedding if config.use_full_embeddings else Dirnames.embedding_postprocessed,
+            Dirnames.embedding
         ]
     )
     print(f"Loading embeddings from {Path(*[data_storage.base_path, sub_directory])!s}")
@@ -211,19 +210,20 @@ def load_embeddings(data_storage: DataStorage, config: LoadEmbeddingsConfig) -> 
     return embeddings
 
 
-def load_features(data_storage: DataStorage, config: LoadEmbeddingsConfig) -> list[Feature]:
+def load_features(data_storage: DataStorage, 
+                  config: EmatSensorFilesConfig,
+                  feature_selection: list[str],
+                  sub_directory: Path|str) -> list[Feature]:
     """function to load embeddings from files.
     Args:
         data_storage (DataStorage): The data storage instance to load embeddings from.
-        config (LoadEmbeddingsConfig): The configuration for loading embeddings.
+        config (EmatSensorFilesConfig): The configuration for loading embeddings.
+        feature_selection (list[str]): List of feature names to load.
+        sub_directory (Path|str): Subdirectory to load features from.
     Returns:
         list[Feature]: The loaded features.
     """
-    sub_directory = Path(
-        *[
-            Jobnames.feature_extraction,
-        ]
-    )
+
     print(f"Loading features from {Path(*[data_storage.base_path, sub_directory])!s}")
 
     collected_feature_files = collect_sensor_files(
@@ -238,13 +238,15 @@ def load_features(data_storage: DataStorage, config: LoadEmbeddingsConfig) -> li
     features = []
     for feature_file in collected_feature_files:
         features.extend(
-            load_features_for_embedding_file(data_storage=data_storage, feature_file=feature_file)
+            load_features_for_embedding_file(data_storage=data_storage, 
+                                             embedding_file=feature_file,
+                                             feature_selection=feature_selection,)
         )
     return features
 
 
 def load_flowestimations(
-    data_storage: DataStorage, config: LoadEmbeddingsConfig
+    data_storage: DataStorage, config: EmatSensorFilesConfig
 ) -> dict[str, list[FlowData]]:
     """function to load flow estimations from files.
     Args:

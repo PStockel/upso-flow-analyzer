@@ -17,6 +17,7 @@ class Filenames:
     sampling_routine: str = "sampling_routine.json"
     load_embedding_routine: str = "load_embedding_routine.json"
     aggregation_routine: str = "aggregation_routine.json"
+    preprocessing_routine: str = "preprocessing_routine.json"
     model_parameters: str = "param.npy"
     encoder_weights: str = "encoder.pth"
     decoder_weights: str = "decoder.pth"

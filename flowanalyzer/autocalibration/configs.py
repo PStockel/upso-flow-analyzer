@@ -51,6 +51,7 @@ class AcPreprocessingConfig(Config):
 
     apply_preprocessing: bool = False
     number_of_selected_features: int = 100
+    add_gramschmidt_orthogonalization: bool = True
 
 
 class AcModelConfig(Config):
@@ -87,7 +88,7 @@ class EmbeddingNormalizationConfig(Config):
     """Configuration for normalization of embeddings and flow data."""
 
     scale_metric: str = "std"
-    relative_noise_floor: float = 0.1
+    relative_noise_floor: float = 0.0
 
 
 class EvaluationConfig(Config):
