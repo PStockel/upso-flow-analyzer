@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from config import MpfConfigType
 from dagster import AssetExecutionContext, asset
 from data_processing.data_handler.flow_eval_handlers.mpf_mux_data_handler_short_config import (
     MpfMuxDataHandlerShortConfig,
@@ -10,7 +11,9 @@ from datalogging_v2.hdf5_file_data_record import Hdf5FileDataRecord
 
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.features.config import DataHandlerConfig
 from flowanalyzer.features.ops.data import read_state_data_from_hdf5
+from flowanalyzer.features.ops.mpfconfig import fetch_mpf_config_from_api
 from flowanalyzer.utils.filenames import Jobnames
 
 
@@ -21,6 +24,7 @@ from flowanalyzer.utils.filenames import Jobnames
 def datahandler_features(
     context: AssetExecutionContext,
     sensor_files: list[EmatSensorDataFile],
+    config: DataHandlerConfig,
 ):
     """Asset to extract human generated features from sensor files."""
 
@@ -29,6 +33,11 @@ def datahandler_features(
 
     for idx, sensor_file in enumerate(sensor_files):
         state_data_list, configs = read_state_data_from_hdf5(sensor_file)
+
+        if MpfConfigType.MpfAlgorithm not in configs:
+            configs[MpfConfigType.MpfAlgorithm] = fetch_mpf_config_from_api(
+                config_id=config.config_id, logger=context.log
+            )
         data_handler.configure(configs)
         context.log.info(f"Processing file {idx + 1}/{len(sensor_files)}: {sensor_file.filepath}")
 
