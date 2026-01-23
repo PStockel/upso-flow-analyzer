@@ -212,7 +212,7 @@ def collect_sensor_files(  # noqa: PLR0913
     stop_time = stop_time.replace(tzinfo=datetime.UTC)
 
     ls_start = time.time()
-    file_list = data_storage.ls(path=sub_directory, recursive=True)
+    file_list = data_storage.ls(path=sub_directory, recursive=True, logger=logger)
     ls_elapsed = time.time() - ls_start
     logger.info(
         f"[TIMING] Storage listing completed: {ls_elapsed:.3f}s ({len(file_list)} files found)"

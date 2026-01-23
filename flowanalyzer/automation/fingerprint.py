@@ -188,4 +188,4 @@ def trigger_fp_inference_job_from_start_time(
     job_config["ops"]["get_sensor_files"]["config"]["stop_time"] = stop_time
 
     logger.info(f"Triggering {job_name} for window {start_time} - {stop_time}.")
-    return RunRequest(run_config=job_config)
+    return RunRequest(run_config=job_config, run_key=f"{job_name}_{start_time}_{stop_time}")

@@ -1,15 +1,246 @@
 """Decorators for automatic MLflow logging in Dagster assets."""
 
+import cProfile
 import functools
 import inspect
+import os
+import pstats
 from collections.abc import Callable
+from pstats import Stats
 from typing import Any
 
-from dagster import AssetExecutionContext, Output
+from dagster import AssetExecutionContext, Output, SensorEvaluationContext
 
 from flowanalyzer.data.baseauxiliarymodel import BaseAuxiliaryModel
 from flowanalyzer.data.baseparameters import BaseParameters
 from flowanalyzer.versioning.utils import save_config_to_run, save_parameter_to_run
+
+
+def is_user_code(filename: str, focus_paths: list[str] | None) -> bool:
+    """Determines if a file is user-defined code based on its path.
+
+    If focus_paths is provided, only those paths are considered user code.
+    Otherwise, excludes common library and system paths.
+
+    Args:
+        filename: The file path to evaluate.
+        focus_paths: Optional list of folder names that define "User Code".
+
+    Returns:
+        True if the file is user-defined code, False otherwise.
+    """
+    if focus_paths:
+        return any(fp in filename for fp in focus_paths)
+
+    excluded_patterns = ("site-packages", "dist-packages", "lib/python")
+    if any(pattern in filename for pattern in excluded_patterns):
+        return False
+
+    if filename.startswith(("<", "~")):
+        return False
+
+    return True
+
+
+def profile_dagster_sensor(
+    num_lines: int = 15, sort_by: str = "cumulative", focus_paths: list[str] | None = None
+) -> Callable:
+    """Profiles execution of Dagster sensor functions using cProfile.
+
+    Tracks function call times and execution durations, separating user-defined
+    project code from external library code based on file paths to provide
+    insights into performance bottlenecks.
+
+    Args:
+        num_lines: Number of rows to show per section in the performance report.
+        sort_by: Sorting metric for profiling statistics (e.g., 'cumulative', 'time').
+        focus_paths: Optional list of folder names that define "User Code".
+            e.g., ['flowanalyzer']. If None, defaults to current working directory.
+
+    Returns:
+        A decorator function that wraps the sensor function with profiling.
+    """
+
+    def decorator(func: Callable) -> Callable:
+        """Decorator that adds profiling to the wrapped function.
+
+        Args:
+            func: The sensor function to be profiled.
+
+        Returns:
+            The wrapped function with profiling enabled.
+        """
+
+        @functools.wraps(func)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            """Wrapper that executes profiling around the sensor function.
+
+            Args:
+                *args: Positional arguments for the wrapped function.
+                **kwargs: Keyword arguments for the wrapped function.
+
+            Returns:
+                The return value of the wrapped function.
+            """
+            context = _extract_sensor_context(args, kwargs)
+            profiler = cProfile.Profile()
+            profiler.enable()
+
+            try:
+                return func(*args, **kwargs)
+            finally:
+                profiler.disable()
+                stats = pstats.Stats(profiler)
+                stats.sort_stats(sort_by)
+
+                lib_stats, user_stats = _separate_user_and_lib_stats(stats, focus_paths)
+                report = _generate_performance_report(
+                    func_name=func.__name__,
+                    user_stats=user_stats,
+                    lib_stats=lib_stats,
+                    stats=stats,
+                    num_lines=num_lines,
+                )
+                _log_report(report, context)
+
+        return wrapper
+
+    return decorator
+
+
+def _extract_sensor_context(
+    args: tuple[Any, ...], kwargs: dict[str, Any]
+) -> SensorEvaluationContext | None:
+    """Extracts the SensorEvaluationContext from function arguments.
+
+    Args:
+        args: Positional arguments passed to the decorated function.
+        kwargs: Keyword arguments passed to the decorated function.
+
+    Returns:
+        The SensorEvaluationContext if found, None otherwise.
+    """
+    sensor_context = next((arg for arg in args if isinstance(arg, SensorEvaluationContext)), None)
+    if not sensor_context:
+        sensor_context = next(
+            (val for val in kwargs.values() if isinstance(val, SensorEvaluationContext)),
+            None,
+        )
+    return sensor_context
+
+
+def _separate_user_and_lib_stats(
+    stats: Stats, focus_paths: list[str] | None
+) -> tuple[list[Any], list[Any]]:
+    """Separates function call statistics into user code and library code.
+
+    Args:
+        stats: The pstats.Stats object containing profiling data.
+        focus_paths: Optional list of folder names that define user code.
+
+    Returns:
+        A tuple containing (lib_stats, user_stats), where each is a list
+        of function keys for external library code and user-defined code.
+    """
+    user_stats: list[Any] = []
+    lib_stats: list[Any] = []
+
+    for func_key in stats.fcn_list:  # type: ignore[attr-defined]
+        filename, _, _ = func_key
+        if is_user_code(filename=filename, focus_paths=focus_paths):
+            user_stats.append(func_key)
+        else:
+            lib_stats.append(func_key)
+
+    return lib_stats, user_stats
+
+
+def _shorten_file_path(filename: str) -> str:
+    """Shortens a file path for display purposes.
+
+    Args:
+        filename: The full file path to shorten.
+
+    Returns:
+        A shortened version of the path suitable for display.
+    """
+    if "site-packages" in filename:
+        return filename.split("site-packages/")[-1]
+
+    try:
+        return os.path.relpath(filename)
+    except ValueError:
+        return filename
+
+
+def _format_table(title: str, stat_keys: list[Any], stats: Stats, num_lines: int) -> list[str]:
+    """Formats profiling statistics as a readable table.
+
+    Args:
+        title: The title for the table section.
+        stat_keys: List of function keys to include in the table.
+        stats: The Stats object containing profiling data.
+        num_lines: Maximum number of rows to display.
+
+    Returns:
+        A list of formatted strings representing the table.
+    """
+    if not stat_keys:
+        return [f"\n=== {title} (No calls found) ==="]
+
+    lines = [
+        f"\n=== {title} (Top {num_lines}) ===",
+        "-" * 100,
+        f"{'Cum Time':<10} | {'Calls':<6} | {'Time/Call':<9} | {'Source Location'}",
+        "-" * 100,
+    ]
+
+    for func_key in stat_keys[:num_lines]:
+        filename, line, name = func_key
+        _, ncalls, _, cumtime, _ = stats.stats[func_key]  # type: ignore[attr-defined]
+
+        short_path = _shorten_file_path(filename)
+        func_display = f"{short_path}:{line} ({name})"
+
+        time_per_call = cumtime / ncalls if ncalls > 0 else 0.0
+        lines.append(f"{cumtime:>8.3f}s  | {ncalls:>6} | {time_per_call:>7.4f}s  | {func_display}")
+
+    return lines
+
+
+def _generate_performance_report(
+    func_name: str, user_stats: list[Any], lib_stats: list[Any], stats: Stats, num_lines: int
+) -> str:
+    """Generates a complete performance profiling report.
+
+    Args:
+        func_name: Name of the profiled function.
+        user_stats: List of function keys for user-defined code.
+        lib_stats: List of function keys for library code.
+        stats: The Stats object containing profiling data.
+        num_lines: Maximum number of rows per section.
+
+    Returns:
+        A formatted string containing the complete performance report.
+    """
+    log_lines = [f"Performance Profile: '{func_name}'"]
+    log_lines.extend(_format_table("PROJECT CODE", user_stats, stats, num_lines))
+    log_lines.extend(_format_table("EXTERNAL / LIBRARY CODE", lib_stats, stats, num_lines))
+
+    return "\n".join(log_lines)
+
+
+def _log_report(report: str, context: SensorEvaluationContext | None) -> None:
+    """Logs the performance report using the appropriate logger.
+
+    Args:
+        report: The formatted performance report string.
+        context: The sensor evaluation context, if available.
+    """
+    if context:
+        context.log.info(report)
+    else:
+        print(report)
 
 
 def with_mlflow_config_saving(func: Callable) -> Callable:

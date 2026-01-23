@@ -146,7 +146,9 @@ class LocalDataStorage(DataStorage):
         else:
             raise FileNotFoundError(f"File or directory not found: {path} (local)")
 
-    def ls(self, path: str | Path = "", recursive: bool = False) -> list[str]:
+    def ls(
+        self, path: str | Path = "", recursive: bool = False, logger: logging.Logger | None = None
+    ) -> list[str]:
         """lists the content of a directory either recursively or non-recursively.
 
         Args:
@@ -154,6 +156,7 @@ class LocalDataStorage(DataStorage):
                 Defaults to the base path.
             recursive (bool, optional): If True, lists all files and subdirectories recursively.
                 If False, lists only immediate children (files and subdirectories).
+            logger (logging.Logger, optional): The logger to use. Defaults to None.
 
         Returns:
             list[str]: A list of names (files and subdirectories) within the directory.
