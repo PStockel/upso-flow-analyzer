@@ -29,7 +29,10 @@ def fetch_mpf_config_from_api(
 
     scope = f"{client_id}/.default"
     credentials = DefaultAzureCredential()
-    token = credentials.get_token(scope)
+    try:
+        token = credentials.get_token(scope)
+    except Exception as e:
+        raise RuntimeError(f"Error obtaining Azure AD token: {e}")
 
     url = f"{base_url}/api/config/by_id/{config_id}"
 

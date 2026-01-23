@@ -17,8 +17,8 @@ data:
   MODEL_LOCATION: "az://models"
   MLFLOW_TRACKING_URI: "https://mlflow.dev.flow.rosen-nxt.com/"
   MLFLOW_ARTIFACT_LOCATION: "wasbs://models@stflowanalyzerdevnortheu.blob.core.windows.net"
-  AUTHENTICATION_CLIENT_ID= "898c52cd-cf14-41b5-90ad-428a1e2a5c35"
-  CONFIG_MANAGER_BASE_URL= "https://fm-cloud-config.dev.flow.rosen-nxt.com/"
+  AUTHENTICATION_CLIENT_ID: "898c52cd-cf14-41b5-90ad-428a1e2a5c35"
+  CONFIG_MANAGER_BASE_URL: "https://fm-cloud-config.dev.flow.rosen-nxt.com/"
 ---
 apiVersion: v1
 kind: ConfigMap
