@@ -1,11 +1,58 @@
-# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 version: 2
 updates:
-  - package-ecosystem: "pip" # pip, pipenv and also poetry
-    directory: "/" # Location of package manifests
+  # Terraform dependencies
+  - package-ecosystem: "terraform"
+    directories:
+      - "/deployment/terraform"
     schedule:
       interval: "weekly"
-  - package-ecosystem: github-actions
-    directory: /
+    groups:
+      terraform-dependencies:
+        patterns:
+          - "*"
+    open-pull-requests-limit: 5
+
+  # GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
     schedule:
-      interval: monthly
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    open-pull-requests-limit: 5
+
+  # DevContainer
+  # - package-ecosystem: "devcontainers"
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #   groups:
+  #     devcontainer-dependencies:
+  #       patterns:
+  #         - "*"
+  #   open-pull-requests-limit: 5
+
+  # Docker
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      docker-dependencies:
+        patterns:
+          - "*"
+    open-pull-requests-limit: 5
+
+  # UV
+  - package-ecosystem: "uv"
+    directories:
+      - "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      uv-all:
+        patterns:
+          - "*"
+    open-pull-requests-limit: 5
