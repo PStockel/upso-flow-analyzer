@@ -129,6 +129,13 @@ spec:
         [ ]
       serviceAccountName: upso-flow-analyzer-sa
       automountServiceAccountToken: true
+      nodeSelector:
+        sku: "Standard_D8as_v4"
+      tolerations:
+        - key: "sku"
+          operator: "Equal"
+          value: "Standard_D8as_v4"
+          effect: "NoSchedule"
       containers:
         - name: dagster-user-deployments
           imagePullPolicy: Always
@@ -137,10 +144,10 @@ spec:
           resources:
             requests:
               memory: "700Mi"
-              cpu: "100m"
+              cpu: "250m"
             limits:
               memory: "1Gi"
-              cpu: "500m"
+              cpu: "1500m"
           env:
             - name: DAGSTER_CURRENT_IMAGE
               value: "acrbasedevnortheuzm72.azurecr.io/flowmeter-nxt/upso-flow-analyzer:placeholder"
