@@ -10,6 +10,7 @@ from mlflow.entities import Run
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage
+from flowanalyzer.utils.storeutils import load_from_yaml
 
 
 def get_model_run(
@@ -248,3 +249,31 @@ class ConfiguredDagsterMlflow(metaclass=MlflowMeta):
 
         # Get the client object
         self.tracking_client = mlflow.tracking.MlflowClient()
+
+
+def get_run_config_from_model(
+    run_id: str | None = None,
+    model_name: str | None = None,
+    version: int = 0,
+    alias: str = "",
+    config_path: str = "run_config.yaml",
+) -> dict:
+    """
+    Retrieves the run configuration from the MLflow model's artifact storage. Requires either
+    a run_id or a model_name with version or alias to identify the model.
+    Args:
+        run_id (str): ID of the MLflow run
+        model_name (str): Name of the model
+        version (int): Version of the model with model_name
+        alias (str): Alias of the model version with model_name
+        config_path (str): Path to the configuration file within the model's artifact storage
+
+    Returns:
+        dict: The run configuration dictionary.
+    """
+    run = get_model_run(run_id=run_id, model_name=model_name, version=version, alias=alias)
+    run_id = run.info.run_id
+    data_storage = get_run_artifact_storage(run_id=run_id)
+    run_config = load_from_yaml(data_storage=data_storage, config_path=config_path)
+
+    return run_config

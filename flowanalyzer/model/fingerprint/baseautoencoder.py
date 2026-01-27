@@ -161,6 +161,23 @@ class BaseAutoEncoder(AbstractFingerprintModel):
         )
 
     @abstractmethod
+    def get_input_bscan_tensor(
+        self,
+        bscan: BScan,
+    ) -> torch.Tensor:
+        """
+        Transforms a BScan into a tensor suitable for being input to the model.
+
+        Args:
+            bscan: BScan object to transform.
+        Returns:
+            torch.Tensor: Input tensor suitable for the model.
+        """
+        raise NotImplementedError(
+            "get_input_bscan_tensor method must be implemented in subclasses."
+        )
+
+    @abstractmethod
     def get_bscan_embedding(self, bscan: BScan) -> Embedding:  # TODO: is this model specific?
         """
         Creates a single embedding for a BScan using the encoder model.

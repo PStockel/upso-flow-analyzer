@@ -31,13 +31,15 @@ def get_joined_path(base_path: str, subfolders: list[str]) -> str:
     Returns:
         str: The joined path as a string.
     """
-    subfolders = [folder for folder in subfolders if folder]  # Remove empty subfolder names
+    # Filter out empty strings to avoid double separators
+    non_empty_subfolders = [folder for folder in subfolders if folder]
+
     if "\\" in base_path:
-        return base_path + "\\" + "\\".join(subfolders)
+        return base_path + "\\" + "\\".join(non_empty_subfolders)
     elif "/" in base_path:
-        return base_path + "/" + "/".join(subfolders)
+        return base_path + "/" + "/".join(non_empty_subfolders)
     else:
-        return os.path.join(base_path, *subfolders)
+        return os.path.join(base_path, *non_empty_subfolders)
 
 
 def create_data_storage(path: str) -> DataStorage:

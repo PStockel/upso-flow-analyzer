@@ -132,6 +132,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
         params["sampling"] = sampling
         params["cleaning"] = cleaning
         params["emat_loading"] = emat_loading
+        params["version"] = version
 
         params["name"] = run.data.params["name"]
         model_name = run.data.tags["model_name"]

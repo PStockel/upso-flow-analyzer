@@ -31,6 +31,14 @@ class Filenames:
     mlflow_model_file: str = "model.pth"
     dataset_metadata: str = "metadata.json"
     emlichheim_transfer_function: str = "emlichheim_transfer_function.npy"
+    onnx_encoder: str = "encoder.onnx"
+    onnx_decoder: str = "decoder.onnx"
+    onnx_validation_report: str = "validation_report.json"
+    onnx_embedding_equality_matrix: str = "embedding_equality_matrix.png"
+    onnx_embedding_differences_histogram: str = "embedding_differences_histogram.png"
+    onnx_reconstructed_bscan_differences_histogram: str = (
+        "reconstructed_bscan_differences_histogram.png"
+    )
 
 
 class Dirnames:
@@ -59,6 +67,12 @@ class Dirnames:
     test_dataset: str = "test"
     validation_dataset: str = "val"
     train_dataset: str = "train"
+    onnx_export: str = "onnx_export"
+    torch_onnx_benchmark: str = "benchmark_results"
+    encoder_benchmark: str = "encoder"
+    decoder_benchmark: str = "decoder"
+    onnx_embedding_validation: str = "embedding_validation"
+    onnx_reconstructed_bscan_validation: str = "reconstructed_bscan_validation"
 
     @staticmethod
     def temp_run(run_id: str) -> str:
@@ -77,6 +91,7 @@ class Jobnames:
     A class to manage job names for FlowAnalyzer.
     """
 
+    fp_model_onnx_export: str = "90_job_model_to_onnx_conversion"
     fingerprint_fitting: str = "00_job_fingerprint_fitting"
     fingerprint_inference: str = "01_job_fingerprint_inference"
     preprocess_reference: str = "10_job_preprocess_reference"

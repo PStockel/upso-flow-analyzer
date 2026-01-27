@@ -64,6 +64,24 @@ from flowanalyzer.emlichheim.assets import (
     em_logged_noise_cleaning_model,
     em_noise_cleaning_model,
 )
+from flowanalyzer.export.assets_decoder import (
+    ox_decoder,
+    ox_decoder_benchmark,
+    ox_reconstructed_bscans,
+)
+from flowanalyzer.export.assets_encoder import (
+    ox_embeddings,
+    ox_embeddings_validation,
+    ox_encoder,
+    ox_encoder_benchmark,
+)
+from flowanalyzer.export.assets_preparation import (
+    ox_bscans_channeled,
+    ox_export_dir,
+    ox_model_parameters,
+    ox_model_routines,
+    ox_prepare_export,
+)
 from flowanalyzer.features.assets import datahandler_features
 from flowanalyzer.fingerprint.assets import (
     fp_model,
@@ -94,6 +112,7 @@ from flowanalyzer.resources import (
     dataset_storage,
     emat_input_storage,
     empty_processed,
+    export_storage,
     output_delta_lake_storage,
     output_storage,
     reference_output_storage,
@@ -270,6 +289,28 @@ job_emlichheim_inference = define_asset_job(
     description="Job to extract features from the data.",
 )
 
+# MODEL EXPORT TO ONNX
+job_fp_model_export_onnx = define_asset_job(
+    name=Jobnames.fp_model_onnx_export,
+    selection=[
+        get_sensor_files,
+        fp_model,
+        ox_export_dir,
+        ox_model_parameters,
+        ox_model_routines,
+        ox_bscans_channeled,
+        ox_prepare_export,
+        ox_encoder,
+        ox_decoder,
+        ox_encoder_benchmark,
+        ox_decoder_benchmark,
+        ox_embeddings,
+        ox_reconstructed_bscans,
+        ox_embeddings_validation,
+    ],
+    description="Job to export a registered fingerprint model to ONNX format.",
+)
+
 
 def get_job_list():
     """returns a list of all jobs"""
@@ -289,6 +330,7 @@ def get_job_list():
         job_emlichheim_inference,
         job_datahandler_emulation,
         job_flowregime_estimation,
+        job_fp_model_export_onnx,
     ]
 
 
@@ -308,6 +350,7 @@ def get_resources():
         "dataset_pipeline_config": DatasetPipelineConfig(),
         "fp_preprocessing_config": FPPreprocessingConfig(),
         "mlflow_resource": MlflowTrackingWithRunName(),
+        "export_storage": export_storage,
     }
 
 
@@ -375,6 +418,19 @@ def get_assets_list():
         datahandler_features,
         direct_signal_magnitudes,
         datahandler_files,
+        # FP to ONNX export
+        ox_export_dir,
+        ox_model_parameters,
+        ox_model_routines,
+        ox_bscans_channeled,
+        ox_prepare_export,
+        ox_encoder,
+        ox_decoder,
+        ox_encoder_benchmark,
+        ox_decoder_benchmark,
+        ox_embeddings,
+        ox_reconstructed_bscans,
+        ox_embeddings_validation,
         # OTHER ASSETS
         sensor_configuration,
         get_sensor_files,

@@ -17,6 +17,7 @@ STORAGE_ENV_VAR_BY_KEY: dict[str, str] = {
     "reference_storage": "REFERENCE_DATA_LOCATION",
     "reference_output_storage": "REFERENCE_OUTPUT_DATA_LOCATION",
     "dataset_storage": "DATASET_LOCATION",
+    "export_model_storage": "EXPORT_MODEL_LOCATION",
 }
 
 

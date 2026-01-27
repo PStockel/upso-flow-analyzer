@@ -4,6 +4,7 @@ from torch import nn
 
 from flowanalyzer.model.convertermodels.configurableencoder import ResidualBlock
 from flowanalyzer.model.convertermodels.decoder import BaseDecoderModel
+from flowanalyzer.utils.modelutils import get_activation_fn
 
 
 class ConfigurableDecoder(BaseDecoderModel):
@@ -12,7 +13,7 @@ class ConfigurableDecoder(BaseDecoderModel):
     base_channels: int
     num_stages: int
     blocks_per_stage: int
-    activation_fn: nn.ReLU
+    activation_method: str
     image_heights: list[int]
     image_widths: list[int]
 
@@ -79,7 +80,7 @@ class ConfigurableDecoder(BaseDecoderModel):
         self.output_channels = output_channels
         self.embedding_size = embedding_size
         self.blocks_per_stage = int(kwargs.get("blocks_per_stage"))
-        self.activation_fn = nn.ReLU(inplace=True)
+        self.activation_method = kwargs.get("activation_method", "relu")
         self.image_heights = kwargs.get("image_heights")
         self.image_widths = kwargs.get("image_widths")
         self.base_channels = int(kwargs.get("base_channels"))
@@ -108,7 +109,7 @@ class ConfigurableDecoder(BaseDecoderModel):
         for stage in range(self.num_stages):
             stage_output_channels = stage_input_channels // 2
             for _ in range(self.blocks_per_stage):
-                layers.append(ResidualBlock(stage_input_channels, self.activation_fn))
+                layers.append(ResidualBlock(stage_input_channels, self.activation_method))
 
             output_height_padding, output_width_padding = self.get_output_padding_transconv2d(
                 input_size=(self.image_heights[-(stage + 1)], self.image_widths[-(stage + 1)]),
@@ -130,7 +131,7 @@ class ConfigurableDecoder(BaseDecoderModel):
             )
 
             layers.append(nn.BatchNorm2d(stage_output_channels))
-            layers.append(self.activation_fn)
+            layers.append(get_activation_fn(self.activation_method, inplace=True))
             stage_input_channels = stage_output_channels
 
         output_height_padding, output_width_padding = self.get_output_padding_transconv2d(

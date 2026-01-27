@@ -5,15 +5,24 @@ import torch
 from torch import nn
 
 from flowanalyzer.model.convertermodels.encoder import BaseEncoderModel
+from flowanalyzer.utils.modelutils import get_activation_fn
 
 
 class ConfigurableEncoder(BaseEncoderModel):
-    """Configurable ResNet encoder model using ReLU activation function"""
+    """Configurable ResNet encoder model using ReLU activation function
+    with adjustable number of stages and blocks per stage.
+
+    Attributes:
+        base_channels (int): Number of base channels after first conv layer.
+        num_stages (int): Number of downsampling stages.
+        blocks_per_stage (int): Number of residual blocks per stage.
+        activation_method (str): Activation function to use throughout the model.
+    """
 
     base_channels: int
     num_stages: int
     blocks_per_stage: int
-    activation_fn: nn.ReLU
+    activation_method: str
 
     def __init__(  # noqa: PLR0913
         self,
@@ -65,6 +74,9 @@ class ConfigurableEncoder(BaseEncoderModel):
                 layer)
             num_stages (int): Number of downsampling stages
             blocks_per_stage (int): Number of residual blocks per stage
+
+        Raises:
+            ValueError: If num_stages is less than 1
         """
 
         self.input_size = input_size
@@ -73,7 +85,7 @@ class ConfigurableEncoder(BaseEncoderModel):
         self.base_channels: int = kwargs.get("base_channels")
         self.num_stages: int = kwargs.get("num_stages")
         self.blocks_per_stage: int = kwargs.get("blocks_per_stage")
-        self.activation_fn = nn.ReLU(inplace=True)
+        self.activation_method: str = kwargs.get("activation_method", "relu")
 
         input_height, input_width = self.input_size
         self.image_heights = [input_height]
@@ -88,7 +100,7 @@ class ConfigurableEncoder(BaseEncoderModel):
                 padding=(3, 3),
             ),
             nn.BatchNorm2d(self.base_channels),
-            self.activation_fn,
+            get_activation_fn(self.activation_method, inplace=True),
         ]
 
         height, width = self.get_outshape_conv2d(
@@ -117,7 +129,7 @@ class ConfigurableEncoder(BaseEncoderModel):
                 ),
             )
             layers.append(nn.BatchNorm2d(stage_output_channels))
-            layers.append(self.activation_fn)
+            layers.append(get_activation_fn(self.activation_method, inplace=True))
 
             height, width = self.get_outshape_conv2d(
                 input_size=(self.image_heights[-1], self.image_widths[-1]),
@@ -131,7 +143,7 @@ class ConfigurableEncoder(BaseEncoderModel):
             self.image_widths.append(width)
 
             for _ in range(self.blocks_per_stage):
-                layers.append(ResidualBlock(stage_output_channels, self.activation_fn))
+                layers.append(ResidualBlock(stage_output_channels, self.activation_method))
             stage_input_channels = stage_output_channels
 
         layers.append(nn.Flatten())
@@ -206,17 +218,17 @@ class ResidualBlock(nn.Module):
     The input is added to the output before the final activation function.
     """
 
-    def __init__(self, channels: int, activation_fn=nn.ReLU()):
+    def __init__(self, channels: int, activation_method="relu"):
         """Init method of residual block"""
         super().__init__()
         self.block = nn.Sequential(
             nn.Conv2d(channels, channels, kernel_size=3, padding=1),
             nn.BatchNorm2d(channels),
-            activation_fn,
+            get_activation_fn(activation_method, inplace=True),
             nn.Conv2d(channels, channels, kernel_size=3, padding=1),
             nn.BatchNorm2d(channels),
         )
-        self.activation = activation_fn
+        self.activation = get_activation_fn(activation_method, inplace=True)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Forward method of residual block"""

@@ -24,7 +24,7 @@ from flowanalyzer.datasets.ops.datasetmetadata import (
     save_dataset_metadata,
 )
 from flowanalyzer.datasets.ops.preprocessing import preprocess_sensor_files
-from flowanalyzer.datasets.ops.utils import get_dataset_config_dict
+from flowanalyzer.datasets.ops.utils import get_batch_list, get_dataset_config_dict
 from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
 from flowanalyzer.fingerprint.ops.normalizationbatched import fit_normalization_in_batches
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
@@ -149,7 +149,8 @@ def dataset_preprocessed(
         logger=context.log,
     )
 
-    batch_list = [sensor_files[i : i + batch_size] for i in range(0, len(sensor_files), batch_size)]
+    batch_list = get_batch_list(sensor_files, batch_size)
+
     for batch_index, batch_files in enumerate(batch_list):
         context.log.info(f"Processing batch {batch_index + 1} of {len(batch_list)}")
         batch_bscans = preprocess_sensor_files(

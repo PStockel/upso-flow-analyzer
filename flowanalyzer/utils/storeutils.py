@@ -3,6 +3,7 @@
 import json
 from io import TextIOWrapper
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import yaml
@@ -10,33 +11,91 @@ import yaml
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 
 
+def _convert_numpy_types(data: Any) -> Any:  # noqa: PLR0911
+    """Recursively convert numpy types to native Python types for serialization.
+
+    Args:
+        data: Data structure potentially containing numpy types.
+
+    Returns:
+        Data structure with numpy types converted to native Python types.
+
+    Note:
+        Special float values (NaN, Inf, -Inf) are converted to strings for JSON compatibility.
+    """
+    if isinstance(data, np.integer):
+        return int(data)
+    if isinstance(data, np.floating):
+        val = float(data)
+        # Handle NaN/Inf for JSON compatibility
+        if not np.isfinite(val):
+            return str(val)
+        return val
+    if isinstance(data, np.ndarray):
+        return data.tolist()
+    if isinstance(data, np.bool_):
+        return bool(data)
+    if isinstance(data, (np.complexfloating, complex)):
+        return {"real": float(data.real), "imag": float(data.imag)}
+    if isinstance(data, dict):
+        return {key: _convert_numpy_types(value) for key, value in data.items()}
+    if isinstance(data, (list, tuple)):
+        return [_convert_numpy_types(item) for item in data]
+    return data
+
+
+class NumpyJSONEncoder(json.JSONEncoder):
+    """Custom JSON encoder that handles numpy types."""
+
+    def default(self, obj) -> Any:
+        """Convert numpy types to native Python types.
+
+        Args:
+            obj: Object to encode.
+
+        Returns:
+            JSON-serializable representation of obj.
+        """
+        converted = _convert_numpy_types(obj)
+        if converted is not obj:
+            return converted
+        return super().default(obj)
+
+
 def store_in_yaml(output_storage: DataStorage, file_path: str | Path, data: dict):
     """
     Saves a dictionary to a YAML file in the specified output storage.
 
+    Handles numpy types (float32, int64, etc.) by converting to native Python types.
+
     Args:
         output_storage (DataStorage): The output storage to save the YAML file.
         file_path (str): The file path for the YAML file.
         data (dict): The data to save in the YAML file.
     """
+    converted_data = _convert_numpy_types(data)
     with output_storage.open_write_stream(file_path) as file:
         text_wrapper = TextIOWrapper(file, encoding="utf-8", write_through=True)
-        yaml.dump(data, text_wrapper)
+        yaml.dump(converted_data, text_wrapper)
         text_wrapper.flush()
 
 
-def store_in_json(output_storage: DataStorage, file_path: str | Path, data: dict):
-    """
-    Saves a dictionary to a JSON file in the specified output storage.
+def store_in_json(
+    output_storage: DataStorage, file_path: str | Path, data: dict, indent: int | None = None
+):
+    """Save dictionary to JSON file in output storage.
+
+    Handles numpy types (float32, int64, etc.) by converting to native Python types.
 
     Args:
-        output_storage (DataStorage): The output storage to save the YAML file.
-        file_path (str): The file path for the YAML file.
-        data (dict): The data to save in the YAML file.
+        output_storage: The output storage to save the JSON file.
+        file_path: The file path for the JSON file.
+        data: The data to save in the JSON file.
+        indent: The indentation level for pretty-printing the JSON file (default: None).
     """
     with output_storage.open_write_stream(file_path) as file:
         text_wrapper = TextIOWrapper(file, encoding="utf-8", write_through=True)
-        json.dump(data, text_wrapper)
+        json.dump(data, text_wrapper, cls=NumpyJSONEncoder, indent=indent)
         text_wrapper.flush()
 
 

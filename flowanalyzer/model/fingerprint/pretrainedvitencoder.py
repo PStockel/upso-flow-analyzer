@@ -101,6 +101,23 @@ class PretrainedViTAutoEncoder(BaseAutoEncoder):
             measurement_names=bscan.measurement_names,
         )
 
+    def get_input_bscan_tensor(self, bscan: BScan) -> torch.Tensor:
+        """
+        Transforms a BScan into a tensor suitable for being input to the model.
+        Args:
+            bscan: BScan object to transform.
+        Returns:
+            torch.Tensor: BScan tensor ready for input to the model.
+        """
+
+        bscan_transformed = torch.tensor(
+            bscan.scan_data, dtype=torch.float, device=self.encoder.device
+        )
+
+        bscan_transformed = self.transform(bscan_transformed)
+
+        return bscan_transformed
+
     def get_bscan_embedding(self, bscan: BScan) -> Embedding:
         """
         Creates a single embedding for a BScan using the encoder model.
@@ -111,12 +128,8 @@ class PretrainedViTAutoEncoder(BaseAutoEncoder):
         Returns:
             Embedding: A single embedding for a BScan using the encoder model.
         """
-        bscan_transformed = torch.tensor(
-            bscan.scan_data, dtype=torch.float, device=self.encoder.device
-        )
 
-        bscan_transformed = self.transform(bscan_transformed)
-
+        bscan_transformed = self.get_input_bscan_tensor(bscan=bscan)
         embedding_data = self.encoder(bscan_transformed)
         embedding_data = embedding_data.detach().cpu().numpy()
 

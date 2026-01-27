@@ -1,0 +1,41 @@
+ops:
+  fp_model:
+    config:
+      alias: ''
+      registered_model_name: fp-pretrainedresnet-Ptn0006-LCU_Foster_Separator_801
+      run_id: ''
+      version: 5
+  get_sensor_files:
+    config:
+      file_extension: .hdf5
+      filter_string: mux_config
+      start_time: 2025-09-15 00:00:00
+      stop_time: 2025-09-15 00:10:00
+  ox_embeddings_validation:
+    config:
+      absolute_tolerance: 0.005
+  ox_bscans_channeled:
+    config:
+      batch_size: 5
+  ox_prepare_export:
+    config:
+      skip_decoder_export: True
+  ox_encoder_benchmark:
+    config:
+      batch_dimension_count: 4
+      min_4d_dimensions: 4
+      min_spatial_dimensions: 3
+  ox_decoder_benchmark:
+    config:
+      batch_dimension_count: 4
+      min_4d_dimensions: 4
+      min_spatial_dimensions: 3
+resources:
+  emat_input_storage:
+    config:
+      experiment_id: LCU_Foster_Separator_801
+      sensor_id: rofm-n01-0006
+      subfolder: wf
+  set_configuration:
+    config:
+      save_as_sensor_config: false

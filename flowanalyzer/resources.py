@@ -100,6 +100,12 @@ class ReferenceOutputStorageConfig(ResourceConfig):
     separator_id: str = "LCU_Foster_Separator_801"
 
 
+class ExportStorageConfig(ResourceConfig):
+    """Configuration for deployment data storage."""
+
+    export_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["export_model_storage"])
+
+
 @resource(config_schema=SetJobConfigurationConfig.to_config_schema())
 def set_configuration(context: InitResourceContext) -> bool:
     """Asset to create a data storage instance pointing to the input data path."""
@@ -185,7 +191,12 @@ def reference_storage(context: InitResourceContext) -> DataStorage:
 def reference_output_storage(context: InitResourceContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the reference output data path."""
     config = ReferenceOutputStorageConfig.from_context(context)
-    data_path = get_joined_path(config.reference_out_base_path, [config.separator_id])
+    data_path = get_joined_path(
+        config.reference_out_base_path,
+        [
+            config.separator_id,
+        ],
+    )
     storage = create_data_storage(data_path)
     return storage
 
@@ -195,6 +206,14 @@ def dataset_storage(context: InitResourceContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the dataset data path."""
     config = DatasetStorageConfig.from_context(context)
     storage = create_data_storage(config.dataset_base_path)
+    return storage
+
+
+@resource(config_schema=ExportStorageConfig.to_config_schema())
+def export_storage(context: InitResourceContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the export data path."""
+    config = ExportStorageConfig.from_context(context)
+    storage = create_data_storage(config.export_base_path)
     return storage
 
 
@@ -218,6 +237,7 @@ class MlflowTrackingWithRunName(ConfigurableResource):
             Jobnames.fingerprint_inference,
             Jobnames.autocalibration_inference,
             Jobnames.emlichheim_inference,
+            Jobnames.fp_model_onnx_export,
         ]
 
         experiment_name = get_experiment_name(context.run.job_name)

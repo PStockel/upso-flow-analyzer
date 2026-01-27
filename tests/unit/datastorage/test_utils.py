@@ -10,5 +10,6 @@ def test_storage_env_var_by_key_contains_expected_keys():
         "reference_storage",
         "reference_output_storage",
         "dataset_storage",
+        "export_model_storage",
     }
     assert set(STORAGE_ENV_VAR_BY_KEY.keys()) == expected_keys
