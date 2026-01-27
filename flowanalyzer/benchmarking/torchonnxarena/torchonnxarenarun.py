@@ -43,7 +43,7 @@ class TorchOnnxArenaRun:
         """
         return self.comparison_report.recommendations if self.comparison_report else []
 
-    def benchmark_and_compare_models(  # noqa: PLR0913
+    def benchmark_and_compare_models(
         self,
         pytorch_model: torch.nn.Module,
         onnx_path: str | Path,

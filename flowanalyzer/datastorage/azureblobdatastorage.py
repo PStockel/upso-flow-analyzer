@@ -16,7 +16,7 @@ from typing import BinaryIO
 import polars as pl
 from azure.core.exceptions import ResourceNotFoundError
 from azure.identity import DefaultAzureCredential
-from azure.storage.blob import BlobServiceClient
+from azure.storage.blob import BlobServiceClient, ContainerClient
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 
@@ -75,34 +75,69 @@ class AzureBlobDataStorage(DataStorage):
                 credential are provided within the config.
             Exception: If there is an error accessing or creating the container.
         """
+        self.config: AzureBlobConfig = config
+
         self.container_name = config.container_name
         self.base_path = config.blob_path
-        if config.blob_service_client:
-            self.blob_service_client = config.blob_service_client
-        elif config.connection_string:
-            self.blob_service_client = BlobServiceClient.from_connection_string(
-                config.connection_string
-            )
-        elif config.account_url and config.credential:
-            self.blob_service_client = BlobServiceClient(
-                config.account_url, credential=config.credential
-            )
-        else:
-            raise ValueError(
-                "Either connection_string or account_url and credential must be provided for "
-                "AzureBlobDataStorage."
-            )
-        self.container_client = self.blob_service_client.get_container_client(self.container_name)
-        try:
-            if not self.container_client.exists():
-                self.container_client.create_container()
-                logging.info("Successfully created container: %s", self.container_name)
+
+        self._blob_service_client: BlobServiceClient | None = None
+        self._container_client: ContainerClient | None = None
+
+    @property
+    def blob_service_client(self) -> BlobServiceClient:
+        """Initializes and returns the BlobServiceClient."""
+        if self._blob_service_client is None:
+            if self.config.blob_service_client:
+                self._blob_service_client = self.config.blob_service_client
+            elif self.config.connection_string:
+                self._blob_service_client = BlobServiceClient.from_connection_string(
+                    self.config.connection_string
+                )
+            elif self.config.account_url and self.config.credential:
+                self._blob_service_client = BlobServiceClient(
+                    self.config.account_url, credential=self.config.credential
+                )
             else:
-                logging.info("Container '%s' already exists.", self.container_name)
-        except Exception as error:
-            raise Exception(
-                f"Error accessing or creating container '{self.container_name}': {error}"
-            ) from error
+                raise ValueError(
+                    "Either connection_string or account_url and credential must be provided for "
+                    "AzureBlobDataStorage."
+                )
+        return self._blob_service_client
+
+    @property
+    def container_client(self) -> ContainerClient:
+        """Initializes and returns the ContainerClient for the specified container."""
+        if self._container_client is None:
+            self._container_client = self.blob_service_client.get_container_client(
+                self.container_name
+            )
+            try:
+                if not self._container_client.exists():
+                    self._container_client.create_container()
+                    logging.info("Successfully created container: %s", self.container_name)
+                else:
+                    logging.info("Container '%s' already exists.", self.container_name)
+            except Exception as error:
+                raise Exception(
+                    f"Error accessing or creating container '{self.container_name}': {error}"
+                ) from error
+        return self._container_client
+
+    @property
+    def remote_storage_kwargs(self) -> dict:
+        """Returns storage options and credential provider for remote Delta operations."""
+        credential_provider = pl.CredentialProviderAzure(
+            credential=self.blob_service_client.credential
+        )
+
+        storage_options = {
+            "account_name": self.container_client.account_name,
+        }
+
+        return {
+            "storage_options": storage_options,
+            "credential_provider": credential_provider,
+        }
 
     def _resolve_path(self, path: str | Path) -> str:
         """Resolves the blob path by ensuring it starts with the base_path."""
@@ -423,42 +458,22 @@ class AzureBlobDataStorage(DataStorage):
                     f"across storage types: {error}"
                 ) from error
 
-    def read_delta(self, path: str | Path) -> pl.DataFrame:
-        """
-        Reads a Delta Lake table from the specified path.
+    def _get_delta_full_path(self, path: str | Path) -> str:
+        """Returns the full path for Delta operations.
 
         Args:
-            path (str | Path): The path to the Delta Lake table.
+            path (str | Path): The relative path to the Delta table.
 
         Returns:
-            pl.DataFrame: The Delta Lake table as a Polars DataFrame.
+            str: The full ABFS path to use for Delta operations.
         """
-        return super().read_delta(path=path)
+        delta_path = self._resolve_path(path)
+        return f"abfs://{self.container_name}/{delta_path}"
 
-    def write_delta(
-        self,
-        path: str | Path,
-        data: pl.DataFrame,
-        delta_merge_options: dict[str, str] | None = None,
-        allow_schema_evolution: bool = False,
-        partition_cols: list[str] | None = None,
-    ):
-        """
-        Writes a Delta Lake table to the specified path.
+    def _get_delta_kwargs(self) -> dict:
+        """Returns additional kwargs for Delta operations.
 
-        Args:
-            path (str | Path): The path to the Delta Lake table.
-            data (pl.DataFrame): The Polars DataFrame to write.
-            delta_merge_options (dict[str, str] | None, optional): Options for delta merge.
-                Defaults to None.
-            allow_schema_evolution (bool, optional): If True, allows schema evolution during
-                the write operation. Defaults to False.
-            partition_cols (list[str] | None, optional): Columns to partition by. Defaults to None.
+        Returns:
+            dict: Dictionary with storage options and credential provider for Azure.
         """
-        return super().write_delta(
-            path=path,
-            data=data,
-            delta_merge_options=delta_merge_options,
-            allow_schema_evolution=allow_schema_evolution,
-            partition_cols=partition_cols,
-        )
+        return self.remote_storage_kwargs

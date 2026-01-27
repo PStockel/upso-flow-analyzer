@@ -17,7 +17,7 @@ class ConfigurableDecoder(BaseDecoderModel):
     image_heights: list[int]
     image_widths: list[int]
 
-    def __init__(  # noqa: PLR0913
+    def __init__(
         self,
         output_size: tuple[int, int],
         output_channels: int,

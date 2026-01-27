@@ -269,7 +269,7 @@ def evaluate_estimations(
     return train_evaluation_metrics, test_evaluation_metrics
 
 
-def save_evaluation_results(  # noqa PLR0913
+def save_evaluation_results(
     flowdata_estimations: dict[str, list[FlowData]],
     flowdata_references: dict[str, list[FlowData]],
     evaluation_results_train: dict[str, dict[str, float]],

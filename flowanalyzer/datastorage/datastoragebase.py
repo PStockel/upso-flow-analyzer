@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 import polars as pl
+from deltalake.exceptions import TableNotFoundError
 
 
 class DataStorage(ABC):
@@ -224,6 +225,42 @@ class DataStorage(ABC):
             data.write_parquet(write_stream)
 
     @abstractmethod
+    def _get_delta_full_path(self, path: str | Path) -> str | Path:
+        """Returns the full path for Delta operations.
+
+        Args:
+            path (str | Path): The relative path to the Delta table.
+
+        Returns:
+            str | Path: The full path to use for Delta operations.
+        """
+        pass
+
+    @abstractmethod
+    def _get_delta_kwargs(self) -> dict:
+        """Returns additional kwargs for Delta operations (e.g., storage options).
+
+        Returns:
+            dict: Dictionary of kwargs to pass to Delta operations.
+        """
+        pass
+
+    def delta_table_exists(self, path: str | Path) -> bool:
+        """Checks if a Delta table exists at the specified path.
+
+        Args:
+            path (str | Path): The path of the Delta table to check.
+        Returns:
+            bool: True if the Delta table exists, False otherwise.
+        """
+        full_path = self._get_delta_full_path(path)
+
+        try:
+            _ = pl.scan_delta(full_path, **self._get_delta_kwargs()).collect_schema()
+            return True
+        except (TableNotFoundError, FileNotFoundError):
+            return False
+
     def read_delta(self, path: str | Path) -> pl.DataFrame:
         """Reads a Delta table from the specified path into a Polars DataFrame.
 
@@ -233,15 +270,21 @@ class DataStorage(ABC):
         Returns:
             pl.DataFrame: The Polars DataFrame read from the Delta table.
         """
-        raise NotImplementedError(
-            "Delta Lake reading not implemented for the current data storage backend."
-        )
+        full_path = self._get_delta_full_path(path)
 
-    @abstractmethod
+        try:
+            df = pl.read_delta(full_path, **self._get_delta_kwargs())
+            return df
+        except (TableNotFoundError, FileNotFoundError) as e:
+            raise Exception(
+                f"Error reading Delta table from path: {path} ({self.__class__.__name__}): {e}"
+            ) from e
+
     def write_delta(
         self,
         path: str | Path,
         data: pl.DataFrame,
+        logger: logging.Logger,
         delta_merge_options: dict[str, str] | None = None,
         allow_schema_evolution: bool = False,
         partition_cols: list[str] | None = None,
@@ -252,16 +295,70 @@ class DataStorage(ABC):
             path (str | Path): The path (relative to the data storage) where the
                 Delta table will be written.
             data (pl.DataFrame): The Polars DataFrame to write.
-            delta_merge_options (dict[str, str], optional): Additional options for delta merge.
-                Defaults to {}.
-            allow_schema_evolution (bool, optional): If True, allows schema evolution
-                during the write operation. Defaults to False.
-            partition_cols (list[str], optional): List of columns to partition the Delta table by.
-                Defaults to None.
-
-        Returns:
-            None
+            logger (logging.Logger): Logger for logging messages during the write operation.
+            delta_merge_options (dict[str, str] | None, optional): Options for Delta merge
+                operations. Defaults to None.
+            allow_schema_evolution (bool, optional): If True, allows schema evolution during
+                the write operation. Defaults to False.
+            partition_cols (list[str] | None, optional): Columns to partition by. Defaults to None.
         """
-        raise NotImplementedError(
-            "Delta Lake writing not implemented for the current data storage backend."
-        )
+        if allow_schema_evolution:
+            if delta_merge_options is None:
+                raise ValueError(
+                    "delta_merge_options must be provided when allow_schema_evolution is True."
+                )
+
+            delta_merge_options = delta_merge_options | {"merge_schema": True}
+
+        full_path = self._get_delta_full_path(path)
+        delta_kwargs = self._get_delta_kwargs()
+
+        table_exists = self.delta_table_exists(path)
+
+        if not table_exists:
+            try:
+                # first time write
+                logger.info(
+                    f"Writing initial Delta table to path: {path} ({self.__class__.__name__})"
+                )
+                data.write_delta(
+                    full_path,
+                    delta_write_options={
+                        "partition_by": partition_cols,
+                    },
+                    **delta_kwargs,
+                )
+            except Exception as e:
+                raise Exception(
+                    f"Error writing initial Delta table to path: {path} "
+                    f"({self.__class__.__name__}): {e}"
+                ) from e
+        else:
+            if delta_merge_options is None:
+                raise ValueError(
+                    "delta_merge_options must be provided when merging into an "
+                    "existing Delta table."
+                )
+
+            try:
+                logger.info(
+                    f"Merging data into existing Delta table at path: {path} "
+                    f"({self.__class__.__name__})"
+                )
+
+                (
+                    data.write_delta(
+                        full_path,
+                        mode="merge",
+                        delta_merge_options=delta_merge_options,
+                        **delta_kwargs,
+                    )
+                    .when_matched_update_all()
+                    .when_not_matched_insert_all()
+                    .execute()
+                )
+            except Exception as e:
+                raise Exception(
+                    f"Error merging data into existing Delta table at path: {path} "
+                    f"({self.__class__.__name__}): {e}"
+                ) from e

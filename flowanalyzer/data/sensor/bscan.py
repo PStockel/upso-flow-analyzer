@@ -29,7 +29,7 @@ class BScan:
     measurement_names: list[str]
     temperature: float | None = None
 
-    def __init__(  # noqa: PLR0913
+    def __init__(
         self,
         timestamp: float,
         scan_data: np.ndarray,

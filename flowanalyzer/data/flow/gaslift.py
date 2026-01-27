@@ -18,7 +18,7 @@ from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.tabularutils import get_time_range_tag, load_and_split_tabular_file
 
 
-def load_cleaned_gaslift_from_file(  # noqa: PLR0913
+def load_cleaned_gaslift_from_file(
     data_storage: DataStorage,
     file_pattern: str,
     time_of_first_measurement: float,

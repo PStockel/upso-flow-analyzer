@@ -10,8 +10,6 @@ import shutil
 from pathlib import Path
 from typing import BinaryIO
 
-import polars as pl
-
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 
 
@@ -255,88 +253,23 @@ class LocalDataStorage(DataStorage):
                     f"types: {error}"
                 ) from error
 
-    def read_delta(self, path: str | Path) -> pl.DataFrame:
-        """Reads a Delta table from the specified path into a Polars DataFrame.
+    def _get_delta_full_path(self, path: str | Path) -> Path:
+        """Returns the full path for Delta operations.
 
         Args:
-            path (str): The path of the Delta table to read.
-        Returns:
-            pl.DataFrame: The Polars DataFrame read from the Delta table.
-        """
-
-        full_path = self._resolve_path(path)
-        try:
-            df = pl.read_delta(full_path)
-            return df
-        except Exception as e:
-            raise Exception(f"Error reading Delta table from path: {path} (local)") from e
-
-    def write_delta(
-        self,
-        path: str | Path,
-        data: pl.DataFrame,
-        delta_merge_options: dict[str, str] | None = None,
-        allow_schema_evolution: bool = False,
-        partition_cols: list[str] | None = None,
-    ):
-        """Writes a Polars DataFrame to a Delta table at the specified path.
-
-        Args:
-            path (str): The path where the Delta table should be written.
-            data (pl.DataFrame): The Polars DataFrame to write.
-            partition_cols (list[str], optional): Columns to partition the Delta table by.
-                Only used for initial write. Defaults to None.
-            allow_schema_evolution (bool, optional): If True, allows schema evolution.
-                Defaults to False.
-            delta_merge_options (dict[str, str], optional): Options for Delta merge
-                operations. Defaults to None.
+            path (str | Path): The relative path to the Delta table.
 
         Returns:
-            None
-
-        Raises:
-            TypeError
-                If the DataFrame contains unsupported data types.
-            ArrowInvalidError
-                If the DataFrame contains data types that could not be cast to their
-                primitive type.
+            Path: The full local path to use for Delta operations.
         """
-
-        if allow_schema_evolution and delta_merge_options is None:
-            raise ValueError(
-                "delta_merge_options must be provided when allow_schema_evolution is True."
-            )
-
-        if allow_schema_evolution:
-            delta_merge_options = delta_merge_options | {"merge_schema": True}
-
-        delta_path = self._resolve_path(path)
+        delta_path = Path(self._resolve_path(path))
         delta_path.parent.mkdir(parents=True, exist_ok=True)
+        return delta_path
 
-        try:
-            if not self.exists(delta_path):
-                # first time write
-                data.write_delta(
-                    delta_path,
-                    delta_write_options={
-                        "partition_by": partition_cols,
-                    },
-                )
-        except Exception as e:
-            raise Exception(f"Error writing initial Delta table to path: {path} (local)") from e
+    def _get_delta_kwargs(self) -> dict:
+        """Returns additional kwargs for Delta operations.
 
-        if self.exists(delta_path):
-            logging.info(f"Merging data into existing Delta table at path: {path} (local)")
-            (
-                data.write_delta(
-                    delta_path,
-                    mode="merge",
-                    delta_merge_options=delta_merge_options,
-                    delta_write_options={
-                        "schema_mode": "merge",
-                    },
-                )
-                .when_matched_update_all()
-                .when_not_matched_insert_all()
-                .execute()
-            )
+        Returns:
+            dict: Empty dict as local storage doesn't need additional kwargs.
+        """
+        return {}

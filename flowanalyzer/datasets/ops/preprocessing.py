@@ -16,7 +16,7 @@ from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
 from flowanalyzer.utils.filenames import Dirnames
 
 
-def preprocess_sensor_files(  # noqa: PLR0913
+def preprocess_sensor_files(
     sensor_files: list[EmatSensorDataFile],
     dataset_name: str,
     measurements_config: LoadMeasurementsConfig,

@@ -173,7 +173,7 @@ def collect_all_sensor_files(
     return collected_files
 
 
-def collect_sensor_files(  # noqa: PLR0913
+def collect_sensor_files(
     data_storage: DataStorage,
     start_time: str,
     stop_time: str,

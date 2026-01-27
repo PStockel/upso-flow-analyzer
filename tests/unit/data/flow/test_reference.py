@@ -93,7 +93,7 @@ def mock_data_setup(local_storage):
         (100.0, 101.0, 1, [100.0], [10.0], [join("data", "file1.csv"), join("data", "file2.csv")]),
     ],
 )
-def test_get_separator_data_in_timerange(  # noqa: PLR0913
+def test_get_separator_data_in_timerange(
     mock_data_setup,
     start_time,
     stop_time,
@@ -220,7 +220,7 @@ def non_overlapping_data(local_storage):
         ),
     ],
 )
-def test_interpolate_reference_data(  # noqa: PLR0913
+def test_interpolate_reference_data(
     request,
     input_data,
     separator_sampling_time,

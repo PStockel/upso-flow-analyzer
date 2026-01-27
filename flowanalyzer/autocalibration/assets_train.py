@@ -347,7 +347,7 @@ def ac_embeddings_temperature_corrected_train(
     required_resource_keys={"mlflow_resource"},
     group_name="autocalibration_model",
 )
-def ac_model(  # noqa: PLR0913
+def ac_model(
     context: AssetExecutionContext,
     ac_embeddings_temperature_corrected_train: dict[str, list[Embedding]],
     ac_references_normalized_train: dict[str, list[FlowData]],

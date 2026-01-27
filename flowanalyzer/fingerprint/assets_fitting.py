@@ -110,7 +110,7 @@ def fp_save_fitting_configs(context, fp_model: BaseAutoEncoder):
     },
 )
 @with_mlflow_parameter_saving
-def fp_normalization_parameters(  # noqa: PLR0913
+def fp_normalization_parameters(
     context: AssetExecutionContext,
     sensor_files: list[EmatSensorDataFile],
     fp_model: BaseAutoEncoder | None,

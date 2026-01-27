@@ -15,7 +15,7 @@ class AbstractFingerprintModel(mlflow.pyfunc.PythonModel, VersionedModel):
     """Abstract base class for fingerprint models. A fingerprint model is used for generating
     a fingerprint from BScan data."""
 
-    def __init__(  # noqa: PLR0913
+    def __init__(
         self,
         name: str | None = None,
         run_id: str | None = None,

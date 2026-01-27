@@ -142,7 +142,7 @@ def backbone_test_files(
     required_resource_keys={"dataset_storage", "mlflow_resource"},
     group_name="backbone_training",
 )
-def backbone_trained_model(  # noqa: PLR0913
+def backbone_trained_model(
     context: AssetExecutionContext,
     backbone_train_files: list[EmatSensorDataFile],
     backbone_train_metadata: DatasetMetadata,

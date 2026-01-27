@@ -21,6 +21,7 @@ from flowanalyzer.model.emlichheim.noisecleaning import EmlichheimNoiseCleaningM
 from flowanalyzer.model.registry import add_description_to_run
 from flowanalyzer.model.utils import get_model_from_class, set_model_name_tag
 from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run_config
+from flowanalyzer.utils.catalog import CatalogEntries
 from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
 from flowanalyzer.utils.filenames import Dirnames
 
@@ -228,7 +229,7 @@ def em_doppler_signals_processed(
 
         parquet_filepath = Path(job_name, Dirnames.flows, filename).with_suffix(".parquet")
 
-        delta_path = Path(job_name, "doppler_velocities").with_suffix(".delta")
+        delta_path = CatalogEntries.EMLICHHEIM_FLOW_DATA.value.blob_storage_path
 
         df = create_doppler_velocity_dataframe(
             timestamps=timestamps,
@@ -255,6 +256,8 @@ def em_doppler_signals_processed(
                     "predicate": " AND ".join([f"s.{key} = t.{key}" for key in merge_keys]),
                 },
                 allow_schema_evolution=True,
+                logger=context.log,
+                partition_cols=["date"],
             )
 
         except NotImplementedError:

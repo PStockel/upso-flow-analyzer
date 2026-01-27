@@ -35,7 +35,7 @@ def get_max_batch_size(bscan_memory: int, device_type: str = "cuda") -> int:
     return max_batch_size
 
 
-def check_batch_size_for_bscan(  # noqa PLR0913
+def check_batch_size_for_bscan(
     sensor_files: list[EmatSensorDataFile],
     measurements_to_load: list[str],
     batch_size_in: int,
@@ -92,7 +92,7 @@ def check_batch_size_for_bscan(  # noqa PLR0913
     return batch_size
 
 
-def check_batch_size_for_file(  # noqa PLR0913
+def check_batch_size_for_file(
     sensor_files: list[EmatSensorDataFile],
     measurements_to_load: list[str],
     batch_size_in: int,

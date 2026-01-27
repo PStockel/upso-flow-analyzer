@@ -91,7 +91,7 @@ def get_embeddings_in_time(
     return embedding_in_file
 
 
-def save_embeddings_to_hdf5(  # noqa: PLR0913
+def save_embeddings_to_hdf5(
     data_storage: DataStorage,
     file_embeddings: list[Embedding],
     filename: str,

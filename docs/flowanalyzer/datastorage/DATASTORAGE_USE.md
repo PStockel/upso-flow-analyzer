@@ -213,6 +213,212 @@ You can pass the file-like object returned by `.get()` directly to `h5py.File` o
 
 ______________________________________________________________________
 
+## Working with Delta Tables
+
+The DataStorage interface provides dedicated methods for reading and writing Delta Lake tables, which offer ACID transactions, schema evolution, and time travel capabilities. These methods are particularly useful for managing structured sensor data and analysis results.
+
+### Reading Delta Tables
+
+Use the `read_delta()` method to read Delta tables into Polars DataFrames:
+
+```python
+from flowanalyzer.datastorage.datastoragefactory import create_data_storage
+
+# Azure Blob Storage
+data_storage = create_data_storage("az://my-container/delta-tables")
+df = data_storage.read_delta("sensor_measurements")
+print(df.head())
+```
+
+The method automatically handles:
+
+- **Authentication** via the configured Azure credentials
+- **Storage options** for Azure Blob Storage access
+- **Schema inference** from the Delta table metadata
+
+______________________________________________________________________
+
+### Writing Delta Tables
+
+The `write_delta()` method supports two modes of operation:
+
+#### 1. Initial Table Creation
+
+When writing to a path that doesn't contain a Delta table, a new table is created:
+
+```python
+import polars as pl
+from flowanalyzer.datastorage.datastoragefactory import create_data_storage
+
+# Create sample data
+df = pl.DataFrame(
+    {
+        "sensor_id": ["sensor_a", "sensor_b", "sensor_c"],
+        "timestamp": [1000, 2000, 3000],
+        "value": [1.5, 2.3, 1.8],
+    }
+)
+
+# Write as a new Delta table
+data_storage = create_data_storage("az://my-container/delta-tables")
+data_storage.write_delta(
+    path="sensor_measurements",
+    data=df,
+    partition_cols=["sensor_id"],  # Optional partitioning
+)
+```
+
+#### 2. Merge (Upsert) Operations
+
+When writing to an existing Delta table, the method automatically performs a **merge (upsert)** operation:
+
+```python
+# New data to merge
+new_df = pl.DataFrame(
+    {
+        "sensor_id": ["sensor_a", "sensor_d"],
+        "timestamp": [1000, 4000],  # sensor_a timestamp matches existing record
+        "value": [2.1, 3.2],  # Updated value for sensor_a, new record for sensor_d
+    }
+)
+
+# Merge into existing table
+data_storage.write_delta(
+    path="sensor_measurements",
+    data=new_df,
+    delta_merge_options={
+        "predicate": "source.sensor_id = target.sensor_id AND source.timestamp = target.timestamp"
+    },
+)
+```
+
+The merge operation:
+
+- **Updates existing records** when the merge predicate matches
+- **Inserts new records** when no match is found
+- Implements **upsert behavior** (update + insert)
+
+______________________________________________________________________
+
+### Merge Keys and Predicates
+
+The `delta_merge_options` parameter accepts a dictionary with merge configuration:
+
+```python
+delta_merge_options = {
+    "predicate": "source.sensor_id = target.sensor_id AND source.timestamp = target.timestamp"
+}
+```
+
+The **predicate** defines the matching condition:
+
+- `source` refers to the incoming DataFrame
+- `target` refers to the existing Delta table
+- Multiple columns can be combined using `AND`/`OR` operators
+
+**Example: Single Key Match**
+
+```python
+delta_merge_options = {"predicate": "source.id = target.id"}
+```
+
+**Example: Composite Key Match**
+
+```python
+delta_merge_options = {
+    "predicate": "source.sensor_id = target.sensor_id AND source.date = target.date"
+}
+```
+
+______________________________________________________________________
+
+### Schema Evolution
+
+Enable schema evolution to allow adding new columns during merge operations:
+
+```python
+# Original table has columns: sensor_id, timestamp, value
+
+# New data with additional column
+df_with_new_col = pl.DataFrame(
+    {
+        "sensor_id": ["sensor_a"],
+        "timestamp": [1000],
+        "value": [2.5],
+        "quality": ["good"],  # New column
+    }
+)
+
+# Write with schema evolution enabled
+data_storage.write_delta(
+    path="sensor_measurements",
+    data=df_with_new_col,
+    delta_merge_options={
+        "predicate": "source.sensor_id = target.sensor_id AND source.timestamp = target.timestamp"
+    },
+    allow_schema_evolution=True,
+)
+```
+
+> **Note:** When `allow_schema_evolution=True`, you must provide `delta_merge_options`.
+
+______________________________________________________________________
+
+### Complete Example: Incremental Data Loading
+
+```python
+import polars as pl
+from flowanalyzer.datastorage.datastoragefactory import create_data_storage
+import logging
+
+# Initialize storage
+data_storage = create_data_storage("az://my-container/delta-tables")
+logger = logging.getLogger(__name__)
+
+# Initial batch of sensor data
+initial_data = pl.DataFrame(
+    {
+        "sensor_id": ["sensor_a", "sensor_b", "sensor_c"],
+        "date": ["2026-01-01", "2026-01-01", "2026-01-01"],
+        "timestamp": [1000, 1000, 1000],
+        "temperature": [20.5, 21.3, 19.8],
+        "pressure": [1013.2, 1012.8, 1014.1],
+    }
+)
+
+# Create initial table with partitioning
+data_storage.write_delta(
+    path="sensor_readings", data=initial_data, partition_cols=["date"], logger=logger
+)
+
+# Subsequent incremental updates
+new_readings = pl.DataFrame(
+    {
+        "sensor_id": ["sensor_a", "sensor_d"],
+        "date": ["2026-01-01", "2026-01-02"],
+        "timestamp": [1000, 2000],
+        "temperature": [20.8, 22.1],  # Updated value for sensor_a
+        "pressure": [1013.5, 1011.9],
+    }
+)
+
+# Merge new data (updates sensor_a, inserts sensor_d)
+data_storage.write_delta(
+    path="sensor_readings",
+    data=new_readings,
+    delta_merge_options={
+        "predicate": "source.sensor_id = target.sensor_id AND source.date = target.date"
+    },
+    logger=logger,
+)
+
+# Read the updated table
+result = data_storage.read_delta("sensor_readings")
+print(result)
+```
+
+______________________________________________________________________
+
 ## Summary
 
-The `create_data_storage` factory provides a simple, unified way to access sensor data from both local and Azure storage, making your data workflows portable and cloud-ready.
+The `create_data_storage` factory provides a simple, unified way to access sensor data from both local and Azure storage, making your data workflows portable and cloud-ready. With built-in Delta Lake support, you can efficiently manage structured data with ACID guarantees, schema evolution, and automatic upsert capabilities.

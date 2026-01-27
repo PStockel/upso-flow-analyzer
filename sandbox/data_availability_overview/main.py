@@ -148,7 +148,7 @@ def check_data_availability(  # noqa PLR0915, PLR0912, C901
     plt.show()
 
 
-def get_data_timestamps(  # noqa PLR0913
+def get_data_timestamps(   
     sensor_id: list[str],
     experiment_id: list[str],
     sensor_filter_str: str,

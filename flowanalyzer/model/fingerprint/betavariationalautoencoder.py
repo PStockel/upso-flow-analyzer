@@ -24,7 +24,7 @@ class BetaVariationalAutoEncoder(EmatResNetAutoEncoder):
     encoder_cls = ConfigurableVariationalEncoder
     encoder: ConfigurableVariationalEncoder
 
-    def _initialize_model(  # noqa: PLR0913
+    def _initialize_model(
         self,
         input_size: tuple[int, int],
         input_channels: int,
@@ -131,7 +131,7 @@ class BetaVariationalAutoEncoder(EmatResNetAutoEncoder):
 
         return kl_div
 
-    def train(  # noqa: PLR0913  # TODO: fix signature
+    def train(  # TODO: fix signature
         self,
         epochs: int,
         batch_size: int,

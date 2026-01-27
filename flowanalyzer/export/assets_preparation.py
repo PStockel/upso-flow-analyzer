@@ -129,7 +129,7 @@ def ox_model_parameters(
 
 
 @asset(group_name="fp_model_onnx_export")
-def ox_bscans_channeled(  # noqa: PLR0913
+def ox_bscans_channeled(
     context: AssetExecutionContext,
     fp_model: BaseAutoEncoder,
     sensor_files: list[EmatSensorDataFile],

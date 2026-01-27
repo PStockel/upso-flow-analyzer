@@ -141,7 +141,7 @@ class TorchHardwareBench(HardwareBenchmark):
         """
         return sum(p.numel() * p.element_size() for p in model.parameters()) / 1024**2
 
-    def benchmark_throughput(  # noqa: PLR0913
+    def benchmark_throughput(
         self,
         model: torch.nn.Module,
         input_tensor: torch.Tensor,

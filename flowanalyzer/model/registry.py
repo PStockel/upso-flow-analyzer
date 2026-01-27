@@ -11,7 +11,7 @@ from flowanalyzer.model.fingerprint.abstractfingerprintmodel import AbstractFing
 from flowanalyzer.model.versionedmodel import VersionedModel
 
 
-def register_fingerprintfitting_run(  # noqa: PLR0913
+def register_fingerprintfitting_run(
     jobname: str,
     dagster_run_id: str,
     mlflow_run_id: str,

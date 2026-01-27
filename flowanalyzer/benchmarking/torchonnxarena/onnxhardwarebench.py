@@ -195,7 +195,7 @@ class OnnxHardwareBench(HardwareBenchmark):
 
         return calculate_timing_statistics(np.array(times))
 
-    def benchmark_throughput(  # noqa: PLR0913
+    def benchmark_throughput(
         self,
         onnx_storage: DataStorage,
         onnx_path: str | Path,

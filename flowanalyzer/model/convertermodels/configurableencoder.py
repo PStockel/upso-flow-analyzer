@@ -24,7 +24,7 @@ class ConfigurableEncoder(BaseEncoderModel):
     blocks_per_stage: int
     activation_method: str
 
-    def __init__(  # noqa: PLR0913
+    def __init__(
         self,
         input_size: tuple[int, int],
         input_channels: int,

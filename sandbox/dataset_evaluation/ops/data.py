@@ -314,7 +314,7 @@ def load_reference_data(
     return phase_reference
 
 
-def load_environment_data(  # noqa PLR0913
+def load_environment_data(   
     data_storage: DataStorage,
     sub_directory: Path,
     embeddings_loaded: list[Embedding],

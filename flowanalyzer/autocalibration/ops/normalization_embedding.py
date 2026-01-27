@@ -23,7 +23,7 @@ class EmbeddingNormalizationParams(BaseParameters):
     scale_metric: str
     relative_noise_floor: float
 
-    def __init__(  # noqa PLR0913
+    def __init__(
         self,
         total_data_seen: int = 0,
         embedding_shift: np.ndarray = None,

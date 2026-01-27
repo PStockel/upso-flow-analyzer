@@ -33,7 +33,7 @@ class ConditionalEmatResNetAutoEncoder(BaseAutoEncoder):
     encoder: ConfigurableEncoder
     decoder: ConditionalDecoder
 
-    def _initialize_model(  # noqa: PLR0913
+    def _initialize_model(
         self,
         input_size: tuple[int, int],
         input_channels: int,
@@ -153,7 +153,7 @@ class ConditionalEmatResNetAutoEncoder(BaseAutoEncoder):
         )
         return output_tensor
 
-    def train(  # noqa: PLR0913  # TODO: fix signature
+    def train(  # TODO: fix signature
         self,
         epochs: int,
         batch_size: int,
