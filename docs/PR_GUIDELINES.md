@@ -4,16 +4,16 @@
 
 ### 1. Ensure Your Branch is Up-to-Date
 
-Before creating a pull request, make sure your branch is up-to-date with the `develop` branch. Preferably, rebase your branch on `develop` to keep a clean commit history.
+Before creating a pull request, make sure your branch is up-to-date with the `main` branch. Preferably, rebase your branch on `main` to keep a clean commit history.
 
 ```sh
-git checkout develop
-git pull origin develop
+git checkout main
+git pull origin main
 git checkout <your-branch>
-git rebase develop
+git rebase main
 ```
 
-If there are conflicts when trying to rebase, merging via `git merge develop` is acceptable.
+If there are conflicts when trying to rebase, merging via `git merge main` is acceptable.
 
 ### 2. Push Your Changes
 
@@ -33,11 +33,11 @@ git push origin <your-branch>
 
 Navigate to the GitHub repository and click on "New pull request".
 
-**Caution:** The default target branch is `main`. Change this to `develop`. Select your branch and the `develop` branch as the base. Provide a clear and descriptive title and description for your pull request.
+Select your branch and `main` as the base branch. Provide a clear and descriptive title and description for your pull request following Conventional Commits format (e.g., `feat(fingerprint): add ResNet autoencoder`).
 
-### 4. Add Reviewers
+### 4. Reviewers
 
-Add at least one team member as a reviewer to your pull request. This allows them to review your code and provide feedback.
+Team members as well as github copilot will be added as reviewers automatically. They will review your code and provide feedback.
 
 ## Reviewing a Pull Request
 
@@ -68,7 +68,7 @@ Once you have reviewed the code, you can either approve the pull request or requ
 
 ### 5. Merge the Pull Request
 
-If the pull request is approved and all issues have been addressed, you can merge the pull request into the `develop` branch. Make sure to delete the source branch after merging to keep the repository clean.
+If the pull request is approved and all issues have been addressed, you can merge the pull request into the `main` branch. Make sure to delete the source branch after merging to keep the repository clean.
 
 # Conclusion
 
