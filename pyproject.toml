@@ -69,15 +69,15 @@ eda = [
 
 [project.optional-dependencies]
 ml-cpu = [
-    "torch==2.5.1",
-    "torchvision>=0.20.1,<0.21"
+    "torch==2.10.0",
+    "torchvision==0.25.0"
 ]
 ml-cuda = [
-    "torch==2.5.1+cu121; sys_platform == 'linux'",
-    "torchvision==0.20.1+cu121; sys_platform == 'linux'",
+    "torch==2.10.0+cu128; sys_platform == 'linux'",
+    "torchvision==0.25.0+cu128; sys_platform == 'linux'",
     # For non-linux platforms, use the standard versions
-    "torch==2.5.1; sys_platform != 'linux'",
-    "torchvision>=0.20.1,<0.21; sys_platform != 'linux'",
+    "torch==2.10.0; sys_platform != 'linux'",
+    "torchvision==0.25.0; sys_platform != 'linux'",
 ]
 
 [tool.uv]
@@ -102,7 +102,7 @@ explicit = true
 
 [[tool.uv.index]]
 name = "pytorch-cuda"
-url = "https://download.pytorch.org/whl/cu121"
+url = "https://download.pytorch.org/whl/cu128"
 explicit = true
 
 [tool.uv.sources]
@@ -131,7 +131,7 @@ build-backend = "hatchling.build"
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py313"
 
 [tool.ruff.lint]
 select = [

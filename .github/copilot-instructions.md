@@ -6,7 +6,7 @@ This file provides guidance for GitHub Copilot when performing automatic PR revi
 
 ## Project Context
 
-- **Language**: Python 3.12+
+- **Language**: Python 3.13+
 - **Package Manager**: uv
 - **Frameworks**: Dagster (workflows), MLflow (experiment tracking), PyTorch (ML models)
 - **Testing**: pytest
@@ -64,7 +64,7 @@ Verify adherence to project-specific standards:
 
 #### Type Hints
 
-- ✅ Modern **Python 3.12+ syntax**: `str | Path` (not `Union[str, Path]`)
+- ✅ Modern **Python 3.13+ syntax**: `str | Path` (not `Union[str, Path]`)
 - ✅ All functions have **return type annotations** if not `None`
 - ✅ All function parameters are **typed**
 - ✅ Class attributes are **typed**

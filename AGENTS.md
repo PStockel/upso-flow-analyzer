@@ -4,7 +4,7 @@
 
 This is the **upso-flow-analyzer** repository for the Flow Fingerprint Algorithm Development of the Upstream Optimization Project. This guide provides essential information for AI coding agents operating in this codebase.
 
-**Language**: Python 3.12+\
+**Language**: Python 3.13+\
 **Package Manager**: uv\
 **Key Frameworks**: Dagster (workflows), MLflow (experiment tracking), PyTorch (ML models)
 
@@ -85,7 +85,7 @@ from flowanalyzer.datastorage.datastoragebase import DataStorage
 
 ### Type Hints
 
-**Use modern Python 3.12+ syntax everywhere:**
+**Use modern Python 3.13+ syntax everywhere:**
 
 ```python
 def process(path: str | Path, logger: logging.Logger | None = None) -> dict[str, float]:
