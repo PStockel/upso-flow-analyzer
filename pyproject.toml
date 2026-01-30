@@ -56,6 +56,7 @@ dev = [
     "ruff>=0.9.10",
     "python-semantic-release>=10.5.2,<11",
     "typer>=0.20.0",
+    "poethepoet>=0.40.0",
 ]
 dagster-k8s = [
     "dagster-k8s>=0.27.0,<0.28",
@@ -132,6 +133,9 @@ build-backend = "hatchling.build"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+exclude = [
+    "sandbox",
+]
 
 [tool.ruff.lint]
 select = [
@@ -176,7 +180,6 @@ docstring-code-line-length = 100
 [tool.ruff.lint.pylint]
 max-args = 12
 
-
 [tool.semantic_release]
 version_toml = ["pyproject.toml:project.version"]
 major_on_zero = false
@@ -208,3 +211,98 @@ allowed_tags = ["feat", "fix", "perf", "build", "chore", "ci", "docs", "style", 
 default_bump_level = 0
 parse_squash_commits = true
 ignore_merge_commits = true
+
+# Poe the Poet task definitions
+
+[tool.poe]
+executor.type = "uv"
+
+[tool.poe.tasks]
+
+[tool.poe.tasks.install]
+help = "Install dependencies with CPU ML packages"
+cmd = "uv sync --frozen --extra ml-cpu --group dev --group azure --group eda"
+
+[tool.poe.tasks.setup]
+sequence =[
+    { cmd = "uv self update" },
+    { cmd = "poe install" },
+    { cmd = "pre-commit install" },
+] 
+
+[tool.poe.tasks.install-cuda]
+help = "Install dependencies with CUDA ML packages"
+cmd = "uv sync --frozen --extra ml-cuda --group dev --group azure"
+
+[tool.poe.tasks.test]
+help = "Run pytest tests"
+cmd = "pytest ./tests"
+
+[tool.poe.tasks.pre-commit]
+help = "Run pre-commit on all files"
+cmd = "pre-commit run -a"
+
+[tool.poe.tasks.pc]
+help = "Alias for pre-commit"
+ref = "pre-commit"
+
+# should match the pre-commit configuration
+[tool.poe.tasks.qc]
+help = "Format and check code quality"
+sequence = [
+    { cmd = "ruff check --fix --force-exclude" },
+    { cmd = "ruff format --force-exclude" }
+]
+
+
+[tool.poe.tasks.dagster-ui]
+help = "Start local Dagster UI"
+cmd = "dagster dev -f flowanalyzer/definitions.py"
+
+[tool.poe.tasks.mlflow-ui]
+help = "Start local MLflow UI"
+cmd = "mlflow ui"
+
+[tool.poe.tasks.download-raw]
+help = "Download raw data from Azure"
+cmd = """
+scripts/download_raw_data.py 2025-12-16
+  --source az://iothub/rofm-n01-0012/wf/Harbour_EM71_Doppler
+  --dest ./data/raw_data
+  --max-files 4
+"""
+
+[tool.poe.tasks.download-emlichheim-results]
+help = "Download Emlichheim results from Azure"
+cmd = """
+scripts/download_raw_data.py 2025-12-16
+  --source az://results/rofm-n01-0012/Harbour_EM71_Doppler/71_job_exp_emlichheim_inference/flows
+  --dest ./data/az/results
+  --extension .parquet
+  --max-files 4
+"""
+
+[tool.poe.tasks.inspect-delta]
+help = "Inspect Delta Lake tables using Polars"
+script = "scripts.inspect_delta:inspect(catalog=catalog, schema=schema, table=table)"
+args = [
+  { name = "catalog", default = "fpa" },
+  { name = "schema", default = "emlichheim" },
+  { name = "table", default = "flow_velocity" }
+]
+
+[tool.poe.tasks.emlichheim-fitting]
+help = "Execute Emlichheim fitting job"
+cmd = """
+dagster job execute -m flowanalyzer.definitions
+  -j 70_job_exp_emlichheim_fitting
+  --config ./configs/jobs/emlichheim/70_job_exp_emlichheim_fitting.yaml
+"""
+
+[tool.poe.tasks.emlichheim-inference]
+help = "Execute Emlichheim inference job"
+cmd = """
+dagster job execute -m flowanalyzer.definitions
+  -j 71_job_exp_emlichheim_inference
+  --config ./configs/jobs/emlichheim/71_job_exp_emlichheim_inference.yaml
+"""
