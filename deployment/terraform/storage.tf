@@ -28,7 +28,7 @@ resource "azurerm_role_assignment" "iot_data" {
 
 module "naming_azurerm_storage_account_iothub_data" {
   source  = "registry.terraform.io/azure/naming/azurerm"
-  version = "v0.4.2"
+  version = "0.4.3"
   suffix = [
     "flowanalyzer",
     var.environment,
@@ -44,7 +44,7 @@ data "azurerm_subnet" "private_endpoints" {
 
 module "data_storage_account" {
   source           = "registry.terraform.io/Azure/avm-res-storage-storageaccount/azurerm"
-  version          = "0.6.4"
+  version          = "0.6.7"
   enable_telemetry = false
 
   name                = module.naming_azurerm_storage_account_iothub_data.storage_account.name
