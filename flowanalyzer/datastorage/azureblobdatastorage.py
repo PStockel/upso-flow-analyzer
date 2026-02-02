@@ -269,8 +269,6 @@ class AzureBlobDataStorage(DataStorage):
             path (str | Path, optional): The path to list. Defaults to the root.
             recursive (bool, optional): If True, lists all blobs recursively under the path.
                 If False, lists only immediate children (files and subdirectories).
-            logger (logging.Logger, optional): The logger to use. Defaults to None.
-
 
         Returns:
             list[str]: A list of blob names (recursive) or immediate child names (non-recursive)
@@ -283,25 +281,10 @@ class AzureBlobDataStorage(DataStorage):
         blob_storage_path = path + "/" if path and not path.endswith("/") else ""
         if recursive:
             try:
-                if logger:
-                    logger.info(f"Recursively listing blobs under path: {path}")
-                start_time = time.time()
                 blobs = self.container_client.list_blobs(name_starts_with=blob_storage_path)
-                listing_time = time.time()
-                if logger:
-                    logger.info(
-                        f"[TIMING] Found blobs under path: {path}."
-                        f" Took {listing_time - start_time} seconds."
-                    )
                 sorted_blobs = sorted(
                     [blob.name for blob in blobs if blob.name.startswith(blob_storage_path)]
                 )
-                if logger:
-                    logger.info(
-                        f"[TIMING] Completed recursive listing under path: {path}. "
-                        f"Total blobs found: {len(sorted_blobs)}. "
-                        f"Took {time.time() - listing_time} seconds."
-                    )
                 return sorted_blobs
             except Exception as error:
                 raise Exception(

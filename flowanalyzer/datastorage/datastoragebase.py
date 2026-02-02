@@ -103,7 +103,9 @@ class DataStorage(ABC):
 
     @abstractmethod
     def ls(
-        self, path: str | Path = "", recursive: bool = False, logger: logging.Logger | None = None
+        self,
+        path: str | Path = "",
+        recursive: bool = False,
     ) -> list[str]:
         """Lists the content of a directory.
 
@@ -112,7 +114,6 @@ class DataStorage(ABC):
                 Defaults to the root of the storage.
             recursive (bool, optional): If True, lists all files and subdirectories recursively.
                 If False, lists only immediate children (files and subdirectories).
-            logger (logging.Logger, optional): The logger to use. Defaults to None.
 
         Returns:
             list[str]: A list of names (files and subdirectories) within the directory.
