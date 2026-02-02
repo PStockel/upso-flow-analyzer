@@ -1,6 +1,6 @@
 import pytest
 import yaml
-from dagster import JobDefinition, validate_run_config
+from dagster import validate_run_config
 
 from flowanalyzer.definitions import defs as all_dagster_defs
 from flowanalyzer.utils.filenames import Jobnames
@@ -62,7 +62,7 @@ yaml.SafeLoader.add_constructor("tag:yaml.org,2002:timestamp", no_timestamp_cons
         ),
     ],
 )
-def test_job_config_validation(dagster_job: JobDefinition, config_path: str):
+def test_job_config_validation(dagster_job: str, config_path: str):
     """
     Loads a job configuration from a YAML file and validates it against the provided Dagster job
     definition.
@@ -70,7 +70,7 @@ def test_job_config_validation(dagster_job: JobDefinition, config_path: str):
     with open(config_path) as f:
         run_config = yaml.safe_load(f)
 
-    job_def = all_dagster_defs.get_job_def(dagster_job)
+    job_def = all_dagster_defs.resolve_job_def(dagster_job)
     validation_result = validate_run_config(job_def=job_def, run_config=run_config)
 
     assert isinstance(validation_result, dict)

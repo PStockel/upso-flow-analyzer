@@ -39,7 +39,9 @@ def tmp_output_storage(tmp_path) -> LocalDataStorage:
 def tmp_mlflow(tmp_path):
     tracking_dir = tmp_path / "mlruns"
     tracking_dir.mkdir()
-    mlflow.set_tracking_uri(tracking_dir.as_uri())
+    # Use SQLite backend instead of filesystem to avoid deprecation warning
+    sqlite_db = tmp_path / "mlflow.db"
+    mlflow.set_tracking_uri(f"sqlite:///{sqlite_db}")
     mlflow.set_experiment("Default")
     with mlflow.start_run() as run:
         yield SimpleNamespace(

@@ -99,6 +99,9 @@ def are_simple_types_equal(ref_val: Any, target_val: Any, tolerance: float | Non
             return ref_val == target_val
         if tolerance is None:
             tolerance = get_smallest_tolerance(ref_val, target_val)
+        # Validate tolerance before using in np.isclose to avoid RuntimeWarning
+        if np.isnan(tolerance):
+            tolerance = 0.0
         return np.isclose(ref_val, target_val, atol=tolerance, rtol=0)
     else:
         return ref_val == target_val
