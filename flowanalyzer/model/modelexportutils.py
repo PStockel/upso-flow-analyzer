@@ -29,7 +29,7 @@ def export_pytorch_to_onnx(
             test_input,
             onnx_path,
             export_params=True,
-            opset_version=11,
+            opset_version=15,
             do_constant_folding=True,
             input_names=["input"],
             output_names=["output"],
