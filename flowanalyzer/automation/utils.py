@@ -2,13 +2,15 @@
 Functions needed for  applying sensors for the purpose of scheduling and triggering pipelines.
 """
 
+import copy
 import datetime
 import logging
-import time
 from pathlib import Path
 
 from dagster import (
+    DagsterRun,
     DagsterRunStatus,
+    RunRequest,
     RunsFilter,
     SensorEvaluationContext,
 )
@@ -19,6 +21,121 @@ from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get
 from flowanalyzer.resources import EmatInputStorageConfig, OutputStorageConfig
 from flowanalyzer.utils.filenames import Filenames
 from flowanalyzer.utils.storeutils import load_from_json, load_from_yaml, store_in_json
+
+
+def extract_timestamp_from_filename(
+    filename: str,
+    logger: logging.Logger | None = None,
+) -> datetime.datetime | None:
+    """
+    Extract timestamp from EMAT sensor filename.
+
+    Expected format: *_YYYYMMDD_hhmmss_xxx.hdf5
+    where xxx is a 3-digit number
+
+    Args:
+        filename: The filename to parse
+        logger: Optional logger for warnings
+
+    Returns:
+        datetime.datetime with UTC timezone or None if parsing fails
+    """
+    try:
+        # Extract date and time parts from filename
+        # Format: *_YYYYMMDD_hhmmss_xxx.hdf5
+        # We need the -3 and -2 parts when split by '_'
+        date_str, time_str = filename.rsplit("_", 3)[-3:-1]
+        dt_timestamp = datetime.datetime.strptime(
+            f"{date_str}_{time_str}", "%Y%m%d_%H%M%S"
+        ).replace(tzinfo=datetime.UTC)
+        return dt_timestamp
+    except (ValueError, IndexError) as e:
+        if logger:
+            logger.warning(
+                f"Failed to extract timestamp from filename | filename={filename} error={e} | "
+                f"Expected format: *_YYYYMMDD_hhmmss_xxx.hdf5"
+            )
+        return None
+
+
+def get_input_file_timestamps(
+    storage: DataStorage,
+    start_time: datetime.datetime,
+    stop_time: datetime.datetime,
+    filter_str: str,
+    file_extension: str,
+    logger: logging.Logger,
+    sub_dir: str | Path = "",
+) -> list[datetime.datetime]:
+    """
+    Get timestamps of sensor files from storage by parsing filenames.
+
+    Args:
+        storage: Data storage to search
+        start_time: Earliest timestamp to include
+        stop_time: Latest timestamp to include
+        filter_str: String filter for filenames
+        file_extension: File extension to filter (e.g., '.hdf5')
+        logger: Logger instance
+        sub_dir: Optional sub-directory within storage to search
+
+    Returns:
+        Sorted list of datetime objects representing file timestamps
+
+    Raises:
+        FileNotFoundError: If no valid files are found in the storage
+    """
+    logger.info(f"Listing files in storage | path={storage.base_path}/{sub_dir}")
+    file_list = storage.ls(path=sub_dir, recursive=True)
+    file_list = [file for file in file_list if file.endswith(file_extension)]
+    if filter_str:
+        file_list = [file for file in file_list if filter_str in file]
+
+    if not file_list:
+        error = FileNotFoundError(
+            f"No sensor files found in {storage.base_path} with "
+            f"extension {file_extension} and filter '{filter_str}'."
+        )
+        logger.error(error)
+        raise error
+
+    timestamps = []
+    failed_parse_count = 0
+    for file in file_list:
+        filename = Path(file).name
+        timestamp = extract_timestamp_from_filename(filename, logger=logger)
+        if timestamp is not None:
+            # Filter by time range
+            if start_time.timestamp() <= timestamp.timestamp() < stop_time.timestamp():
+                timestamps.append(timestamp)
+        else:
+            failed_parse_count += 1
+
+    if not timestamps:
+        if failed_parse_count == len(file_list):
+            error = FileNotFoundError(
+                f"No valid sensor files found in {storage.base_path} | "
+                f"All {len(file_list)} files failed timestamp parsing. "
+                f"Expected format: *_YYYYMMDD_hhmmss_xxx.hdf5"
+            )
+        elif failed_parse_count > 0:
+            error = FileNotFoundError(
+                f"No sensor files found in {storage.base_path} between {start_time} and "
+                f"{stop_time} | extension={file_extension} filter='{filter_str}' | "
+                f"{failed_parse_count}/{len(file_list)} files failed timestamp parsing"
+            )
+        else:
+            error = FileNotFoundError(
+                f"No sensor files found in {storage.base_path} between {start_time} and "
+                f"{stop_time} | extension={file_extension} filter='{filter_str}' | "
+                f"Found {len(file_list)} files but none in time range"
+            )
+        logger.error(error)
+        raise error
+
+    timestamps.sort()
+
+    return timestamps
 
 
 # TODO (André): This does not capture all parameters of the run config,
@@ -47,10 +164,7 @@ def update_processed_timestamps(
             input_storage=output_storage, file_path=processed_file_path
         )
     except FileNotFoundError:
-        logger.warning(
-            f"Processed timestamp file not found: {processed_file_path}. Skipping load"
-            f"and returning empty list.",
-        )
+        logger.warning(f"Processed timestamps file not found | file_path={processed_file_path}")
         processed_timestamps = []
 
     for file in files:
@@ -58,7 +172,10 @@ def update_processed_timestamps(
     store_in_json(
         output_storage=output_storage, file_path=processed_file_path, data=processed_timestamps
     )
-    logger.info(f"Processed timestamps saved to '{processed_file_path}'")
+    logger.info(
+        f"Processed timestamps saved | timestamp_count={len(processed_timestamps)} "
+        f"file_path={processed_file_path}"
+    )
 
 
 def convert_datetime_entries_to_str(data: dict | list, time_format: str = "%Y-%m-%d %H:%M:%S"):
@@ -110,65 +227,44 @@ def load_job_configurations(
         job_config (list[dict]): List of job configuration dictionaries
             from the loaded yaml file.
     """
-    load_start_time = time.time()
     job_configurations = []
 
-    logger.info("[TIMING] Starting job configuration loading")
-    list_start = time.time()
     file_paths = config_storage.ls()
     job_config_files = [file_path for file_path in file_paths if job_name in file_path]
-    list_elapsed = time.time() - list_start
-    logger.info(
-        f"[TIMING] Config files listing completed: {list_elapsed:.3f}s "
-        f"({len(job_config_files)} config files found)"
-    )
 
     if not job_config_files:
         logger.warning(
-            f"No configuration files found in {config_storage.base_path} for job {job_name}."
-            f"Skipping load and returning empty configuration.",
+            f"No configuration files found | job={job_name} storage_path={config_storage.base_path}"
         )
         return job_configurations
 
-    logger.info(f"[TIMING] Loading {len(job_config_files)} config files")
-    load_files_start = time.time()
-    for i, job_config_file_path in enumerate(job_config_files):
+    for config_cnt, job_config_file_path in enumerate(job_config_files):
         sensor_id = job_config_file_path.split("_sen_")[-1].split("_exp_")[0]
         experiment_id = job_config_file_path.split("_exp_")[-1].split(".")[0]
 
         config_file_path = f"{job_name}_sen_{sensor_id}_exp_{experiment_id}.yaml"
-        logger.info(f"Loading configuration from '{config_file_path}'")
+        logger.info(
+            f"Loading configuration {config_cnt + 1}/{len(job_config_files)} | "
+            f"file_path={config_file_path}"
+        )
 
-        file_load_start = time.time()
         try:
             job_config = load_from_yaml(input_storage=config_storage, file_path=config_file_path)
             job_configurations.append(job_config)
-            file_load_elapsed = time.time() - file_load_start
-            logger.info(
-                f"[TIMING] Config file {i + 1}/{len(job_config_files)} loaded: "
-                f"{file_load_elapsed:.3f}s"
-            )
-        except Exception:
-            file_load_elapsed = time.time() - file_load_start
-            logger.warning(
-                f"Configuration file with path {config_file_path} could not be loaded. File "
-                f"skipped. Time: {file_load_elapsed:.3f}s",
-            )
+        except Exception as error:
+            logger.error(f"Configuration load failed | file_path={config_file_path} error={error}")
+            raise error
 
-    load_files_elapsed = time.time() - load_files_start
     logger.info(
-        f"[TIMING] All config files loading completed: {load_files_elapsed:.3f}s "
-        f"({len(job_configurations)} configs loaded)"
+        f"Configuration loading completed | job={job_name} loaded={len(job_configurations)} "
+        f"total={len(job_config_files)}"
     )
-
-    load_elapsed = time.time() - load_start_time
-    logger.info(f"[TIMING] load_job_configurations total: {load_elapsed:.3f}s")
 
     return job_configurations
 
 
 def get_oldest_unprocessed_hour(
-    input_files: list[EmatSensorDataFile],
+    input_timestamps: list[datetime.datetime],
     output_storage: DataStorage,
     job_name: str,
     logger: logging.Logger,
@@ -181,7 +277,7 @@ def get_oldest_unprocessed_hour(
     If all files have been processed, start and stop times are None.
 
     Args:
-        input_files (list[EmatSensorDataFile]): The list of all sensor data.
+        input_timestamps (list[datetime.datetime]): The list of all sensor data timestamps.
         output_storage (DataStorage): The output data storage.
         job_name (str): The name of the job to collect unprocessed files for.
         logger (logging.Logger): The logger to use.
@@ -189,35 +285,26 @@ def get_oldest_unprocessed_hour(
         tuple[datetime, datetime]: The oldest unprocessed hour of input file timestamps (start
             and stop time)
     """
-    start_time = time.time()
-
     processed_timestamps = get_processed_timestamps(
         job_name=job_name,
         output_storage=output_storage,
         logger=logger,
     )
 
-    compute_start = time.time()
-    input_timestamps = [file.dt_timestamp for file in input_files]
     unprocessed_hours = {
         input_timestamp.replace(minute=0, second=0)
         for input_timestamp in input_timestamps
         if input_timestamp not in processed_timestamps
     }
     if not unprocessed_hours:
-        elapsed = time.time() - start_time
-        logger.info(
-            f"[TIMING] get_oldest_unprocessed_hour completed (no unprocessed): {elapsed:.3f}s"
-        )
+        logger.info("No unprocessed hours identified | unprocessed_hour_count=0")
         return None, None
+    logger.info(f"Unprocessed hours identified | unprocessed_hour_count={len(unprocessed_hours)}")
     oldest_unprocessed_hour_start = sorted(list(unprocessed_hours))[0]
     oldest_unprocessed_hour_stop = oldest_unprocessed_hour_start + datetime.timedelta(hours=1)
-
-    compute_elapsed = time.time() - compute_start
-    elapsed = time.time() - start_time
     logger.info(
-        f"[TIMING] get_oldest_unprocessed_hour completed: {elapsed:.3f}s "
-        f"(compute: {compute_elapsed:.3f}s, {len(unprocessed_hours)} unprocessed hours)"
+        f"Oldest unprocessed hour identified | hour_start={oldest_unprocessed_hour_start} "
+        f"hour_stop={oldest_unprocessed_hour_stop}"
     )
 
     return oldest_unprocessed_hour_start, oldest_unprocessed_hour_stop
@@ -244,50 +331,39 @@ def get_processed_timestamps(
     Returns:
         list[datetime.datetime]: Timestamp list of previously processed files.
     """
-    start_time = time.time()
     processed_file_path = Path(job_name, Filenames.processed_files_json)
-
-    load_start = time.time()
     try:
-        processed_timestamps = load_from_json(output_storage, processed_file_path)
-        load_elapsed = time.time() - load_start
+        processed_timestamps = load_from_json(
+            input_storage=output_storage, file_path=processed_file_path
+        )
 
-        parse_start = time.time()
         processed_timestamps_utc = [
             datetime.datetime.strptime(timestamp, time_format).replace(tzinfo=time_zone)
             for timestamp in processed_timestamps
         ]
-        parse_elapsed = time.time() - parse_start
-
-        elapsed = time.time() - start_time
         logger.info(
-            f"[TIMING] get_processed_timestamps completed: {elapsed:.3f}s "
-            f"(load: {load_elapsed:.3f}s, parse: {parse_elapsed:.3f}s, "
-            f"{len(processed_timestamps_utc)} timestamps)"
+            f"Processed timestamps loaded | timestamp_count={len(processed_timestamps_utc)} "
+            f"file_path={processed_file_path}"
         )
     except FileNotFoundError:
-        load_elapsed = time.time() - load_start
-        logger.warning(
-            f"Processed timestamps file not found: {processed_file_path}."
-            f" Skipping load and returning empty list. Time: {load_elapsed:.3f}s",
-        )
+        logger.warning(f"Processed timestamps file not found | file_path={processed_file_path}")
         processed_timestamps_utc = []
     return processed_timestamps_utc
 
 
-def get_active_job_runs(context: SensorEvaluationContext, job_name: str) -> list:
-    """Check for active runs (queueing)
+def get_active_job_runs(context: SensorEvaluationContext, job_name: str) -> list[DagsterRun]:
+    """
+    Check for active runs (queueing)
+
     Args:
         context (SensorEvaluationContext): The sensor evaluation context.
         job_name (str): The name of the job to check for active runs.
     Returns:
         active_runs: A list of active runs for the specified job.
     """
-    start_time = time.time()
-
     active_runs = [
-        r
-        for r in context.instance.get_runs(
+        run
+        for run in context.instance.get_runs(
             filters=RunsFilter(
                 job_name=job_name,
                 statuses=[
@@ -299,12 +375,6 @@ def get_active_job_runs(context: SensorEvaluationContext, job_name: str) -> list
             ),
         )
     ]
-
-    elapsed = time.time() - start_time
-    context.log.info(
-        f"[TIMING] get_active_job_runs completed: {elapsed:.3f}s ({len(active_runs)} active runs)"
-    )
-
     return active_runs
 
 
@@ -356,3 +426,68 @@ def get_output_storage_from_job_config(job_config: dict) -> DataStorage:
     )
     output_storage = create_data_storage(data_path)
     return output_storage
+
+
+def get_run_for_date_range(
+    job_config: dict,
+    start_time: str,
+    stop_time: str,
+    job_name: str,
+) -> RunRequest:
+    """
+    Create a run request for a given date range.
+    The given job configuration is copied and modified to set the start and stop time and then
+    used to create the run request. The original job_config is not modified.
+    Job configuration is expected to have either "get_sensor_files" or
+    "ac_embedding_files" asset for setting the time window and either "output_storage" or
+    "emat_input_storage" resource for extracting sensor and experiment IDs.
+
+    Args:
+        job_config (dict): The configuration of the job to be triggered.
+        start_time (str): The start time of data to be processed.
+        stop_time (str): The stop time of data to be processed.
+        job_name (str): The name of the job to trigger.
+    Returns:
+        RunRequest: The run request for the triggered pipeline.
+    """
+    # Create a deep copy to avoid mutating the original config
+    job_config = copy.deepcopy(job_config)
+
+    if "get_sensor_files" in job_config["ops"]:
+        job_config["ops"]["get_sensor_files"]["config"]["start_time"] = start_time
+        job_config["ops"]["get_sensor_files"]["config"]["stop_time"] = stop_time
+    elif "ac_embedding_files" in job_config["ops"]:
+        job_config["ops"]["ac_embedding_files"]["config"]["start_time"] = start_time
+        job_config["ops"]["ac_embedding_files"]["config"]["stop_time"] = stop_time
+    else:
+        available_ops = list(job_config.get("ops", {}).keys())
+        raise ValueError(
+            f"Unknown job configuration format. Cannot set time window. "
+            f"Expected 'get_sensor_files' or 'ac_embedding_files' in ops, "
+            f"found: {available_ops}"
+        )
+    if "output_storage" in job_config["resources"]:
+        sensor_id = job_config["resources"]["output_storage"]["config"]["sensor_id"]
+        experiment_id = job_config["resources"]["output_storage"]["config"]["experiment_id"]
+    elif "emat_input_storage" in job_config["resources"]:
+        sensor_id = job_config["resources"]["emat_input_storage"]["config"]["sensor_id"]
+        experiment_id = job_config["resources"]["emat_input_storage"]["config"]["experiment_id"]
+    else:
+        available_resources = list(job_config.get("resources", {}).keys())
+        raise ValueError(
+            f"Unknown job configuration format. Cannot extract sensor and experiment IDs. "
+            f"Expected 'output_storage' or 'emat_input_storage' in resources, "
+            f"found: {available_resources}"
+        )
+    # sanitize start_time for run_key as run keys should typically use URL-safe characters
+    sanitized_start_time = start_time.replace(" ", "_").replace(":", "-")
+    return RunRequest(
+        run_key=f"{job_name}_{sensor_id}_{experiment_id}_{sanitized_start_time}",
+        run_config=job_config,
+        tags={
+            "sensor_id": sensor_id,
+            "experiment_id": experiment_id,
+            "hour_start": start_time,
+            "hour_stop": stop_time,
+        },
+    )
