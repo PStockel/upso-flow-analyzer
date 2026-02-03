@@ -2,7 +2,7 @@
 
 import json
 import random
-from collections import Counter, defaultdict
+from collections import defaultdict
 from dataclasses import dataclass
 from logging import Logger
 from pathlib import Path
@@ -358,6 +358,7 @@ def load_cleaned_bscans_from_file(
             bscan_key = (
                 f"bscan_{bscan_to_load:03d}" if isinstance(bscan_to_load, int) else bscan_to_load
             )
+
             if bscan_key in data_group:
                 bscan_data = data_group[bscan_key]
                 if not measurement_indices_to_load:
@@ -431,31 +432,19 @@ class BScanInfo:
 
 def get_all_bscans_of_files(
     emat_sensor_files: list[EmatSensorDataFile],
-    check_all_files: bool = False,
-    num_of_init_files: int = 10,
 ) -> list[BScanInfo]:
     """Get all BScans from a list of EMAT sensor data files.
 
     Args:
         emat_sensor_files: List of EMAT sensor data files.
-        check_all_files: If True, check all files for the number of BScans per file. If False, use
-            the most common number of BScans from the initial files.
-        num_of_init_files: Number of initial files to consider for determining
-            the number of BScans per file.
 
     Returns:
         List of BScanInfo objects representing all BScans in the files.
     """
 
-    if not check_all_files:
-        num_bscans_list = []
-        for sensor_file in emat_sensor_files[:num_of_init_files]:
-            num_bscans_list.append(sensor_file.get_bscan_count())
-        num_bscans_per_file = Counter(num_bscans_list).most_common(1)[0][0]
-
     bscan_list = []
     for sensor_file in emat_sensor_files:
-        num_bscans = sensor_file.get_bscan_count() if check_all_files else num_bscans_per_file
+        num_bscans = sensor_file.get_bscan_count()
         for bscan_index in range(num_bscans):
             bscan_info = BScanInfo()
             bscan_info.file = sensor_file
@@ -495,6 +484,7 @@ class BscanDataset(Dataset):
             measurements_to_load=self.measurements_to_load,
             bscans_to_load=[bscan_info.index],
         )
+
         return loaded_bscan[0]
 
     def __len__(self):
@@ -539,7 +529,7 @@ class BscanSampler(Sampler):
 
         if self.len_sampler == 0:
             raise ValueError(
-                f"Fraction {fraction} too small for dataset of size {self.len_dataset}."
+                f"Fraction {fraction} too small for dataset of size {self.len_dataset}. "
                 f"Fraction must be at larger than {1.0 / self.len_dataset}.",
             )
 

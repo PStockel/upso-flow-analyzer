@@ -97,19 +97,24 @@ class BscanNormalizationParams(BaseParameters):
             **kwargs: Additional keyword arguments (not used).
         """
         current_mean, current_max, current_std = self._get_mean_max_std(bscans=data)
-
         current_bscan_cnt = len(data)
-        self.mean = ((self.mean * self.total_data_seen) + (current_mean * current_bscan_cnt)) / (
-            self.total_data_seen + current_bscan_cnt
-        )
-        self.maximum = np.maximum(self.maximum, current_max)
 
-        # Calculate pooled standard deviation
-        nominator = (self.total_data_seen - 1) * (self.std**2) + (current_bscan_cnt - 1) * (
-            current_std**2
-        )
-        denominator = self.total_data_seen + current_bscan_cnt - 2
-        self.std = np.sqrt(nominator / denominator)
+        if self.total_data_seen == 0:
+            self.mean = current_mean
+            self.maximum = current_max
+            self.std = current_std
+        else:
+            self.mean = (
+                (self.mean * self.total_data_seen) + (current_mean * current_bscan_cnt)
+            ) / (self.total_data_seen + current_bscan_cnt)
+            self.maximum = np.maximum(self.maximum, current_max)
+
+            # Calculate pooled standard deviation
+            nominator = (self.total_data_seen - 1) * (self.std**2) + (current_bscan_cnt - 1) * (
+                current_std**2
+            )
+            denominator = self.total_data_seen + current_bscan_cnt - 2
+            self.std = np.sqrt(nominator / denominator)
 
         self.total_data_seen += current_bscan_cnt
 
