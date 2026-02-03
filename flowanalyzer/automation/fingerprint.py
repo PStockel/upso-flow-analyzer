@@ -6,7 +6,6 @@ Function for triggering fingerprint pipelines/jobs from a sensor
 import datetime
 
 from dagster import RunRequest, SensorEvaluationContext
-
 from flowanalyzer.automation.utils import (
     convert_datetime_entries_to_str,
     get_active_job_runs,

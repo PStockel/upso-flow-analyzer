@@ -1,7 +1,6 @@
 """Assets specific for fingerprint inference"""
 
 from dagster import AssetExecutionContext, asset
-
 from flowanalyzer.automation.utils import update_processed_timestamps
 from flowanalyzer.data.configs import CleaningConfig, LoadMeasurementsConfig, SamplingConfig
 from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list

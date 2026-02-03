@@ -1,5 +1,7 @@
 """Assets for fitting fingerprint model parameters."""
 
+from torch.utils.data import DataLoader
+
 from dagster import (
     AssetExecutionContext,
     AssetOut,
@@ -7,8 +9,6 @@ from dagster import (
     asset,
     multi_asset,
 )
-from torch.utils.data import DataLoader
-
 from flowanalyzer.automation.decorators import (
     with_mlflow_config_saving,
     with_mlflow_parameter_saving,

@@ -1,7 +1,6 @@
 """Module for Autocalibration inference assets (used in inference and test pipeline)"""
 
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
-
 from flowanalyzer.autocalibration.configs import (
     AcPreprocessingConfig,
     LoadEmbeddingsConfig,

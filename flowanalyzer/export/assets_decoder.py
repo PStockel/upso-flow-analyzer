@@ -4,8 +4,8 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from dagster import AssetExecutionContext, Output, asset
 
+from dagster import AssetExecutionContext, Output, asset
 from flowanalyzer.benchmarking.torchonnxarena.torchonnxarenarun import TorchOnnxArenaRun
 from flowanalyzer.export.configs import EmbeddingValidationConfig, TorchOnnxArenaConfig
 from flowanalyzer.export.ops.pytorchexport import PytorchToOnnxExporter

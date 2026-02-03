@@ -19,8 +19,8 @@ Assets:
 from pathlib import Path
 
 import pandas as pd
-from dagster import AssetExecutionContext, asset
 
+from dagster import AssetExecutionContext, asset
 from flowanalyzer.data.flow.reference import load_raw_reference_files, save_reference_data
 from flowanalyzer.preprocess_reference.configs import (
     AlignTimeConfig,

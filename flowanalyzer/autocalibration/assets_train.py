@@ -1,7 +1,6 @@
 """Module for AutoCalibration training assets (used in train pipeline)."""
 
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
-
 from flowanalyzer.autocalibration.configs import (
     AcModelConfig,
     AcPreprocessingConfig,

@@ -1,7 +1,6 @@
 """Asset and job definitions for the flowanalyzer"""
 
 from dagster import AssetSelection, Definitions, define_asset_job
-
 from flowanalyzer.autocalibration.assets import (
     ac_embedding_files,
     ac_embedding_references,

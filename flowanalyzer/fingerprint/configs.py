@@ -1,7 +1,6 @@
 """Configs for fingerprint generation of EMAT sensor data."""
 
 from dagster import Config
-
 from flowanalyzer.data.configs import (
     CleaningConfig,
     PreprocessingConfig,

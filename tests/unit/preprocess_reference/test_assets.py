@@ -6,8 +6,8 @@ from unittest.mock import MagicMock
 import pandas as pd
 import pyarrow.parquet as pq
 import pytest
-from dagster import build_op_context
 
+from dagster import build_op_context
 from flowanalyzer.datastorage.localdatastorage import LocalDataStorage
 from flowanalyzer.preprocess_reference import assets
 from flowanalyzer.preprocess_reference.configs import (

@@ -4,7 +4,6 @@ import datetime
 from pathlib import Path
 
 from dagster import SensorEvaluationContext
-
 from flowanalyzer.automation.utils import (
     convert_datetime_entries_to_str,
     get_active_job_runs,

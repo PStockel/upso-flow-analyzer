@@ -4,7 +4,6 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from dagster import AssetExecutionContext, Output, asset
-
 from flowanalyzer.automation.utils import update_processed_timestamps
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage

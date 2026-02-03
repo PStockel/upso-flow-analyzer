@@ -1,7 +1,7 @@
 import pytest
 import yaml
-from dagster import JobDefinition, validate_run_config
 
+from dagster import JobDefinition, validate_run_config
 from flowanalyzer.definitions import defs as all_dagster_defs
 from flowanalyzer.utils.filenames import Jobnames
 

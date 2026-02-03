@@ -7,8 +7,8 @@ from pathlib import Path
 
 import mlflow
 import numpy as np
-from dagster import Config
 
+from dagster import Config
 from flowanalyzer.data.baseauxiliarymodel import BaseAuxiliaryModel
 from flowanalyzer.data.baseparameters import BaseParameters
 from flowanalyzer.datastorage.datastoragebase import DataStorage

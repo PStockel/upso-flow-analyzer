@@ -1,7 +1,8 @@
 """This module defines configuration classes for preprocessing reference data."""
 
-from dagster import Config
 from pydantic import Field
+
+from dagster import Config
 
 
 class LoadRawReferencesConfig(Config):

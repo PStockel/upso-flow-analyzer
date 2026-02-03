@@ -3,14 +3,14 @@
 import os
 from contextlib import contextmanager
 
+from dagster_mlflow import mlflow_tracking
+
 from dagster import (
     Config,
     ConfigurableResource,
     InitResourceContext,
     resource,
 )
-from dagster_mlflow import mlflow_tracking
-
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
 from flowanalyzer.datastorage.utils import STORAGE_ENV_VAR_BY_KEY

@@ -4,7 +4,6 @@ import logging
 from pathlib import Path
 
 from dagster import HookContext, failure_hook, success_hook
-
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames
 

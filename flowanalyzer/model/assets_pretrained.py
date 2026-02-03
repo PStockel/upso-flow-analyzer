@@ -1,7 +1,6 @@
 """Asset for the pretrained model registration"""
 
 from dagster import AssetExecutionContext, asset
-
 from flowanalyzer.model.configs import PretrainedModelConfig
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.fingerprint.pretrainedresnetencoder import PretrainedResNetAutoEncoder
