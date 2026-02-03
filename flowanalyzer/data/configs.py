@@ -21,6 +21,17 @@ class LoadReferencesConfig(Config):
 
     filter_str: str | None = None
     file_extension: str = ".parquet"
+    apply_well_filter: bool = False
+    min_flowrate_per_phase: dict[str, float] = {  # noqa RUF012
+        "water": 0.0,
+        "oil": 0.0,
+        "gas": 100.0,
+    }
+    max_flowrate_per_phase: dict[str, float] = {  # noqa RUF012
+        "water": 10,
+        "oil": 10,
+        "gas": 220,
+    }
 
 
 class LoadMeasurementsConfig(Config):

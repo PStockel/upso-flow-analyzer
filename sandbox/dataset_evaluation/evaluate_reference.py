@@ -18,6 +18,7 @@ from flowanalyzer.data.configs import (
 )
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
+from flowanalyzer.utils.filenames import Dirnames
 from sandbox.dataset_evaluation.ops.data import (
     load_reference_data,
 )
@@ -33,8 +34,10 @@ if __name__ == "__main__":
     input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
     reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
 
-    start_time = "2025-08-26 12:00:00"
-    stop_time = "2025-09-30 00:00:00"
+    filtered_reference = True
+
+    start_time = "2025-10-01 00:00:00"
+    stop_time = "2025-12-01 00:00:00"
 
     data_path = get_joined_path(reference_output_base_path, [separator_id])
     reference_storage = create_data_storage(data_path)

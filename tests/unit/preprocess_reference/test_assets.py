@@ -22,6 +22,9 @@ from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
 # ----------------------------- Real Resources with Temp Files ----------------------------- #
 
 
+reference_file_name = "reference"
+
+
 @pytest.fixture
 def seed_reference_files(tmp_path) -> tuple[LocalDataStorage, dict]:
     """Create a temporary CSV containing time + phase volume columns for water/oil/gas.
@@ -44,10 +47,10 @@ def seed_reference_files(tmp_path) -> tuple[LocalDataStorage, dict]:
             "gas": [10.0, 12.0, 15.0, 17.0],
         }
     )
-    file_path = storage_path / "Foster_reference.csv"
+    file_path = storage_path / (reference_file_name + ".csv")
     df.to_csv(file_path, index=False)
     storage = LocalDataStorage(base_path=str(storage_path))
-    expected_groups = {"foster_reference_water", "foster_reference_oil", "foster_reference_gas"}
+    expected_groups = {"reference_water", "reference_oil", "reference_gas"}
     return storage, {"expected_groups": expected_groups, "raw_file": file_path}
 
 
@@ -92,13 +95,15 @@ def align_cfg():
 
 def test_reference_raw_real(seed_reference_files, ctx):
     groups_meta = seed_reference_files[1]
-    raw = assets.reference_raw(ctx, config=LoadRawReferencesConfig())
+    raw = assets.reference_raw(
+        ctx, config=LoadRawReferencesConfig(filter_string=reference_file_name)
+    )
     assert set(raw.keys()) == groups_meta["expected_groups"]
     assert all(isinstance(g, ReferenceDataGroup) for g in raw.values())
 
 
 def test_time_alignment_and_flow_chain(seed_reference_files, ctx, align_cfg):
-    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
+    raw = assets.reference_raw(ctx, LoadRawReferencesConfig(filter_string=reference_file_name))
     aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
     for g in aligned.values():
         assert "time" in g.data.columns
@@ -121,19 +126,14 @@ def test_time_alignment_and_flow_chain(seed_reference_files, ctx, align_cfg):
         if not df.empty:
             assert "flowrate" in df.columns
 
-    grouped = assets.reference_grouped(ctx, flow_calc)
-    # Default GroupConfig has no grouping -> returns original names
-    assert set(grouped.keys()) == set(flow_calc.keys())
-
 
 def test_reference_output_writes_files(seed_reference_files, ctx, align_cfg, resources):
-    raw = assets.reference_raw(ctx, LoadRawReferencesConfig())
+    raw = assets.reference_raw(ctx, LoadRawReferencesConfig(filter_string=reference_file_name))
     aligned = assets.reference_time_aligned(ctx, raw, align_cfg)
     standardized = assets.reference_standardized(ctx, aligned)
     filtered = assets.reference_filtered(ctx, standardized)
     flow_calc = assets.reference_flow_calculated(ctx, filtered)
-    grouped = assets.reference_grouped(ctx, flow_calc)
-    assets.reference_output(ctx, grouped, CleanedReferenceOutputConfig())
+    assets.reference_output(ctx, flow_calc, CleanedReferenceOutputConfig())
     out_storage: LocalDataStorage = resources["reference_output_storage"]
     # Expect files under job_name/cleaned_reference
     cleaned_dir = Path(out_storage.base_path) / "10_job_preprocess_reference" / "cleaned_reference"

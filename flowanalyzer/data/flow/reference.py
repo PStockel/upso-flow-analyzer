@@ -18,7 +18,6 @@ from flowanalyzer.preprocess_reference.dataclasses import (
     ReferenceDataGroup,
     ReferenceIndicesGroup,
 )
-from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.tabularutils import get_time_range_tag, load_and_split_tabular_file
 
 
@@ -41,10 +40,9 @@ def load_cleaned_reference_from_file(
         time_of_first_measurement (float): Start time for filtering the data (unix).
         time_of_last_measurement (float): End time for filtering the data (unix).
         logger (logging.Logger): Logger for logging information.
-
+        phase_list (list[str]): List of phases to load.
     Returns:
-        dict[str, list[FlowData]]: Dictionary containing list of FlowData objects for each phase.
-            The keys are the phase names (e.g., "water", "gas").
+        dict[str, list[FlowData]]: Dictionary containing lists of FlowData objects for each phase.
     """
 
     reference_files = collect_files(
@@ -55,19 +53,31 @@ def load_cleaned_reference_from_file(
         logger=logger,
     )
 
-    separator_data = {}
+    separator_dfs = {}
     for phase in PHASE_LIST:
         phase_file_list = [file for file in reference_files if phase in file.filename]
         if phase_file_list:
-            separator_data[phase] = get_separator_data_in_timerange(
-                phase,
-                data_storage=data_storage,
+            separator_dfs[phase] = get_separator_dataframe_in_timerange(
                 reference_files=phase_file_list,
                 start_time=time_of_first_measurement,
                 stop_time=time_of_last_measurement,
             )
 
-    return separator_data
+    # Iterate through the filtered rows and create FlowData objects
+    flow_data = {}
+    for phase, separator_df in separator_dfs.items():
+        for _, row in separator_df.iterrows():
+            flow_data.setdefault(phase, []).append(
+                FlowData(
+                    phase_name=phase,
+                    timestamp=float(row["unix_timestamp"]),
+                    flowrate=float(row["flowrate"]),
+                    source_file=row["source_file"],
+                    segment=int(row.get("segment", -1)),
+                )
+            )
+
+    return flow_data
 
 
 def load_cleaned_reference_dataframe_from_file(
@@ -86,7 +96,6 @@ def load_cleaned_reference_dataframe_from_file(
         data_storage (DataStorage): Data storage object to access the files.
         sub_directory (str): Subdirectory where the reference files are stored.
         file_pattern (str): Pattern to match the reference files.
-        file_extension (str): File extension of the reference files.
         time_of_first_measurement (float): Start time for filtering the data (unix).
         time_of_last_measurement (float): End time for filtering the data (unix).
         logger (logging.Logger): Logger for logging information.
@@ -104,46 +113,24 @@ def load_cleaned_reference_dataframe_from_file(
         logger=logger,
     )
 
-    separator_data = {}
+    separator_dfs = {}
     for phase in PHASE_LIST:
         phase_file_list = [file for file in reference_files if phase in file.filename]
         if phase_file_list:
-            filtered_df = pd.DataFrame()
-            for reference_file in phase_file_list:
-                with data_storage.get(reference_file.filepath) as file:
-                    if file_extension in {"csv", ".csv"}:
-                        separator_data_df = pd.read_csv(file)
-                    elif file_extension in {"parquet", ".parquet"}:
-                        separator_data_df = pd.read_parquet(file)
-                    else:
-                        raise ValueError(
-                            f"{file_extension=} not supported. Use 'parquet' or 'csv' instead."
-                        )
+            separator_dfs[phase] = get_separator_dataframe_in_timerange(
+                reference_files=phase_file_list,
+                start_time=time_of_first_measurement,
+                stop_time=time_of_last_measurement,
+            )
 
-                    # Filter the DataFrame directly using boolean indexing for efficiency
-                    filtered_df = pd.concat(
-                        [
-                            filtered_df,
-                            separator_data_df[
-                                (separator_data_df["unix_timestamp"] >= time_of_first_measurement)
-                                & (separator_data_df["unix_timestamp"] < time_of_last_measurement)
-                            ],
-                        ],
-                        ignore_index=True,
-                    )
-
-            separator_data[phase] = filtered_df
-
-    return separator_data
+    return separator_dfs
 
 
-def get_separator_data_in_timerange(
-    phase: str,
-    data_storage: DataStorage,
+def get_separator_dataframe_in_timerange(
     reference_files: list[DataFile],
     start_time: float,
     stop_time: float,
-) -> list[FlowData]:
+) -> pd.DataFrame:
     """
     Get the reference phase data in a specified time range.
     This function reads the reference files and extracts the flow data for the given phase
@@ -158,7 +145,7 @@ def get_separator_data_in_timerange(
     Returns:
         list[FlowData]: List FlowData objects for given phase.
     """
-    all_flow_data = []
+    filtered_df = pd.DataFrame()
     for reference_file in reference_files:
         with reference_file.get() as file:
             if reference_file.filepath.suffix in {".csv", "csv"}:
@@ -171,24 +158,21 @@ def get_separator_data_in_timerange(
                     "Use 'parquet' or 'csv' instead."
                 )
 
-            # Filter the DataFrame directly using boolean indexing for efficiency
-            filtered_df = separator_data_df[
+            df_section = separator_data_df[
                 (separator_data_df["unix_timestamp"] >= start_time)
                 & (separator_data_df["unix_timestamp"] < stop_time)
             ]
+            df_section["source_file"] = reference_file
 
-            # Iterate through the filtered rows and create FlowData objects
-            for _, row in filtered_df.iterrows():
-                all_flow_data.append(
-                    FlowData(
-                        phase_name=phase,
-                        timestamp=float(row["unix_timestamp"]),
-                        flowrate=float(row["flowrate"]),
-                        source_file=reference_file,
-                    )
-                )
+            filtered_df = pd.concat(
+                [
+                    filtered_df,
+                    df_section,
+                ],
+                ignore_index=True,
+            )
 
-    return all_flow_data
+    return filtered_df
 
 
 def load_raw_reference_files(
@@ -293,6 +277,7 @@ def save_reference_data(
     reference_data_dict: dict[str, pd.DataFrame],
     file_extension: str = ".csv",
     logger: logging.Logger | None = None,
+    sub_directory: str | Path = "",
     job_name: str | Path = "",
 ):
     """
@@ -315,7 +300,7 @@ def save_reference_data(
         file_path = Path(
             *[
                 job_name,
-                Dirnames.cleaned_reference,
+                sub_directory,
                 f"{data_name}_{time_range_tag}.{file_extension}",
             ],
         )
@@ -390,20 +375,28 @@ def interpolate_reference_data(
     for phase, flowdata_list in reference_flowdata.items():
         reference_time = [flowdata.timestamp for flowdata in flowdata_list]
         reference_array = np.array([flowdata.flowrate for flowdata in flowdata_list])
+        reference_segments = [flowdata.segment for flowdata in flowdata_list]
 
-        f = interpolate.interp1d(
-            np.squeeze(reference_time),
-            np.squeeze(reference_array),
+        f_flow = interpolate.interp1d(
+            x=np.squeeze(reference_time),
+            y=np.squeeze(reference_array),
             fill_value="extrapolate",
         )
+        reference_array = f_flow(common_reference_time)
 
-        reference_array = f(common_reference_time)
+        f_segments = interpolate.interp1d(
+            x=np.squeeze(reference_time),
+            y=np.squeeze(reference_segments),
+            kind="nearest",
+        )
+        reference_segments = f_segments(common_reference_time)
 
         reference_flowdata[phase] = [
             FlowData(
                 phase_name=phase,
                 timestamp=common_reference_time[idx],
                 flowrate=reference_array[idx],
+                segment=reference_segments[idx],
             )
             for idx in range(len(common_reference_time))
         ]

@@ -3,13 +3,12 @@
 from logging import Logger
 
 import numpy as np
-import pandas as pd
 
 from flowanalyzer.data.flow.flowdata import FlowData
 
 
-def detect_median_outliers(
-    signal: list | np.ndarray, window_size: int = 15, threshold: float = 3.0
+def detect_median_outliers_in_segments(
+    signal: list | np.ndarray, segment_ids: list | np.ndarray, mad_threshold: float = 3.0
 ) -> np.ndarray:
     """
     Detects local outliers in a 1D time signal by comparing each point to the local median
@@ -18,21 +17,26 @@ def detect_median_outliers(
 
     Args:
         signal (array-like): 1D array of signal values.
-        window_size (int): Number of samples in outlier detection window.
-        threshold (float): Deviation threshold in MAD units to classify an outlier.
+        segment_ids (array-like): 1D array of segment identifiers corresponding to each
+            signal value.
+        mad_threshold (float): Deviation threshold in MAD units to classify an outlier.
     Returns:
         np.ndarray: Boolean array indicating outlier positions.
     """
     signal = np.asarray(signal)
-    signal_df = pd.Series(signal)
+    segment_ids = np.asarray(segment_ids)
 
-    local_median = signal_df.rolling(window_size, center=True, min_periods=3).median()
-    mad = signal_df.rolling(window_size, center=True, min_periods=3).apply(
-        lambda x: np.median(np.abs(x - np.median(x)))
-    )
+    segment_set = np.unique(segment_ids)
+    outlier_mask = np.zeros_like(signal, dtype=bool)
+    for segment in segment_set:
+        segment_mask = segment_ids == segment
+        segment_signal = signal[segment_mask]
 
-    deviation = np.abs(signal - local_median) / (mad + 1e-6)
-    outlier_mask = deviation > threshold
+        segment_median = np.median(segment_signal)
+        mad = np.median(np.abs(segment_signal - segment_median))
+
+        deviation = np.abs(segment_signal - segment_median) / (mad + 1e-6)
+        outlier_mask[segment_mask] = deviation > mad_threshold
 
     return outlier_mask
 
@@ -57,7 +61,7 @@ def detect_temporal_outliers(time: list | np.ndarray, threshold: float = 25 * 60
 
 
 def filter_reference(
-    flowdata_list: list[FlowData], max_time_diff: float, window_size: int, logger: Logger | None
+    flowdata_list: list[FlowData], max_time_diff: float, mad_threshold: float, logger: Logger | None
 ) -> list[FlowData]:
     """
     Preprocesses reference flow data by removing temporal and median outliers.
@@ -67,14 +71,24 @@ def filter_reference(
         max_time_diff (float): Max time gap allowed
                        on both sides of a point before classifying it as an outlier.
                        (Default: 1500 seconds or 25 minutes).
-        window_size (int): Number of samples in outlier detection window.
+        mad_threshold (float): Deviation threshold in MAD units to classify a flowrate outlier.
         logger (Logger | None): Logger for warning messages.
     Returns:
         list[FlowData]: List of Flow data without flow or time outliers
     """
 
+    segment_ids = [flowdata.segment for flowdata in flowdata_list]
+    if np.any(None in segment_ids or -1 in segment_ids):
+        if logger:
+            logger.warning(
+                "Some reference FlowData objects do not have valid segment IDs assigned. "
+                "Skipping outlier detection."
+            )
+        return flowdata_list
+
     flowrate_arrays = np.array([flowdata.flowrate for flowdata in flowdata_list])
     timestamp_arrays = np.array([flowdata.timestamp for flowdata in flowdata_list])
+    segment_ids = np.array([flowdata.segment for flowdata in flowdata_list])
 
     average_time_diff = np.median(np.diff(np.sort(timestamp_arrays)))
     if max_time_diff < average_time_diff:
@@ -84,17 +98,10 @@ def filter_reference(
             f"({average_time_diff} seconds)."
         )
 
-    if window_size > 2 * 24 * 3600 / average_time_diff or window_size < 3600 / average_time_diff:
-        raise ValueError(
-            f"window_size of {window_size} is not appropriate for the given reference data. "
-            f"Please choose a value between {int(3600 / average_time_diff)} (1 hour)"
-            f"and {int(2 * 24 * 3600 / average_time_diff)} (2 days)."
-        )
-
-    # Detect outliers
-    flowrate_outliers = detect_median_outliers(
-        signal=flowrate_arrays, window_size=window_size, threshold=3.0
+    flowrate_outliers = detect_median_outliers_in_segments(
+        signal=flowrate_arrays, segment_ids=segment_ids, mad_threshold=mad_threshold
     )
+
     timestamp_outliers = detect_temporal_outliers(time=timestamp_arrays, threshold=max_time_diff)
 
     # Remove outliers from the original flowdata_list

@@ -33,7 +33,7 @@ def read_state_data_from_hdf5(
 def read_result_data_from_hdf5(
     result_file: DataFile,
 ) -> list[ResultData]:
-    """Read result data (intermediate data) from the given EmatSensorDataFile.
+    """Read result data (intermediate data) from the given DataFile.
     Args:
         sensor_file: EmatSensorDataFile instance to read from.
 

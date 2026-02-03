@@ -10,6 +10,7 @@ import numpy as np
 from git import Repo
 
 from flowanalyzer.data.file import DataFile
+from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.model.versionedmodel import VersionedModel
 from flowanalyzer.utils.filenames import Dirnames
@@ -152,95 +153,73 @@ def save_embeddings_to_hdf5(
 
 
 def load_embeddings_from_file(
-    embedding_file: DataFile,
+    embedding_file: EmatSensorDataFile,
+    logger: logging.Logger | None = None,
 ) -> list[Embedding]:
     """
     Load embeddings from a file.
 
     Args:
-        data_storage: DataStorage instance to read the file.
-        embedding_file: Path to the embedding file.
-
-    Returns:
-        list[Embedding]: List of Embedding objects loaded from the file.
-    """
-
-    embeddings = []
-
-    with embedding_file.get() as file:
-        with h5py.File(file, "r") as hdf5_file:
-            data_group_in_hdf5 = hdf5_file["data"]
-            for group_name in data_group_in_hdf5.keys():
-                group = data_group_in_hdf5[group_name]
-                timestamp = group.attrs["timestamp"]
-                embedding_data = group["data"][:]
-                embeddings.append(
-                    Embedding(
-                        timestamp=timestamp,
-                        embedding_data=embedding_data,
-                        source_file=embedding_file,
-                        temperature=group.attrs.get("temperature", None),
-                    ),
-                )
-    return embeddings
-
-
-def load_embeddings_from_file_with_model_info(
-    data_storage: DataStorage,
-    embedding_file: DataFile,
-    logger: logging.Logger | None = None,
-) -> tuple[list[Embedding], dict]:
-    """
-    Load embeddings from a file and retrieve embedding model information.
-
-    Args:
-        data_storage: DataStorage instance to read the file.
         embedding_file: Path to the embedding file.
         logger: Logger instance for warnings and infos
 
     Returns:
         list[Embedding]: List of Embedding objects loaded from the file.
+    """
+
+    embeddings = []
+
+    with embedding_file.open_hdf5() as hdf5_file:
+        data_group_in_hdf5 = hdf5_file["data"]
+        for group_name in data_group_in_hdf5.keys():
+            group = data_group_in_hdf5[group_name]
+            timestamp = group.attrs["timestamp"]
+            embedding_data = group["data"][:]
+            embeddings.append(
+                Embedding(
+                    timestamp=timestamp,
+                    embedding_data=embedding_data,
+                    source_file=embedding_file,
+                    temperature=group.attrs.get("temperature", None),
+                ),
+            )
+    return embeddings
+
+
+def load_model_info_from_file(
+    embedding_file: EmatSensorDataFile,
+    logger: logging.Logger | None = None,
+) -> dict:
+    """
+    Load retrieve embedding model information from an embedding file.
+
+    Args:
+        embedding_file: EmatSensorDataFile object representing the embedding file.
+        logger: Logger instance for warnings and infos
+
+    Returns:
         dict: Dictionary containing embedding model information:
             model_name: Name of the embedding model used to generate the embeddings.
             run_id: MLflow run ID of the embedding model used to generate the embeddings.
     """
 
-    embeddings = []
-
-    with data_storage.get(embedding_file.filepath) as file:
-        with h5py.File(file, "r") as hdf5_file:
-            data_group_in_hdf5 = hdf5_file["data"]
-            for group_name in data_group_in_hdf5.keys():
-                group = data_group_in_hdf5[group_name]
-                timestamp = group.attrs["timestamp"]
-                embedding_data = group["data"][:]
-                temperature = group.attrs.get("temperature", None)
-                embeddings.append(
-                    Embedding(
-                        timestamp=timestamp,
-                        embedding_data=embedding_data,
-                        source_file=embedding_file,
-                        temperature=temperature,
-                    ),
+    with embedding_file.open_hdf5() as hdf5_file:
+        config_group = hdf5_file.get("config", None)
+        if (
+            "fingerprint_fitting_mlflow_run" in config_group.keys()
+            and "fingerprint_model_name" in config_group.keys()
+        ):
+            embedding_model_run_id = config_group.get("fingerprint_fitting_mlflow_run").asstr()[()]
+            embedding_model_name = config_group.get("fingerprint_model_name").asstr()[()]
+            embedding_model_dict = {
+                "model_name": embedding_model_name,
+                "run_id": embedding_model_run_id,
+            }
+        else:
+            embedding_model_dict = {"model_name": "unknown", "run_id": "unknown"}
+            if logger:
+                logger.warning(
+                    f"Embedding model information not found in {embedding_file.filepath}. "
+                    f"Returning empty dictionary.",
                 )
-            config_group = hdf5_file.get("config", None)
-            if (
-                "fingerprint_fitting_mlflow_run" in config_group.keys()
-                and "fingerprint_model_name" in config_group.keys()
-            ):
-                embedding_model_run_id = config_group.get("fingerprint_fitting_mlflow_run").asstr()[
-                    ()
-                ]
-                embedding_model_name = config_group.get("fingerprint_model_name").asstr()[()]
-                embedding_model_dict = {
-                    "model_name": embedding_model_name,
-                    "run_id": embedding_model_run_id,
-                }
-            else:
-                embedding_model_dict = {"model_name": "unknown", "run_id": "unknown"}
-                if logger:
-                    logger.warning(
-                        f"Embedding model information not found in {embedding_file.filepath}. "
-                        f"Returning empty dictionary.",
-                    )
-    return embeddings, embedding_model_dict
+    return embedding_model_dict

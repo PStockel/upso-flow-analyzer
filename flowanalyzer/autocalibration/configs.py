@@ -35,14 +35,14 @@ class ReferencePreprocessingConfig(Config):
 
     apply_preprocessing: bool = True
     max_time_diff: float = 25 * 60  # in seconds
-    median_filter_window_size: int = 90
+    mad_outlier_threshold: float = 3.0  # Deviation threshold in MAD units to classify a outlier.
 
 
 class AggregationConfig(Config):
     """Configuration for aggregating fingerprints."""
 
     separator_sampling_time: int = 15 * 60  # in seconds
-    aligned_timestamps_between_phases: bool = False
+    aligned_timestamps_between_phases: bool = True
     combine_to_liquid: bool = False
 
 
@@ -50,7 +50,7 @@ class AcPreprocessingConfig(Config):
     """Configuration for preprocessing fingerprints."""
 
     apply_preprocessing: bool = False
-    number_of_selected_features: int = 100
+    number_of_selected_features: int = 20
     add_gramschmidt_orthogonalization: bool = True
 
 
@@ -58,16 +58,20 @@ class AcModelConfig(Config):
     """Configuration for autocalibration."""
 
     model_name: str = "ac-bayesianridge"
-    model_params: dict[str, Any] = {"bayes_alpha_1": 1e-3, "bayes_alpha_2": 1e-2}  # noqa: RUF012
+    model_params: dict[str, Any] = {  # noqa: RUF012
+        "bayes_alpha_1": 1e-3,
+        "bayes_alpha_2": 1e-2,
+    }
     # model_name: str = "ac-gaussianprocess"
-    # model_params: dict[str, Any] = {"groundtruth_noise": 0.1}
+    # model_params: dict[str, Any] = {"groundtruth_noise": 0.1,
+    #                                 "combined_model": True}
 
 
 class AggregationTestConfig(Config):
     """Configuration for aggregating fingerprints."""
 
     separator_sampling_time: int = 15 * 60  # in seconds
-    aligned_timestamps_between_phases: bool = False
+    aligned_timestamps_between_phases: bool = True
 
 
 class OutlierDetectionConfig(Config):
@@ -88,7 +92,13 @@ class EmbeddingNormalizationConfig(Config):
     """Configuration for normalization of embeddings and flow data."""
 
     scale_metric: str = "std"
-    relative_noise_floor: float = 0.0
+    relative_noise_floor: float = 0.1
+
+
+class FlowNormalizationConfig(Config):
+    """Configuration for normalization of embeddings and flow data."""
+
+    scale_metric: str = "std"
 
 
 class EvaluationConfig(Config):

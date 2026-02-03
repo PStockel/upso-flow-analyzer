@@ -1,7 +1,7 @@
 ops:
   ac_aggegate_flowdata_with_reference:
     config:
-      aligned_timestamps_between_phases: false
+      aligned_timestamps_between_phases: true
       separator_sampling_time: 900
   ac_embedding_files:
     config:
@@ -11,7 +11,16 @@ ops:
       stop_time: 2025-08-23 00:00:00
   ac_embedding_references:
     config:
+      apply_well_filter: false
       file_extension: .parquet
+      max_flowrate_per_phase:
+        gas: 220
+        oil: 10
+        water: 10
+      min_flowrate_per_phase:
+        gas: 100.0
+        oil: 0.0
+        water: 0.0
   ac_evaluation_results:
     config:
       train_test_separation_date: 2025-09-16 00:00:00

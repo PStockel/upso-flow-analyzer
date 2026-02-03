@@ -8,16 +8,16 @@ from dagster import Config
 class LoadRawReferencesConfig(Config):
     """Configuration class for loading selected data from raw reference files."""
 
-    filter_string: str = "Foster"
+    filter_string: str = "FosterCTB_2026-01-20T0000"
     file_extension: str = "csv"
     header: list[int] = [0]  # noqa: RUF012
-    water_data_column: int = 1
+    water_data_column: int = 3
     water_time_column: int = 0
     water_unit: str = "bbl"
-    oil_data_column: int = 2
+    oil_data_column: int = 1
     oil_time_column: int = 0
     oil_unit: str = "bbl"
-    gas_data_column: int = 3
+    gas_data_column: int = 2
     gas_time_column: int = 0
     gas_unit: str = "mscf"
 
@@ -126,13 +126,11 @@ class CalculateFlowConfig(Config):
     interpolate: InterpolateConfig | None = None
 
 
-class GroupConfig(Config):
-    """Configuration class for grouping a DataFrame by a time column.
-    Examples of time groups include 'year', 'year-month', 'year-month-day'.
-    """
+class WellFilterConfig(Config):
+    """Configuration class for filtering wells based on minimum data points."""
 
-    time_column: str | None = None
-    time_group: str | None = None
+    timestamp_maxdiff: int = 6 * 3600  # 6 hours
+    timestamp_clusterdiff: int = 3600  # 1 hour
 
 
 class CleanedReferenceOutputConfig(Config):

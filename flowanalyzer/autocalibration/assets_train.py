@@ -7,6 +7,7 @@ from flowanalyzer.autocalibration.configs import (
     AcTemperatureCorrectionConfig,
     AggregationConfig,
     EmbeddingNormalizationConfig,
+    FlowNormalizationConfig,
     OutlierDetectionConfig,
     ReferencePreprocessingConfig,
 )
@@ -59,7 +60,7 @@ def ac_embedding_references_filtered(
             prefiltered_references[phase] = filter_reference(
                 flowdata_list=flowdata_list,
                 max_time_diff=config.max_time_diff,
-                window_size=config.median_filter_window_size,
+                mad_threshold=config.mad_outlier_threshold,
                 logger=context.log,
             )
 
@@ -121,11 +122,11 @@ def ac_outlier_detection_model(
 
     if not config.apply_outlier_detection:
         context.log.info("Outlier detection is disabled. Returning None.")
-        outlier_detection_factor = None
+        outlier_detection_model = None
     else:
-        outlier_detection_factor = OutlierDetectionModel(n_neighbors=config.n_neighbors)
-        outlier_detection_factor.fit(data=ac_embeddings_normalized_train, logger=context.log)
-    return Output(outlier_detection_factor)
+        outlier_detection_model = OutlierDetectionModel(n_neighbors=config.n_neighbors)
+        outlier_detection_model.fit(data=ac_embeddings_normalized_train, logger=context.log)
+    return Output(outlier_detection_model)
 
 
 @multi_asset(
@@ -151,9 +152,14 @@ def ac_aggregate_embeddings_with_reference(
         f" {len(ac_embedding_references_filtered)} reference data items.",
     )
 
-    if config.combine_to_liquid:
+    run_config = get_run_config(context)
+    one_model_for_all = run_config["ops"]["ac_model"]["config"].get("one_model_for_all", True)
+    if config.combine_to_liquid or one_model_for_all:
         aligned_timestamps = True
-        context.log.info(" For combining to liquid phase, timestamps have to be aligned.")
+        context.log.info(
+            " For combining to liquid phase or using only one model for all phases, "
+            "timestamps have to be aligned."
+        )
     else:
         aligned_timestamps = config.aligned_timestamps_between_phases
 
@@ -191,7 +197,7 @@ def ac_aggregate_embeddings_with_reference(
 def ac_flow_normalization_parameters(
     context: AssetExecutionContext,
     ac_references_aggregated_to_embeddings: dict[str, list[FlowData]],
-    config: EmbeddingNormalizationConfig,
+    config: FlowNormalizationConfig,
 ):
     """Asset to fit normalization parameters for reference data ."""
 
@@ -350,16 +356,13 @@ def ac_model(
     context: AssetExecutionContext,
     ac_embeddings_temperature_corrected_train: dict[str, list[Embedding]],
     ac_references_normalized_train: dict[str, list[FlowData]],
-    ac_aggregation_config: AggregationConfig,
     ac_embedding_model_dict: dict,
     config: AcModelConfig,
 ) -> AbstractAutoCalibrationModel:
     """Asset to train the autocalibration model."""
 
-    if ac_aggregation_config.combine_to_liquid:
-        flow_phases = ["gas", "liquid"]
-    else:
-        flow_phases = ["gas", "water", "oil"]
+    flow_phases = list(ac_embeddings_temperature_corrected_train.keys())
+
     autocalibration_model: AbstractAutoCalibrationModel = get_model_from_class(
         model_name=config.model_name,
         flow_phases=flow_phases,
@@ -370,6 +373,7 @@ def ac_model(
     autocalibration_model.fit(
         embeddings=ac_embeddings_temperature_corrected_train,
         flowdata_reference=ac_references_normalized_train,
+        logger=context.log,
     )
 
     run_config = get_run_config(context)
