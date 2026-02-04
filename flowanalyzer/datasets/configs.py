@@ -1,7 +1,7 @@
 """Configuration classes for dataset generation."""
 
 from dagster import Config
-from flowanalyzer.data.configs import CleaningConfig, PreprocessingConfig
+from flowanalyzer.data.configs import CleaningConfig, EmatSensorFilesConfig, PreprocessingConfig
 from flowanalyzer.utils.filenames import Dirnames
 
 
@@ -68,3 +68,16 @@ class DatasetPipelineConfig(PreprocessingConfig):
             "interpolate": True,
             "enable_temperature_correction": self.enable_temperature_correction,
         }
+
+
+class DatasetGenerationOpConfig(Config):
+    """Configuration for dataset generation op-based job.
+
+    Note: This config class is currently not used by job_generate_dataset_ops.
+    The job uses individual op configs instead. This may be used in the future
+    for a unified job configuration interface.
+    """
+
+    sensor_files: EmatSensorFilesConfig
+    batch: BatchDatasetConfig
+    test_references: TestReferenceConfig
