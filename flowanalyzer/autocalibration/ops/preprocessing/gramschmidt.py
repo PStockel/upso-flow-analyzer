@@ -335,14 +335,16 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
             )
         return preprocessed_embeddings
 
-    def _apply_preprocessing(self, phase: str, embeddings: list[Embedding]) -> list[Embedding]:
+    def _apply_preprocessing(
+        self, phase: str, embeddings: list[Embedding], logger: logging.Logger | None = None
+    ) -> list[Embedding]:
         """
         Preprocess the embedding data for the given phase
 
         Args:
             phase: Phase for which the preprocessing is being done.
             embeddings: List of Embedding objects containing the embedding data to preprocess.
-
+            logger: A logger object to use for logging messages. Optional defaults to None.
         Returns:
             list[Embedding]: A new list of Embedding objects with preprocessed data.
         """
@@ -360,8 +362,29 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
             )
             if iter_idx == len(self.feature_indices[phase]) - 1:
                 break
-            projection = np.dot(embeddings_array.T, most_correlated_embedding_dimension) / np.dot(
+            squared_norm_most_correlated = np.dot(
                 most_correlated_embedding_dimension, most_correlated_embedding_dimension
+            )
+            if squared_norm_most_correlated == 0:
+                # When the norm-squared of the most_correlated_embedding_dimension is zero,
+                # that vector is (numerically) the zero vector. In this degenerate case,
+                # np.dot(embeddings_array.T, most_correlated_embedding_dimension) is also zero,
+                # so the Gram-Schmidt projection term is identically zero regardless of the
+                # nonzero value chosen for the denominator. Using 1.0 here only prevents a
+                # division-by-zero exception and does not change the mathematical result.
+                squared_norm_most_correlated = 1.0
+                logger.warning(
+                    f"Norm of most correlated embedding dimension for Gram-Schmidt projection is "
+                    f"zero for phase '{phase}' at iteration {iter_idx}. "
+                    f"Setting to 1.0 to avoid division by zero."
+                ) if logger else print(
+                    f"Norm of most correlated embedding dimension for Gram-Schmidt projection is "
+                    f"zero for phase '{phase}' at iteration {iter_idx}. "
+                    f"Setting to 1.0 to avoid division by zero."
+                )
+            projection = (
+                np.dot(embeddings_array.T, most_correlated_embedding_dimension)
+                / squared_norm_most_correlated
             )
             embeddings_array = (
                 embeddings_array - np.outer(projection, most_correlated_embedding_dimension).T

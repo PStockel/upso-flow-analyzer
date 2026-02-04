@@ -52,7 +52,12 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
         self.phase_idx_mapping = kwargs.get("phase_idx_mapping", {})
         self.preprocessing_applied = kwargs.get("preprocessing_applied", False)
         self.groundtruth_noise = float(kwargs.get("groundtruth_noise", 0.1))
-        self.combined_model = bool(kwargs.get("combined_model", True))
+
+        combined_model_str = kwargs.get("combined_model", "false")
+        self.combined_model = (
+            combined_model_str.lower() == "true" if isinstance(combined_model_str, str) else False
+        )
+        self.flow_phases = self.flow_phases if not self.combined_model else ["all_phases"]
 
         kernel = (
             ConstantKernel(1.0, (1e-3, 1e3))
@@ -64,7 +69,7 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
             flow_phase: GaussianProcessRegressor(
                 kernel=kernel, n_restarts_optimizer=10, optimizer="fmin_l_bfgs_b", normalize_y=True
             )
-            for flow_phase in (self.flow_phases if not self.combined_model else ["all_phases"])
+            for flow_phase in self.flow_phases
         }
 
     def fit(

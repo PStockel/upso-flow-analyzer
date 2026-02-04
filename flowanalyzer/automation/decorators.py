@@ -164,7 +164,7 @@ def _shorten_file_path(filename: str) -> str:
         A shortened version of the path suitable for display.
     """
     if "site-packages" in filename:
-        return filename.split("site-packages/")[-1]
+        return filename.rsplit("site-packages/", maxsplit=1)[-1]
 
     try:
         return os.path.relpath(filename)

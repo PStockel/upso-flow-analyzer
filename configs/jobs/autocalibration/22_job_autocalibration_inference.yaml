@@ -3,13 +3,13 @@ ops:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-11-29 00:00:00
-      stop_time: 2025-12-01 00:00:00
+      start_time: 2025-10-01 00:00:00
+      stop_time: 2025-11-01 00:00:00
   ac_load_model:
     config:
       alias: champion
       registered_model_name: ac-bayesianridge-Ptn0006-LCU_Foster_Separator_801
-      run_id: '823eeedf61b941f0bf087250906afa1d'
+      run_id: ""
       version: 0
 resources:
   datahandler_input_storage:
