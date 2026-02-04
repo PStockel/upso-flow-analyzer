@@ -58,7 +58,6 @@ from flowanalyzer.datasets.assets import (
     dataset_test_references,
 )
 from flowanalyzer.datasets.configs import DatasetPipelineConfig
-from flowanalyzer.datasets.jobs import job_generate_dataset_ops
 from flowanalyzer.emlichheim.assets import (
     em_doppler_signals_processed,
     em_logged_noise_cleaning_model,
@@ -317,7 +316,6 @@ def get_job_list():
 
     return [
         job_generate_dataset,
-        job_generate_dataset_ops,
         job_backbone_training,
         job_fingerprint_fitting,
         job_fingerprint_inference,
