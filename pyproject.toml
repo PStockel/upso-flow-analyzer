@@ -1,6 +1,6 @@
 [project]
 name = "flowanalyzer"
-version = "0.3.0"
+version = "0.4.0"
 description = "Rosennxt Upstream optimisation flow analyzer"
 authors = [
     { name = "Daniel Heile", email = "dheile@rosen-nxt.com" },
