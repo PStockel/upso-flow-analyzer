@@ -317,7 +317,7 @@ def get_job_list():
 
     return [
         job_generate_dataset,
-        job_generate_dataset_ops,  # New op-based job
+        job_generate_dataset_ops,
         job_backbone_training,
         job_fingerprint_fitting,
         job_fingerprint_inference,
