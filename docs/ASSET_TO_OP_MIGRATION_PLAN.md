@@ -48,6 +48,12 @@ def collect_sensor_files_op(context: OpExecutionContext, config: ConfigType):
 2. **Thin wrappers**: Ops wrap existing functions from `ops/` directories
 3. **No duplication**: Assets and ops share underlying implementation
 4. **Extract common patterns**: File loading, model loading, storage operations
+5. **Share common ops**: See [Shared Ops Strategy](./migration/SHARED_OPS_STRATEGY.md) for details
+
+**Key Shared Ops** (created once, imported by multiple phases):
+- `collect_sensor_files_op` - Created in Phase 1, used in 7 phases
+- `load_sensor_configuration_op` - Created in Phase 4, used in 3 sensor-triggered phases
+- Autocalibration inference ops - Created in Phase 6, imported by Phase 7
 
 Example:
 ```python
