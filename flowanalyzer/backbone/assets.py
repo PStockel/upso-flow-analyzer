@@ -3,9 +3,9 @@
 from pathlib import Path
 
 import numpy as np
-from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 from torch.utils.data import DataLoader
 
+from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 from flowanalyzer.backbone.configs import (
     EvaluateModelConfig,
     TrainModelConfig,

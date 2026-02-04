@@ -19,8 +19,9 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
     """Abstract base class for auto-calibration models. An auto-calibration model is used for
     generating a calibrated output from input and reference data."""
 
-    flow_phases: list[str]
     embedding_model_config: dict | None
+    model: dict
+    flow_phases: list[str]
 
     def __init__(
         self,
@@ -41,7 +42,6 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
             version (str): Version of the model defaults to 0 for a newly initialized model
             **kwargs: Additional keyword arguments for model initialization:
                 Supported kwargs:
-                    - flow_phases (list[str]): List of flow phases considered in the model.
                     - embedding_model_config (dict): Configuration of the embeddings model used
                         for generating the embeddings.
         """
@@ -56,6 +56,7 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         embeddings: dict[str, list[Embedding]],
         flowdata_reference: dict[str, list[FlowData]],
         logger: logging.Logger | None = None,
+        **kwargs,
     ):
         """
         Fit the AutoCalibration model for the considered phase based on the provided embeddings.
@@ -73,22 +74,24 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
         raise NotImplementedError("fit method must be implemented in subclasses.")
 
     @abstractmethod
-    def predict_flowrate(self, phase: str, embedding: Embedding) -> float:
+    def predict_flowrates(
+        self, embeddings: dict[str, list[Embedding]]
+    ) -> dict[str, list[FlowData]]:
         """
         Predict the flow rate for a given phase and embedding using the autocalibration model.
 
         Args:
-            phase (str): The phase for which to predict the flow rate.
-            embedding (Embedding): The embedding object containing the data to use for prediction.
+            embeddings (dict[str, list[Embedding]]): Dictionary of Embeddings ordered by phase.
 
         Returns:
-            float: The predicted flow rate.
+            dict[str, list[FlowData]]: Dictionary of Flowdata ordered by phase with
+                predicted flowrates.
         """
 
         raise NotImplementedError("predict_flowrate method must be implemented in subclasses.")
 
     @classmethod
-    def get_model_params(
+    def get_model_params(  # noqa C901
         cls,
         model_name: str | None = None,
         run_id: str | None = None,
@@ -124,6 +127,11 @@ class AbstractAutoCalibrationModel(mlflow.pyfunc.PythonModel, VersionedModel):
                     embedding_model_config["embedding_model_run_id"] = value
             else:
                 params[key] = value
+
+            if key.startswith("phase_idx_mapping"):
+                if "phase_idx_mapping" not in params:
+                    params["phase_idx_mapping"] = {}
+                params["phase_idx_mapping"][key.split("_")[-1]] = int(value)
 
             if key == "flow_phases":
                 params[key] = value.strip("[]").replace("'", "").replace(" ", "").split(",")

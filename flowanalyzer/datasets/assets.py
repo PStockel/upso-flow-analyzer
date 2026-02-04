@@ -3,9 +3,9 @@
 from pathlib import Path
 
 import pandas as pd
-from dagster import AssetExecutionContext, Output, asset
 from torch.utils.data import DataLoader
 
+from dagster import AssetExecutionContext, Output, asset
 from flowanalyzer.data.flow.reference import (
     load_cleaned_reference_dataframe_from_file,
     save_reference_data,

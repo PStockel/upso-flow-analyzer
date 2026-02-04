@@ -3,19 +3,21 @@
 from pathlib import Path
 
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
-
 from flowanalyzer.autocalibration.configs import LoadEmbeddingsConfig
 from flowanalyzer.autocalibration.ops.loading import load_embeddings_from_files
+from flowanalyzer.autocalibration.ops.preprocessing.well_filtering import filter_for_wells
 from flowanalyzer.automation.decorators import with_mlflow_config_saving
 from flowanalyzer.data.configs import EmatSensorFilesConfig, LoadReferencesConfig
 from flowanalyzer.data.flow.flowdata import FlowData
-from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
+from flowanalyzer.data.flow.reference import (
+    load_cleaned_reference_dataframe_from_file,
+)
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
 @asset(
-    required_resource_keys={"output_storage", "set_configuration", "mlflow_resource"},
+    required_resource_keys={"output_storage", "set_configuration"},
     group_name="fingerprints",
 )
 def ac_embedding_files(
@@ -75,11 +77,10 @@ def ac_load_embeddings_train(
         metadata = {"sensor_config_run": "true"}
     else:
         metadata = None
-        data_storage = context.resources.output_storage
         embeddings, embedding_model_dict = load_embeddings_from_files(
             embedding_files=ac_embedding_files,
             loading_config=config,
-            data_storage=data_storage,
+            datahandler_storage=context.resources.datahandler_input_storage,
             logger=context.log,
         )
 
@@ -111,11 +112,10 @@ def ac_embeddings_loaded(
         metadata = {"sensor_config_run": "true"}
     else:
         metadata = None
-        data_storage = context.resources.output_storage
         embeddings, embedding_model_dict = load_embeddings_from_files(
             embedding_files=ac_embedding_files,
             loading_config=ac_embedding_loading_config_loaded,
-            data_storage=data_storage,
+            datahandler_storage=context.resources.datahandler_input_storage,
             logger=context.log,
         )
 
@@ -151,7 +151,7 @@ def ac_embedding_references(
 
     sub_directory = Path(*[Jobnames.preprocess_reference, Dirnames.cleaned_reference])
 
-    phase_reference = load_cleaned_reference_from_file(
+    reference_dfs = load_cleaned_reference_dataframe_from_file(
         data_storage=context.resources.reference_output_storage,
         sub_directory=sub_directory,
         file_pattern=config.filter_str,
@@ -160,10 +160,32 @@ def ac_embedding_references(
         time_of_last_measurement=stop_time,
         logger=context.log,
     )
+
+    if config.apply_well_filter:
+        reference_dfs = filter_for_wells(
+            reference_data=reference_dfs,
+            min_flowrate_per_phase=config.min_flowrate_per_phase,
+            max_flowrate_per_phase=config.max_flowrate_per_phase,
+        )
+
+    # Iterate through the filtered rows and create FlowData objects
+    flow_data = {}
+    for phase, filtered_reference_df in reference_dfs.items():
+        for _, row in filtered_reference_df.iterrows():
+            flow_data.setdefault(phase, []).append(
+                FlowData(
+                    phase_name=phase,
+                    timestamp=float(row["unix_timestamp"]),
+                    flowrate=float(row["flowrate"]),
+                    source_file=row["source_file"],
+                    segment=int(row.get("segment", -1)),
+                )
+            )
+
     context.log.info(
-        f"Loaded {len(phase_reference)} reference data for time range"
+        f"Loaded {sum(len(v) for v in flow_data.values())} reference data for time range"
         f" {start_time} to {stop_time} from "
         f"{Path(*[context.resources.reference_output_storage.base_path, sub_directory])!s} "
         f"with file pattern {config.filter_str}.",
     )
-    return phase_reference
+    return flow_data

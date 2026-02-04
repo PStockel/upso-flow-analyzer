@@ -1,7 +1,6 @@
 """Module for Autocalibration inference assets (used in inference and test pipeline)"""
 
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
-
 from flowanalyzer.autocalibration.configs import (
     AcPreprocessingConfig,
     LoadEmbeddingsConfig,
@@ -245,28 +244,17 @@ def ac_flow_estimations(
         )
 
         estimations = {}
-        for phase, embeddings in ac_embeddings_temperature_corrected.items():
-            estimations[phase] = []
 
-            for idx, embedding in enumerate(embeddings):
-                normalized_estimated_flowrate = ac_loaded_model.predict_flowrate(
-                    phase=phase,
-                    embedding=embedding,
-                )
-                estimated_flowrate = flow_normalization_parameters.apply_denormalization(
-                    phase=phase,
-                    flow=normalized_estimated_flowrate,
-                    logger=context.log,
-                )
-                estimations[phase].append(
-                    FlowData(
-                        phase_name=phase,
-                        timestamp=embedding.timestamp,
-                        flowrate=estimated_flowrate,
-                        source_file=embedding.source_file,
-                        outlier_score=ac_embedding_outliers[idx],
-                    ),
-                )
+        estimations = ac_loaded_model.predict_flowrates(
+            embeddings=ac_embeddings_temperature_corrected
+        )
+        estimations = flow_normalization_parameters.apply_denormalization(
+            flowdata=estimations,
+            logger=context.log,
+        )
+        for phase, phase_estimations in estimations.items():
+            for idx, flow in enumerate(phase_estimations):
+                flow.outlier_score = ac_embedding_outliers[idx]
 
         if context.job_name == Jobnames.autocalibration_inference:
             for embedding_file in ac_embedding_files:

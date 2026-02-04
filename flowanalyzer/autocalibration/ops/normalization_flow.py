@@ -311,30 +311,37 @@ class FlowNormalizationParams(BaseParameters):
 
     def apply_denormalization(
         self,
-        phase: str,
-        flow: float | np.ndarray,
+        flowdata: dict[str, list[FlowData]],
         logger: logging.Logger | None = None,
-    ) -> float | np.ndarray:
+    ) -> dict[str, list[FlowData]]:
         """
         Denormalize the flow data using the shift and scale values from the normalization
         parameters.
 
         Args:
-            phase: The phase for which to denormalize the data.
-            flow: The normalized flow data to denormalize.
+            flowdata: The normalized flow data to denormalize.
             logger: A logger object to use for logging messages. Optional defaults to None.
         Returns:
-            float | np.ndarray: The denormalized flow
+            dict[str, list[FlowData]]: The denormalized flow data
         """
-        denormalized_flow = denorm_from_standard(
-            array=flow,
-            mean=self.flow_shift[phase],
-            std=self.flow_scale[phase],
-        )
-        # denormalize_flows can be called with single float or array, so we need to handle both
-        # cases, otherwise output parquet files will have list[float] instead of float values for
-        # flowrate
-        if isinstance(flow, float) and denormalized_flow.shape == (1,):
-            return denormalized_flow[0]
-        else:
-            return denormalized_flow
+
+        denormalized_flowdata = {}
+        for phase, phase_flowdata in flowdata.items():
+            flowrates = np.array([flow.flowrate for flow in phase_flowdata])
+            denormalized_flowrates = denorm_from_standard(
+                array=flowrates,
+                mean=self.flow_shift[phase],
+                std=self.flow_scale[phase],
+            )
+            denormalized_flowdata[phase] = [
+                FlowData(
+                    phase_name=phase,
+                    timestamp=flow.timestamp,
+                    flowrate=denormalized_flowrates[idx],
+                    outlier_score=flow.outlier_score,
+                    source_file=flow.source_file,
+                )
+                for idx, flow in enumerate(phase_flowdata)
+            ]
+
+        return denormalized_flowdata

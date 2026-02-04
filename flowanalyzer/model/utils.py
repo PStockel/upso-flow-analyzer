@@ -7,6 +7,7 @@ import mlflow
 
 from flowanalyzer.model.autocalibration.bayesianridgemodel import BayesianRidgeModel
 from flowanalyzer.model.autocalibration.guassianprocessmodel import GaussianProcessModel
+from flowanalyzer.model.autocalibration.multitasklassomodel import MultiTaskLassoModel
 from flowanalyzer.model.autocalibration.randomforestmodel import RandomForestModel
 from flowanalyzer.model.emlichheim.noisecleaning import EmlichheimNoiseCleaningModel
 from flowanalyzer.model.fingerprint.betavariationalautoencoder import BetaVariationalAutoEncoder
@@ -32,6 +33,7 @@ AUTOCALIBRATION_CLASSES = {
     "bayesianridge": BayesianRidgeModel,
     "gaussianprocess": GaussianProcessModel,
     "randomforest": RandomForestModel,
+    "multitasklasso": MultiTaskLassoModel,
     # Add more types as needed
 }
 
@@ -51,6 +53,7 @@ def get_model_class_from_model_name(
     | BetaVariationalAutoEncoder
     | BayesianRidgeModel
     | GaussianProcessModel
+    | MultiTaskLassoModel
     | RandomForestModel
     | EmlichheimNoiseCleaningModel
 ):
@@ -290,6 +293,7 @@ def get_model_from_class(
     PretrainedResNetAutoEncoder
     | PretrainedViTAutoEncoder
     | BayesianRidgeModel
+    | MultiTaskLassoModel
     | GaussianProcessModel
     | RandomForestModel
     | EmatResNetAutoEncoder

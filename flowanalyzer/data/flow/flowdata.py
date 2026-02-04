@@ -37,6 +37,10 @@ class FlowData(BaseModel):
             " Smaller than 0 if embedding was not represented in training set"
         ),
     )
+    segment: int | None = Field(
+        None,
+        description="Segment ID the flow data point belongs to, -1 if input data was not segmented",
+    )
 
 
 def save_flowdata_to_files(
@@ -96,6 +100,7 @@ def load_flowdata_from_file(
         timestamps = df["timestamp"].to_numpy()
         flowrates = df["flowrate"].to_numpy()
         outlier_scores = df["outlier_score"].to_numpy()
+        segment_ids = df.get("segment", pd.Series([-1] * len(df))).to_numpy()
 
         flowdata = [
             FlowData(
@@ -104,6 +109,7 @@ def load_flowdata_from_file(
                 flowrate=flowrates[idx],
                 source_file=flowdata_file,
                 outlier_score=outlier_scores[idx],
+                segment=segment_ids[idx],
             )
             for idx in range(len(timestamps))
         ]

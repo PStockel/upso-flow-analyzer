@@ -3,7 +3,6 @@
 from pathlib import Path
 
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
-
 from flowanalyzer.data.configs import CleaningConfig, LoadMeasurementsConfig, SamplingConfig
 from flowanalyzer.data.sensor.bscan import BScan, load_bscans_from_file_list
 from flowanalyzer.data.sensor.file import EmatSensorDataFile

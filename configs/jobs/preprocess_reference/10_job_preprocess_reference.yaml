@@ -1,32 +1,38 @@
 ops:
+  reference_output:
+    config:
+      file_extension: parquet
   reference_raw:
     config:
       file_extension: csv
-      filter_string: Foster
+      filter_string: FosterCTB_2026-01-20T0000
       gas_data_column: 2
       gas_time_column: 0
       gas_unit: mscf
+      header:
+      - 0
       oil_data_column: 1
       oil_time_column: 0
       oil_unit: bbl
       water_data_column: 3
       water_time_column: 0
       water_unit: bbl
+  reference_segmented:
+    config:
+      timestamp_clusterdiff: 3600
+      timestamp_maxdiff: 21600
   reference_time_aligned:
     config:
-      time_window:
-        start_time: 2025-06-22 00:00:00
-        stop_time: 2025-09-30 00:00:00
       compute_unix_timestamp:
         timezone: America/North_Dakota/Center
-  reference_output:
-    config:
-      file_extension: parquet
+      time_window:
+        start_time: 2020-01-01 00:00:00
+        stop_time: 2030-12-31 00:00:00
 resources:
+  reference_output_storage:
+    config:
+      separator_id: LCU_Foster_Separator_801
   reference_storage:
     config:
       experiment_id: manual_export
-      separator_id: LCU_Foster_Separator_801
-  reference_output_storage:
-    config:
       separator_id: LCU_Foster_Separator_801

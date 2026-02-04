@@ -3,8 +3,8 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from dagster import AssetExecutionContext, AssetKey, Output
 
+from dagster import AssetExecutionContext, AssetKey, Output
 from flowanalyzer.autocalibration.ops.normalization_embedding import EmbeddingNormalizationParams
 from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetectionModel
 from flowanalyzer.automation.decorators import (

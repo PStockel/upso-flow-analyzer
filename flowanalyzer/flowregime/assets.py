@@ -2,8 +2,8 @@
 
 from common.data_types import ResultData
 from common.ids.mpf_result_id import MpfResultId
-from dagster import AssetExecutionContext, Output, asset
 
+from dagster import AssetExecutionContext, Output, asset
 from flowanalyzer.data.configs import EmatSensorFilesConfig
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage

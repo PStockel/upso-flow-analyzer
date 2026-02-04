@@ -108,6 +108,7 @@ def test_aggregation():
                 phase_name="water",
                 timestamp=mock_flow_timestamps[idx],
                 flowrate=mock_flow_data[idx],
+                segment=1,
             )
             for idx in range(len(mock_flow_timestamps))
         ],
@@ -116,6 +117,7 @@ def test_aggregation():
                 phase_name="oil",
                 timestamp=mock_flow_timestamps[idx],
                 flowrate=mock_flow_data[idx],
+                segment=1,
             )
             for idx in range(len(mock_flow_timestamps))
         ],
@@ -124,6 +126,7 @@ def test_aggregation():
                 phase_name="gas",
                 timestamp=mock_flow_timestamps[idx],
                 flowrate=mock_flow_data[idx],
+                segment=1,
             )
             for idx in range(len(mock_flow_timestamps))
         ],

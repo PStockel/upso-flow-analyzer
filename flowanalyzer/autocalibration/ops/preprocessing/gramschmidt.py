@@ -27,6 +27,7 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
     feature_indices: dict[str, list[int]]
     feature_scaling: dict[str, list[float]]
     embedding_means: dict[str, np.ndarray]
+    min_embedding_norm: float
 
     def __init__(
         self,
@@ -34,6 +35,7 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
         feature_indices: dict[str, list[int]] | None = None,
         feature_scaling: dict[str, list[float]] | None = None,
         embedding_means: dict[str, list[float]] | None = None,
+        min_embedding_norm: float = 1e-3,
     ):
         """
         Initialize the Autocalibration EmbeddingPreprocessing instance.
@@ -48,11 +50,13 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
             embedding_means: Mapping from phase name to the mean embedding vector
                 (as a sequence of floats) for that phase. These will be converted
                 to numpy arrays internally.
+            min_embedding_norm: Minimum norm for an embedding dimension to be
+                considered during feature selection.
         """
         super().__init__(train_data_len=train_data_len)
         self.feature_indices = feature_indices or {}
         self.feature_scaling = feature_scaling or {}
-
+        self.min_embedding_norm = min_embedding_norm
         self.embedding_means = (
             {phase: np.array(mean) for phase, mean in embedding_means.items()}
             if embedding_means is not None
@@ -94,6 +98,7 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
             "embedding_means": {
                 phase: mean.tolist() for phase, mean in self.embedding_means.items()
             },
+            "min_embedding_norm": self.min_embedding_norm,
         }
 
     def fit(
@@ -136,6 +141,7 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
             embeddings_array = embeddings_array - self.embedding_means[phase]
 
             reference_array = np.array([flow_data.flowrate for flow_data in flow_references[phase]])
+            reference_array = reference_array - np.mean(reference_array)
 
             self.feature_scaling[phase] = []
             self.feature_indices[phase] = []
@@ -143,6 +149,11 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
                 embedding_norms, correlations = self._calculate_norms_and_correlations(
                     embeddings_array=embeddings_array, reference_array=reference_array
                 )
+
+                # prevent selecting dimensions with very low norm to avoid numerical issues and the
+                # generation of flowestimation outliers in inference
+                correlations[embedding_norms < self.min_embedding_norm] = 0.0
+
                 maximum_correlation_idx = np.argmax(correlations)
                 most_correlated_embedding_dimension = embeddings_array[:, maximum_correlation_idx]
                 projection = (
@@ -169,7 +180,7 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
     @staticmethod
     def _calculate_norms_and_correlations(
         embeddings_array: np.ndarray, reference_array: np.ndarray
-    ) -> tuple[list[np.floating], list[list[np.floating]]]:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Calculate norms and correlations between embedding vectors and reference data vector.
         Args:
             embeddings_array: Array of shape (num_samples, embedding_dimension)
@@ -177,9 +188,8 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
             reference_array: Array of shape (num_samples,) containing the reference data.
         Returns:
             tuple: A tuple containing:
-                - idx_embedding_norms: List of norms of the embedding index vectors.
-                - correlations: List of correlations between embedding vectors and reference
-                    data vector.
+                - np.ndarray: Array of norms for each embedding dimension.
+                - np.ndarray: Array of correlations between each embedding dimension
         """
 
         reference_norm = np.linalg.norm(reference_array)
@@ -189,20 +199,20 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
         # sweep along embedding vectors using the flow reference calculating the flow correlation
         # at each index idx
         for idx_in_embedding in range(embeddings_array.shape[1]):
-            idx_embedding_vals = embeddings_array[:, idx_in_embedding]
+            embedding_vals_for_idx = embeddings_array[:, idx_in_embedding]
 
-            idx_embedding_norm = np.linalg.norm(idx_embedding_vals)
-            embedding_norms.append(idx_embedding_norm)
+            embedding_norm_for_idx = np.linalg.norm(embedding_vals_for_idx)
+            embedding_norms.append(embedding_norm_for_idx)
             # prevent division by zero
-            if idx_embedding_norm == 0 or reference_norm == 0:
-                idx_correlation = 0.0
+            if embedding_norm_for_idx == 0 or reference_norm == 0:
+                correlation_for_idx = 0.0
             else:
-                idx_correlation = np.dot(idx_embedding_vals, reference_array) / (
-                    idx_embedding_norm * reference_norm
+                correlation_for_idx = np.dot(embedding_vals_for_idx, reference_array) / (
+                    embedding_norm_for_idx * reference_norm
                 )
-            correlations.append(idx_correlation)
+            correlations.append(correlation_for_idx)
 
-        return embedding_norms, correlations
+        return np.array(embedding_norms), np.array(correlations)
 
     def validate(self) -> bool:
         """
@@ -325,14 +335,16 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
             )
         return preprocessed_embeddings
 
-    def _apply_preprocessing(self, phase: str, embeddings: list[Embedding]) -> list[Embedding]:
+    def _apply_preprocessing(
+        self, phase: str, embeddings: list[Embedding], logger: logging.Logger | None = None
+    ) -> list[Embedding]:
         """
         Preprocess the embedding data for the given phase
 
         Args:
             phase: Phase for which the preprocessing is being done.
             embeddings: List of Embedding objects containing the embedding data to preprocess.
-
+            logger: A logger object to use for logging messages. Optional defaults to None.
         Returns:
             list[Embedding]: A new list of Embedding objects with preprocessed data.
         """
@@ -350,8 +362,29 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
             )
             if iter_idx == len(self.feature_indices[phase]) - 1:
                 break
-            projection = np.dot(embeddings_array.T, most_correlated_embedding_dimension) / np.dot(
+            squared_norm_most_correlated = np.dot(
                 most_correlated_embedding_dimension, most_correlated_embedding_dimension
+            )
+            if squared_norm_most_correlated == 0:
+                # When the norm-squared of the most_correlated_embedding_dimension is zero,
+                # that vector is (numerically) the zero vector. In this degenerate case,
+                # np.dot(embeddings_array.T, most_correlated_embedding_dimension) is also zero,
+                # so the Gram-Schmidt projection term is identically zero regardless of the
+                # nonzero value chosen for the denominator. Using 1.0 here only prevents a
+                # division-by-zero exception and does not change the mathematical result.
+                squared_norm_most_correlated = 1.0
+                logger.warning(
+                    f"Norm of most correlated embedding dimension for Gram-Schmidt projection is "
+                    f"zero for phase '{phase}' at iteration {iter_idx}. "
+                    f"Setting to 1.0 to avoid division by zero."
+                ) if logger else print(
+                    f"Norm of most correlated embedding dimension for Gram-Schmidt projection is "
+                    f"zero for phase '{phase}' at iteration {iter_idx}. "
+                    f"Setting to 1.0 to avoid division by zero."
+                )
+            projection = (
+                np.dot(embeddings_array.T, most_correlated_embedding_dimension)
+                / squared_norm_most_correlated
             )
             embeddings_array = (
                 embeddings_array - np.outer(projection, most_correlated_embedding_dimension).T

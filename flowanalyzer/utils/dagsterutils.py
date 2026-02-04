@@ -6,7 +6,6 @@ import os
 from typing import Any
 
 from dagster import AssetExecutionContext
-
 from flowanalyzer.utils.coderversion import get_code_version
 
 

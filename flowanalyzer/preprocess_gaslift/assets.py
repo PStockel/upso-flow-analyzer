@@ -15,8 +15,8 @@ Assets:
 from pathlib import Path
 
 import pandas as pd
-from dagster import AssetExecutionContext, asset
 
+from dagster import AssetExecutionContext, asset
 from flowanalyzer.data.flow.gaslift import load_raw_gaslift_files, save_gaslift_data
 from flowanalyzer.preprocess_gaslift.configs import LoadRawGasliftConfig
 from flowanalyzer.preprocess_reference.configs import AlignTimeConfig, CleanedReferenceOutputConfig

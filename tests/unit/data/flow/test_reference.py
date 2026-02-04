@@ -8,7 +8,7 @@ import pytest
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.flow.reference import (
-    get_separator_data_in_timerange,
+    get_separator_dataframe_in_timerange,
     interpolate_reference_data,
 )
 from flowanalyzer.datastorage.localdatastorage import LocalDataStorage
@@ -29,11 +29,19 @@ def mock_data_setup(local_storage):
     file2_path = join("data", "file2.csv")
 
     mock_csv1 = pd.DataFrame(
-        {"unix_timestamp": [100.0, 101.0, 102.0, 103.0], "flowrate": [10.0, 20.0, 30.0, 40.0]}
+        {
+            "unix_timestamp": [100.0, 101.0, 102.0, 103.0],
+            "flowrate": [10.0, 20.0, 30.0, 40.0],
+            "segment": [1, 1, 1, 1],
+        }
     ).to_csv(index=False)
 
     mock_csv2 = pd.DataFrame(
-        {"unix_timestamp": [104.0, 105.0, 106.0], "flowrate": [50.0, 60.0, 70.0]}
+        {
+            "unix_timestamp": [104.0, 105.0, 106.0],
+            "flowrate": [50.0, 60.0, 70.0],
+            "segment": [1, 1, 1],
+        }
     ).to_csv(index=False)
 
     file1 = DataFile(filepath=file1_path, storage=local_storage)
@@ -42,7 +50,7 @@ def mock_data_setup(local_storage):
     local_storage.put(file1_path, mock_csv1.encode())
     local_storage.put(file2_path, mock_csv2.encode())
 
-    return local_storage, file1, file2
+    return file1, file2
 
 
 @pytest.mark.parametrize(
@@ -93,7 +101,7 @@ def mock_data_setup(local_storage):
         (100.0, 101.0, 1, [100.0], [10.0], [join("data", "file1.csv"), join("data", "file2.csv")]),
     ],
 )
-def test_get_separator_data_in_timerange(
+def test_get_separator_dataframe_in_timerange(
     mock_data_setup,
     start_time,
     stop_time,
@@ -102,13 +110,10 @@ def test_get_separator_data_in_timerange(
     expected_flowrates,
     expected_source_file_path,
 ):
-    data_storage, file1, file2 = mock_data_setup
+    file1, file2 = mock_data_setup
     reference_files = [file1, file2]
-    phase = "water"
 
-    result = get_separator_data_in_timerange(
-        phase, data_storage, reference_files, start_time, stop_time
-    )
+    result = get_separator_dataframe_in_timerange(reference_files, start_time, stop_time)
 
     # Check the number of items returned
     assert len(result) == expected_count
@@ -116,19 +121,11 @@ def test_get_separator_data_in_timerange(
     # If the list is not empty, check the details
     if expected_count > 0:
         # Check timestamps and flowrates
-        actual_timestamps = [d.timestamp for d in result]
-        actual_flowrates = [d.flowrate for d in result]
+        actual_timestamps = result["unix_timestamp"].tolist()
+        actual_flowrates = result["flowrate"].tolist()
 
         assert actual_timestamps == expected_timestamps
         assert actual_flowrates == expected_flowrates
-
-        for idx, item in enumerate(result):
-            assert item.phase_name == phase
-            assert (
-                expected_source_file_path[idx] == str(item.source_file.filepath)
-                if item.source_file
-                else None
-            )
 
 
 @pytest.fixture
@@ -138,14 +135,26 @@ def test_data(local_storage):
 
     return {
         "water": [
-            FlowData(phase_name="water", timestamp=100.0, flowrate=10.0, source_file=file1),
-            FlowData(phase_name="water", timestamp=110.0, flowrate=15.0, source_file=file1),
-            FlowData(phase_name="water", timestamp=120.0, flowrate=20.0, source_file=file1),
+            FlowData(
+                phase_name="water", timestamp=100.0, flowrate=10.0, segment=1, source_file=file1
+            ),
+            FlowData(
+                phase_name="water", timestamp=110.0, flowrate=15.0, segment=1, source_file=file1
+            ),
+            FlowData(
+                phase_name="water", timestamp=120.0, flowrate=20.0, segment=1, source_file=file1
+            ),
         ],
         "oil": [
-            FlowData(phase_name="oil", timestamp=102.0, flowrate=50.0, source_file=file2),
-            FlowData(phase_name="oil", timestamp=112.0, flowrate=55.0, source_file=file2),
-            FlowData(phase_name="oil", timestamp=122.0, flowrate=60.0, source_file=file2),
+            FlowData(
+                phase_name="oil", timestamp=102.0, flowrate=50.0, segment=1, source_file=file2
+            ),
+            FlowData(
+                phase_name="oil", timestamp=112.0, flowrate=55.0, segment=1, source_file=file2
+            ),
+            FlowData(
+                phase_name="oil", timestamp=122.0, flowrate=60.0, segment=1, source_file=file2
+            ),
         ],
     }
 
@@ -155,9 +164,15 @@ def single_phase_data(local_storage):
     file1 = DataFile(filepath=join("data", "file1.csv"), storage=local_storage)
     return {
         "gas": [
-            FlowData(phase_name="gas", timestamp=100.0, flowrate=10.0, source_file=file1),
-            FlowData(phase_name="gas", timestamp=105.0, flowrate=15.0, source_file=file1),
-            FlowData(phase_name="gas", timestamp=110.0, flowrate=20.0, source_file=file1),
+            FlowData(
+                phase_name="gas", timestamp=100.0, segment=1, flowrate=10.0, source_file=file1
+            ),
+            FlowData(
+                phase_name="gas", timestamp=105.0, segment=1, flowrate=15.0, source_file=file1
+            ),
+            FlowData(
+                phase_name="gas", timestamp=110.0, segment=1, flowrate=20.0, source_file=file1
+            ),
         ],
     }
 
@@ -168,16 +183,28 @@ def non_overlapping_data(local_storage):
     file2 = DataFile(filepath=join("data", "file2.csv"), storage=local_storage)
     return {
         "water": [
-            FlowData(phase_name="water", timestamp=100.0, flowrate=10.0, source_file=file1),
-            FlowData(phase_name="water", timestamp=110.0, flowrate=20.0, source_file=file1),
+            FlowData(
+                phase_name="water", timestamp=100.0, segment=1, flowrate=10.0, source_file=file1
+            ),
+            FlowData(
+                phase_name="water", timestamp=110.0, segment=1, flowrate=20.0, source_file=file1
+            ),
         ],
         "oil": [
-            FlowData(phase_name="oil", timestamp=200.0, flowrate=50.0, source_file=file2),
-            FlowData(phase_name="oil", timestamp=210.0, flowrate=60.0, source_file=file2),
+            FlowData(
+                phase_name="oil", timestamp=200.0, segment=1, flowrate=50.0, source_file=file2
+            ),
+            FlowData(
+                phase_name="oil", timestamp=210.0, segment=1, flowrate=60.0, source_file=file2
+            ),
         ],
         "gas": [
-            FlowData(phase_name="gas", timestamp=300.0, flowrate=100.0, source_file=file2),
-            FlowData(phase_name="gas", timestamp=310.0, flowrate=110.0, source_file=file2),
+            FlowData(
+                phase_name="gas", timestamp=300.0, segment=1, flowrate=100.0, source_file=file2
+            ),
+            FlowData(
+                phase_name="gas", timestamp=310.0, segment=1, flowrate=110.0, source_file=file2
+            ),
         ],
     }
 

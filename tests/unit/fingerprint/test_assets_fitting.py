@@ -8,10 +8,10 @@ from unittest.mock import MagicMock
 import mlflow
 import pytest
 import yaml
-from dagster import build_op_context
 
 import flowanalyzer.fingerprint.assets as fp_assets
 import flowanalyzer.fingerprint.assets_fitting as fp_fitting_assets
+from dagster import build_op_context
 from flowanalyzer.automation import decorators
 from flowanalyzer.data.configs import CleaningConfig, LoadMeasurementsConfig, SamplingConfig
 from flowanalyzer.fingerprint.configs import FPPreprocessingConfig, ModelConfig, ModelLoggingConfig

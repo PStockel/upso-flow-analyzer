@@ -1,7 +1,6 @@
 """Configuration classes for dataset generation."""
 
 from dagster import Config
-
 from flowanalyzer.data.configs import CleaningConfig, PreprocessingConfig
 from flowanalyzer.utils.filenames import Dirnames
 

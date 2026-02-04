@@ -1,7 +1,6 @@
 """Module for automation / sensor related assets."""
 
 from dagster import AssetExecutionContext, asset
-
 from flowanalyzer.utils.filenames import Filenames
 from flowanalyzer.utils.storeutils import store_in_json, store_in_yaml
 

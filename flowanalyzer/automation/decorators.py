@@ -10,7 +10,6 @@ from pstats import Stats
 from typing import Any
 
 from dagster import AssetExecutionContext, Output, SensorEvaluationContext
-
 from flowanalyzer.data.baseauxiliarymodel import BaseAuxiliaryModel
 from flowanalyzer.data.baseparameters import BaseParameters
 from flowanalyzer.versioning.utils import save_config_to_run, save_parameter_to_run
@@ -165,7 +164,7 @@ def _shorten_file_path(filename: str) -> str:
         A shortened version of the path suitable for display.
     """
     if "site-packages" in filename:
-        return filename.split("site-packages/")[-1]
+        return filename.rsplit("site-packages/", maxsplit=1)[-1]
 
     try:
         return os.path.relpath(filename)

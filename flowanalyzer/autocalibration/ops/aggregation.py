@@ -152,7 +152,7 @@ def aggregate_flowdata_to_reference(
             separator_sampling_time=separator_sampling_time,
         )
 
-        if combine_to_liquid:
+        if combine_to_liquid and "liquid" not in reference_flowdata:
             reference_flowdata["liquid"] = [
                 FlowData(
                     phase_name="liquid",
@@ -170,25 +170,22 @@ def aggregate_flowdata_to_reference(
         )
         separator_sampling_time = np.median(np.diff(reference_times))
 
-    for phase, reference_item in reference_flowdata.items():
-        reference_time, reference_array = zip(
-            *[(item.timestamp, item.flowrate) for item in reference_item]
-        )
-        reference_time = np.array(reference_time)
-        reference_array = np.array(reference_array)
+    aggregated_reference_flowdata = {}
+    aggregated_estimations = {}
+    for phase, phase_reference_item in reference_flowdata.items():
+        reference_time = np.array([item.timestamp for item in phase_reference_item])
+        reference_array = np.array([item.flowrate for item in phase_reference_item])
+        segment_ids = np.array([item.segment for item in phase_reference_item])
 
-        estimation_data = estimations[phase]
-        estimation_time, estimation_array, outlier_array = zip(
-            *[(item.timestamp, item.flowrate, item.outlier_score) for item in estimation_data]
-        )
-        estimation_time = np.array(estimation_time)
-        estimation_array = np.array(estimation_array)
-        outlier_array = np.array(outlier_array)
+        estimation_time = np.array([item.timestamp for item in estimations[phase]])
+        estimation_array = np.array([item.flowrate for item in estimations[phase]])
+        outlier_array = np.array([item.outlier_score for item in estimations[phase]])
 
         estimations_aggregated = []
         timestamps_aggregated = []
         reference_aggregated = []
         outlier_scores_aggregated = []
+        segments_aggregated = []
 
         last_timestamp = reference_time[0] - separator_sampling_time
         for reference_idx, timestamp in enumerate(np.squeeze(reference_time)):
@@ -208,18 +205,20 @@ def aggregate_flowdata_to_reference(
                     outlier_scores_aggregated.append(np.mean(outliers_section, axis=0))
                     timestamps_aggregated.append(timestamp)
                     reference_aggregated.append(reference_array[reference_idx])
+                    segments_aggregated.append(segment_ids[reference_idx])
 
             last_timestamp = timestamp
 
-        reference_flowdata[phase] = [
+        aggregated_reference_flowdata[phase] = [
             FlowData(
                 phase_name=phase,
                 timestamp=timestamps_aggregated[idx],
                 flowrate=reference_aggregated[idx],
+                segment=segments_aggregated[idx],
             )
             for idx in range(len(timestamps_aggregated))
         ]
-        estimations[phase] = [
+        aggregated_estimations[phase] = [
             FlowData(
                 phase_name=phase,
                 timestamp=timestamps_aggregated[idx],
@@ -229,4 +228,4 @@ def aggregate_flowdata_to_reference(
             for idx in range(len(timestamps_aggregated))
         ]
 
-    return estimations, reference_flowdata
+    return aggregated_estimations, aggregated_reference_flowdata

@@ -19,24 +19,25 @@ Assets:
 from pathlib import Path
 
 import pandas as pd
-from dagster import AssetExecutionContext, asset
 
+from dagster import AssetExecutionContext, asset
 from flowanalyzer.data.flow.reference import load_raw_reference_files, save_reference_data
 from flowanalyzer.preprocess_reference.configs import (
     AlignTimeConfig,
     CalculateFlowConfig,
     CleanedReferenceOutputConfig,
     FilterConfig,
-    GroupConfig,
     LoadRawReferencesConfig,
     StandardizeConfig,
+    WellFilterConfig,
 )
 from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
 from flowanalyzer.preprocess_reference.ops.aligntime import align_time_reference_data
 from flowanalyzer.preprocess_reference.ops.calculateflow import calculate_flow
 from flowanalyzer.preprocess_reference.ops.filter import filter_reference_data
-from flowanalyzer.preprocess_reference.ops.group import group_reference_data
+from flowanalyzer.preprocess_reference.ops.segmentation import segment_wells
 from flowanalyzer.preprocess_reference.ops.standardize import standardize_reference_data
+from flowanalyzer.utils.filenames import Dirnames
 
 
 @asset(
@@ -141,26 +142,25 @@ def reference_flow_calculated(
     return reference_flow_calculated
 
 
-@asset(group_name="Preprocessing_Reference")
-def reference_grouped(
+@asset(required_resource_keys={"reference_output_storage"}, group_name="Preprocessing_Reference")
+def reference_segmented(
     context: AssetExecutionContext,
     reference_flow_calculated: dict[str, pd.DataFrame],
+    config: WellFilterConfig,
 ) -> dict[str, pd.DataFrame]:
     """
     Split interpolated reference dataframe into multiple dictionary of DataFrames.
     If no operations are provided, return interpolated data unchanged.
     """
-    config = GroupConfig()
-    context.log.info(f"Grouping interpolated data with parameters: {config}")
-    all_groups = {}
-    for data_name, ref_data in reference_flow_calculated.items():
-        grouped_data = group_reference_data(
-            reference_data=ref_data, grouping_config=config, prefix=data_name, logger=context.log
-        )
+    context.log.info(f"Filtering wells with parameters: {config}")
 
-        for group_name, grouped_ref_data in grouped_data.items():
-            all_groups[group_name] = grouped_ref_data
-    return all_groups
+    reference_segmented = segment_wells(
+        reference_data=reference_flow_calculated,
+        timestamp_maxdiff=config.timestamp_maxdiff,
+        timestamp_clusterdiff=config.timestamp_clusterdiff,
+    )
+
+    return reference_segmented
 
 
 @asset(
@@ -169,7 +169,7 @@ def reference_grouped(
 )
 def reference_output(
     context: AssetExecutionContext,
-    reference_grouped: dict[str, pd.DataFrame],
+    reference_segmented: dict[str, pd.DataFrame],
     config: CleanedReferenceOutputConfig,
 ) -> None:
     """
@@ -178,9 +178,10 @@ def reference_output(
     context.log.info(f"Saving grouped reference data to storage with parameters: {config}")
     save_reference_data(
         data_storage=context.resources.reference_output_storage,
-        reference_data_dict=reference_grouped,
+        reference_data_dict=reference_segmented,
         file_extension=config.file_extension,
         logger=context.log,
+        sub_directory=Dirnames.cleaned_reference,
         job_name=context.job_name,
     )
     context.log.info("Reference data saved successfully.")

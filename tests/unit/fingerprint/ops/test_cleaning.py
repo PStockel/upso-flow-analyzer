@@ -1,6 +1,6 @@
 import numpy as np
-from dagster import build_op_context
 
+from dagster import build_op_context
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage

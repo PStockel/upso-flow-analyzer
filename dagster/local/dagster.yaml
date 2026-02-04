@@ -1,0 +1,86 @@
+# local/dagster.yaml
+local_artifact_storage:
+  module: dagster.core.storage.root
+  class: LocalArtifactStorage
+  config:
+    # Note: Relative paths in this file are resolved relative to DAGSTER_HOME,  
+    # which should be set to an absolute path.  
+    base_dir: ./dagster/local/artifacts
+
+compute_logs:
+  module: dagster.core.storage.local_compute_log_manager
+  class: LocalComputeLogManager
+  config:
+    base_dir: ./dagster/local/compute/logs
+
+storage:
+  sqlite:
+    base_dir: ./dagster/local/storage
+
+scheduler:
+  module: dagster.core.scheduler
+  class: DagsterDaemonScheduler
+
+run_coordinator:
+  module: dagster.core.run_coordinator
+  class: QueuedRunCoordinator
+  config:
+    max_concurrent_runs: 15
+    tag_concurrency_limits:
+      - key: "dagster/backfill"
+        value: "true"
+        limit: 8
+
+# For local testing, DefaultRunLauncher is sufficient. In production, consider using
+# a more robust run launcher like the DockerRunLauncher or K8sRunLauncher.
+run_launcher:
+  module: dagster.core.launcher
+  class: DefaultRunLauncher
+
+# Disable telemetry collection
+telemetry:
+  enabled: false
+
+# Enable new user experience features
+nux:
+  enabled: true
+
+run_monitoring:
+  enabled: true
+  poll_interval_seconds: 60
+
+run_retries:
+  enabled: false
+
+code_servers:
+  local_startup_timeout: 90
+
+retention:
+  schedule:
+    purge_after_days: 90
+  sensor:
+    purge_after_days:
+      skipped: 7
+      failure: 30
+      success: 30
+
+sensors:
+  use_threads: true
+  num_workers: 8
+
+schedules:
+  use_threads: true
+  num_workers: 8
+
+backfills:
+  use_threads: true
+  num_workers: 8
+
+auto_materialize:
+  enabled: false
+
+python_logs:
+  python_log_level: INFO  # Sets logging level
+  managed_python_loggers:
+    - flowanalyzer  # Dagster will capture logs from flowanalyzer.* modules
+    - dagster       # And from dagster itself

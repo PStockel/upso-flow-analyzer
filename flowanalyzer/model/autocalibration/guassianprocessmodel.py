@@ -25,10 +25,15 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
     Attributes:
         model: Dictionary of GaussianProcess models keyed by phase name
         groundtruth_noise: Float representing the noise level in the ground truth data
+        combined_model: Bool indicating whether to use a single model for all phases
+        phase_idx_mapping: Dictionary mapping phase names to their respective indices in the
     """
 
     model: dict[str, None | GaussianProcessRegressor]
     groundtruth_noise: float
+    combined_model: bool
+    phase_idx_mapping: dict[str, int]
+    preprocessing_applied: bool
 
     def _initialize_model(self, **kwargs):
         """ "
@@ -38,12 +43,21 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
             **kwargs: Hyperparameters for the GaussianProcess model.
                 Supported kwargs:
                 - groundtruth_noise (float): percentage of noise to in the ground truth (0 to 1).
-                - combine_to_liquid (bool): Whether to combine the phases into a single
-                liquid phase. Defaults to False
+                - combined_model (bool): Whether to use one model for all phases or separate models
+                    for each phase.
+                - phase_idx_mapping (dict[str, int]): Mapping of phase names to indices.
+                - preprocessing_applied (bool): Whether preprocessing has been applied to the data.
 
         """
-
+        self.phase_idx_mapping = kwargs.get("phase_idx_mapping", {})
+        self.preprocessing_applied = kwargs.get("preprocessing_applied", False)
         self.groundtruth_noise = float(kwargs.get("groundtruth_noise", 0.1))
+
+        combined_model_str = kwargs.get("combined_model", "false")
+        self.combined_model = (
+            combined_model_str.lower() == "true" if isinstance(combined_model_str, str) else False
+        )
+        self.flow_phases = self.flow_phases if not self.combined_model else ["all_phases"]
 
         kernel = (
             ConstantKernel(1.0, (1e-3, 1e3))
@@ -73,31 +87,41 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
                 phase model fitting.
             tags (dict[str, str]): Tags to associate with the training run.
         """
-        # TODO: Currently a model for each phase would be logged. Change training, so that
-        # all phases are fitted before logging the model
 
-        # Validate that all keys match across model, embeddings, and flowdata_reference
-        model_keys = set(self.model.keys())
-        embedding_keys = set(embeddings.keys())
-        flowdata_keys = set(flowdata_reference.keys())
-
-        if model_keys != embedding_keys:
-            raise ValueError(
-                f"Model phases {model_keys} do not match embedding phases {embedding_keys}. "
-                f"Missing in embeddings: {model_keys - embedding_keys}, "
-                f"Extra in embeddings: {embedding_keys - model_keys}"
+        if self.combined_model:
+            self.fit_combined(
+                embeddings=embeddings,
+                flowdata_reference=flowdata_reference,
+                logger=logger,
             )
-
-        if model_keys != flowdata_keys:
-            raise ValueError(
-                f"Model phases {model_keys} do not match flowdata_reference phases "
-                f"{flowdata_keys}. Missing in flowdata_reference: "
-                f"{model_keys - flowdata_keys}, "
-                f"Extra in flowdata_reference: {flowdata_keys - model_keys}"
+        else:
+            self.fit_separate(
+                embeddings=embeddings,
+                flowdata_reference=flowdata_reference,
+                logger=logger,
             )
+        self.log_model(artifact_path=self.name)
+
+    def fit_separate(
+        self,
+        embeddings: dict[str, list[Embedding]],
+        flowdata_reference: dict[str, list[FlowData]],
+        logger: logging.Logger | None = None,
+    ):
+        """
+        Fit the GaussianProcess model for each phase separately based on the provided embeddings.
+        Args:
+            embeddings (dict[str, list[Embedding]]): Dictionary of Embeddings ordered by phase.
+            flowdata_reference (dict[str, list[FlowData]]): Dictionary of Flowdata ordered by
+                phase model fitting.
+            logger (logging.Logger | None): Logger for logging messages
+        """
+
+        self.validate_keys(
+            embedding_keys=embeddings.keys(), flowdata_keys=flowdata_reference.keys()
+        )
 
         for phase in self.model.keys():
-            # Get embeddings and flowdata for this phase
             phase_embeddings = embeddings[phase]
             phase_flowdata = flowdata_reference[phase]
 
@@ -114,22 +138,159 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
             y_pred = self.model[phase].predict(x)
             mlflow.log_metric(f"r2_score_{phase}", r2_score(y, y_pred))
 
-        self.log_model(artifact_path=self.name)
+    def fit_combined(
+        self,
+        embeddings: dict[str, list[Embedding]],
+        flowdata_reference: dict[str, list[FlowData]],
+        logger: logging.Logger | None = None,
+    ):
+        """
+        Fit the GaussianProcess model for all phases using a combined model.
 
-    def predict_flowrate(self, phase: str, embedding: Embedding) -> float:
+        Args:
+            embeddings (dict[str, list[Embedding]]): Dictionary of Embeddings ordered by phase.
+            flowdata_reference (dict[str, list[FlowData]]): Dictionary of Flowdata ordered by
+                phase model fitting.
+        """
+
+        phases = list(embeddings.keys())
+        self.phase_idx_mapping = {phase: idx for idx, phase in enumerate(phases)}
+
+        # check if embeddings per phase are equal
+        embedding_array_per_phase = [
+            np.array([embedding.embedding_data.reshape(-1) for embedding in embeddings[phase]])
+            for phase in phases
+        ]
+        self.preprocessing_applied = False
+        eps = 1e-6
+        for phase_array in embedding_array_per_phase[1:]:
+            if np.any(abs(phase_array - embedding_array_per_phase[0]) > eps):
+                self.preprocessing_applied = True
+                break
+
+        if self.preprocessing_applied:
+            x = np.concatenate(embedding_array_per_phase, axis=1)
+        else:
+            x = embedding_array_per_phase[0]
+
+        y = np.array(
+            [[flowdata.flowrate for flowdata in flowdata_reference[phase]] for phase in phases]
+        ).T
+
+        log_sensor_data(
+            input_list=[
+                Embedding(
+                    timestamp=embedding.timestamp,
+                    embedding_data=x[idx],
+                    source_file=embedding.source_file,
+                )
+                for idx, embedding in enumerate(embeddings[phases[0]])
+            ],
+            name="embeddings_all_phases",
+        )
+
+        self.model["all_phases"].fit(x, y)
+        y_pred = self.model["all_phases"].predict(x)
+        mlflow.log_metric("r2_score", r2_score(y, y_pred))
+
+    def predict_flowrates(
+        self, embeddings: dict[str, list[Embedding]]
+    ) -> dict[str, list[FlowData]]:
         """
         Predict the flow rate for a given phase and embedding using the autocalibration model.
 
         Args:
-            phase (str): The phase for which to predict the flow rate.
-            embedding (Embedding): The embedding object containing the data to use for prediction.
+            embeddings (dict[str, list[Embedding]]): Dictionary of Embeddings ordered by phase.
 
         Returns:
-            float: The predicted flow rate.
+            dict[str, list[FlowData]]: Dictionary of Flowdata ordered by phase with
+                predicted flowrates.
         """
 
-        if phase not in self.model:
-            raise ValueError(f"No model found for phase '{phase}'")
-        flowrate_prediction = self.model[phase].predict(embedding.embedding_data.reshape(1, -1))[0]
+        if self.combined_model:
+            phases = list(embeddings.keys())
+            if self.preprocessing_applied:
+                x = np.concatenate(
+                    [
+                        np.array(
+                            [
+                                embedding.embedding_data.reshape(-1)
+                                for embedding in embeddings[phase]
+                            ]
+                        )
+                        for phase in phases
+                    ],
+                    axis=1,
+                )
+            else:
+                x = np.squeeze(
+                    np.array(
+                        [
+                            embedding.embedding_data.reshape(-1)
+                            for embedding in embeddings[phases[0]]
+                        ]
+                    )
+                )
 
-        return flowrate_prediction
+            flowrate_predictions = self.model["all_phases"].predict(x)
+            flowdata = {
+                phase: [
+                    FlowData(
+                        phase_name=phase,
+                        timestamp=embedding.timestamp,
+                        flowrate=flowrate_predictions[idx, phase_idx],
+                        source_file=embedding.source_file,
+                    )
+                    for idx, embedding in enumerate(embeddings[phase])
+                ]
+                for phase, phase_idx in self.phase_idx_mapping.items()
+            }
+
+        else:
+            flowdata = {}
+            for phase, phase_embeddings in embeddings.items():
+                flowrate_predictions = self.model[phase].predict(
+                    np.squeeze(
+                        np.array(
+                            [embedding.embedding_data.reshape(-1) for embedding in phase_embeddings]
+                        )
+                    )
+                )
+                flowdata[phase] = [
+                    FlowData(
+                        phase_name=phase,
+                        timestamp=embedding.timestamp,
+                        flowrate=flowrate_predictions[idx],
+                        source_file=embedding.source_file,
+                    )
+                    for idx, embedding in enumerate(phase_embeddings)
+                ]
+
+        return flowdata
+
+    def validate_keys(self, embedding_keys: list[str], flowdata_keys: list[str]) -> None:
+        """
+        Validate that the keys in embeddings and flowdata_reference match the model keys.
+        Args:
+            embedding_keys (list[str]): List of keys in the embeddings dictionary.
+            flowdata_keys (list[str]): List of keys in the flowdata_reference dictionary.
+        Raises:
+            ValueError: If the keys do not match.
+        """
+        model_keys = set(self.model.keys())
+        embedding_keys = set(embedding_keys)
+        flowdata_keys = set(flowdata_keys)
+
+        if model_keys != embedding_keys:
+            raise ValueError(
+                f"Model phases {model_keys} do not match embedding phases {embedding_keys}. "
+                f"Missing in embeddings: {model_keys - embedding_keys}, "
+                f"Extra in embeddings: {embedding_keys - model_keys}"
+            )
+
+        if model_keys != flowdata_keys:
+            raise ValueError(
+                f"Model phases {model_keys} do not match flowdata_reference phases {flowdata_keys}."
+                f"Missing in flowdata_reference: {model_keys - flowdata_keys}, "
+                f"Extra in flowdata_reference: {flowdata_keys - model_keys}"
+            )

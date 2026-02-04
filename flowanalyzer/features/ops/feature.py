@@ -9,7 +9,7 @@ from scipy.interpolate import interp1d
 
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensor.embedding import Embedding
-from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.features.ops.data import read_result_data_from_hdf5
 from flowanalyzer.utils.filenames import Jobnames
 
@@ -68,8 +68,9 @@ def get_features_in_time(
 
 def load_features_for_embedding_file(
     embedding_file: DataFile,
+    feature_files: list[DataFile],
     feature_selection: list[str],
-    data_storage: DataStorage,
+    use_emulated_features: bool = False,
     logger: Logger | None = None,
 ) -> list[Feature]:
     """
@@ -88,28 +89,25 @@ def load_features_for_embedding_file(
     Returns:
         list[Feature]: List of Feature objects loaded from the file.
     """
-    if data_storage.exists(embedding_file.filename):
-        feature_file = DataFile(
-            filepath=Path(*[embedding_file.filename]),
-            storage=data_storage,
+    feature_file = None
+    if not use_emulated_features:
+        feature_file = get_feature_file_for_embedding_file(
+            embedding_file, feature_files, logger=logger
         )
-    else:
-        if logger:
-            logger.info(
-                f"Datahandler feature files not found in '{data_storage.base_path}'. "
-                f"Searching for emulated feature files in output storage "
-                f"'{embedding_file.storage.base_path}' instead."
-            )
+    if not feature_file:
         # get emulated feature file
         feature_file = DataFile(
             filepath=Path(*[Jobnames.datahandler_emulation, embedding_file.filename]),
             storage=embedding_file.storage,
         )
+        if logger:
+            logger.info(
+                f"Using emulated feature file {feature_file.filepath} from embedding file "
+                f"{embedding_file.filename} storage."
+            )
 
     features = []
-
     result_data = read_result_data_from_hdf5(result_file=feature_file)
-
     for result in result_data:
         features.append(
             Feature(
@@ -123,27 +121,59 @@ def load_features_for_embedding_file(
     return features
 
 
+def get_feature_file_for_embedding_file(
+    embedding_file: EmatSensorDataFile,
+    feature_files: list[EmatSensorDataFile],
+    time_threshold: int = 60,
+    logger: Logger | None = None,
+) -> EmatSensorDataFile | None:
+    """Get the corresponding feature file for a given embedding file based on timestamp.
+    Args:
+        embedding_file (EmatSensorDataFile): The embedding file to find the corresponding
+            feature file for.
+        feature_files (list[EmatSensorDataFile]): List of available feature files.
+        time_threshold (int, optional): Time threshold in seconds for matching timestamps.
+            Defaults to 60.
+    Returns:
+        EmatSensorDataFile | None: The corresponding feature file if found, otherwise None.
+    """
+    for feature_file in feature_files:
+        if abs(feature_file.unix_timestamp - embedding_file.unix_timestamp) < time_threshold:
+            return feature_file
+
+    if logger:
+        logger.info(
+            f"Datahandler feature files for embedding {embedding_file.filename} not found in "
+            f"Iothub."
+        )
+
+    return None
+
+
 def add_features_to_embeddings(
     embeddings_in_file: list[Embedding],
-    embedding_file: DataFile,
-    data_storage: DataStorage,
+    embedding_file: EmatSensorDataFile,
+    feature_files: list[EmatSensorDataFile],
     feature_selection: list[str],
     logger: Logger | None = None,
 ) -> list[Embedding]:
     """Add features from a feature file to the corresponding embeddings.
     Args:
         embeddings_in_file (list[Embedding]): List of Embedding objects.
-        embedding_file (DataFile): The DataFile object containing the embeddings.
-        data_storage (DataStorage): The DataStorage instance to read the feature file.
+        embedding_file (EmatSensorDataFile): The EmatSensorDataFile object containing the
+            embeddings.
+        feature_files (list[EmatSensorDataFile]): List of EmatSensorDataFile objects containing
+            the features.
         feature_selection (list[str]): List of feature keys to select from the results.
         logger (Logger, optional): Logger for logging messages. Defaults to None.
     Returns:
         list[Embedding]: List of Embedding objects with added features.
     """
+
     features_in_file: list[Feature] = load_features_for_embedding_file(
         embedding_file=embedding_file,
         feature_selection=feature_selection,
-        data_storage=data_storage,
+        feature_files=feature_files,
         logger=logger,
     )
 
@@ -155,6 +185,8 @@ def add_features_to_embeddings(
         feature_timestamps, feature_array, axis=0, bounds_error=False, fill_value="extrapolate"
     )
     feature_array_interpolated = interpolation_function(embedding_timestamps)
+    feature_array_interpolated[np.isnan(feature_array_interpolated)] = 0
+    feature_array_interpolated[np.isinf(feature_array_interpolated)] = 0
 
     embeddings_extended = []
     for embedding in embeddings_in_file:

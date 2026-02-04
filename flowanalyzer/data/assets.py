@@ -1,7 +1,6 @@
 """Assets of data loading"""
 
 from dagster import AssetExecutionContext, AssetOut, Output, multi_asset
-
 from flowanalyzer.data.configs import EmatSensorFilesConfig
 from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage

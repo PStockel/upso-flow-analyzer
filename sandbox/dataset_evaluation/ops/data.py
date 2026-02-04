@@ -22,6 +22,7 @@ from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.data.temperature.openmeteo_temperature import fetch_temperature_data_from_api
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.features.ops.feature import Feature, load_features_for_embedding_file
+from flowanalyzer.preprocess_reference.constants import PHASE_LIST
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
@@ -246,7 +247,7 @@ def load_features(data_storage: DataStorage,
 
 
 def load_flowestimations(
-    data_storage: DataStorage, config: EmatSensorFilesConfig
+    data_storage: DataStorage, config: EmatSensorFilesConfig, phase_list: list[str] = PHASE_LIST
 ) -> dict[str, list[FlowData]]:
     """function to load flow estimations from files.
     Args:
@@ -255,7 +256,7 @@ def load_flowestimations(
     Returns:
         dict[str, list[FlowData]]: The loaded flow estimations.
     """
-    sub_directory = Path(*[Jobnames.autocalibration_inference])
+    sub_directory = Path(*[Jobnames.autocalibration_inference, Dirnames.flows])
     print(f"Loading flowestimations from {Path(*[data_storage.base_path, sub_directory])!s}")
 
     collected_flowestimation_files = collect_sensor_files(
@@ -267,12 +268,16 @@ def load_flowestimations(
         file_extension=".parquet",
     )
 
+
     flowestimation_data = defaultdict(list)
-    for file in collected_flowestimation_files:
+    for idx,file in enumerate(collected_flowestimation_files):
+        if idx % 10 == 0:
+            print(f"Loading file {idx+1} of {len(collected_flowestimation_files)} files")
         phase = file.filename.split("_", 1)[0]
-        flowestimation_data[phase].extend(
-            load_flowdata_from_file(data_storage=data_storage, flowdata_file=file)
-        )
+        if phase in phase_list:
+            flowestimation_data[phase].extend(
+                load_flowdata_from_file(data_storage=data_storage, flowdata_file=file)
+            )
 
     return flowestimation_data
 
@@ -296,19 +301,20 @@ def load_reference_data(
         dict[str, list[FlowData]]: The loaded reference data.
     """
 
-    sub_directory = Path(*[Jobnames.preprocess_reference])
+    directory = Path(*[Jobnames.preprocess_reference, Dirnames.cleaned_reference])
 
     phase_reference = load_cleaned_reference_from_file(
         data_storage=reference_storage,
-        sub_directory=sub_directory,
+        sub_directory=directory,
         file_pattern=config.filter_str,
         time_of_first_measurement=start_time,
         time_of_last_measurement=stop_time,
+        file_extension=config.file_extension,
     )
     print(
         f"Loaded {len(phase_reference)} reference data for time range"
         f" {start_time} to {stop_time} from "
-        f"{Path(*[reference_storage.base_path, sub_directory])!s} "
+        f"{Path(*[reference_storage.base_path, directory])!s} "
         f"with file pattern {config.filter_str!r}."
     )
     return phase_reference

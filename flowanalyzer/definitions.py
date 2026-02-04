@@ -1,7 +1,6 @@
 """Asset and job definitions for the flowanalyzer"""
 
 from dagster import AssetSelection, Definitions, define_asset_job
-
 from flowanalyzer.autocalibration.assets import (
     ac_embedding_files,
     ac_embedding_references,
@@ -99,9 +98,9 @@ from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, 
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
     reference_flow_calculated,
-    reference_grouped,
     reference_output,
     reference_raw,
+    reference_segmented,
     reference_standardized,
     reference_time_aligned,
 )
@@ -363,7 +362,7 @@ def get_assets_list():
         reference_standardized,
         reference_filtered,
         reference_flow_calculated,
-        reference_grouped,
+        reference_segmented,
         reference_output,
         reference_time_aligned,
         # GASLIFT ASSETS

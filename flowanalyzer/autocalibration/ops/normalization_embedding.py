@@ -22,6 +22,8 @@ class EmbeddingNormalizationParams(BaseParameters):
     dims_to_ignore: np.ndarray
     scale_metric: str
     relative_noise_floor: float
+    min_scale_threshold: float
+    outlier_threshold: float
 
     def __init__(
         self,
@@ -30,7 +32,9 @@ class EmbeddingNormalizationParams(BaseParameters):
         embedding_scale: np.ndarray = None,
         dims_to_ignore: np.ndarray = None,
         scale_metric: str = "std",
-        relative_noise_floor: float = 0.0,
+        relative_noise_floor: float = 0.1,
+        min_scale_threshold: float = 1e-5,
+        outlier_threshold: float = 1000.0,
     ):
         """
         Initialize the EmbeddingNormalizationParams instance.
@@ -47,6 +51,9 @@ class EmbeddingNormalizationParams(BaseParameters):
             scale_metric: Define which metric should be used for scaling the flow.
                 Can be either 'std' (standard deviation) or 'iqr' (interquartile range)
             relative_noise_floor: Factor to determine low-variance features for clipping.
+            min_scale_threshold: Minimum threshold for scale values to avoid division by zero.
+            outlier_threshold: Threshold for identifying massive outliers in the normalized
+                embedding data. Embeddings with identified outliers will be removed from the data.
         """
         super().__init__(total_data_seen=total_data_seen)
 
@@ -64,6 +71,8 @@ class EmbeddingNormalizationParams(BaseParameters):
 
         self.scale_metric = scale_metric
         self.relative_noise_floor = relative_noise_floor
+        self.min_scale_threshold = min_scale_threshold
+        self.outlier_threshold = outlier_threshold
 
     @classmethod
     def get_file_path(cls, subdir: str | Path = "") -> Path:
@@ -99,6 +108,8 @@ class EmbeddingNormalizationParams(BaseParameters):
             "dims_to_ignore": self.dims_to_ignore,
             "scale_metric": self.scale_metric,
             "relative_noise_floor": self.relative_noise_floor,
+            "min_scale_threshold": self.min_scale_threshold,
+            "outlier_threshold": self.outlier_threshold,
         }
 
     def update(self, data: list[Embedding], logger: logging.Logger | None = None, **kwargs) -> None:
@@ -144,8 +155,8 @@ class EmbeddingNormalizationParams(BaseParameters):
                 self.total_data_seen / total_data_cnt
             ) + new_embedding_scale * (new_data_cnt / total_data_cnt)
 
-        if np.any(self.embedding_scale <= 0):
-            zero_indices = np.where(self.embedding_scale == 0)
+        if np.any(self.embedding_scale <= self.min_scale_threshold):
+            zero_indices = np.where(self.embedding_scale <= self.min_scale_threshold)
             self.embedding_scale[zero_indices] = 1.0
             log_msg = (
                 f"{len(zero_indices[0])} embedding dimensions have zero or negative variance "
@@ -159,6 +170,9 @@ class EmbeddingNormalizationParams(BaseParameters):
         mean_scale = np.mean(self.embedding_scale)
 
         # Determine dimensions to ignore based on relative noise floor
+        # This step is important, since we can only see a limited amount of data during fitting
+        # and some dimensions might appear to have very low variance just by chance. If these
+        # dimensions are not ignored, they can lead to massive flowestimation outliers.
         self.dims_to_ignore = np.argwhere(
             np.squeeze(self.embedding_scale) < 3 * mean_scale * self.relative_noise_floor
         )
@@ -330,7 +344,14 @@ class EmbeddingNormalizationParams(BaseParameters):
             std=self.embedding_scale,
         )
         embedding_array[:, self.dims_to_ignore] = 0.0
-        embedding_array = np.nan_to_num(embedding_array, nan=0.0)
+
+        # identify massive outliers and remove them
+        outlier_mask = (
+            (np.abs(embedding_array) > self.outlier_threshold)
+            | np.isnan(embedding_array)
+            | np.isinf(embedding_array)
+        )
+        outlier_idx = np.where(np.any(outlier_mask, axis=1))[0]
 
         normalized_embeddings = [
             Embedding(
@@ -340,6 +361,7 @@ class EmbeddingNormalizationParams(BaseParameters):
                 temperature=embedding.temperature,
             )
             for idx, embedding in enumerate(embeddings)
+            if idx not in outlier_idx
         ]
 
         return normalized_embeddings

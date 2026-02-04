@@ -32,7 +32,7 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
     bayes_alpha_2: float
 
     def _initialize_model(self, **kwargs):
-        """ "
+        """
         Initalize the BayesianRidge model with hyperparameters for each phase.
 
         Args:
@@ -63,7 +63,9 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
             embeddings (dict[str, list[Embedding]]): Dictionary of Embeddings ordered by phase.
             flowdata_reference (dict[str, list[FlowData]]): Dictionary of Flowdata ordered by
                 phase model fitting.
-            tags (dict[str, str]): Tags to associate with the training run.
+            logger (logging.Logger | None): Logger for logging messages
+            one_model_for_all (bool): Whether to use one model for all phases or separate models
+                for each phase.
         """
         # TODO: Currently a model for each phase would be logged. Change training, so that
         # all phases are fitted before logging the model
@@ -108,20 +110,36 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
 
         self.log_model(artifact_path=self.name)
 
-    def predict_flowrate(self, phase: str, embedding: Embedding) -> float:
+    def predict_flowrates(
+        self, embeddings: dict[str, list[Embedding]]
+    ) -> dict[str, list[FlowData]]:
         """
         Predict the flow rate for a given phase and embedding using the autocalibration model.
 
         Args:
-            phase (str): The phase for which to predict the flow rate.
-            embedding (Embedding): The embedding object containing the data to use for prediction.
+            embeddings (dict[str, list[Embedding]]): Dictionary of Embeddings ordered by phase.
 
         Returns:
-            float: The predicted flow rate.
+            dict[str, list[FlowData]]: Dictionary of Flowdata ordered by phase with
+                predicted flowrates.
         """
+        flowdata = {}
+        for phase, phase_embeddings in embeddings.items():
+            flowrate_predictions = self.model[phase].predict(
+                np.squeeze(
+                    np.array(
+                        [embedding.embedding_data.reshape(-1) for embedding in phase_embeddings]
+                    )
+                )
+            )
+            flowdata[phase] = [
+                FlowData(
+                    phase_name=phase,
+                    timestamp=embedding.timestamp,
+                    flowrate=flowrate_predictions[idx],
+                    source_file=embedding.source_file,
+                )
+                for idx, embedding in enumerate(phase_embeddings)
+            ]
 
-        if phase not in self.model:
-            raise ValueError(f"No model found for phase '{phase}'")
-        flowrate_prediction = self.model[phase].predict(embedding.embedding_data.reshape(1, -1))[0]
-
-        return flowrate_prediction
+        return flowdata

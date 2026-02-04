@@ -1,7 +1,6 @@
 """Assets for general fingerprint of EMAT sensor data."""
 
 from dagster import AssetExecutionContext, asset
-
 from flowanalyzer.fingerprint.configs import ModelConfig
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.utils import check_sensorid_and_experimentid, get_model_from_class

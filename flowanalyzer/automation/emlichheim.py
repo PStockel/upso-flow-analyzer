@@ -4,7 +4,6 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from dagster import SensorEvaluationContext
-
 from flowanalyzer.automation.utils import (
     convert_datetime_entries_to_str,
     get_active_job_runs,

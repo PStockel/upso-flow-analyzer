@@ -6,9 +6,9 @@ from unittest.mock import MagicMock
 
 import pytest
 import yaml
-from dagster import build_op_context
 
 import flowanalyzer.fingerprint.assets_inference as fp_assets_inference
+from dagster import build_op_context
 from flowanalyzer.data.configs import (
     CleaningConfig,
     LoadMeasurementsConfig,

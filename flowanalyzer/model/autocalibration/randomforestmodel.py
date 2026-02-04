@@ -127,3 +127,38 @@ class RandomForestModel(AbstractAutoCalibrationModel):
         flowrate_prediction = self.model[phase].predict(embedding.embedding_data.reshape(1, -1))[0]
 
         return flowrate_prediction
+
+    def predict_flowrates(
+        self, embeddings: dict[str, list[Embedding]]
+    ) -> dict[str, list[FlowData]]:
+        """
+        Predict the flow rate for a given phase and embedding using the autocalibration model.
+
+        Args:
+            embeddings (dict[str, list[Embedding]]): Dictionary of Embeddings ordered by phase.
+
+        Returns:
+            dict[str, list[FlowData]]: Dictionary of Flowdata ordered by phase with
+                predicted flowrates.
+        """
+
+        flowdata = {}
+        for phase, phase_embeddings in embeddings.items():
+            flowrate_predictions = self.model[phase].predict(
+                np.squeeze(
+                    np.array(
+                        [embedding.embedding_data.reshape(-1) for embedding in phase_embeddings]
+                    )
+                )
+            )
+            flowdata[phase] = [
+                FlowData(
+                    phase_name=phase,
+                    timestamp=embedding.timestamp,
+                    flowrate=flowrate_predictions[idx],
+                    source_file=embedding.source_file,
+                )
+                for idx, embedding in enumerate(phase_embeddings)
+            ]
+
+        return flowdata

@@ -1,7 +1,6 @@
 """Module for Autocalibration evaluation (used in model test pipeline)"""
 
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
-
 from flowanalyzer.autocalibration.configs import AggregationTestConfig, EvaluationConfig
 from flowanalyzer.autocalibration.ops.aggregation import aggregate_flowdata_to_reference
 from flowanalyzer.autocalibration.ops.evaluation import (
