@@ -23,11 +23,8 @@ Located in `flowanalyzer/datasets/assets.py`:
 
 ### New Files
 
-**Ops**: `flowanalyzer/datasets/ops/job_ops.py`
+**Ops**: `flowanalyzer/datasets/ops/generation.py`
 ```python
-@op
-def collect_sensor_files_op(...)
-    
 @op
 def compute_normalization_parameters_op(...)
     
@@ -36,7 +33,24 @@ def preprocess_dataset_op(...)
     
 @op
 def load_test_references_op(...)
-    
+```
+
+**Shared Ops**: `flowanalyzer/data/ops/common_ops.py` (CREATED IN THIS PHASE)
+```python
+@op
+def collect_sensor_files_op(...)
+    # Will be reused in Phases 3, 4, 11, 12, 13, 15
+```
+
+**Jobs**: `flowanalyzer/datasets/jobs.py`
+```python
+from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
+from flowanalyzer.datasets.ops.generation import (
+    compute_normalization_parameters_op,
+    preprocess_dataset_op,
+    load_test_references_op,
+)
+
 @job
 def job_generate_dataset_ops(...)
 ```
@@ -84,7 +98,7 @@ class DatasetGenerationOpConfig(Config):
 Add to `flowanalyzer/definitions.py`:
 
 ```python
-from flowanalyzer.datasets.ops.job_ops import job_generate_dataset_ops
+from flowanalyzer.datasets.jobs import job_generate_dataset_ops
 
 def get_job_list():
     return [
@@ -98,13 +112,18 @@ def get_job_list():
 
 ## Testing
 
-### Unit Tests: `tests/unit/datasets/ops/test_job_ops.py`
+### Unit Tests: `tests/unit/datasets/ops/test_generation.py`
 
 ```python
-def test_collect_sensor_files_op()
 def test_compute_normalization_parameters_op()
 def test_preprocess_dataset_op()
 def test_load_test_references_op()
+```
+
+### Unit Tests: `tests/unit/data/ops/test_common_ops.py`
+
+```python
+def test_collect_sensor_files_op()
 ```
 
 ### Integration Test
@@ -117,15 +136,18 @@ def test_job_generate_dataset_ops_full_execution()
 
 ## Implementation Checklist
 
-- [ ] Create `flowanalyzer/datasets/ops/job_ops.py`
-- [ ] Implement `collect_sensor_files_op`
+- [ ] Create `flowanalyzer/data/ops/common_ops.py` (SHARED)
+- [ ] Implement `collect_sensor_files_op` (reused in 6 other phases)
+- [ ] Create `flowanalyzer/datasets/ops/generation.py`
 - [ ] Implement `compute_normalization_parameters_op`
 - [ ] Implement `preprocess_dataset_op`
 - [ ] Implement `load_test_references_op`
-- [ ] Define `job_generate_dataset_ops`
+- [ ] Create `flowanalyzer/datasets/jobs.py`
+- [ ] Define `job_generate_dataset_ops` with imports from shared ops
 - [ ] Update `DatasetGenerationOpConfig` in `configs.py`
 - [ ] Add job to `get_job_list()` in `definitions.py`
-- [ ] Write unit tests
+- [ ] Write unit tests for `common_ops.py`
+- [ ] Write unit tests for `generation.py`
 - [ ] Write integration test
 - [ ] Run `uv run pre-commit run --all-files`
 - [ ] Test in Dagster UI
@@ -137,5 +159,6 @@ def test_job_generate_dataset_ops_full_execution()
 
 - This is the foundational job - sets pattern for all others
 - No sensor update needed (not sensor-triggered)
-- `collect_sensor_files_op` logic will be reused in many phases
-- Consider extracting shared ops to `flowanalyzer/shared/ops/` if used >3 times
+- **IMPORTANT**: Creates `flowanalyzer/data/ops/common_ops.py` with `collect_sensor_files_op`
+- This shared op will be reused in Phases 3, 4, 11, 12, 13, 15 (6 phases)
+- Following phases should IMPORT this op, not recreate it

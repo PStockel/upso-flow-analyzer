@@ -31,14 +31,23 @@ Located in `flowanalyzer/export/`:
 
 ### New Files
 
-**Ops**: `flowanalyzer/export/ops/job_ops.py`
+**Ops**: `flowanalyzer/export/ops/onnx_export.py`
+
+**Jobs**: `flowanalyzer/export/jobs.py`
+
+### Shared Ops (from Phase 1)
+
+Import from `flowanalyzer/data/ops/common_ops.py`:
+```python
+from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
+```
 
 ---
 
 ## Op Definitions
 
 ### Stage 1: Setup & Preparation
-- `collect_sensor_files_op`
+- `collect_sensor_files_op` - **IMPORT** from `flowanalyzer.data.ops.common_ops`
 - `load_fingerprint_model_op`
 - `create_export_directory_op`
 - `extract_model_parameters_op`
@@ -63,13 +72,17 @@ Located in `flowanalyzer/export/`:
 
 ## Implementation Checklist
 
-- [ ] Create `export/ops/job_ops.py`
-- [ ] Implement 14 ops (reuse from `export/ops/pytorchexport.py`)
-- [ ] Define `job_fp_model_export_onnx_ops`
+- [ ] Create `flowanalyzer/export/ops/onnx_export.py`
+- [ ] Import `collect_sensor_files_op` from `flowanalyzer.data.ops.common_ops`
+- [ ] Implement 13 ops (reuse from `export/ops/pytorchexport.py`)
+- [ ] Create `flowanalyzer/export/jobs.py`
+- [ ] Define `job_fp_model_export_onnx_ops` in jobs.py
 - [ ] Create `FPModelExportOnnxOpConfig`
-- [ ] Add job to `get_job_list()`
-- [ ] Write tests (focus on integration)
-- [ ] Run pre-commit
+- [ ] Add job to `get_job_list()` in `definitions.py`
+- [ ] Write unit tests in `tests/unit/export/ops/test_onnx_export.py`
+- [ ] Write integration test (focus on full pipeline)
+- [ ] Run `uv run pre-commit run --all-files`
+- [ ] Test in Dagster UI
 - [ ] Commit: `feat(export): migrate FP model ONNX export to op job`
 
 ---
@@ -81,3 +94,4 @@ Located in `flowanalyzer/export/`:
 - Heavy use of existing ONNX export utilities
 - Validates ONNX model accuracy vs PyTorch
 - Used for deploying models to edge devices
+- **Dependencies**: Requires Phase 1 completion (uses shared `collect_sensor_files_op`)

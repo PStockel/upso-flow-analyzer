@@ -24,7 +24,9 @@ Located in `flowanalyzer/backbone/assets.py`:
 
 ### New Files
 
-**Ops**: `flowanalyzer/backbone/ops/job_ops.py`
+**Ops**: `flowanalyzer/backbone/ops/training.py`
+
+**Jobs**: `flowanalyzer/backbone/jobs.py`
 
 ---
 
@@ -72,14 +74,15 @@ Located in `flowanalyzer/backbone/assets.py`:
 
 ## Implementation Checklist
 
-- [ ] Create `flowanalyzer/backbone/ops/job_ops.py`
+- [ ] Create `flowanalyzer/backbone/ops/training.py`
 - [ ] Implement 7 ops
-- [ ] Define `job_backbone_training_ops`
+- [ ] Create `flowanalyzer/backbone/jobs.py`
+- [ ] Define `job_backbone_training_ops` in jobs.py
 - [ ] Create `BackboneTrainingOpConfig` in `backbone/configs.py`
-- [ ] Add job to `get_job_list()`
-- [ ] Write unit tests
+- [ ] Add job to `get_job_list()` in `definitions.py`
+- [ ] Write unit tests in `tests/unit/backbone/ops/test_training.py`
 - [ ] Write integration test
-- [ ] Run pre-commit
+- [ ] Run `uv run pre-commit run --all-files`
 - [ ] Test in Dagster UI
 - [ ] Commit: `feat(backbone): migrate backbone training to op job`
 

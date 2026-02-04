@@ -21,17 +21,31 @@ Located in `flowanalyzer/emlichheim/assets.py`:
 
 ### New Files
 
-**Ops**: `flowanalyzer/emlichheim/ops/job_ops.py` (extend from Phase 11)
+**Ops**: `flowanalyzer/emlichheim/ops/inference.py`
+
+**Jobs**: `flowanalyzer/emlichheim/jobs.py` (extend from Phase 11)
+
+### Shared Ops (from Phase 1 and 4)
+
+Import from `flowanalyzer/data/ops/common_ops.py`:
+```python
+from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
+```
+
+Import from `flowanalyzer/automation/ops/sensor_ops.py`:
+```python
+from flowanalyzer.automation.ops.sensor_ops import load_sensor_configuration_op
+```
 
 ---
 
 ## Op Definitions
 
 ### `load_sensor_configuration_op`
-- Reuse from Phase 4
+- **IMPORT** from `flowanalyzer.automation.ops.sensor_ops` (created in Phase 4)
 
 ### `collect_sensor_files_op`
-- Reuse from previous phases
+- **IMPORT** from `flowanalyzer.data.ops.common_ops` (created in Phase 1)
 
 ### `load_noise_cleaning_model_op`
 - **Input**: Config with model path
@@ -67,16 +81,19 @@ Update `emlichheim_job_sensor()` for op job config.
 
 ## Implementation Checklist
 
-- [ ] Implement 4 ops in `emlichheim/ops/job_ops.py`
-- [ ] Define `job_emlichheim_inference_ops`
+- [ ] Create `flowanalyzer/emlichheim/ops/inference.py`
+- [ ] Import `collect_sensor_files_op` from `flowanalyzer.data.ops.common_ops`
+- [ ] Import `load_sensor_configuration_op` from `flowanalyzer.automation.ops.sensor_ops`
+- [ ] Implement 2 ops (load model, process signals)
+- [ ] Add `job_emlichheim_inference_ops` to `emlichheim/jobs.py`
 - [ ] Create `EmlichheimInferenceOpConfig`
-- [ ] Add `Jobnames.emlichheim_inference_ops`
-- [ ] Add job to `get_job_list()`
+- [ ] Add `Jobnames.emlichheim_inference_ops` to `utils/filenames.py`
+- [ ] Add job to `get_job_list()` in `definitions.py`
 - [ ] Update sensor to use new job
-- [ ] Write unit tests
-- [ ] **Write concurrency test**
-- [ ] Run pre-commit
-- [ ] Test sensor triggering
+- [ ] Write unit tests in `tests/unit/emlichheim/ops/test_inference.py`
+- [ ] **Write concurrency test** (2+ configs simultaneously)
+- [ ] Run `uv run pre-commit run --all-files`
+- [ ] Test sensor triggering in Dagster UI
 - [ ] Commit: `feat(emlichheim): migrate emlichheim inference to op job and update sensor`
 
 ---
@@ -87,3 +104,4 @@ Update `emlichheim_job_sensor()` for op job config.
 - Test concurrent execution
 - Verify Doppler signal processing works correctly
 - Default status is STOPPED - verify this is preserved
+- **Dependencies**: Requires Phase 1 and 4 completion (uses shared ops)

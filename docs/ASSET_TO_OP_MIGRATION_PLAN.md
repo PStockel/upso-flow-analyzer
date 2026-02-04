@@ -14,15 +14,22 @@ This document outlines the migration strategy for converting all Dagster asset-b
 
 ### Code Organization
 
-**Job Definitions**: All jobs remain in `flowanalyzer/definitions.py`
-- Keep asset jobs during migration (parallel operation)
-- Add op jobs with `_ops` suffix (e.g., `job_generate_dataset_ops`)
-- Remove `_ops` suffix and delete asset jobs before merge
+**Refined Structure** (see [Refinement Analysis](./migration/REFINEMENT_ANALYSIS.md)):
 
-**Op Definitions**: Create ops in workflow-specific `ops/` directories
-- Example: `flowanalyzer/datasets/ops/job_ops.py`
-- Ops for dataset generation
-- Separate file from utility functions (e.g., `preprocessing.py`)
+**Op File Naming**: Use descriptive names, NOT generic `job_ops.py`
+- ✅ `flowanalyzer/fingerprint/ops/inference.py`
+- ✅ `flowanalyzer/backbone/ops/training.py`
+- ❌ `flowanalyzer/fingerprint/ops/job_ops.py` (too generic)
+
+**Job Definitions**: Create `<workflow>/jobs.py` files
+- Example: `flowanalyzer/fingerprint/jobs.py` contains all fingerprint jobs
+- Import into `definitions.py`: `from flowanalyzer.fingerprint.jobs import job_fingerprint_fitting_ops`
+- Keeps `definitions.py` clean and focused
+
+**Shared Ops**: Created once, imported by multiple phases
+- `flowanalyzer/data/ops/common_ops.py` - `collect_sensor_files_op` (used in 7 phases)
+- `flowanalyzer/automation/ops/sensor_ops.py` - `load_sensor_configuration_op` (used in 3 phases)
+- `flowanalyzer/autocalibration/ops/inference.py` - inference ops (shared between Phases 6 & 7)
 
 **Naming Conventions**:
 - Ops: Process-oriented, verb-based with `_op` suffix
@@ -211,3 +218,44 @@ Estimated time per phase: 1-2 hours (including testing)
 - Sensor-triggered jobs: +30min for sensor update/testing
 
 Total estimated time: 20-25 hours
+
+---
+
+## Refined Migration Structure Summary
+
+### Shared Ops Created Across Phases
+
+See [SHARED_OPS_STRATEGY.md](./migration/SHARED_OPS_STRATEGY.md) for full details.
+
+**Phase 1**: Creates `flowanalyzer/data/ops/common_ops.py`
+- `collect_sensor_files_op` - Used in Phases 1, 3, 4, 11, 12, 13, 15 (7 total)
+
+**Phase 4**: Creates `flowanalyzer/automation/ops/sensor_ops.py`
+- `load_sensor_configuration_op` - Used in Phases 4, 6, 12 (3 sensor-triggered jobs)
+
+**Phase 6**: Creates `flowanalyzer/autocalibration/ops/inference.py`
+- 8 inference ops shared with Phase 7 (test job imports these)
+
+### Op File Naming Pattern
+
+| Workflow | Op File | Job File | Description |
+|----------|---------|----------|-------------|
+| `datasets` | `ops/generation.py` | `jobs.py` | Dataset generation ops |
+| `backbone` | `ops/training.py` | `jobs.py` | Backbone training ops |
+| `fingerprint` | `ops/fitting.py`, `ops/inference.py` | `jobs.py` | FP fitting & inference |
+| `autocalibration` | `ops/training.py`, `ops/inference.py`, `ops/testing.py` | `jobs.py` | AC train/infer/test |
+| `preprocess_reference` | `ops/preprocessing.py` | `jobs.py` | Reference preprocessing |
+| `preprocess_gaslift` | `ops/preprocessing.py` | `jobs.py` | Gaslift preprocessing |
+| `model` | `ops/registration.py` | `jobs.py` | Model registration |
+| `emlichheim` | `ops/fitting.py`, `ops/inference.py` | `jobs.py` | Emlichheim fit & infer |
+| `features` | `ops/extraction.py` | `jobs.py` | Feature extraction |
+| `flowregime` | `ops/estimation.py` | `jobs.py` | Flow regime estimation |
+| `export` | `ops/onnx_export.py` | `jobs.py` | ONNX export |
+
+### Key Dependencies
+
+- **Phases 3, 11, 12, 13, 15** depend on Phase 1 (`collect_sensor_files_op`)
+- **Phases 6, 12** depend on Phase 4 (`load_sensor_configuration_op`)
+- **Phase 7** depends on Phase 6 (autocalibration inference ops)
+
+This refined structure eliminates duplication while maintaining clear, descriptive naming throughout the codebase.

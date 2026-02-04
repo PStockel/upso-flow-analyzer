@@ -19,14 +19,23 @@ Located in `flowanalyzer/emlichheim/assets.py`:
 
 ### New Files
 
-**Ops**: `flowanalyzer/emlichheim/ops/job_ops.py`
+**Ops**: `flowanalyzer/emlichheim/ops/fitting.py`
+
+**Jobs**: `flowanalyzer/emlichheim/jobs.py`
+
+### Shared Ops (from Phase 1)
+
+Import from `flowanalyzer/data/ops/common_ops.py`:
+```python
+from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
+```
 
 ---
 
 ## Op Definitions
 
 ### `collect_sensor_files_op`
-- Reuse from previous phases
+- **IMPORT** from `flowanalyzer.data.ops.common_ops` (created in Phase 1)
 
 ### `fit_noise_cleaning_model_op`
 - **Input**: Sensor files, config
@@ -43,13 +52,17 @@ Located in `flowanalyzer/emlichheim/assets.py`:
 
 ## Implementation Checklist
 
-- [ ] Create `emlichheim/ops/job_ops.py`
-- [ ] Implement 3 ops (reuse sensor files op)
-- [ ] Define `job_emlichheim_fitting_ops`
+- [ ] Create `flowanalyzer/emlichheim/ops/fitting.py`
+- [ ] Import `collect_sensor_files_op` from `flowanalyzer.data.ops.common_ops`
+- [ ] Implement 2 ops (fit and log)
+- [ ] Create `flowanalyzer/emlichheim/jobs.py`
+- [ ] Define `job_emlichheim_fitting_ops` in jobs.py
 - [ ] Create `EmlichheimFittingOpConfig`
-- [ ] Add job to `get_job_list()`
-- [ ] Write tests
-- [ ] Run pre-commit
+- [ ] Add job to `get_job_list()` in `definitions.py`
+- [ ] Write unit tests in `tests/unit/emlichheim/ops/test_fitting.py`
+- [ ] Write integration test
+- [ ] Run `uv run pre-commit run --all-files`
+- [ ] Test in Dagster UI
 - [ ] Commit: `feat(emlichheim): migrate emlichheim fitting to op job`
 
 ---
@@ -59,3 +72,4 @@ Located in `flowanalyzer/emlichheim/assets.py`:
 - Experimental feature for Emlichheim site
 - Transfer function for noise cleaning in Doppler signals
 - Simple two-step pipeline
+- **Dependencies**: Requires Phase 1 completion (uses shared `collect_sensor_files_op`)

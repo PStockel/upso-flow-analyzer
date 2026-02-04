@@ -19,14 +19,23 @@ Located in `flowanalyzer/features/assets.py`:
 
 ### New Files
 
-**Ops**: `flowanalyzer/features/ops/job_ops.py`
+**Ops**: `flowanalyzer/features/ops/extraction.py`
+
+**Jobs**: `flowanalyzer/features/jobs.py`
+
+### Shared Ops (from Phase 1)
+
+Import from `flowanalyzer/data/ops/common_ops.py`:
+```python
+from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
+```
 
 ---
 
 ## Op Definitions
 
 ### `collect_sensor_files_op`
-- Reuse from previous phases
+- **IMPORT** from `flowanalyzer.data.ops.common_ops` (created in Phase 1)
 
 ### `extract_datahandler_features_op`
 - **Input**: Sensor files, config
@@ -38,13 +47,17 @@ Located in `flowanalyzer/features/assets.py`:
 
 ## Implementation Checklist
 
-- [ ] Create `features/ops/job_ops.py`
-- [ ] Implement 2 ops
-- [ ] Define `job_datahandler_emulation_ops`
+- [ ] Create `flowanalyzer/features/ops/extraction.py`
+- [ ] Import `collect_sensor_files_op` from `flowanalyzer.data.ops.common_ops`
+- [ ] Implement `extract_datahandler_features_op`
+- [ ] Create `flowanalyzer/features/jobs.py`
+- [ ] Define `job_datahandler_emulation_ops` in jobs.py
 - [ ] Create `DatahandlerEmulationOpConfig`
-- [ ] Add job to `get_job_list()`
-- [ ] Write tests
-- [ ] Run pre-commit
+- [ ] Add job to `get_job_list()` in `definitions.py`
+- [ ] Write unit tests in `tests/unit/features/ops/test_extraction.py`
+- [ ] Write integration test
+- [ ] Run `uv run pre-commit run --all-files`
+- [ ] Test in Dagster UI
 - [ ] Commit: `feat(features): migrate datahandler emulation to op job`
 
 ---
@@ -54,3 +67,4 @@ Located in `flowanalyzer/features/assets.py`:
 - Emulates hu-apps datahandler feature extraction
 - Used for compatibility with legacy systems
 - Simple two-step pipeline
+- **Dependencies**: Requires Phase 1 completion (uses shared `collect_sensor_files_op`)

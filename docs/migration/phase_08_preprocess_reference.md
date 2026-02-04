@@ -26,7 +26,9 @@ Uses `AssetSelection.groups("Preprocessing_Reference")`:
 
 ### New Files
 
-**Ops**: `flowanalyzer/preprocess_reference/ops/job_ops.py`
+**Ops**: `flowanalyzer/preprocess_reference/ops/preprocessing.py`
+
+**Jobs**: `flowanalyzer/preprocess_reference/jobs.py`
 
 ---
 
@@ -71,13 +73,16 @@ Uses `AssetSelection.groups("Preprocessing_Reference")`:
 
 ## Implementation Checklist
 
-- [ ] Create `preprocess_reference/ops/job_ops.py`
+- [ ] Create `flowanalyzer/preprocess_reference/ops/preprocessing.py`
 - [ ] Implement 7 ops (heavy reuse from existing ops)
-- [ ] Define `job_preprocess_reference_ops`
+- [ ] Create `flowanalyzer/preprocess_reference/jobs.py`
+- [ ] Define `job_preprocess_reference_ops` in jobs.py
 - [ ] Create `PreprocessReferenceOpConfig`
-- [ ] Add job to `get_job_list()`
-- [ ] Write tests
-- [ ] Run pre-commit
+- [ ] Add job to `get_job_list()` in `definitions.py`
+- [ ] Write unit tests in `tests/unit/preprocess_reference/ops/test_preprocessing.py`
+- [ ] Write integration test
+- [ ] Run `uv run pre-commit run --all-files`
+- [ ] Test in Dagster UI
 - [ ] Commit: `feat(reference): migrate preprocess reference to op job`
 
 ---

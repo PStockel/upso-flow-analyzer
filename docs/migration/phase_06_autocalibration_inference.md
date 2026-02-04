@@ -26,14 +26,23 @@ Located in `flowanalyzer/autocalibration/assets_inference.py`:
 
 ### New Files
 
-**Ops**: `flowanalyzer/autocalibration/ops/job_ops_inference.py`
+**Ops**: `flowanalyzer/autocalibration/ops/inference.py` (SHARED with Phase 7)
+
+**Jobs**: `flowanalyzer/autocalibration/jobs.py` (extend from Phase 5)
+
+### Shared Ops (from Phase 4)
+
+Import from `flowanalyzer/automation/ops/sensor_ops.py`:
+```python
+from flowanalyzer.automation.ops.sensor_ops import load_sensor_configuration_op
+```
 
 ---
 
 ## Op Definitions
 
 ### `load_sensor_configuration_op`
-- Reuse from Phase 4
+- **IMPORT** from `flowanalyzer.automation.ops.sensor_ops` (created in Phase 4)
 
 ### `collect_embedding_files_op`
 - **Input**: Config with time range
@@ -91,17 +100,18 @@ Update `autocalibration_job_sensor()` for op job config structure.
 
 ## Implementation Checklist
 
-- [ ] Create `autocalibration/ops/job_ops_inference.py`
-- [ ] Implement 9 ops
-- [ ] Define `job_autocalibration_inference_ops`
+- [ ] Create `flowanalyzer/autocalibration/ops/inference.py` (SHARED with Phase 7)
+- [ ] Import `load_sensor_configuration_op` from `flowanalyzer.automation.ops.sensor_ops`
+- [ ] Implement 8 inference ops (will be reused in Phase 7)
+- [ ] Add `job_autocalibration_inference_ops` to `autocalibration/jobs.py`
 - [ ] Create `AutocalibrationInferenceOpConfig`
-- [ ] Add `Jobnames.autocalibration_inference_ops`
-- [ ] Add job to `get_job_list()`
+- [ ] Add `Jobnames.autocalibration_inference_ops` to `utils/filenames.py`
+- [ ] Add job to `get_job_list()` in `definitions.py`
 - [ ] Update sensor to use new job
-- [ ] Write unit tests
-- [ ] **Write concurrency test**
-- [ ] Run pre-commit
-- [ ] Test sensor triggering
+- [ ] Write unit tests in `tests/unit/autocalibration/ops/test_inference.py`
+- [ ] **Write concurrency test** (2+ configs simultaneously)
+- [ ] Run `uv run pre-commit run --all-files`
+- [ ] Test sensor triggering in Dagster UI
 - [ ] Commit: `feat(autocalibration): migrate autocalibration inference to op job and update sensor`
 
 ---
@@ -112,3 +122,6 @@ Update `autocalibration_job_sensor()` for op job config structure.
 - Model loading must be stateless
 - Depends on Phase 5 for trained models
 - Verify embedding file discovery logic works in concurrent scenarios
+- **IMPORTANT**: Creates `flowanalyzer/autocalibration/ops/inference.py`
+- These inference ops will be reused in Phase 7 (test job)
+- **Dependencies**: Requires Phase 4 completion (uses shared `load_sensor_configuration_op`)

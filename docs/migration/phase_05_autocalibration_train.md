@@ -32,7 +32,9 @@ Located in `flowanalyzer/autocalibration/assets.py` and `assets_train.py`:
 
 ### New Files
 
-**Ops**: `flowanalyzer/autocalibration/ops/job_ops.py`
+**Ops**: `flowanalyzer/autocalibration/ops/training.py`
+
+**Jobs**: `flowanalyzer/autocalibration/jobs.py`
 
 ---
 
@@ -69,13 +71,16 @@ Group into logical pipeline stages:
 
 ## Implementation Checklist
 
-- [ ] Create `flowanalyzer/autocalibration/ops/job_ops.py`
+- [ ] Create `flowanalyzer/autocalibration/ops/training.py`
 - [ ] Implement 15 ops (reuse from `autocalibration/ops/`)
-- [ ] Define `job_autocalibration_train_ops`
+- [ ] Create `flowanalyzer/autocalibration/jobs.py`
+- [ ] Define `job_autocalibration_train_ops` in jobs.py
 - [ ] Create `AutocalibrationTrainOpConfig`
-- [ ] Add job to `get_job_list()`
-- [ ] Write unit tests (focus on integration due to complexity)
-- [ ] Run pre-commit
+- [ ] Add job to `get_job_list()` in `definitions.py`
+- [ ] Write unit tests in `tests/unit/autocalibration/ops/test_training.py`
+- [ ] Write integration test (focus on full pipeline)
+- [ ] Run `uv run pre-commit run --all-files`
+- [ ] Test in Dagster UI
 - [ ] Commit: `feat(autocalibration): migrate autocalibration training to op job`
 
 ---

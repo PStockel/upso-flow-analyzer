@@ -18,7 +18,9 @@ Located in `flowanalyzer/model/assets_pretrained.py`:
 
 ### New Files
 
-**Ops**: `flowanalyzer/model/ops/job_ops.py`
+**Ops**: `flowanalyzer/model/ops/registration.py`
+
+**Jobs**: `flowanalyzer/model/jobs.py`
 
 ---
 
@@ -34,13 +36,15 @@ Located in `flowanalyzer/model/assets_pretrained.py`:
 
 ## Implementation Checklist
 
-- [ ] Create `flowanalyzer/model/ops/job_ops.py`
+- [ ] Create `flowanalyzer/model/ops/registration.py`
 - [ ] Implement `register_pretrained_backbone_op`
-- [ ] Define `job_pretrained_backbone_ops`
+- [ ] Create `flowanalyzer/model/jobs.py`
+- [ ] Define `job_pretrained_backbone_ops` in jobs.py
 - [ ] Create `PretrainedBackboneOpConfig`
-- [ ] Add job to `get_job_list()`
-- [ ] Write test
-- [ ] Run pre-commit
+- [ ] Add job to `get_job_list()` in `definitions.py`
+- [ ] Write unit tests in `tests/unit/model/ops/test_registration.py`
+- [ ] Run `uv run pre-commit run --all-files`
+- [ ] Test in Dagster UI
 - [ ] Commit: `feat(model): migrate pretrained backbone registration to op job`
 
 ---

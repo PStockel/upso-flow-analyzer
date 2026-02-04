@@ -21,19 +21,37 @@ Located in `flowanalyzer/fingerprint/`:
 
 ### New Files
 
-**Ops**: `flowanalyzer/fingerprint/ops/job_ops.py` (extend from Phase 3)
+**Ops**: `flowanalyzer/fingerprint/ops/inference.py`
+
+**Shared Ops**: `flowanalyzer/automation/ops/sensor_ops.py` (CREATED IN THIS PHASE)
+```python
+@op
+def load_sensor_configuration_op(...)
+    # Will be reused in Phases 6 and 12
+```
+
+**Jobs**: `flowanalyzer/fingerprint/jobs.py` (extend from Phase 3)
+
+### Shared Ops (from Phase 1)
+
+Import from `flowanalyzer/data/ops/common_ops.py`:
+```python
+from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
+```
 
 ---
 
 ## Op Definitions
 
 ### `load_sensor_configuration_op`
+- **CREATE** in `flowanalyzer/automation/ops/sensor_ops.py` (SHARED)
+- Will be reused in Phases 6 and 12
 - **Input**: Config (may be empty if `set_configuration=True`)
 - **Output**: Sensor config dict or empty
 - **Resources**: `set_configuration`, `configuration_storage`
 
 ### `collect_sensor_files_op`
-- Reuse from previous phases
+- **IMPORT** from `flowanalyzer.data.ops.common_ops` (created in Phase 1)
 
 ### `load_fingerprint_model_op`
 - **Input**: Config with MLflow model reference (run_id/version)
@@ -72,15 +90,21 @@ Update `fingerprint_job_sensor()`:
 
 ## Implementation Checklist
 
-- [ ] Implement 4 ops in `fingerprint/ops/job_ops.py`
-- [ ] Define `job_fingerprint_inference_ops`
+- [ ] Create `flowanalyzer/automation/ops/sensor_ops.py` (SHARED)
+- [ ] Implement `load_sensor_configuration_op` (reused in Phases 6, 12)
+- [ ] Create `flowanalyzer/fingerprint/ops/inference.py`
+- [ ] Import `collect_sensor_files_op` from `flowanalyzer.data.ops.common_ops`
+- [ ] Import `load_sensor_configuration_op` from `flowanalyzer.automation.ops.sensor_ops`
+- [ ] Implement `load_fingerprint_model_op` and `compute_fingerprints_op`
+- [ ] Add `job_fingerprint_inference_ops` to `fingerprint/jobs.py`
 - [ ] Create `FingerprintInferenceOpConfig`
 - [ ] Add `Jobnames.fingerprint_inference_ops` to `utils/filenames.py`
-- [ ] Add job to `get_job_list()`
+- [ ] Add job to `get_job_list()` in `definitions.py`
 - [ ] Update sensor to use `fingerprint_inference_ops`
-- [ ] Write unit tests
+- [ ] Write unit tests in `tests/unit/fingerprint/ops/test_inference.py`
+- [ ] Write unit tests in `tests/unit/automation/ops/test_sensor_ops.py`
 - [ ] **Write concurrency test** (2+ configs simultaneously)
-- [ ] Run pre-commit
+- [ ] Run `uv run pre-commit run --all-files`
 - [ ] Test sensor triggering in Dagster UI
 - [ ] Commit: `feat(fingerprint): migrate fingerprint inference to op job and update sensor`
 
@@ -92,3 +116,6 @@ Update `fingerprint_job_sensor()`:
 - Verify no race conditions in file writing
 - Sensor config format may need adjustment for op jobs
 - Model loading must be per-run (no shared state)
+- **IMPORTANT**: Creates `flowanalyzer/automation/ops/sensor_ops.py`
+- `load_sensor_configuration_op` will be reused in Phases 6 and 12
+- **Dependencies**: Requires Phase 1 completion (uses shared `collect_sensor_files_op`)

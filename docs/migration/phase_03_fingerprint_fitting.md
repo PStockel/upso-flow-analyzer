@@ -22,14 +22,24 @@ Located in `flowanalyzer/fingerprint/`:
 
 ### New Files
 
-**Ops**: `flowanalyzer/fingerprint/ops/job_ops.py`
+**Ops**: `flowanalyzer/fingerprint/ops/fitting.py`
+
+**Jobs**: `flowanalyzer/fingerprint/jobs.py`
+
+### Shared Ops (from Phase 1)
+
+Import from `flowanalyzer/data/ops/common_ops.py`:
+```python
+from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
+```
 
 ---
 
 ## Op Definitions
 
 ### `collect_sensor_files_op`
-- Reuse from Phase 1 or duplicate in fingerprint/ops/
+- **IMPORT** from `flowanalyzer.data.ops.common_ops` (created in Phase 1)
+- Do NOT recreate this op
 
 ### `save_fitting_configs_op`
 - **Input**: Config objects
@@ -56,13 +66,17 @@ Located in `flowanalyzer/fingerprint/`:
 
 ## Implementation Checklist
 
-- [ ] Create `flowanalyzer/fingerprint/ops/job_ops.py`
-- [ ] Implement 5 ops
-- [ ] Define `job_fingerprint_fitting_ops`
+- [ ] Create `flowanalyzer/fingerprint/ops/fitting.py`
+- [ ] Import `collect_sensor_files_op` from `flowanalyzer.data.ops.common_ops`
+- [ ] Implement 4 ops (save, fit, train, log)
+- [ ] Create `flowanalyzer/fingerprint/jobs.py`
+- [ ] Define `job_fingerprint_fitting_ops` in jobs.py
 - [ ] Create `FingerprintFittingOpConfig`
-- [ ] Add job to `get_job_list()`
-- [ ] Write tests
-- [ ] Run pre-commit
+- [ ] Add job to `get_job_list()` in `definitions.py`
+- [ ] Write unit tests in `tests/unit/fingerprint/ops/test_fitting.py`
+- [ ] Write integration test
+- [ ] Run `uv run pre-commit run --all-files`
+- [ ] Test in Dagster UI
 - [ ] Commit: `feat(fingerprint): migrate fingerprint fitting to op job`
 
 ---
@@ -71,4 +85,4 @@ Located in `flowanalyzer/fingerprint/`:
 
 - Model training includes autoencoder training
 - Config saving is important for reproducibility
-- Consider shared sensor file collection op across phases
+- **Dependencies**: Requires Phase 1 completion (uses shared `collect_sensor_files_op`)

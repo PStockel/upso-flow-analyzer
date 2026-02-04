@@ -19,7 +19,9 @@ Located in `flowanalyzer/flowregime/assets.py`:
 
 ### New Files
 
-**Ops**: `flowanalyzer/flowregime/ops/job_ops.py`
+**Ops**: `flowanalyzer/flowregime/ops/estimation.py`
+
+**Jobs**: `flowanalyzer/flowregime/jobs.py`
 
 ---
 
@@ -40,13 +42,16 @@ Located in `flowanalyzer/flowregime/assets.py`:
 
 ## Implementation Checklist
 
-- [ ] Create `flowregime/ops/job_ops.py`
+- [ ] Create `flowanalyzer/flowregime/ops/estimation.py`
 - [ ] Implement 2 ops
-- [ ] Define `job_flowregime_estimation_ops`
+- [ ] Create `flowanalyzer/flowregime/jobs.py`
+- [ ] Define `job_flowregime_estimation_ops` in jobs.py
 - [ ] Create `FlowRegimeEstimationOpConfig`
-- [ ] Add job to `get_job_list()`
-- [ ] Write tests
-- [ ] Run pre-commit
+- [ ] Add job to `get_job_list()` in `definitions.py`
+- [ ] Write unit tests in `tests/unit/flowregime/ops/test_estimation.py`
+- [ ] Write integration test
+- [ ] Run `uv run pre-commit run --all-files`
+- [ ] Test in Dagster UI
 - [ ] Commit: `feat(flowregime): migrate flow regime estimation to op job`
 
 ---

@@ -28,13 +28,36 @@ Located in `flowanalyzer/autocalibration/`:
 
 ### New Files
 
-**Ops**: `flowanalyzer/autocalibration/ops/job_ops_test.py`
+**Ops**: `flowanalyzer/autocalibration/ops/testing.py`
+
+**Jobs**: `flowanalyzer/autocalibration/jobs.py` (extend from Phases 5 & 6)
+
+### Shared Ops (from Phase 6)
+
+Import most ops from `flowanalyzer/autocalibration/ops/inference.py`:
+```python
+from flowanalyzer.autocalibration.ops.inference import (
+    collect_embedding_files_op,
+    load_embeddings_op,
+    load_autocalibration_models_op,
+    normalize_embeddings_op,
+    detect_outliers_op,
+    preprocess_embeddings_op,
+    correct_temperature_op,
+    estimate_flows_op,
+)
+```
 
 ---
 
 ## Op Definitions
 
-Reuse many ops from Phase 6, add:
+**Reuse** most ops from Phase 6 (`autocalibration/ops/inference.py`), add:
+
+### `load_embedding_references_op`
+- **Input**: Config
+- **Output**: Reference flow data
+- **Resources**: `reference_storage`
 
 ### `evaluate_autocalibration_op`
 - **Input**: Flow estimations, reference data
@@ -50,13 +73,16 @@ Reuse many ops from Phase 6, add:
 
 ## Implementation Checklist
 
-- [ ] Create `autocalibration/ops/job_ops_test.py`
-- [ ] Implement ops (reuse inference ops + add evaluation)
-- [ ] Define `job_autocalibration_test_ops`
+- [ ] Create `flowanalyzer/autocalibration/ops/testing.py`
+- [ ] Import 8 ops from Phase 6 `autocalibration/ops/inference.py`
+- [ ] Implement 3 evaluation-specific ops
+- [ ] Add `job_autocalibration_test_ops` to `autocalibration/jobs.py`
 - [ ] Create `AutocalibrationTestOpConfig`
-- [ ] Add job to `get_job_list()`
-- [ ] Write tests
-- [ ] Run pre-commit
+- [ ] Add job to `get_job_list()` in `definitions.py`
+- [ ] Write unit tests in `tests/unit/autocalibration/ops/test_testing.py`
+- [ ] Write integration test
+- [ ] Run `uv run pre-commit run --all-files`
+- [ ] Test in Dagster UI
 - [ ] Commit: `feat(autocalibration): migrate autocalibration test to op job`
 
 ---
@@ -65,4 +91,6 @@ Reuse many ops from Phase 6, add:
 
 - Similar to Phase 6 but adds evaluation step
 - Used for model validation during development
-- Can share many ops with Phase 6
+- **IMPORTANT**: Reuses most ops from Phase 6 `autocalibration/ops/inference.py`
+- Only creates evaluation-specific ops in `autocalibration/ops/testing.py`
+- **Dependencies**: Requires Phase 6 completion (reuses inference ops)

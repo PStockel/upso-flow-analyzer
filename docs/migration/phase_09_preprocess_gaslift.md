@@ -22,7 +22,9 @@ Uses `AssetSelection.groups("Preprocessing_Gaslift")`:
 
 ### New Files
 
-**Ops**: `flowanalyzer/preprocess_gaslift/ops/job_ops.py`
+**Ops**: `flowanalyzer/preprocess_gaslift/ops/preprocessing.py`
+
+**Jobs**: `flowanalyzer/preprocess_gaslift/jobs.py`
 
 ---
 
@@ -47,13 +49,16 @@ Uses `AssetSelection.groups("Preprocessing_Gaslift")`:
 
 ## Implementation Checklist
 
-- [ ] Create `preprocess_gaslift/ops/job_ops.py`
+- [ ] Create `flowanalyzer/preprocess_gaslift/ops/preprocessing.py`
 - [ ] Implement 3 ops
-- [ ] Define `job_preprocess_gaslift_ops`
+- [ ] Create `flowanalyzer/preprocess_gaslift/jobs.py`
+- [ ] Define `job_preprocess_gaslift_ops` in jobs.py
 - [ ] Create `PreprocessGasliftOpConfig`
-- [ ] Add job to `get_job_list()`
-- [ ] Write tests
-- [ ] Run pre-commit
+- [ ] Add job to `get_job_list()` in `definitions.py`
+- [ ] Write unit tests in `tests/unit/preprocess_gaslift/ops/test_preprocessing.py`
+- [ ] Write integration test
+- [ ] Run `uv run pre-commit run --all-files`
+- [ ] Test in Dagster UI
 - [ ] Commit: `feat(gaslift): migrate preprocess gaslift to op job`
 
 ---
