@@ -1,0 +1,88 @@
+# Phase 5: Autocalibration Training Job
+
+**Job**: `job_autocalibration_train` → `job_autocalibration_train_ops`  
+**Sensor Triggered**: No  
+**Complexity**: Very High (15 assets)
+
+---
+
+## Current Assets
+
+Located in `flowanalyzer/autocalibration/assets.py` and `assets_train.py`:
+
+1. `ac_embedding_files` - Collect embedding files
+2. `ac_load_embeddings_train` - Load embeddings from HDF5
+3. `ac_embedding_references` - Load reference flow data
+4. `ac_embedding_references_filtered` - Filter reference data
+5. `ac_embedding_normalization_parameters` - Fit embedding normalization
+6. `ac_flow_normalization_parameters` - Fit flow normalization
+7. `ac_references_normalized_train` - Normalize reference flows
+8. `ac_embeddings_normalized_train` - Normalize embeddings
+9. `ac_aggregate_embeddings_with_reference` - Aggregate embeddings + references
+10. `ac_preprocessing` - Fit preprocessing (PCA/whitening)
+11. `ac_embeddings_preprocessed_train` - Apply preprocessing
+12. `ac_temperature_correction_model` - Fit temperature correction
+13. `ac_embeddings_temperature_corrected_train` - Apply temperature correction
+14. `ac_outlier_detection_model` - Fit outlier detection
+15. `ac_model` - Train autocalibration regression model
+
+---
+
+## Target Structure
+
+### New Files
+
+**Ops**: `flowanalyzer/autocalibration/ops/job_ops.py`
+
+---
+
+## Op Definitions
+
+Group into logical pipeline stages:
+
+### Stage 1: Data Loading
+- `collect_embedding_files_op`
+- `load_embeddings_op`
+- `load_embedding_references_op`
+
+### Stage 2: Data Filtering & Normalization
+- `filter_embedding_references_op`
+- `fit_embedding_normalization_op`
+- `fit_flow_normalization_op`
+- `normalize_references_op`
+- `normalize_embeddings_op`
+- `aggregate_embeddings_with_references_op`
+
+### Stage 3: Preprocessing
+- `fit_preprocessing_op` (PCA/whitening)
+- `apply_preprocessing_op`
+
+### Stage 4: Correction Models
+- `fit_temperature_correction_op`
+- `apply_temperature_correction_op`
+- `fit_outlier_detection_op`
+
+### Stage 5: Final Model
+- `train_autocalibration_model_op`
+
+---
+
+## Implementation Checklist
+
+- [ ] Create `flowanalyzer/autocalibration/ops/job_ops.py`
+- [ ] Implement 15 ops (reuse from `autocalibration/ops/`)
+- [ ] Define `job_autocalibration_train_ops`
+- [ ] Create `AutocalibrationTrainOpConfig`
+- [ ] Add job to `get_job_list()`
+- [ ] Write unit tests (focus on integration due to complexity)
+- [ ] Run pre-commit
+- [ ] Commit: `feat(autocalibration): migrate autocalibration training to op job`
+
+---
+
+## Notes
+
+- Most complex migration (15 assets)
+- Heavy reuse of existing ops in `autocalibration/ops/`
+- Consider breaking into sub-graphs if too complex
+- All fitted models/params must be saved to storage

@@ -1,0 +1,207 @@
+# Asset to Op Migration Plan
+
+## Overview
+
+This document outlines the migration strategy for converting all Dagster asset-based jobs to op-based jobs in the upso-flow-analyzer repository.
+
+**Motivation**: Asset-based jobs experience race conditions when running concurrently with different configurations (e.g., different sensors/experiments). Assets are singleton data artifacts identified by keys, causing conflicts when multiple sensor triggers try to materialize the same assets simultaneously.
+
+**Solution**: Op-based jobs are process-oriented and stateless, allowing multiple concurrent executions with different configurations without conflicts.
+
+---
+
+## Migration Principles
+
+### Code Organization
+
+**Job Definitions**: All jobs remain in `flowanalyzer/definitions.py`
+- Keep asset jobs during migration (parallel operation)
+- Add op jobs with `_ops` suffix (e.g., `job_generate_dataset_ops`)
+- Remove `_ops` suffix and delete asset jobs before merge
+
+**Op Definitions**: Create ops in workflow-specific `ops/` directories
+- Example: `flowanalyzer/datasets/ops/job_ops.py`
+- Ops for dataset generation
+- Separate file from utility functions (e.g., `preprocessing.py`)
+
+**Naming Conventions**:
+- Ops: Process-oriented, verb-based with `_op` suffix
+  - `collect_sensor_files_op`, `compute_normalization_parameters_op`
+- Jobs: Descriptive of workflow with temporary `_ops` suffix
+  - `job_generate_dataset_ops` → `job_generate_dataset` (final)
+- Configs: Clear scope with `OpConfig` suffix
+  - `DatasetGenerationOpConfig`
+
+### Resource Handling
+
+Use **Approach A** (resource keys) for consistency:
+```python
+@op(required_resource_keys={"emat_input_storage", "output_storage"})
+def collect_sensor_files_op(context: OpExecutionContext, config: ConfigType):
+    storage = context.resources.emat_input_storage
+    ...
+```
+
+### Code Reuse Strategy
+
+1. **Maximize reuse** of existing business logic functions
+2. **Thin wrappers**: Ops wrap existing functions from `ops/` directories
+3. **No duplication**: Assets and ops share underlying implementation
+4. **Extract common patterns**: File loading, model loading, storage operations
+
+Example:
+```python
+# Existing function in datasets/ops/preprocessing.py
+def preprocess_sensor_files(...):
+    """Business logic"""
+    ...
+
+# Op wrapper in datasets/ops/job_ops.py
+@op
+def preprocess_dataset_op(context: OpExecutionContext, sensor_files, ...):
+    return preprocess_sensor_files(sensor_files, ...)
+```
+
+### Clean Code Requirements
+
+- ✅ Single Responsibility per op
+- ✅ Type hints everywhere (Python 3.13+ syntax)
+- ✅ Google-style docstrings
+- ✅ Error handling with `from error`
+- ✅ Absolute imports only
+- ✅ PEP 8 compliance (ruff enforced)
+
+---
+
+## Migration Phases
+
+Execute in priority order. Each phase includes:
+1. Create ops in `<workflow>/ops/job_ops.py`
+2. Define job in `definitions.py` with `_ops` suffix
+3. Create/update config schemas
+4. Write unit tests for each op
+5. Write integration test for job
+6. Update sensors (if applicable)
+7. Run pre-commit hooks
+8. Commit changes
+
+### Phase Order
+
+| Phase | Job Name | Sensor Triggered | Details |
+|-------|----------|------------------|---------|
+| 1 | `job_generate_dataset` | No | [Phase 1](./migration/phase_01_dataset_generation.md) |
+| 2 | `job_backbone_training` | No | [Phase 2](./migration/phase_02_backbone_training.md) |
+| 3 | `job_fingerprint_fitting` | No | [Phase 3](./migration/phase_03_fingerprint_fitting.md) |
+| 4 | `job_fingerprint_inference` | **Yes** | [Phase 4](./migration/phase_04_fingerprint_inference.md) |
+| 5 | `job_autocalibration_train` | No | [Phase 5](./migration/phase_05_autocalibration_train.md) |
+| 6 | `job_autocalibration_inference` | **Yes** | [Phase 6](./migration/phase_06_autocalibration_inference.md) |
+| 7 | `job_autocalibration_test` | No | [Phase 7](./migration/phase_07_autocalibration_test.md) |
+| 8 | `job_preprocess_reference` | No | [Phase 8](./migration/phase_08_preprocess_reference.md) |
+| 9 | `job_preprocess_gaslift` | No | [Phase 9](./migration/phase_09_preprocess_gaslift.md) |
+| 10 | `job_pretrained_backbone` | No | [Phase 10](./migration/phase_10_pretrained_backbone.md) |
+| 11 | `job_emlichheim_fitting` | No | [Phase 11](./migration/phase_11_emlichheim_fitting.md) |
+| 12 | `job_emlichheim_inference` | **Yes** | [Phase 12](./migration/phase_12_emlichheim_inference.md) |
+| 13 | `job_datahandler_emulation` | No | [Phase 13](./migration/phase_13_datahandler_emulation.md) |
+| 14 | `job_flowregime_estimation` | No | [Phase 14](./migration/phase_14_flowregime_estimation.md) |
+| 15 | `job_fp_model_export_onnx` | No | [Phase 15](./migration/phase_15_fp_model_export_onnx.md) |
+
+---
+
+## Testing Strategy
+
+### Unit Tests (Per Op)
+```python
+def test_collect_sensor_files_op():
+    """Test sensor file collection op with valid inputs."""
+    # Arrange
+    config = EmatSensorFilesConfig(...)
+    
+    # Act
+    result = collect_sensor_files_op(mock_context, config)
+    
+    # Assert
+    assert len(result) > 0
+```
+
+### Integration Tests (Full Job)
+```python
+def test_dataset_generation_op_job():
+    """Test full dataset generation op job execution."""
+    result = dataset_generation_op_job.execute_in_process(
+        run_config={...}
+    )
+    assert result.success
+```
+
+### Concurrency Tests (Sensor-triggered Jobs)
+```python
+def test_concurrent_fingerprint_inference():
+    """Test multiple concurrent runs with different configs."""
+    # Launch concurrent runs with different sensor_ids
+    # Verify no race conditions
+```
+
+---
+
+## Rollout Strategy
+
+1. **Parallel Operation**: Keep both asset and op jobs during migration
+   - Asset jobs: original names
+   - Op jobs: `_ops` suffix
+   
+2. **Per-Phase Cutover**:
+   - Complete phase implementation
+   - Test thoroughly (unit + integration + concurrency if sensor-triggered)
+   - Update sensors immediately to use `_ops` job
+   - Commit phase completion
+   
+3. **Final Cleanup** (before merge):
+   - Remove all asset job definitions
+   - Remove `_ops` suffix from all op jobs
+   - Update all sensors to use final job names
+   - Update `Jobnames` class
+   - Final testing pass
+   - Commit cleanup
+
+4. **Rollback Plan**: Git revert if issues arise
+
+---
+
+## Validation Checklist
+
+After completing all 15 phases, verify:
+
+- [ ] All 15 jobs migrated to ops
+- [ ] All sensor-triggered jobs tested with concurrent execution
+- [ ] No code duplication between asset and op implementations
+- [ ] All tests passing (`make test`)
+- [ ] Pre-commit hooks pass (`uv run pre-commit run --all-files`)
+- [ ] Dagster UI shows all jobs correctly
+- [ ] All 3 sensor-triggered jobs updated:
+  - [ ] `fingerprint_inference_sensor`
+  - [ ] `autocalibration_inference_sensor`
+  - [ ] `emlichheim_inference_sensor`
+- [ ] Asset jobs removed
+- [ ] `_ops` suffix removed from all jobs
+- [ ] Documentation updated
+
+---
+
+## Post-Migration Benefits
+
+1. **No race conditions**: Concurrent execution with different configs
+2. **Clearer semantics**: Ops emphasize process over data artifacts
+3. **Better scalability**: Process multiple EMAT sensors in parallel
+4. **Simplified debugging**: Clearer execution graph per run
+5. **Consistent pattern**: All jobs follow same structure
+
+---
+
+## Migration Timeline
+
+Estimated time per phase: 1-2 hours (including testing)
+- Simple jobs (1-3 assets): ~1 hour
+- Complex jobs (5+ assets): ~2 hours
+- Sensor-triggered jobs: +30min for sensor update/testing
+
+Total estimated time: 20-25 hours
