@@ -5,15 +5,15 @@ import getpass
 import os
 from typing import Any
 
-from dagster import AssetExecutionContext
+from dagster import AssetExecutionContext, OpExecutionContext
 from flowanalyzer.utils.coderversion import get_code_version
 
 
-def get_run_config_from_schema(context: AssetExecutionContext) -> dict:
+def get_run_config_from_schema(context: AssetExecutionContext | OpExecutionContext) -> dict:
     """
     Retrieves the run configuration from the Dagster execution context's job definition schema.
     Args:
-        context (AssetExecutionContext): The Dagster execution context.
+        context (AssetExecutionContext|OpExecutionContext): The Dagster execution context.
     Returns:
         dict: The run configuration dictionary.
     """
@@ -31,12 +31,12 @@ def get_run_config_from_schema(context: AssetExecutionContext) -> dict:
     return config_dict
 
 
-def get_run_config(context: AssetExecutionContext) -> dict:
+def get_run_config(context: AssetExecutionContext | OpExecutionContext) -> dict:
     """
     Retrieves the run configuration from the Dagster execution context.
 
     Args:
-        context (AssetExecutionContext): The Dagster execution context.
+        context (AssetExecutionContext|OpExecutionContext): The Dagster execution context.
     Returns:
         dict: The run configuration dictionary.
     """
@@ -127,12 +127,14 @@ def get_output_experiment_dir(
     return run_output_dir
 
 
-def get_tags(context: AssetExecutionContext, run_config: dict[str, Any]) -> dict:
+def get_tags(
+    context: AssetExecutionContext | OpExecutionContext, run_config: dict[str, Any]
+) -> dict:
     """
     Extracts tags from the Dagster execution context.
 
     Args:
-        context (AssetExecutionContext): The Dagster execution context.
+        context (AssetExecutionContext|OpExecutionContext): The Dagster execution context.
         run_config (dict[str, Any]): Dagster run configuration.
 
     Returns:

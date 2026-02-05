@@ -1,21 +1,19 @@
 """Unit tests for backbone training ops."""
 
-from unittest.mock import MagicMock, patch
-
 import pytest
 
-from dagster import build_op_context
 from flowanalyzer.backbone.configs import EvaluateModelConfig, TrainModelConfig
-from flowanalyzer.backbone.ops.training import (
-    evaluate_backbone_model_op,
+from flowanalyzer.backbone.ops.get_dataset_data import (
     get_test_files_op,
     get_train_files_op,
     get_validation_files_op,
     load_datasets_metadata_op,
+)
+from flowanalyzer.backbone.ops.model_training import (
+    evaluate_backbone_model_op,
     log_backbone_model_op,
     train_backbone_model_op,
 )
-from flowanalyzer.datasets.configs import LoadDatasetConfig
 from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata
 from flowanalyzer.utils.filenames import Dirnames
 

@@ -4,13 +4,14 @@ This module contains op-based job definitions for training backbone models from 
 """
 
 from dagster import job
-
-from flowanalyzer.backbone.ops.training import (
-    evaluate_backbone_model_op,
+from flowanalyzer.backbone.ops.get_dataset_data import (
     get_test_files_op,
     get_train_files_op,
     get_validation_files_op,
     load_datasets_metadata_op,
+)
+from flowanalyzer.backbone.ops.model_training import (
+    evaluate_backbone_model_op,
     log_backbone_model_op,
     train_backbone_model_op,
 )
