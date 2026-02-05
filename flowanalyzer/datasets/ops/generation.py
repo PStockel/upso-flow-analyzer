@@ -124,9 +124,7 @@ def preprocess_dataset_op(
         ValueError: If sub_folder is not train_dataset, test_dataset, or validation_dataset.
         ValueError: If sensor_files list is empty.
     """
-    if not sensor_files:
-        raise ValueError("Cannot preprocess dataset: sensor_files list is empty")
-
+    # Validate sub_folder first (config validation)
     if config.sub_folder not in [
         Dirnames.train_dataset,
         Dirnames.test_dataset,
@@ -136,6 +134,10 @@ def preprocess_dataset_op(
             f"sub_folder must be one of '{Dirnames.train_dataset}', "
             f"'{Dirnames.test_dataset}', or '{Dirnames.validation_dataset}'"
         )
+
+    # Then validate input data
+    if not sensor_files:
+        raise ValueError("Cannot preprocess dataset: sensor_files list is empty")
 
     preprocessing_config: DatasetPipelineConfig = context.resources.dataset_pipeline_config
     dataset_name = preprocessing_config.get_dataset_name()
