@@ -29,7 +29,7 @@ def job_backbone_training_ops():
 
     The job supports concurrent execution with different configurations.
     """
-    # Load metadata for all three dataset splits
+    # Load metadata for all three dataset splits (returns 3 separate outputs)
     train_metadata, test_metadata, val_metadata = load_datasets_metadata_op()
 
     # Collect sensor files for each split

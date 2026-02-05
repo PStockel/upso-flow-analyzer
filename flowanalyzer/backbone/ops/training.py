@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from torch.utils.data import DataLoader
 
-from dagster import OpExecutionContext, op
+from dagster import OpExecutionContext, Out, Output, op
 from flowanalyzer.backbone.configs import EvaluateModelConfig, TrainModelConfig
 from flowanalyzer.backbone.ops.bscandataset import embed_bscan_dataset
 from flowanalyzer.backbone.ops.evaluation import evaluate_embeddings
@@ -24,19 +24,28 @@ from flowanalyzer.utils.ioutils import get_max_batch_size
 from flowanalyzer.versioning.utils import save_config_to_run
 
 
-@op(required_resource_keys={"dataset_storage"})
+@op(
+    required_resource_keys={"dataset_storage"},
+    out={
+        "train_metadata": Out(dagster_type=DatasetMetadata),
+        "test_metadata": Out(dagster_type=DatasetMetadata),
+        "val_metadata": Out(dagster_type=DatasetMetadata),
+    },
+)
 def load_datasets_metadata_op(
     context: OpExecutionContext,
     config: LoadDatasetConfig,
-) -> tuple[DatasetMetadata, DatasetMetadata, DatasetMetadata]:
+):
     """Load metadata for train, test, and validation datasets for backbone model training.
 
     Args:
         context: Dagster op execution context providing resources and logging.
         config: Configuration specifying dataset name and version.
 
-    Returns:
-        Tuple of (train_metadata, test_metadata, val_metadata) DatasetMetadata objects.
+    Yields:
+        train_metadata: Training dataset metadata
+        test_metadata: Test dataset metadata
+        val_metadata: Validation dataset metadata
 
     Raises:
         FileNotFoundError: If metadata files cannot be found in storage.
@@ -64,7 +73,9 @@ def load_datasets_metadata_op(
         f"test ({Dirnames.test_dataset}), and validation ({Dirnames.validation_dataset}) datasets"
     )
 
-    return metadata_train, metadata_test, metadata_val
+    yield Output(metadata_train, output_name="train_metadata")
+    yield Output(metadata_test, output_name="test_metadata")
+    yield Output(metadata_val, output_name="val_metadata")
 
 
 @op(required_resource_keys={"dataset_storage"})
