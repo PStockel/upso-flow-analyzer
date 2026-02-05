@@ -4,9 +4,7 @@ import pytest
 
 from flowanalyzer.backbone.configs import EvaluateModelConfig, TrainModelConfig
 from flowanalyzer.backbone.ops.get_dataset_data import (
-    get_test_files_op,
-    get_train_files_op,
-    get_validation_files_op,
+    get_dataset_files_op,
     load_datasets_metadata_op,
 )
 from flowanalyzer.backbone.ops.model_training import (
@@ -63,22 +61,10 @@ def test_load_datasets_metadata_op_structure():
     assert "val_metadata" in load_datasets_metadata_op.output_dict
 
 
-def test_get_train_files_op_structure():
-    """Test that get_train_files_op has correct structure."""
-    assert hasattr(get_train_files_op, "required_resource_keys")
-    assert "dataset_storage" in get_train_files_op.required_resource_keys
-
-
-def test_get_validation_files_op_structure():
-    """Test that get_validation_files_op has correct structure."""
-    assert hasattr(get_validation_files_op, "required_resource_keys")
-    assert "dataset_storage" in get_validation_files_op.required_resource_keys
-
-
-def test_get_test_files_op_structure():
-    """Test that get_test_files_op has correct structure."""
-    assert hasattr(get_test_files_op, "required_resource_keys")
-    assert "dataset_storage" in get_test_files_op.required_resource_keys
+def test_get_dataset_files_op_structure():
+    """Test that get_dataset_files_op has correct structure."""
+    assert hasattr(get_dataset_files_op, "required_resource_keys")
+    assert "dataset_storage" in get_dataset_files_op.required_resource_keys
 
 
 def test_train_backbone_model_op_structure():

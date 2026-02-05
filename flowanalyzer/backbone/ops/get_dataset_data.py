@@ -9,6 +9,42 @@ from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata, load_data
 from flowanalyzer.utils.filenames import Dirnames
 
 
+@op(required_resource_keys={"dataset_storage"})
+def get_dataset_files_op(
+    context: OpExecutionContext,
+    metadata: DatasetMetadata,
+) -> list[EmatSensorDataFile]:
+    """
+    Collect and load test EMAT dataset files for backbone model evaluation for a given dataset
+    metadata.
+
+    Args:
+        context: Dagster op execution context.
+        metadata: Dataset metadata containing configuration and file info.
+
+    Returns:
+        List of EMAT sensor data files.
+
+    Raises:
+        FileNotFoundError: If dataset files cannot be found in storage.
+    """
+    context.log.info(f"Config for {metadata.name} dataset {metadata.sub_dir}")
+
+    files = collect_all_sensor_files(
+        data_storage=context.resources.dataset_storage,
+        sub_directory=Path(*[metadata.name, metadata.sub_dir, Dirnames.iq_cleaned]),
+        filter_str=metadata.config["filter_str"],
+        file_extension=metadata.config["file_extension"],
+        logger=context.log,
+    )
+
+    context.log.info(
+        f"Registered {len(files)} {metadata.sub_dir} files for backbone model "
+        f"processing in dataset '{metadata.name}'"
+    )
+    return files
+
+
 @op(
     required_resource_keys={"dataset_storage"},
     out={
@@ -61,100 +97,3 @@ def load_datasets_metadata_op(
     yield Output(metadata_train, output_name="train_metadata")
     yield Output(metadata_test, output_name="test_metadata")
     yield Output(metadata_val, output_name="val_metadata")
-
-
-@op(required_resource_keys={"dataset_storage"})
-def get_train_files_op(
-    context: OpExecutionContext,
-    metadata: DatasetMetadata,
-) -> list[EmatSensorDataFile]:
-    """Collect and load training EMAT dataset files for backbone model training.
-
-    Args:
-        context: Dagster op execution context providing resources and logging.
-        metadata: Dataset metadata containing configuration and file info.
-
-    Returns:
-        List of EMAT sensor data files for training.
-
-    Raises:
-        FileNotFoundError: If dataset files cannot be found in storage.
-    """
-    context.log.info(f"Config for train dataset: {metadata.config}")
-
-    train_files = collect_all_sensor_files(
-        data_storage=context.resources.dataset_storage,
-        sub_directory=Path(*[metadata.name, metadata.sub_dir, Dirnames.iq_cleaned]),
-        filter_str=metadata.config["filter_str"],
-        file_extension=metadata.config["file_extension"],
-        logger=context.log,
-    )
-
-    context.log.info(
-        f"Registered {len(train_files)} training files for training the backbone model"
-    )
-    return train_files
-
-
-@op(required_resource_keys={"dataset_storage"})
-def get_validation_files_op(
-    context: OpExecutionContext,
-    metadata: DatasetMetadata,
-) -> list[EmatSensorDataFile]:
-    """Collect and load validation EMAT dataset files for backbone model training.
-
-    Args:
-        context: Dagster op execution context providing resources and logging.
-        metadata: Dataset metadata containing configuration and file info.
-
-    Returns:
-        List of EMAT sensor data files for validation.
-
-    Raises:
-        FileNotFoundError: If dataset files cannot be found in storage.
-    """
-    context.log.info(f"Config for validation dataset: {metadata.config}")
-
-    val_files = collect_all_sensor_files(
-        data_storage=context.resources.dataset_storage,
-        sub_directory=Path(*[metadata.name, metadata.sub_dir, Dirnames.iq_cleaned]),
-        filter_str=metadata.config["filter_str"],
-        file_extension=metadata.config["file_extension"],
-        logger=context.log,
-    )
-
-    context.log.info(
-        f"Registered {len(val_files)} validation files for training the backbone model"
-    )
-    return val_files
-
-
-@op(required_resource_keys={"dataset_storage"})
-def get_test_files_op(
-    context: OpExecutionContext,
-    metadata: DatasetMetadata,
-) -> list[EmatSensorDataFile]:
-    """Collect and load test EMAT dataset files for backbone model evaluation.
-
-    Args:
-        context: Dagster op execution context providing resources and logging.
-        metadata: Dataset metadata containing configuration and file info.
-
-    Returns:
-        List of EMAT sensor data files for testing.
-
-    Raises:
-        FileNotFoundError: If dataset files cannot be found in storage.
-    """
-    context.log.info(f"Config for test dataset: {metadata.config}")
-
-    test_files = collect_all_sensor_files(
-        data_storage=context.resources.dataset_storage,
-        sub_directory=Path(*[metadata.name, metadata.sub_dir, Dirnames.iq_cleaned]),
-        filter_str=metadata.config["filter_str"],
-        file_extension=metadata.config["file_extension"],
-        logger=context.log,
-    )
-
-    context.log.info(f"Registered {len(test_files)} test files for training the backbone model")
-    return test_files

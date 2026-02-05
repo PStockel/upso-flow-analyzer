@@ -5,9 +5,7 @@ This module contains op-based job definitions for training backbone models from 
 
 from dagster import job
 from flowanalyzer.backbone.ops.get_dataset_data import (
-    get_test_files_op,
-    get_train_files_op,
-    get_validation_files_op,
+    get_dataset_files_op,
     load_datasets_metadata_op,
 )
 from flowanalyzer.backbone.ops.model_training import (
@@ -34,9 +32,9 @@ def job_backbone_training_ops():
     train_metadata, test_metadata, val_metadata = load_datasets_metadata_op()
 
     # Collect sensor files for each split
-    train_files = get_train_files_op(train_metadata)
-    val_files = get_validation_files_op(val_metadata)
-    test_files = get_test_files_op(test_metadata)
+    train_files = get_dataset_files_op.alias("get_train_files_op")(metadata=train_metadata)
+    val_files = get_dataset_files_op.alias("get_validation_files_op")(metadata=val_metadata)
+    test_files = get_dataset_files_op.alias("get_test_files_op")(metadata=test_metadata)
 
     # Train the model
     trained_model = train_backbone_model_op(train_files, train_metadata, val_files, val_metadata)
