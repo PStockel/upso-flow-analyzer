@@ -14,9 +14,6 @@ from flowanalyzer.automation.decorators import (
     with_mlflow_config_saving,
     with_mlflow_parameter_saving,
 )
-from flowanalyzer.automation.hooks import (
-    failure_hook_cleanup_job_run_folder,
-)
 from flowanalyzer.data.configs import (
     CleaningConfig,
     LoadMeasurementsConfig,
@@ -104,72 +101,64 @@ def load_fingerprint_model_op(
     },
 )
 @with_mlflow_config_saving
-def save_fitting_configs_op(
+def transfer_preprocessing_configs_op(
     context: OpExecutionContext,
     fp_model: BaseAutoEncoder,
-) -> tuple[LoadMeasurementsConfig, CleaningConfig, SamplingConfig]:
-    """Save the fitting configs used for preprocessing.
+) -> tuple[
+    Output[LoadMeasurementsConfig],
+    Output[CleaningConfig],
+    Output[SamplingConfig],
+]:
+    """Transfer preprocessing configs from base model to new MLflow run.
 
-    Attempts to load preprocessing configurations from the base model's MLflow run.
-    If not found, falls back to the preprocessing config from resources.
+    Attempts to load configurations from the base model's MLflow run artifacts.
+    If not found, falls back to preprocessing config from resources.
+    The configs are automatically saved to the new MLflow run via decorator.
 
     Args:
         context: Dagster op execution context providing resources and logging.
         fp_model: The base fingerprint model containing run_id for config loading.
 
     Returns:
-        Tuple containing:
-            - LoadMeasurementsConfig: Configuration for loading measurements
-            - CleaningConfig: Configuration for cleaning sensor data
-            - SamplingConfig: Configuration for sampling sensor data
+        Tuple containing LoadMeasurementsConfig, CleaningConfig, and SamplingConfig.
+        These are automatically logged to MLflow by @with_mlflow_config_saving decorator.
     """
     preprocessing_config: FPPreprocessingConfig = context.resources.fp_preprocessing_config
 
-    # Try to load cleaning config from model run, fallback to preprocessing config
-    try:
-        cleaning_config = load_config_from_run(
-            config_class=CleaningConfig,
-            run_id=fp_model.run_id,
-            subdir="",
-            logger=context.log,
-        )
-    except FileNotFoundError:
-        context.log.info(
-            "CleaningConfig not found in model run artifacts. Using preprocessing config settings."
-        )
-        cleaning_config = preprocessing_config.get_cleaning_config()
+    def load_config_or_fallback(config_class, fallback_getter, config_name):
+        """Load config from model run or fallback to preprocessing config."""
+        try:
+            return load_config_from_run(
+                config_class=config_class,
+                run_id=fp_model.run_id,
+                subdir="",
+                logger=context.log,
+            )
+        except FileNotFoundError:
+            context.log.info(
+                f"{config_name} not found in model run artifacts. "
+                "Using preprocessing config settings."
+            )
+            return fallback_getter()
 
-    # Try to load sampling config from model run, fallback to preprocessing config
-    try:
-        sampling_config = load_config_from_run(
-            config_class=SamplingConfig,
-            run_id=fp_model.run_id,
-            subdir="",
-            logger=context.log,
-        )
-    except FileNotFoundError:
-        context.log.info(
-            "SamplingConfig not found in model run artifacts. Using preprocessing config settings."
-        )
-        sampling_config = preprocessing_config.get_sampling_config()
-
-    # Try to load measurements config from model run, fallback to preprocessing config
-    try:
-        load_measurements_config = load_config_from_run(
-            config_class=LoadMeasurementsConfig,
-            run_id=fp_model.run_id,
-            subdir="",
-            logger=context.log,
-        )
-    except FileNotFoundError:
-        context.log.info(
-            "LoadMeasurementsConfig not found in model run artifacts. "
-            "Using preprocessing config settings."
-        )
-        load_measurements_config = preprocessing_config.get_load_measurements_config()
+    cleaning_config = load_config_or_fallback(
+        CleaningConfig,
+        preprocessing_config.get_cleaning_config,
+        "CleaningConfig",
+    )
+    sampling_config = load_config_or_fallback(
+        SamplingConfig,
+        preprocessing_config.get_sampling_config,
+        "SamplingConfig",
+    )
+    loading_config = load_config_or_fallback(
+        LoadMeasurementsConfig,
+        preprocessing_config.get_load_measurements_config,
+        "LoadMeasurementsConfig",
+    )
 
     return (
-        Output(load_measurements_config, output_name="loading_config"),
+        Output(loading_config, output_name="loading_config"),
         Output(cleaning_config, output_name="cleaning_config"),
         Output(sampling_config, output_name="sampling_config"),
     )
@@ -177,7 +166,6 @@ def save_fitting_configs_op(
 
 @op(
     required_resource_keys={"output_storage", "fp_preprocessing_config", "mlflow_resource"},
-    hooks={failure_hook_cleanup_job_run_folder},
 )
 @with_mlflow_parameter_saving
 def fit_normalization_parameters_op(
@@ -210,7 +198,6 @@ def fit_normalization_parameters_op(
     """
     preprocessing_config: FPPreprocessingConfig = context.resources.fp_preprocessing_config
 
-    # Check and adjust batch size based on sensor files
     batch_size = check_batch_size_for_bscan(
         sensor_files=sensor_files,
         measurements_to_load=preprocessing_config.measurements_to_load,
@@ -219,7 +206,6 @@ def fit_normalization_parameters_op(
         cleaned=False,
     )
 
-    # Initialize normalization parameters
     normalization_parameters = BscanNormalizationParams(
         metric=preprocessing_config.normalization_metric,
     )
@@ -276,31 +262,6 @@ def fit_normalization_parameters_op(
     )
 
     return normalization_parameters
-
-
-@op(required_resource_keys={"mlflow_resource"})
-def train_fingerprint_model_op(
-    context: OpExecutionContext,
-    fp_model: BaseAutoEncoder,
-) -> BaseAutoEncoder:
-    """Train the fingerprint model.
-
-    This is a placeholder op that wraps the model training logic.
-    The actual training is triggered by the model's train() method.
-
-    Args:
-        context: Dagster op execution context providing resources and logging.
-        fp_model: The fingerprint model to train.
-
-    Returns:
-        The trained fingerprint model.
-    """
-    context.log.info(f"Training fingerprint model: {fp_model.name}")
-
-    # Model training happens through the fp_model asset's set_configuration logic
-    # This op simply passes the model through after any training is completed
-
-    return fp_model
 
 
 @op(required_resource_keys={"mlflow_resource"})
