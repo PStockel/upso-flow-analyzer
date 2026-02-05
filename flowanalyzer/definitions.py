@@ -94,6 +94,7 @@ from flowanalyzer.fingerprint.assets_fitting import (
 )
 from flowanalyzer.fingerprint.assets_inference import fp_fingerprints
 from flowanalyzer.fingerprint.configs import FPPreprocessingConfig
+from flowanalyzer.fingerprint.jobs import job_fingerprint_fitting_ops
 from flowanalyzer.flowregime.assets import datahandler_files, direct_signal_magnitudes
 from flowanalyzer.model.assets_pretrained import pretrained_backbone
 from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
@@ -322,6 +323,7 @@ def get_job_list():
         job_backbone_training,
         job_backbone_training_ops,
         job_fingerprint_fitting,
+        job_fingerprint_fitting_ops,
         job_fingerprint_inference,
         job_preprocess_reference,
         job_preprocess_gaslift,
