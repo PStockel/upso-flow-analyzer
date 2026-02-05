@@ -51,13 +51,13 @@ from flowanalyzer.backbone.assets import (
     backbone_trained_model,
     backbone_val_files,
 )
+from flowanalyzer.backbone.jobs import job_backbone_training_ops
 from flowanalyzer.data.assets import get_sensor_files
 from flowanalyzer.datasets.assets import (
     dataset_normalization_parameters,
     dataset_preprocessed,
     dataset_test_references,
 )
-from flowanalyzer.backbone.jobs import job_backbone_training_ops
 from flowanalyzer.datasets.configs import DatasetPipelineConfig
 from flowanalyzer.datasets.jobs import job_generate_dataset_ops
 from flowanalyzer.emlichheim.assets import (
@@ -127,8 +127,8 @@ job_generate_dataset = define_asset_job(
     name=Jobnames.dataset_generation,
     selection=[
         get_sensor_files,
-        dataset_preprocessed,
         dataset_normalization_parameters,
+        dataset_preprocessed,
         dataset_test_references,
     ],
     description="Job to generate datasets for backbone training.",

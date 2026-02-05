@@ -4,13 +4,12 @@ This module contains op-based job definitions for generating datasets from EMAT 
 """
 
 from dagster import job
-
 from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
-from flowanalyzer.datasets.ops.generation import (
+from flowanalyzer.datasets.ops.get_normalization_params import (
     compute_normalization_parameters_op,
-    load_test_references_op,
-    preprocess_dataset_op,
 )
+from flowanalyzer.datasets.ops.preprocessing import preprocess_dataset_op
+from flowanalyzer.datasets.ops.reference import load_test_references_op
 
 
 @job
