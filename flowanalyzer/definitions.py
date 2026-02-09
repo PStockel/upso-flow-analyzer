@@ -51,6 +51,10 @@ from flowanalyzer.backbone.assets import (
     backbone_trained_model,
     backbone_val_files,
 )
+from flowanalyzer.autocalibration.jobs import (
+    job_autocalibration_inference_ops,
+    job_autocalibration_train_ops,
+)
 from flowanalyzer.backbone.jobs import job_backbone_training_ops
 from flowanalyzer.data.assets import get_sensor_files
 from flowanalyzer.datasets.assets import (
@@ -332,6 +336,8 @@ def get_job_list():
         job_preprocess_reference,
         job_preprocess_gaslift,
         job_autocalibration_train,
+        job_autocalibration_inference_ops,
+        job_autocalibration_train_ops,
         job_autocalibration_inference,
         job_autocalibration_test,
         job_pretrained_backbone,
