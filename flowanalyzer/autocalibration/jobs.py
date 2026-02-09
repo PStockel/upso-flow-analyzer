@@ -5,16 +5,19 @@ Includes jobs for training models, running inference on new data, and evaluating
 """
 
 from dagster import job
-
 from flowanalyzer.autocalibration.ops.inference import (
     collect_embedding_files_op as collect_embedding_files_inference_op,
+)
+from flowanalyzer.autocalibration.ops.inference import (
     correct_temperature_inference_op,
     detect_outliers_inference_op,
     estimate_flows_inference_op,
     load_autocalibration_models_op,
-    load_embeddings_op as load_embeddings_inference_op,
     normalize_embeddings_inference_op,
     preprocess_embeddings_inference_op,
+)
+from flowanalyzer.autocalibration.ops.inference import (
+    load_embeddings_op as load_embeddings_inference_op,
 )
 from flowanalyzer.autocalibration.ops.training import (
     aggregate_embeddings_with_references_op,
@@ -27,8 +30,8 @@ from flowanalyzer.autocalibration.ops.training import (
     fit_outlier_detection_op,
     fit_preprocessing_op,
     fit_temperature_correction_op,
-    load_embeddings_op,
     load_embedding_references_op,
+    load_embeddings_op,
     normalize_embeddings_op,
     normalize_references_op,
     train_autocalibration_model_op,
@@ -104,7 +107,6 @@ def job_autocalibration_train_ops():
         aggregated_embeddings,
         aggregated_references,
     )
-    preprocessing_config = preprocessing_result.preprocessing_config
     preprocessing_params = preprocessing_result.preprocessing_parameters
     preprocessed_embeddings = apply_preprocessing_op(
         aggregated_embeddings,
@@ -172,15 +174,15 @@ def job_autocalibration_inference_ops():
     empty_processed_files_op()
     save_sensor_configuration_op()
     embedding_files = collect_embedding_files_inference_op()
-    embeddings, embedding_model_dict = load_embeddings_inference_op(embedding_files)
+    embeddings, _ = load_embeddings_inference_op(embedding_files)
 
     # Stage 2: Model Loading
     (
         autocalibration_model,
-        embedding_loading_config,
+        _,
         embedding_normalization_params,
         flow_normalization_params,
-        preprocessing_config,
+        _,
         preprocessing_params,
         temperature_correction_model,
         outlier_detection_model,

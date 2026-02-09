@@ -5,7 +5,6 @@ organized into logical stages: data loading, filtering/normalization, preprocess
 correction models, and final model training.
 """
 
-import logging
 from pathlib import Path
 
 from dagster import OpExecutionContext, Out, op
@@ -31,6 +30,7 @@ from flowanalyzer.autocalibration.ops.preprocessing.crosscorr import CrossCorrPr
 from flowanalyzer.autocalibration.ops.preprocessing.gramschmidt import (
     GramSchmidtPreprocessing,
 )
+from flowanalyzer.autocalibration.ops.preprocessing.well_filtering import filter_for_wells
 from flowanalyzer.autocalibration.ops.reference_filtering import filter_reference
 from flowanalyzer.autocalibration.ops.temperature_correction import (
     TemperatureCorrectionModel,
@@ -46,7 +46,6 @@ from flowanalyzer.data.flow.reference import (
 )
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
-from flowanalyzer.autocalibration.ops.preprocessing.well_filtering import filter_for_wells
 from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
     AbstractAutoCalibrationModel,
 )
@@ -58,7 +57,6 @@ from flowanalyzer.model.versioning import (
 )
 from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
-
 
 # ============================================================================
 # STAGE 1: DATA LOADING OPS
@@ -545,9 +543,8 @@ def apply_preprocessing_op(
         logger=context.log,
     )
 
-    context.log.info(
-        f"Applied preprocessing to {sum(len(v) for v in preprocessed_embeddings.values())} embeddings."
-    )
+    total_embeddings = sum(len(v) for v in preprocessed_embeddings.values())
+    context.log.info(f"Applied preprocessing to {total_embeddings} embeddings.")
     return preprocessed_embeddings
 
 
@@ -634,9 +631,8 @@ def apply_temperature_correction_op(
         logger=context.log,
     )
 
-    context.log.info(
-        f"Applied temperature correction to {sum(len(v) for v in corrected_embeddings.values())} embeddings."
-    )
+    total_corrected = sum(len(v) for v in corrected_embeddings.values())
+    context.log.info(f"Applied temperature correction to {total_corrected} embeddings.")
     return corrected_embeddings
 
 

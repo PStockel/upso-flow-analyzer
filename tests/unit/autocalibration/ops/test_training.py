@@ -8,13 +8,11 @@ import numpy as np
 import pytest
 
 from flowanalyzer.autocalibration.configs import (
-    AcModelConfig,
     AcPreprocessingConfig,
     AcTemperatureCorrectionConfig,
     AggregationConfig,
     EmbeddingNormalizationConfig,
     FlowNormalizationConfig,
-    LoadEmbeddingsConfig,
     OutlierDetectionConfig,
     ReferencePreprocessingConfig,
 )
@@ -32,8 +30,6 @@ from flowanalyzer.autocalibration.ops.temperature_correction import (
 )
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
-from flowanalyzer.data.sensor.file import EmatSensorDataFile
-
 
 # ============================================================================
 # Test Fixtures
@@ -65,9 +61,9 @@ def mock_flow_data():
         "oil": [],
     }
 
-    for phase in reference_data.keys():
+    for phase, value in reference_data.items():
         for i in range(100):
-            reference_data[phase].append(
+            value.append(
                 FlowData(
                     phase_name=phase,
                     timestamp=float(i * 10),

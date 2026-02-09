@@ -8,11 +8,9 @@ The inference pipeline loads trained autocalibration models and applies them to
 new embedding data to estimate flow rates.
 """
 
-import logging
 from pathlib import Path
 
 from dagster import OpExecutionContext, Out, op
-
 from flowanalyzer.autocalibration.configs import (
     AcPreprocessingConfig,
     LoadEmbeddingsConfig,
@@ -26,7 +24,7 @@ from flowanalyzer.autocalibration.ops.preprocessing.crosscorr import CrossCorrPr
 from flowanalyzer.autocalibration.ops.preprocessing.gramschmidt import GramSchmidtPreprocessing
 from flowanalyzer.autocalibration.ops.temperature_correction import TemperatureCorrectionModel
 from flowanalyzer.automation.utils import update_processed_timestamps
-from flowanalyzer.data.configs import EmatSensorFilesConfig, LoadReferencesConfig
+from flowanalyzer.data.configs import EmatSensorFilesConfig
 from flowanalyzer.data.flow.flowdata import FlowData, save_flowdata_to_files
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
@@ -310,7 +308,7 @@ def normalize_embeddings_inference_op(
     Args:
         context: Dagster op execution context providing resources and logging.
         embeddings: List of embeddings to normalize.
-        embedding_normalization_params: Normalization parameters from load_autocalibration_models_op.
+        embedding_normalization_params: Normalization parameters from training.
 
     Returns:
         List of normalized Embedding objects.
@@ -438,7 +436,7 @@ def correct_temperature_inference_op(
     Args:
         context: Dagster op execution context providing resources and logging.
         preprocessed_embeddings: Dictionary of embeddings organized by phase.
-        temperature_correction_model: Temperature correction model from load_autocalibration_models_op.
+        temperature_correction_model: Temperature correction model from training.
 
     Returns:
         Dictionary of temperature-corrected embeddings organized by phase.

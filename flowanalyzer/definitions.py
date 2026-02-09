@@ -33,6 +33,10 @@ from flowanalyzer.autocalibration.assets_train import (
     ac_references_normalized_train,
     ac_temperature_correction_model,
 )
+from flowanalyzer.autocalibration.jobs import (
+    job_autocalibration_inference_ops,
+    job_autocalibration_train_ops,
+)
 from flowanalyzer.automation.assets import sensor_configuration
 from flowanalyzer.automation.sensors import (
     autocalibration_inference_sensor,
@@ -50,10 +54,6 @@ from flowanalyzer.backbone.assets import (
     backbone_train_files,
     backbone_trained_model,
     backbone_val_files,
-)
-from flowanalyzer.autocalibration.jobs import (
-    job_autocalibration_inference_ops,
-    job_autocalibration_train_ops,
 )
 from flowanalyzer.backbone.jobs import job_backbone_training_ops
 from flowanalyzer.data.assets import get_sensor_files
