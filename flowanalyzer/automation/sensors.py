@@ -20,7 +20,7 @@ from flowanalyzer.utils.jobhistory import store_error_message, store_job_history
 
 @sensor(
     name="fingerprint_inference_sensor",
-    job_name=Jobnames.fingerprint_inference,
+    job_name=Jobnames.fingerprint_inference_ops,
     minimum_interval_seconds=180,
     required_resource_keys={"emat_input_storage", "output_storage", "configuration_storage"},
 )
@@ -39,7 +39,7 @@ def fingerprint_inference_sensor(context: SensorEvaluationContext):
     """
     run_requests = fingerprint_job_sensor(
         context=context,
-        job_name=Jobnames.fingerprint_inference,
+        job_name=Jobnames.fingerprint_inference_ops,
         config_storage=context.resources.configuration_storage,
     )
     return SensorResult(run_requests=run_requests, cursor=context.cursor)
