@@ -2,7 +2,6 @@
 description: Extract learnings from conversation and update agent instructions
 agent: general
 subtask: true
-model: anthropic/claude-3-5-sonnet-20241022
 ---
 
 # Learn Command - Extract and Integrate Conversation Learnings
