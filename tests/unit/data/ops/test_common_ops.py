@@ -31,7 +31,10 @@ def test_collect_sensor_files_op_success(tmp_path):
     )
 
     context = build_op_context(
-        resources={"emat_input_storage": storage},
+        resources={
+            "emat_input_storage": storage,
+            "set_configuration": False,
+        },
     )
 
     result = collect_sensor_files_op(context, config)
@@ -61,7 +64,10 @@ def test_collect_sensor_files_op_with_filter(tmp_path):
     )
 
     context = build_op_context(
-        resources={"emat_input_storage": storage},
+        resources={
+            "emat_input_storage": storage,
+            "set_configuration": False,
+        },
     )
 
     result = collect_sensor_files_op(context, config)
@@ -82,7 +88,10 @@ def test_collect_sensor_files_op_no_files_found(tmp_path):
     )
 
     context = build_op_context(
-        resources={"emat_input_storage": storage},
+        resources={
+            "emat_input_storage": storage,
+            "set_configuration": False,
+        },
     )
 
     with pytest.raises(FileNotFoundError):
@@ -105,10 +114,42 @@ def test_collect_sensor_files_op_logs_info(tmp_path):
 
     mock_logger = MagicMock()
     context = build_op_context(
-        resources={"emat_input_storage": storage},
+        resources={
+            "emat_input_storage": storage,
+            "set_configuration": False,
+        },
     )
     context._log = mock_logger
 
     collect_sensor_files_op(context, config)
 
     assert mock_logger.info.call_count >= 2
+
+
+def test_collect_sensor_files_op_config_mode(tmp_path):
+    """Test collect_sensor_files_op returns empty list in configuration mode."""
+    storage = LocalDataStorage(base_path=str(tmp_path))
+
+    # Create some test files that would normally be collected
+    test_file = tmp_path / "sensor_20250822_120000_001.hdf5"
+    test_file.write_bytes(b"mock data")
+
+    config = EmatSensorFilesConfig(
+        start_time="2025-08-22 00:00:00",
+        stop_time="2025-08-23 00:00:00",
+        filter_string="sensor",
+        file_extension=".hdf5",
+    )
+
+    # Create context with set_configuration=True
+    context = build_op_context(
+        resources={
+            "emat_input_storage": storage,
+            "set_configuration": True,
+        },
+    )
+
+    result = collect_sensor_files_op(context, config)
+
+    # Should return empty list in configuration mode
+    assert result == []

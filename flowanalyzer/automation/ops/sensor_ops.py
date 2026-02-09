@@ -11,32 +11,22 @@ from flowanalyzer.utils.filenames import Filenames
 from flowanalyzer.utils.storeutils import store_in_json, store_in_yaml
 
 
-@op(
-    required_resource_keys={
-        "output_storage",
-        "configuration_storage",
-        "set_configuration",
-        "empty_processed",
-    }
-)
-def load_sensor_configuration_op(context: OpExecutionContext) -> bool:
-    """Load or save sensor configuration for automated job triggers.
+@op(required_resource_keys={"output_storage", "empty_processed"})
+def empty_processed_files_op(context: OpExecutionContext) -> None:
+    """Clear processed files list to allow reprocessing of sensor data.
 
-    This op handles two different modes:
-    1. **Empty processed files** (when empty_processed=True): Clears the processed
-       files list to allow reprocessing of all files.
-    2. **Save configuration** (when set_configuration=True): Saves the current run
-       configuration to a YAML file for future sensor-triggered runs.
+    This op empties the processed files JSON list, which tracks which sensor files
+    have already been processed by the job. Clearing this list allows all files to
+    be reprocessed from the start.
 
-    When neither mode is active, this op returns immediately (used during actual
-    sensor-triggered inference runs where configuration is already loaded).
+    Typical use case: When you want to reprocess historical data with new model
+    parameters or after fixing a bug in the processing pipeline.
 
     Args:
         context: Dagster op execution context providing resources and logging.
 
     Returns:
-        bool: True if configuration was saved or processed files were emptied,
-              False otherwise (normal inference mode).
+        None
 
     Note:
         This op is shared across all sensor-triggered jobs in Phases 4, 6, and 12:
@@ -44,27 +34,61 @@ def load_sensor_configuration_op(context: OpExecutionContext) -> bool:
         - job_autocalibration_inference_ops
         - job_emlichheim_inference_ops
     """
-    # Empty processed files if requested
     if context.resources.empty_processed:
         output_store: DataStorage = context.resources.output_storage
         file_path = f"{context.job_def.name}/{Filenames.processed_files_json}"
         store_in_json(
             output_storage=output_store,
             file_path=file_path,
-            data=[],
+            data={},
         )
         context.log.info(f"Emptied processed files list in {file_path}")
+    else:
+        context.log.info("Skipping empty processed files (not requested)")
 
-    # Save configuration for sensor-triggered runs if requested
+
+@op(required_resource_keys={"configuration_storage", "set_configuration"})
+def save_sensor_configuration_op(context: OpExecutionContext) -> None:
+    """Save current job configuration for sensor-triggered runs.
+
+    When set_configuration=True, this op saves the current run configuration to a
+    YAML file in the configuration storage. This saved configuration will be used by
+    sensors to trigger future inference runs automatically.
+
+    The configuration is modified before saving:
+    - set_configuration is set to False (to prevent recursive config saving)
+    - empty_processed is set to False (to prevent automatic list clearing)
+
+    Configuration file naming: {job_name}_sen_{sensor_id}_exp_{experiment_id}.yaml
+
+    Args:
+        context: Dagster op execution context providing resources and logging.
+
+    Returns:
+        None
+
+    Note:
+        This op is shared across all sensor-triggered jobs in Phases 4, 6, and 12:
+        - job_fingerprint_inference_ops
+        - job_autocalibration_inference_ops
+        - job_emlichheim_inference_ops
+
+    Warning:
+        When set_configuration=True, the job should NOT perform actual inference work.
+        This mode is ONLY for saving the sensor configuration. Other ops should skip
+        their processing when set_configuration=True.
+    """
     if context.resources.set_configuration:
         config_store: DataStorage = context.resources.configuration_storage
 
         run_config = context.run_config
-        # Disable set_configuration and empty_processed for future runs
+
+        # Disable set_configuration and empty_processed for sensor configurations to avoid
+        # accidentally saving config or emptying processed files on sensor-triggered runs
         run_config["resources"]["set_configuration"]["config"]["save_as_sensor_config"] = False
         run_config["resources"]["empty_processed"]["config"]["empty_processed"] = False
 
-        # Extract sensor and experiment IDs
+        # Extract sensor and experiment IDs for file naming
         sensor_id = run_config["resources"]["output_storage"]["config"]["sensor_id"]
         experiment_id = run_config["resources"]["output_storage"]["config"]["experiment_id"]
 
@@ -77,7 +101,5 @@ def load_sensor_configuration_op(context: OpExecutionContext) -> bool:
             data=dict(run_config),
         )
         context.log.info(f"Saved job configuration to {file_path}")
-        return True
-
-    # Normal inference mode - configuration already loaded by sensor
-    return False
+    else:
+        context.log.info("Skipping configuration save (normal inference mode)")

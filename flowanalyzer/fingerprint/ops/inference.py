@@ -15,64 +15,13 @@ from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list
 from flowanalyzer.data.sensor.embedding import save_embeddings_to_hdf5
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.fingerprint.configs import FingerprintProcessingConfig, ModelConfig
+from flowanalyzer.fingerprint.configs import FingerprintProcessingConfig
 from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
 from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
 from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
-from flowanalyzer.model.utils import check_sensorid_and_experimentid, get_model_from_class
-from flowanalyzer.utils.dagsterutils import get_run_config
-from flowanalyzer.utils.filenames import Jobnames
 from flowanalyzer.utils.ioutils import check_batch_size_for_file
 from flowanalyzer.versioning.utils import load_config_from_run, load_parameters_from_run
-
-
-@op(required_resource_keys={"mlflow_resource", "set_configuration"})
-def load_fingerprint_model_op(
-    context: OpExecutionContext,
-    config: ModelConfig,
-) -> BaseAutoEncoder | None:
-    """Load fingerprint model from MLflow for inference.
-
-    Loads a fingerprint model either from a specific run_id, registered model version,
-    or registered model alias. When not in set_configuration mode and for inference
-    jobs, validates that sensor and experiment IDs match the model's training data.
-
-    Args:
-        context: Dagster op execution context providing resources and logging.
-        config: Model configuration with run_id, registered_model_name, version, or alias.
-
-    Returns:
-        Loaded BaseAutoEncoder model, or None if in set_configuration mode.
-
-    Raises:
-        ValueError: If sensor/experiment ID mismatch during inference.
-
-    Note:
-        This is a duplicate of the fitting op but kept separate for clarity and
-        potential future divergence in inference-specific logic.
-    """
-    if not context.resources.set_configuration:
-        fingerprint_model = get_model_from_class(
-            model_name=config.registered_model_name,
-            run_id=config.run_id,
-            version=config.version,
-            alias=config.alias,
-        )
-
-        # Validate sensor/experiment IDs for inference jobs
-        if context.job_def.name == Jobnames.fingerprint_inference_ops:
-            run_config = get_run_config(context)
-            check_sensorid_and_experimentid(
-                run_config=run_config, model_name=fingerprint_model.registered_name
-            )
-
-        if fingerprint_model is None:
-            context.log.error(f"No module found for model {config.registered_model_name}")
-
-        return fingerprint_model
-
-    return None
 
 
 @op(
