@@ -1,7 +1,5 @@
 """Integration tests for backbone training job."""
 
-import pytest
-
 from flowanalyzer.backbone.jobs import job_backbone_training_ops
 
 

@@ -4,8 +4,6 @@ This module contains op definitions for running fingerprint inference on EMAT se
 - Loading fingerprint models from MLflow
 - Computing embeddings/fingerprints from sensor files
 - Saving embeddings to HDF5 storage
-
-These ops are used in sensor-triggered jobs that process new EMAT sensor data in real-time.
 """
 
 from dagster import OpExecutionContext, op
@@ -58,7 +56,10 @@ def compute_fingerprints_op(
     Note:
         This op skips processing when set_configuration=True (configuration-only mode).
     """
-    if not context.resources.set_configuration:
+    if context.resources.set_configuration:
+        context.log.info("Skipping fingerprint computation (configuration mode)")
+
+    else:
         # Load preprocessing configs from the model's training run
         loading_config = load_config_from_run(
             run_id=fp_model.run_id,
@@ -163,4 +164,4 @@ def compute_fingerprints_op(
 
             context.log.info(f"Finished processing batch {batch_index + 1} of {len(batch_list)}")
 
-    context.log.info("Finished processing all batches.")
+        context.log.info("Finished processing all batches.")

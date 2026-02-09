@@ -12,12 +12,14 @@ from flowanalyzer.automation.ops.sensor_ops import (
 from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
 from flowanalyzer.fingerprint.ops.fitting import (
     fit_normalization_parameters_op,
-    load_fingerprint_model_op,
-    log_fingerprint_model_op,
     transfer_preprocessing_configs_op,
 )
 from flowanalyzer.fingerprint.ops.inference import (
     compute_fingerprints_op,
+)
+from flowanalyzer.fingerprint.ops.model_ops import (
+    load_fingerprint_model_op,
+    log_fingerprint_model_op,
 )
 from flowanalyzer.utils.filenames import Jobnames
 

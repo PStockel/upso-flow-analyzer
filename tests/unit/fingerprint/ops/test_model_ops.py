@@ -1,4 +1,4 @@
-"""Unit tests for fingerprint fitting ops."""
+"""Unit tests for fingerprint model ops."""
 
 from unittest.mock import MagicMock, patch
 
@@ -6,23 +6,12 @@ import pytest
 
 from dagster import build_op_context
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
-from flowanalyzer.fingerprint.configs import FPPreprocessingConfig, ModelConfig, ModelLoggingConfig
-from flowanalyzer.fingerprint.ops.fitting import load_fingerprint_model_op, log_fingerprint_model_op
+from flowanalyzer.fingerprint.configs import ModelConfig, ModelLoggingConfig
+from flowanalyzer.fingerprint.ops.model_ops import (
+    load_fingerprint_model_op,
+    log_fingerprint_model_op,
+)
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
-
-
-@pytest.fixture
-def mock_context():
-    """Create a mock OpExecutionContext for testing."""
-    context = build_op_context(
-        resources={
-            "mlflow_resource": MagicMock(mlflow_run_id="test_run_id"),
-            "set_configuration": False,
-            "fp_preprocessing_config": FPPreprocessingConfig(),
-            "output_storage": MagicMock(),
-        }
-    )
-    return context
 
 
 @pytest.fixture
@@ -44,11 +33,10 @@ def mock_sensor_files():
 class TestLoadFingerprintModelOp:
     """Tests for load_fingerprint_model_op."""
 
-    @patch("flowanalyzer.fingerprint.ops.fitting.get_model_from_class")
-    @patch("flowanalyzer.fingerprint.ops.fitting.Jobnames")
-    def test_load_model_with_config(self, mock_jobnames, mock_get_model):
-        """Test loading a model with valid configuration."""
-        # Create a context without job_def access requirements
+    @patch("flowanalyzer.fingerprint.ops.model_ops.get_model_from_class")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.Jobnames")
+    def test_load_model_normal_mode(self, mock_jobnames, mock_get_model):
+        """Test loading a model in normal (non-configuration) mode."""
         context = build_op_context(
             resources={
                 "mlflow_resource": MagicMock(mlflow_run_id="test_run_id"),
@@ -62,7 +50,7 @@ class TestLoadFingerprintModelOp:
         mock_get_model.return_value = mock_model
 
         # Mock Jobnames to avoid job_def access
-        mock_jobnames.fingerprint_inference = "fingerprint_inference"
+        mock_jobnames.fingerprint_inference_ops = "01_job_fingerprint_inference_ops"
 
         config = ModelConfig(
             registered_model_name="fp-test-model",
@@ -83,7 +71,7 @@ class TestLoadFingerprintModelOp:
             alias="champion",
         )
 
-    def test_load_model_with_set_configuration(self):
+    def test_load_model_configuration_mode(self):
         """Test that model is not loaded when set_configuration is True."""
         context = build_op_context(
             resources={
@@ -91,23 +79,99 @@ class TestLoadFingerprintModelOp:
                 "set_configuration": True,
             }
         )
-        config = ModelConfig()
+        config = ModelConfig(
+            registered_model_name="fp-test-model",
+        )
 
         result = load_fingerprint_model_op(context, config)
 
         assert result is None
 
+    @patch("flowanalyzer.fingerprint.ops.model_ops.check_sensorid_and_experimentid")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.get_run_config")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.get_model_from_class")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.Jobnames")
+    def test_load_model_validates_sensor_id_for_inference_job(
+        self,
+        mock_jobnames,
+        mock_get_model,
+        mock_get_run_config,
+        mock_check_sensor_id,
+    ):
+        """Test that sensor/experiment ID validation happens for inference jobs."""
+        context = build_op_context(
+            resources={
+                "mlflow_resource": MagicMock(mlflow_run_id="test_run_id"),
+                "set_configuration": False,
+            }
+        )
+
+        mock_model = MagicMock(spec=BaseAutoEncoder)
+        mock_model.registered_name = "fp-test-model"
+        mock_get_model.return_value = mock_model
+
+        # Set job name to inference job
+        mock_jobnames.fingerprint_inference_ops = "01_job_fingerprint_inference_ops"
+        mock_get_run_config.return_value = {"test": "config"}
+
+        config = ModelConfig(registered_model_name="fp-test-model")
+
+        # Mock job_def to return inference job name
+        mock_job_def = MagicMock()
+        mock_job_def.name = "01_job_fingerprint_inference_ops"
+
+        with patch.object(type(context), "job_def", property(lambda self: mock_job_def)):
+            load_fingerprint_model_op(context, config)
+
+        # Should call validation for inference jobs
+        mock_check_sensor_id.assert_called_once_with(
+            run_config={"test": "config"}, model_name="fp-test-model"
+        )
+
+    @patch("flowanalyzer.fingerprint.ops.model_ops.get_model_from_class")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.Jobnames")
+    def test_load_model_skips_validation_for_fitting_job(
+        self,
+        mock_jobnames,
+        mock_get_model,
+    ):
+        """Test that sensor/experiment ID validation is skipped for non-inference jobs."""
+        context = build_op_context(
+            resources={
+                "mlflow_resource": MagicMock(mlflow_run_id="test_run_id"),
+                "set_configuration": False,
+            }
+        )
+
+        mock_model = MagicMock(spec=BaseAutoEncoder)
+        mock_model.registered_name = "fp-test-model"
+        mock_get_model.return_value = mock_model
+
+        mock_jobnames.fingerprint_inference_ops = "01_job_fingerprint_inference_ops"
+
+        config = ModelConfig(registered_model_name="fp-test-model")
+
+        # Mock job_def to return fitting job name (not inference)
+        mock_job_def = MagicMock()
+        mock_job_def.name = "00_job_fingerprint_fitting_ops"
+
+        with patch.object(type(context), "job_def", property(lambda self: mock_job_def)):
+            result = load_fingerprint_model_op(context, config)
+
+        # Should return model without validation
+        assert result == mock_model
+
 
 class TestLogFingerprintModelOp:
     """Tests for log_fingerprint_model_op."""
 
-    @patch("flowanalyzer.fingerprint.ops.fitting.register_fingerprintfitting_run")
-    @patch("flowanalyzer.fingerprint.ops.fitting.log_sensor_data")
-    @patch("flowanalyzer.fingerprint.ops.fitting.log_dagster_run_config")
-    @patch("flowanalyzer.fingerprint.ops.fitting.set_model_name_tag")
-    @patch("flowanalyzer.fingerprint.ops.fitting.log_abstract_model")
-    @patch("flowanalyzer.fingerprint.ops.fitting.get_tags")
-    @patch("flowanalyzer.fingerprint.ops.fitting.get_run_config")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.register_fingerprintfitting_run")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.log_sensor_data")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.log_dagster_run_config")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.set_model_name_tag")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.log_abstract_model")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.get_tags")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.get_run_config")
     def test_log_model_without_registration(
         self,
         mock_get_config,
@@ -159,13 +223,13 @@ class TestLogFingerprintModelOp:
         mock_fp_model.log_model.assert_called_once()
         mock_register.assert_not_called()
 
-    @patch("flowanalyzer.fingerprint.ops.fitting.register_fingerprintfitting_run")
-    @patch("flowanalyzer.fingerprint.ops.fitting.log_sensor_data")
-    @patch("flowanalyzer.fingerprint.ops.fitting.log_dagster_run_config")
-    @patch("flowanalyzer.fingerprint.ops.fitting.set_model_name_tag")
-    @patch("flowanalyzer.fingerprint.ops.fitting.log_abstract_model")
-    @patch("flowanalyzer.fingerprint.ops.fitting.get_tags")
-    @patch("flowanalyzer.fingerprint.ops.fitting.get_run_config")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.register_fingerprintfitting_run")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.log_sensor_data")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.log_dagster_run_config")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.set_model_name_tag")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.log_abstract_model")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.get_tags")
+    @patch("flowanalyzer.fingerprint.ops.model_ops.get_run_config")
     def test_log_model_with_registration(
         self,
         mock_get_config,
