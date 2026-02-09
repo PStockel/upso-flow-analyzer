@@ -142,3 +142,30 @@ class CleanedReferenceOutputConfig(Config):
     """
 
     file_extension: str = "parquet"
+
+
+class PreprocessReferenceOpConfig(Config):
+    """Composite configuration for the reference preprocessing op job.
+
+    This configuration class bundles all sub-configurations needed for the
+    complete reference preprocessing pipeline, allowing unified configuration
+    management for the job_preprocess_reference_ops job.
+
+    Attributes:
+        load_raw_references: Configuration for loading raw reference data.
+        align_time: Configuration for time alignment and windowing.
+        well_filter: Configuration for segmentation by well/cluster.
+        cleaned_output: Configuration for output file format and storage.
+    """
+
+    load_raw_references: LoadRawReferencesConfig = Field(default_factory=LoadRawReferencesConfig)
+    align_time: AlignTimeConfig = Field(
+        default_factory=lambda: AlignTimeConfig(
+            time_window=TimeWindowConfig(),
+            compute_unix_timestamp=ComputeUnixTimestampConfig(),
+        )
+    )
+    well_filter: WellFilterConfig = Field(default_factory=WellFilterConfig)
+    cleaned_output: CleanedReferenceOutputConfig = Field(
+        default_factory=CleanedReferenceOutputConfig
+    )

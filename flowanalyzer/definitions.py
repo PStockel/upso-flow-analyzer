@@ -114,6 +114,7 @@ from flowanalyzer.preprocess_reference.assets import (
     reference_standardized,
     reference_time_aligned,
 )
+from flowanalyzer.preprocess_reference.jobs import job_preprocess_reference_ops
 from flowanalyzer.resources import (
     MlflowTrackingWithRunName,
     configuration_storage,
@@ -334,6 +335,7 @@ def get_job_list():
         job_fingerprint_inference,
         job_fingerprint_inference_ops,
         job_preprocess_reference,
+        job_preprocess_reference_ops,
         job_preprocess_gaslift,
         job_autocalibration_train,
         job_autocalibration_inference_ops,
