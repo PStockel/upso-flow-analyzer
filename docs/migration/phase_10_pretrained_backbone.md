@@ -1,10 +1,10 @@
 # Phase 10: Pretrained Backbone Registration Job
 
-**Job**: `job_pretrained_backbone` → `job_pretrained_backbone_ops`  
-**Sensor Triggered**: No  
+**Job**: `job_pretrained_backbone` → `job_pretrained_backbone_ops`\
+**Sensor Triggered**: No\
 **Complexity**: Very Low (1 asset)
 
----
+______________________________________________________________________
 
 ## Current Assets
 
@@ -12,7 +12,7 @@ Located in `flowanalyzer/model/assets_pretrained.py`:
 
 1. `pretrained_backbone` - Register pretrained model to MLflow
 
----
+______________________________________________________________________
 
 ## Target Structure
 
@@ -22,17 +22,18 @@ Located in `flowanalyzer/model/assets_pretrained.py`:
 
 **Jobs**: `flowanalyzer/model/jobs.py`
 
----
+______________________________________________________________________
 
 ## Op Definitions
 
 ### `register_pretrained_backbone_op`
+
 - **Input**: Config with model path, name, version
 - **Output**: MLflow run_id
 - **Logic**: Load PyTorch model and register to MLflow
 - **Resources**: `mlflow_resource`
 
----
+______________________________________________________________________
 
 ## Implementation Checklist
 
@@ -47,7 +48,7 @@ Located in `flowanalyzer/model/assets_pretrained.py`:
 - [ ] Test in Dagster UI
 - [ ] Commit: `feat(model): migrate pretrained backbone registration to op job`
 
----
+______________________________________________________________________
 
 ## Notes
 

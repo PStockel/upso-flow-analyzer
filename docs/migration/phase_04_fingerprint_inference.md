@@ -1,21 +1,21 @@
 # Phase 4: Fingerprint Inference Job
 
-**Job**: `job_fingerprint_inference` → `job_fingerprint_inference_ops`  
-**Sensor Triggered**: **YES** ⚠️  
+**Job**: `job_fingerprint_inference` → `job_fingerprint_inference_ops`\
+**Sensor Triggered**: **YES** ⚠️\
 **Complexity**: Medium (4 assets)
 
----
+______________________________________________________________________
 
 ## Current Assets
 
 Located in `flowanalyzer/fingerprint/`:
 
 1. `sensor_configuration` - Load sensor config (from `automation/assets.py`)
-2. `get_sensor_files` - Collect sensor files
-3. `fp_model` - Load fingerprint model from MLflow
-4. `fp_fingerprints` - Compute and save fingerprints
+1. `get_sensor_files` - Collect sensor files
+1. `fp_model` - Load fingerprint model from MLflow
+1. `fp_fingerprints` - Compute and save fingerprints
 
----
+______________________________________________________________________
 
 ## Target Structure
 
@@ -24,6 +24,7 @@ Located in `flowanalyzer/fingerprint/`:
 **Ops**: `flowanalyzer/fingerprint/ops/inference.py`
 
 **Shared Ops**: `flowanalyzer/automation/ops/sensor_ops.py` (CREATED IN THIS PHASE)
+
 ```python
 @op
 def load_sensor_configuration_op(...)
@@ -35,15 +36,17 @@ def load_sensor_configuration_op(...)
 ### Shared Ops (from Phase 1)
 
 Import from `flowanalyzer/data/ops/common_ops.py`:
+
 ```python
 from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
 ```
 
----
+______________________________________________________________________
 
 ## Op Definitions
 
 ### `load_sensor_configuration_op`
+
 - **CREATE** in `flowanalyzer/automation/ops/sensor_ops.py` (SHARED)
 - Will be reused in Phases 6 and 12
 - **Input**: Config (may be empty if `set_configuration=True`)
@@ -51,27 +54,31 @@ from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
 - **Resources**: `set_configuration`, `configuration_storage`
 
 ### `collect_sensor_files_op`
+
 - **IMPORT** from `flowanalyzer.data.ops.common_ops` (created in Phase 1)
 
 ### `load_fingerprint_model_op`
+
 - **Input**: Config with MLflow model reference (run_id/version)
 - **Output**: Loaded PyTorch model
 - **Logic**: Load from MLflow registry
 - **Resources**: `mlflow_resource`, `output_storage`
 
 ### `compute_fingerprints_op`
+
 - **Input**: Sensor files, model, configs
 - **Output**: Computed embeddings/fingerprints
 - **Logic**: Reuse inference logic from `assets_inference.py`
 - **Resources**: `output_storage`, `fp_preprocessing_config`
 
----
+______________________________________________________________________
 
 ## Sensor Update
 
 **File**: `flowanalyzer/automation/sensors.py`
 
 Update `fingerprint_inference_sensor`:
+
 ```python
 @sensor(
     name="fingerprint_inference_sensor",
@@ -83,10 +90,11 @@ Update `fingerprint_inference_sensor`:
 **File**: `flowanalyzer/automation/fingerprint.py`
 
 Update `fingerprint_job_sensor()`:
+
 - Adjust config structure for ops (may need `run_config` format change)
 - Ensure proper handling of different sensor/experiment configs
 
----
+______________________________________________________________________
 
 ## Implementation Checklist
 
@@ -108,7 +116,7 @@ Update `fingerprint_job_sensor()`:
 - [ ] Test sensor triggering in Dagster UI
 - [ ] Commit: `feat(fingerprint): migrate fingerprint inference to op job and update sensor`
 
----
+______________________________________________________________________
 
 ## Notes
 

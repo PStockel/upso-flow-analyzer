@@ -1,19 +1,19 @@
 # Phase 14: Flow Regime Estimation Job
 
-**Job**: `job_flowregime_estimation` → `job_flowregime_estimation_ops`  
-**Sensor Triggered**: No  
+**Job**: `job_flowregime_estimation` → `job_flowregime_estimation_ops`\
+**Sensor Triggered**: No\
 **Complexity**: Low (2 assets)
 
----
+______________________________________________________________________
 
 ## Current Assets
 
 Located in `flowanalyzer/flowregime/assets.py`:
 
 1. `datahandler_files` - Collect datahandler result files
-2. `direct_signal_magnitudes` - Estimate flow regime from magnitudes
+1. `direct_signal_magnitudes` - Estimate flow regime from magnitudes
 
----
+______________________________________________________________________
 
 ## Target Structure
 
@@ -23,22 +23,24 @@ Located in `flowanalyzer/flowregime/assets.py`:
 
 **Jobs**: `flowanalyzer/flowregime/jobs.py`
 
----
+______________________________________________________________________
 
 ## Op Definitions
 
 ### `collect_datahandler_files_op`
+
 - **Input**: Config with file paths/filters
 - **Output**: `list[Path]` to datahandler result files
 - **Resources**: `datahandler_input_storage`
 
 ### `estimate_flow_regime_op`
+
 - **Input**: Datahandler files, config
 - **Output**: Flow regime estimations
 - **Logic**: Extract direct signal magnitudes and estimate regime
 - **Resources**: `output_storage`
 
----
+______________________________________________________________________
 
 ## Implementation Checklist
 
@@ -54,7 +56,7 @@ Located in `flowanalyzer/flowregime/assets.py`:
 - [ ] Test in Dagster UI
 - [ ] Commit: `feat(flowregime): migrate flow regime estimation to op job`
 
----
+______________________________________________________________________
 
 ## Notes
 

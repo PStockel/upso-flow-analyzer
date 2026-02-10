@@ -1,22 +1,22 @@
 # Phase 3: Fingerprint Fitting Job
 
-**Job**: `job_fingerprint_fitting` → `job_fingerprint_fitting_ops`  
-**Sensor Triggered**: No  
+**Job**: `job_fingerprint_fitting` → `job_fingerprint_fitting_ops`\
+**Sensor Triggered**: No\
 **Complexity**: Medium (5 assets)
 
----
+______________________________________________________________________
 
 ## Current Assets
 
 Located in `flowanalyzer/fingerprint/`:
 
 1. `get_sensor_files` - Collect sensor files (from `data/assets.py`)
-2. `fp_save_fitting_configs` - Save preprocessing configs
-3. `fp_normalization_parameters` - Fit normalization parameters
-4. `fp_model` - Train fingerprint model
-5. `fp_model_logged` - Log model to MLflow
+1. `fp_save_fitting_configs` - Save preprocessing configs
+1. `fp_normalization_parameters` - Fit normalization parameters
+1. `fp_model` - Train fingerprint model
+1. `fp_model_logged` - Log model to MLflow
 
----
+______________________________________________________________________
 
 ## Target Structure
 
@@ -29,40 +29,46 @@ Located in `flowanalyzer/fingerprint/`:
 ### Shared Ops (from Phase 1)
 
 Import from `flowanalyzer/data/ops/common_ops.py`:
+
 ```python
 from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
 ```
 
----
+______________________________________________________________________
 
 ## Op Definitions
 
 ### `collect_sensor_files_op`
+
 - **IMPORT** from `flowanalyzer.data.ops.common_ops` (created in Phase 1)
 - Do NOT recreate this op
 
 ### `save_fitting_configs_op`
+
 - **Input**: Config objects
 - **Output**: Saved config paths
 - **Resources**: `output_storage`
 
 ### `fit_normalization_parameters_op`
+
 - **Input**: Sensor files, configs
 - **Output**: `BscanNormalizationParams`
 - **Logic**: Reuse `flowanalyzer/fingerprint/ops/normalizationbatched.py`
 - **Resources**: `fp_preprocessing_config`
 
 ### `train_fingerprint_model_op`
+
 - **Input**: Sensor files, normalization params
 - **Output**: Trained fingerprint model
 - **Resources**: `mlflow_resource`
 
 ### `log_fingerprint_model_op`
+
 - **Input**: Trained model, configs
 - **Output**: MLflow run_id/version
 - **Resources**: `mlflow_resource`
 
----
+______________________________________________________________________
 
 ## Implementation Checklist
 
@@ -79,7 +85,7 @@ from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
 - [ ] Test in Dagster UI
 - [ ] Commit: `feat(fingerprint): migrate fingerprint fitting to op job`
 
----
+______________________________________________________________________
 
 ## Notes
 

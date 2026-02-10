@@ -1,19 +1,19 @@
 # Phase 11: Emlichheim Fitting Job
 
-**Job**: `job_emlichheim_fitting` → `job_emlichheim_fitting_ops`  
-**Sensor Triggered**: No  
+**Job**: `job_emlichheim_fitting` → `job_emlichheim_fitting_ops`\
+**Sensor Triggered**: No\
 **Complexity**: Low (2 assets)
 
----
+______________________________________________________________________
 
 ## Current Assets
 
 Located in `flowanalyzer/emlichheim/assets.py`:
 
 1. `get_sensor_files` - Collect sensor files
-2. `em_logged_noise_cleaning_model` - Fit and log noise cleaning transfer function
+1. `em_logged_noise_cleaning_model` - Fit and log noise cleaning transfer function
 
----
+______________________________________________________________________
 
 ## Target Structure
 
@@ -26,29 +26,33 @@ Located in `flowanalyzer/emlichheim/assets.py`:
 ### Shared Ops (from Phase 1)
 
 Import from `flowanalyzer/data/ops/common_ops.py`:
+
 ```python
 from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
 ```
 
----
+______________________________________________________________________
 
 ## Op Definitions
 
 ### `collect_sensor_files_op`
+
 - **IMPORT** from `flowanalyzer.data.ops.common_ops` (created in Phase 1)
 
 ### `fit_noise_cleaning_model_op`
+
 - **Input**: Sensor files, config
 - **Output**: Fitted transfer function parameters
 - **Logic**: Reuse `emlichheim/ops/transfer_function.py`
 - **Resources**: `output_storage`
 
 ### `log_noise_cleaning_model_op`
+
 - **Input**: Transfer function params
 - **Output**: Saved model path
 - **Resources**: `output_storage`, `mlflow_resource`
 
----
+______________________________________________________________________
 
 ## Implementation Checklist
 
@@ -65,7 +69,7 @@ from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
 - [ ] Test in Dagster UI
 - [ ] Commit: `feat(emlichheim): migrate emlichheim fitting to op job`
 
----
+______________________________________________________________________
 
 ## Notes
 
