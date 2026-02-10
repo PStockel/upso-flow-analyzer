@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: [ "3.12" ]
+        python-version: [ "3.13" ]
         os: [ ubuntu-latest, windows-latest ]
     runs-on:  ${{ matrix.os }}
     timeout-minutes: 30
@@ -70,7 +70,7 @@ jobs:
           uv run pytest --cov-report=term-missing:skip-covered --cov-report=html:htmlcov --cov-report=json:results/coverage.json --cov=flowanalyzer --junitxml=results/test-results-${{ matrix.python-version }}-${{matrix.os}}.xml tests/ | tee pytest-coverage.txt
 
       - name: ⬇️ Download Coverage from Target Base
-        if: github.event_name == 'pull_request' && matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        if: github.event_name == 'pull_request' && matrix.python-version == '3.13' && matrix.os == 'ubuntu-latest'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TARGET_BRANCH: ${{ github.base_ref }}
@@ -79,21 +79,21 @@ jobs:
           gh run download -n coverage-data -b "$TARGET_BRANCH" --dir results-base || echo "No coverage artifact found on $TARGET_BRANCH yet."
 
       - name: 📝 Prepare Coverage Comment
-        if: github.event_name == 'pull_request' && matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        if: github.event_name == 'pull_request' && matrix.python-version == '3.13' && matrix.os == 'ubuntu-latest'
 
         run: uv run .github/scripts/compare_coverage.py
         env:
           TARGET_BRANCH: ${{ github.base_ref }}
 
       - name: 💬 Post Coverage Comment
-        if: github.event_name == 'pull_request' && matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        if: github.event_name == 'pull_request' && matrix.python-version == '3.13' && matrix.os == 'ubuntu-latest'
         uses: marocchino/sticky-pull-request-comment@v2
         with:
           header: coverage-report
           path: coverage-summary.md
 
       - name: 📤 Upload Coverage Data (Reference)
-        if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        if: matrix.python-version == '3.13' && matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v6
         with:
           name: coverage-data
@@ -102,7 +102,7 @@ jobs:
           retention-days: 90  # max retention of GitHub Actions artifacts
 
       - name: 📤 Upload HTML Report
-        if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        if: matrix.python-version == '3.13' && matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v6
         with:
           name: coverage-html-report

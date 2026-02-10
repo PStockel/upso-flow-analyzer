@@ -1,6 +1,6 @@
 module "naming" {
   source  = "registry.terraform.io/azure/naming/azurerm"
-  version = "v0.4.2"
+  version = "0.4.3"
   suffix = [
     "upso-flow-analyzer",
     var.environment,
@@ -46,7 +46,7 @@ module "aks_workload_identity_external_secrets" {
 
 module "keyvault" {
   source  = "Azure/avm-res-keyvault-vault/azurerm"
-  version = "0.10.1"
+  version = "0.10.2"
 
   location            = data.azurerm_resource_group.rg.location
   name                = module.naming.key_vault.name_unique

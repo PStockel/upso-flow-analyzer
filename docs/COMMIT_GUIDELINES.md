@@ -81,7 +81,7 @@ Pre-commit hooks are used to automatically check and format your code before it 
 - **check json**: Validate JSON files.
 - **check toml**: Validate TOML files.
 - **fix end of files**: Ensure files end with a newline.
-- **no-commit-to-branch**: Protects main & develop branch from direct commits.
+- **no-commit-to-branch**: Protects main branch from direct commits.
 - **check-added-large-files**: Checks that no files larger than 5000kb are committed
 - **checkmake**: Validate Makefiles.
 - **nbqa**: Validate and format Markdown cells in notebooks.
@@ -90,16 +90,10 @@ Pre-commit will automatically make formatting changes to your code, which you ca
 
 Please make sure you resolve all issues before committing.
 
-If you want to perform a **quick quality check** at any time, run
+If you want to perform a **quick quality check** and want ruff to automatically fix everything it can (including formatting), run
 
 ```sh
-make qc
-```
-
-or, if you want ruff to automatically fix everything it can (including formatting), run
-
-```sh
-make qc_fix
+poe qc
 ```
 
 *BUT: Even though, tools like ruff can take care of many issues on their own, please make sure

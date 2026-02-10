@@ -8,6 +8,7 @@ from typing import BinaryIO
 import onnx
 import onnxruntime
 import torch
+from torch.export import Dim
 
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.utils.filenames import Dirnames
@@ -23,19 +24,20 @@ def export_pytorch_to_onnx(
         test_input (torch.Tensor): A sample input tensor for tracing the model.
         onnx_path (Path | io.BytesIO): Path or BytesIO stream to save the ONNX model.
     """
+    batch_size = Dim("batch_size", min=1)
     with torch.no_grad():
         torch.onnx.export(
             model,
             test_input,
             onnx_path,
             export_params=True,
-            opset_version=11,
-            do_constant_folding=True,
-            input_names=["input"],
-            output_names=["output"],
-            dynamic_axes={"input": {0: "batch_size"}, "output": {0: "batch_size"}},
-            verbose=False,
+            opset_version=21,
+            input_names=["input_tensor"],
+            output_names=["output_tensor"],
+            dynamic_shapes={"input_tensor": {0: batch_size}},
             training=torch.onnx.TrainingMode.EVAL,
+            verify=True,
+            optimize=True,
         )
 
 
