@@ -9,6 +9,8 @@ from flowanalyzer.model.utils import get_model_from_class, set_model_name_tag
 from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run_config
 from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
 
+
+# TODO: Caution! this is never used!
 PRETRAINED_CLASSES = {
     "pretrainedresnet": PretrainedResNetAutoEncoder,
     "pretrainedvit": PretrainedViTAutoEncoder,

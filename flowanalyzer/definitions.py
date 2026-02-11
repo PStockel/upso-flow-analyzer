@@ -55,7 +55,10 @@ from flowanalyzer.backbone.assets import (
     backbone_trained_model,
     backbone_val_files,
 )
-from flowanalyzer.backbone.jobs import job_backbone_training_ops
+from flowanalyzer.backbone.jobs import (
+    job_backbone_training_ops,
+    job_register_pretrained_backbone_ops,
+)
 from flowanalyzer.data.assets import get_sensor_files
 from flowanalyzer.datasets.configs import DatasetPipelineConfig
 from flowanalyzer.datasets.jobs import job_generate_dataset_ops
@@ -99,7 +102,6 @@ from flowanalyzer.fingerprint.jobs import (
 )
 from flowanalyzer.flowregime.assets import datahandler_files, direct_signal_magnitudes
 from flowanalyzer.model.assets_pretrained import pretrained_backbone
-from flowanalyzer.model.jobs import job_register_pretrained_backbone_ops
 from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,

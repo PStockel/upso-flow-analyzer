@@ -1,7 +1,6 @@
 """Ops for pretrained model registration to MLflow."""
 
 from dagster import OpExecutionContext, op
-
 from flowanalyzer.model.configs import PretrainedModelConfig
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.utils import get_model_from_class, set_model_name_tag
@@ -27,12 +26,10 @@ def register_pretrained_backbone_op(
     Returns:
         MLflow run ID where the model was registered.
     """
-    # Load the pretrained model
     encoder: BaseAutoEncoder = get_model_from_class(
         model_name=config.model_name,
     )
 
-    # Log the model to MLflow
     encoder.log_model(
         input_tensor=None,
     )
@@ -40,15 +37,13 @@ def register_pretrained_backbone_op(
     context.log.info(f"Logging pretrained {config.model_name} model to MLflow")
     run_id = context.resources.mlflow_resource.mlflow_run_id
 
-    # Get run configuration and tags
-    run_config = get_run_config(context)
+    run_config = get_run_config(context=context)
     log_abstract_model(
         model=encoder,
         run_id=run_id,
         tags=get_tags(context, run_config=run_config),
     )
 
-    # Set model name tag for tracking
     set_model_name_tag(
         job_name=context.job_name,
         model=encoder,
@@ -56,7 +51,6 @@ def register_pretrained_backbone_op(
         logger=context.log,
     )
 
-    # Log the Dagster run configuration
     log_dagster_run_config(run_config)
 
     return run_id

@@ -13,6 +13,7 @@ from flowanalyzer.backbone.ops.model_training import (
     log_backbone_model_op,
     train_backbone_model_op,
 )
+from flowanalyzer.backbone.ops.registration import register_pretrained_backbone_op
 from flowanalyzer.utils.filenames import Jobnames
 
 
@@ -34,3 +35,12 @@ def job_backbone_training_ops():
     evaluated_model = evaluate_backbone_model_op(test_files, test_metadata, trained_model)
 
     log_backbone_model_op(evaluated_model, train_metadata)
+
+
+@job(
+    name=Jobnames.register_pretrained_backbone_ops,
+    description="Register pretrained backbone model to MLflow.",
+)
+def job_register_pretrained_backbone_ops():
+    """Register pretrained backbone model for fingerprint calculation."""
+    register_pretrained_backbone_op()

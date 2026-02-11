@@ -1,13 +1,14 @@
 """Integration tests for backbone training job."""
 
 from flowanalyzer.backbone.jobs import job_backbone_training_ops
+from flowanalyzer.utils.filenames import Jobnames
 
 
 def test_job_backbone_training_ops_definition():
     """Test that job_backbone_training_ops is properly defined."""
     assert job_backbone_training_ops is not None
     assert hasattr(job_backbone_training_ops, "name")
-    assert job_backbone_training_ops.name == "job_backbone_training_ops"
+    assert job_backbone_training_ops.name == Jobnames.backbone_training_ops
 
 
 def test_job_backbone_training_ops_has_ops():
