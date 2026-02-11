@@ -16,6 +16,12 @@ variable "environment" {
   default     = "dev"
 }
 
+variable "git_repo" {
+  type        = string
+  description = "The Git repository name"
+  default     = "upso-flow-analyzer"
+}
+
 variable "storage_account_name" {
   type        = string
   description = "The name of the storage account."
@@ -33,3 +39,4 @@ variable "iot_data_storage_account_container_name" {
   description = "The name of the storage account container containing input data."
   default     = "iothub"
 }
+

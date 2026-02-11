@@ -79,6 +79,8 @@ module "data_storage_account" {
       subresource_name   = "blob"
     }
   }
+
+  tags = local.base_tags
 }
 
 resource "azurerm_role_assignment" "result_data" {
