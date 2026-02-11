@@ -108,7 +108,6 @@ class Jobnames:
     backbone_training: str = "51_job_backbone_training"
     backbone_training_ops: str = "51_job_backbone_training_ops"
     register_pretrained_backbone: str = "52_job_register_pretrained_backbone"
-    register_pretrained_backbone_ops: str = "52_job_register_pretrained_backbone_ops"
     feature_extraction: str = "60_job_feature_extraction"
     emlichheim_fitting: str = "70_job_exp_emlichheim_fitting"
     emlichheim_inference: str = "71_job_exp_emlichheim_inference"

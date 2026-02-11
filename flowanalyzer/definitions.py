@@ -101,7 +101,6 @@ from flowanalyzer.fingerprint.jobs import (
     job_fingerprint_inference_ops,
 )
 from flowanalyzer.flowregime.assets import datahandler_files, direct_signal_magnitudes
-from flowanalyzer.model.assets_pretrained import pretrained_backbone
 from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
@@ -129,13 +128,6 @@ from flowanalyzer.resources import (
 from flowanalyzer.utils.filenames import Jobnames
 
 # BACKBONE
-job_pretrained_backbone = define_asset_job(
-    name=Jobnames.register_pretrained_backbone,
-    selection=[pretrained_backbone],
-    description="Job to log a pretrained backbone model.",
-)
-
-
 job_backbone_training = define_asset_job(
     name=Jobnames.backbone_training,
     selection=[
@@ -325,7 +317,6 @@ def get_job_list():
         job_autocalibration_train_ops,
         job_autocalibration_inference,
         job_autocalibration_test,
-        job_pretrained_backbone,
         job_register_pretrained_backbone_ops,
         job_emlichheim_fitting,
         job_emlichheim_inference,
@@ -379,7 +370,6 @@ def get_assets_list():
         backbone_trained_model,
         backbone_evaluated_model,
         backbone_logged_model,
-        pretrained_backbone,
         # FINGERPRINT ASSETS
         fp_model,
         fp_save_fitting_configs,
@@ -431,7 +421,6 @@ def get_assets_list():
         # OTHER ASSETS
         sensor_configuration,
         get_sensor_files,
-        pretrained_backbone,
         # Ehmlichheim Assets
         em_doppler_signals_processed,
         em_noise_cleaning_model,
