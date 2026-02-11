@@ -1,12 +1,12 @@
 ops:
-  dataset_preprocessed:
+  preprocess_dataset_op:
     config:
       sub_folder: train
-  dataset_test_references:
+  load_test_references_op:
     config:
       file_extension: .csv
       filter_str: ""
-  get_sensor_files:
+  collect_sensor_files_op:
     config:
       file_extension: .hdf5
       filter_string: mux_config
