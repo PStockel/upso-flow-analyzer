@@ -14,7 +14,7 @@ from flowanalyzer.utils.filenames import Jobnames
 
 
 @job(
-    name=Jobnames.dataset_generation_ops,
+    name=Jobnames.dataset_generation,
     description="Job to generate datasets for backbone training.",
 )
 def job_generate_dataset_ops():

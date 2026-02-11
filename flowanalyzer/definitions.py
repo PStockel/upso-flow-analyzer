@@ -57,11 +57,6 @@ from flowanalyzer.backbone.assets import (
 )
 from flowanalyzer.backbone.jobs import job_backbone_training_ops
 from flowanalyzer.data.assets import get_sensor_files
-from flowanalyzer.datasets.assets import (
-    dataset_normalization_parameters,
-    dataset_preprocessed,
-    dataset_test_references,
-)
 from flowanalyzer.datasets.configs import DatasetPipelineConfig
 from flowanalyzer.datasets.jobs import job_generate_dataset_ops
 from flowanalyzer.emlichheim.assets import (
@@ -129,18 +124,6 @@ from flowanalyzer.resources import (
     set_configuration,
 )
 from flowanalyzer.utils.filenames import Jobnames
-
-# DATASET GENERATION
-job_generate_dataset = define_asset_job(
-    name=Jobnames.dataset_generation,
-    selection=[
-        get_sensor_files,
-        dataset_normalization_parameters,
-        dataset_preprocessed,
-        dataset_test_references,
-    ],
-    description="Job to generate datasets for backbone training.",
-)
 
 # BACKBONE
 job_pretrained_backbone = define_asset_job(
@@ -325,7 +308,6 @@ def get_job_list():
     """returns a list of all jobs"""
 
     return [
-        job_generate_dataset,
         job_generate_dataset_ops,
         job_backbone_training,
         job_backbone_training_ops,
@@ -385,10 +367,6 @@ def get_assets_list():
         gaslift_raw,
         gaslift_output,
         gaslift_time_aligned,
-        # DATASET ASSETS
-        dataset_normalization_parameters,
-        dataset_preprocessed,
-        dataset_test_references,
         # BACKBONE ASSETS
         backbone_test_files,
         backbone_val_files,
