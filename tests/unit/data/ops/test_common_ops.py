@@ -6,7 +6,7 @@ import pytest
 
 from dagster import build_op_context
 from flowanalyzer.data.configs import EmatSensorFilesConfig
-from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
+from flowanalyzer.data.ops.loading import collect_sensor_files_op
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.localdatastorage import LocalDataStorage
 

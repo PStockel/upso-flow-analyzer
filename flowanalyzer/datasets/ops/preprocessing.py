@@ -134,7 +134,7 @@ def preprocess_dataset_op(
             f"'{Dirnames.test_dataset}', or '{Dirnames.validation_dataset}'"
         )
 
-    # Then validate input data
+    # validate input data
     if not sensor_files:
         raise ValueError("Cannot preprocess dataset: sensor_files list is empty")
 

@@ -38,7 +38,7 @@ def load_sensor_configuration_op(...)
 Import from `flowanalyzer/data/ops/common_ops.py`:
 
 ```python
-from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
+from flowanalyzer.data.ops.loading import collect_sensor_files_op
 ```
 
 ______________________________________________________________________

@@ -47,8 +47,8 @@ def collect_sensor_files_op(...)
 **Jobs**: `flowanalyzer/datasets/jobs.py`
 
 ```python
-from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
-from flowanalyzer.datasets.ops.get_normalization_params import (
+from flowanalyzer.data.ops.loading import collect_sensor_files_op
+from flowanalyzer.datasets.ops.normalization import (
     compute_normalization_parameters_op,
 )
 from flowanalyzer.datasets.ops.reference import load_test_references_op

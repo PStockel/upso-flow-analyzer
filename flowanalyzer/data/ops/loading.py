@@ -33,16 +33,13 @@ def collect_sensor_files_op(
         When set_configuration=True, this op skips file collection since the job
         is being run only to save the sensor configuration, not to process data.
     """
-    # Skip file collection in configuration mode
     if context.resources.set_configuration:
         context.log.info("Skipping sensor file collection (configuration mode)")
         return []
 
-    # Normal mode: collect files from storage
     emat_input_storage: DataStorage = context.resources.emat_input_storage
 
     context.log.info(f"Looking for EMAT sensor data at {emat_input_storage.base_path}.")
-
     sensor_files = collect_sensor_files(
         data_storage=emat_input_storage,
         start_time=config.start_time,

@@ -9,7 +9,7 @@ from flowanalyzer.automation.ops.sensor_ops import (
     empty_processed_files_op,
     save_sensor_configuration_op,
 )
-from flowanalyzer.data.ops.common_ops import collect_sensor_files_op
+from flowanalyzer.data.ops.loading import collect_sensor_files_op
 from flowanalyzer.fingerprint.ops.fitting import (
     fit_normalization_parameters_op,
     transfer_preprocessing_configs_op,
