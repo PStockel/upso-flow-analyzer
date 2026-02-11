@@ -97,17 +97,14 @@ def log_fingerprint_model_op(
     """
     mlflow_run_id = context.resources.mlflow_resource.mlflow_run_id
 
-    # Get run configuration and tags
     run_config = get_run_config(context)
 
-    # Log model with tags
     log_abstract_model(
         model=fp_model,
         run_id=mlflow_run_id,
         tags=get_tags(context=context, run_config=run_config),
     )
 
-    # Set model name tag
     model_name = set_model_name_tag(
         job_name=context.job_def.name,
         model=fp_model,
@@ -115,14 +112,10 @@ def log_fingerprint_model_op(
         logger=context.log,
     )
 
-    # Log run config and sensor data
     log_dagster_run_config(config=run_config)
     log_sensor_data(input_list=sensor_files)
-
-    # Log the model itself
     fp_model.log_model()
 
-    # Register model if requested
     if model_name and config.register_model:
         register_fingerprintfitting_run(
             jobname=context.job_def.name,
