@@ -39,13 +39,13 @@ from flowanalyzer.automation.decorators import (
     with_mlflow_config_saving,
     with_mlflow_parameter_saving,
 )
-from flowanalyzer.data.configs import EmatSensorFilesConfig, LoadReferencesConfig
+from flowanalyzer.data.configs import LoadReferencesConfig
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.flow.reference import (
     load_cleaned_reference_dataframe_from_file,
 )
 from flowanalyzer.data.sensor.embedding import Embedding
-from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
+from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
     AbstractAutoCalibrationModel,
 )
@@ -57,48 +57,6 @@ from flowanalyzer.model.versioning import (
 )
 from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
-
-# ============================================================================
-# STAGE 1: DATA LOADING OPS
-# ============================================================================
-
-
-@op(required_resource_keys={"output_storage", "set_configuration"})
-def collect_embedding_files_op(
-    context: OpExecutionContext,
-    config: EmatSensorFilesConfig,
-) -> list[EmatSensorDataFile]:
-    """Collect embedding files from storage.
-
-    Args:
-        context: Dagster op execution context.
-        config: Configuration for collecting sensor files.
-
-    Returns:
-        List of collected EmatSensorDataFile objects.
-    """
-    if context.resources.set_configuration:
-        context.log.info("Sensor configuration run: returning empty embedding files list.")
-        return []
-
-    data_storage = context.resources.output_storage
-    sub_directory = Path(*[Jobnames.fingerprint_inference, Dirnames.embedding])
-    context.log.info(
-        f"Collecting embedding files from {Path(*[data_storage.base_path, sub_directory])!s}"
-    )
-
-    collected_embedding_files = collect_sensor_files(
-        data_storage=data_storage,
-        sub_directory=sub_directory,
-        start_time=config.start_time,
-        stop_time=config.stop_time,
-        filter_str=config.filter_string,
-        file_extension=config.file_extension,
-        logger=context.log,
-    )
-
-    context.log.info(f"Collected {len(collected_embedding_files)} embedding files.")
-    return collected_embedding_files
 
 
 @op(
@@ -207,11 +165,6 @@ def load_embedding_references_op(
         f"for time range {start_time} to {stop_time}."
     )
     return flow_data
-
-
-# ============================================================================
-# STAGE 2: DATA FILTERING & NORMALIZATION OPS
-# ============================================================================
 
 
 @op(required_resource_keys={"output_storage"})
