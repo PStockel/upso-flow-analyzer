@@ -37,54 +37,58 @@ from flowanalyzer.automation.ops.sensor_ops import (
 from flowanalyzer.utils.filenames import Jobnames
 
 
-@job
+@job(
+    name=Jobnames.autocalibration_train_ops,
+    description="Job to train autocalibration model for flow estimation",
+)
 def job_autocalibration_train_ops():
     """Train autocalibration model for flow estimation"""
     embedding_files = collect_embedding_files_op()
     embeddings_loaded, embedding_model_dict = load_embeddings_op(embedding_files=embedding_files)
-    embedding_references = load_embedding_references_op(embedding_files)
+    embedding_references = load_embedding_references_op(embedding_files=embedding_files)
 
-    filtered_references = filter_embedding_references_op(embedding_references)
-    embedding_normalization_params = fit_embedding_normalization_op(embeddings_loaded)
-    flow_normalization_params = fit_flow_normalization_op(filtered_references)
+    filtered_references = filter_embedding_references_op(embedding_references=embedding_references)
+    embedding_normalization_params = fit_embedding_normalization_op(
+        embeddings_loaded=embeddings_loaded
+    )
+    flow_normalization_params = fit_flow_normalization_op(flow_references=filtered_references)
 
     normalized_embeddings = normalize_embeddings_op(
-        embeddings_loaded,
-        embedding_normalization_params,
+        embeddings_loaded=embeddings_loaded,
+        embedding_normalization_parameters=embedding_normalization_params,
     )
     normalized_references = normalize_references_op(
-        filtered_references,
-        flow_normalization_params,
+        flow_references=filtered_references,
+        flow_normalization_parameters=flow_normalization_params,
     )
 
-    aggregated_result = aggregate_embeddings_with_references_op(
-        normalized_embeddings,
-        filtered_references,
+    aggregated_embeddings, aggregated_references, _ = aggregate_embeddings_with_references_op(
+        normalized_embeddings=normalized_embeddings,
+        filtered_references=filtered_references,
     )
-    aggregated_embeddings = aggregated_result.aggregated_embeddings
-    aggregated_references = aggregated_result.aggregated_references
 
-    preprocessing_result = fit_preprocessing_op(
-        aggregated_embeddings,
-        aggregated_references,
+    _, preprocessing_parameters = fit_preprocessing_op(
+        aggregated_embeddings=aggregated_embeddings,
+        aggregated_references=aggregated_references,
     )
-    preprocessing_params = preprocessing_result.preprocessing_parameters
     preprocessed_embeddings = apply_preprocessing_op(
-        aggregated_embeddings,
-        preprocessing_params,
+        aggregated_embeddings=aggregated_embeddings,
+        preprocessing_parameters=preprocessing_parameters,
     )
 
-    temperature_correction_model = fit_temperature_correction_op(preprocessed_embeddings)
-    temperature_corrected_embeddings = apply_temperature_correction_op(
-        preprocessed_embeddings,
-        temperature_correction_model,
+    temperature_correction_model = fit_temperature_correction_op(
+        preprocessed_embeddings=preprocessed_embeddings
     )
-    fit_outlier_detection_op(normalized_embeddings)
+    temperature_corrected_embeddings = apply_temperature_correction_op(
+        preprocessed_embeddings=preprocessed_embeddings,
+        temperature_correction_model=temperature_correction_model,
+    )
+    fit_outlier_detection_op(normalized_embeddings=normalized_embeddings)
 
     train_autocalibration_model_op(
-        temperature_corrected_embeddings,
-        normalized_references,
-        embedding_model_dict,
+        temperature_corrected_embeddings=temperature_corrected_embeddings,
+        normalized_references=normalized_references,
+        embedding_model_dict=embedding_model_dict,
     )
 
 

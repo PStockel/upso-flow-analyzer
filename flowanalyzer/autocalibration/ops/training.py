@@ -66,6 +66,7 @@ from flowanalyzer.utils.filenames import Dirnames, Jobnames
         "embedding_model_dict": Out(),
     },
 )
+@with_mlflow_config_saving
 def load_embeddings_op(
     context: OpExecutionContext,
     embedding_files: list[EmatSensorDataFile],
@@ -84,6 +85,9 @@ def load_embeddings_op(
     Raises:
         ValueError: If no embeddings could be loaded.
     """
+    if context.resources.set_configuration:
+        context.log.info("Set configuration active. Skipping embedding loading.")
+        return [], {}
     if not embedding_files:
         raise ValueError("No embedding files provided to load_embeddings_op.")
 
