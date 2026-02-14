@@ -39,4 +39,3 @@ variable "iot_data_storage_account_container_name" {
   description = "The name of the storage account container containing input data."
   default     = "iothub"
 }
-
