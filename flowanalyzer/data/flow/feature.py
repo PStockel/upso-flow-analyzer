@@ -5,13 +5,22 @@ from logging import Logger
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
+from common.data_types import ResultData
+from common.ids.mpf_result_id import MpfResultId
 from scipy.interpolate import interp1d
 
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
-from flowanalyzer.features.ops.data import read_result_data_from_hdf5
+from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.features.ops.data import (
+    read_result_data_feature_from_hdf5,
+    read_result_data_from_hdf5,
+)
+from flowanalyzer.utils.arrayutils import unpack_feature_lists
 from flowanalyzer.utils.filenames import Jobnames
+from flowanalyzer.utils.storeutils import ts_to_str
 
 
 @dataclass
@@ -128,12 +137,14 @@ def get_feature_file_for_embedding_file(
     logger: Logger | None = None,
 ) -> EmatSensorDataFile | None:
     """Get the corresponding feature file for a given embedding file based on timestamp.
+
     Args:
         embedding_file (EmatSensorDataFile): The embedding file to find the corresponding
             feature file for.
         feature_files (list[EmatSensorDataFile]): List of available feature files.
         time_threshold (int, optional): Time threshold in seconds for matching timestamps.
             Defaults to 60.
+
     Returns:
         EmatSensorDataFile | None: The corresponding feature file if found, otherwise None.
     """
@@ -158,6 +169,7 @@ def add_features_to_embeddings(
     logger: Logger | None = None,
 ) -> list[Embedding]:
     """Add features from a feature file to the corresponding embeddings.
+
     Args:
         embeddings_in_file (list[Embedding]): List of Embedding objects.
         embedding_file (EmatSensorDataFile): The EmatSensorDataFile object containing the
@@ -166,6 +178,7 @@ def add_features_to_embeddings(
             the features.
         feature_selection (list[str]): List of feature keys to select from the results.
         logger (Logger, optional): Logger for logging messages. Defaults to None.
+
     Returns:
         list[Embedding]: List of Embedding objects with added features.
     """
@@ -207,3 +220,86 @@ def add_features_to_embeddings(
         )
         embeddings_extended.append(embedding_extended)
     return embeddings_extended
+
+
+def save_features_to_parquet(
+    data_storage: DataStorage,
+    features: list[Feature],
+    feature_key: str,
+    filedir: list[str],
+    logger: Logger,
+    job_name: str = "",
+):
+    """
+    Save list of Feature objects to a parquet file. The name of the
+    parquet file is defined by the minimum and maximum timestamps
+    of the features.
+
+    Args:
+        data_storage: DataStorage instance to save the file.
+        features: List of Feature objects.
+        feature_key: Key where to find the feature values in the
+            feature dictionary (see Feature class for more details)
+        filedir: Directories of filestorage.
+        logger: Logger instance for warnings and infos
+        job_name: Name of the Dagster job to store the feature data in.
+    """
+
+    time_str_start = ts_to_str(t_unix=features[0].timestamp)
+    time_str_end = ts_to_str(t_unix=features[-1].timestamp)
+
+    filename = f"{time_str_start}_{time_str_end}"
+    filepath = Path(*[job_name, *filedir, filename]).with_suffix(".parquet")
+
+    # convert to array
+    timestamps = [feature.timestamp for feature in features]
+    feature_data = [feature.feature_dict[feature_key] for feature in features]
+
+    df = pd.DataFrame(
+        {
+            "timestamps": timestamps,
+            "amplitudes": feature_data,
+        }
+    )
+
+    with data_storage.open_write_stream(filepath) as file:
+        df.to_parquet(file, index=False)
+
+    logger.info(f"Successfully saved feature objects to {filepath}")
+
+
+def read_feature_files_as_array(
+    datahandler_files: list[EmatSensorDataFile], result_id: MpfResultId = MpfResultId.DS_AMPLITUDES
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Reads the features from all datahandler files and returns their timestamps
+    and values as np.ndarrays. Note that the timestamps are only available per
+    file; therefore, the timestamps are additionally interpolated with the
+    'unpack_feature_lists' function.
+
+    Args:
+        datahandler_files: List of EmatSensorDataFile objects where the features
+            are stored
+        result_id: Identifier of feature of interest
+
+    Returns:
+        Tuple of timestamps and value arrays
+    """
+
+    feature_list = []
+    times_list = []
+
+    for file in datahandler_files:
+        results_data_features: list[ResultData] = read_result_data_feature_from_hdf5(
+            result_file=file, feature_id=result_id
+        )
+
+        for results_data_feature in results_data_features:
+            feature_list.append(results_data_feature.results[result_id])
+            times_list.append(results_data_feature.timestamp)
+
+    time_array, feature_array = unpack_feature_lists(
+        times_list=times_list, feature_list=feature_list
+    )
+
+    return time_array, feature_array

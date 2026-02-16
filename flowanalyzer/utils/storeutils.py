@@ -1,6 +1,7 @@
 """Utils for reading and writing yaml files in data storage"""
 
 import json
+from datetime import UTC, datetime
 from io import TextIOWrapper
 from pathlib import Path
 from typing import Any
@@ -143,3 +144,20 @@ def load_from_json(input_storage: DataStorage, file_path: str | Path) -> dict:
 
     with input_storage.get(file_path) as file:
         return json.load(file)
+
+
+def ts_to_str(t_unix: float) -> str:
+    """
+    Convert unix timestamp in seconds to 'YYYYMMDD_HHMMSS_mmm' format,
+    e.g., 20250101_123456_123).
+
+    Args:
+        ts_seconds: Unix timestamp
+    """
+
+    seconds = int(t_unix)
+    milliseconds = round((t_unix - seconds) * 1000) % 1000
+
+    dt = datetime.fromtimestamp(seconds, tz=UTC)
+
+    return f"{dt:%Y%m%d_%H%M%S}_{milliseconds:03d}"

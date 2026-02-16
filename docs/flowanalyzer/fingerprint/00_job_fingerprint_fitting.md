@@ -17,7 +17,7 @@ Before launching the `00_job_fingerprint_fitting` job, ensure the following step
 
 ## 3. Configuration Options
 
-The `00_job_fingerprint_fitting` job leverages several configurable assets. These configurations can be set in the Dagster UI when launching the job or defined in a `configs/jobs/train/00_job_fingeprint_fitting.yaml` file.
+The `00_job_fingerprint_fitting` job leverages several configurable assets. These configurations can be set in the Dagster UI when launching the job or defined in a `configs/jobs/fingerprint/00_job_fingeprint_fitting.yaml` file.
 
 To set these configurations:
 

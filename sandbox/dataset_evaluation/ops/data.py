@@ -21,7 +21,7 @@ from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_f
 from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.data.temperature.openmeteo_temperature import fetch_temperature_data_from_api
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.features.ops.feature import Feature, load_features_for_embedding_file
+from flowanalyzer.data.flow.feature import Feature, load_features_for_embedding_file
 from flowanalyzer.preprocess_reference.constants import PHASE_LIST
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 

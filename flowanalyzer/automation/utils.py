@@ -147,6 +147,7 @@ def update_processed_timestamps(
     output_storage: DataStorage,
     job_name: str,
     logger: logging.Logger,
+    data_tag: str = "default",
 ):
     """
     Update list of processed timestamps for a specific job and save to the respective json file.
@@ -155,6 +156,7 @@ def update_processed_timestamps(
         job_name: Name of the job.
         files (list[EmatSensorDataFile]): The list of processed files.
         logger (logging.Logger): Logger to use.
+        data_tag: Optional string that labels the data. Defaults to 'default'.
     """
 
     processed_file_path = Path(job_name, Filenames.processed_files_json)
@@ -162,12 +164,26 @@ def update_processed_timestamps(
         processed_timestamps = load_from_json(
             input_storage=output_storage, file_path=processed_file_path
         )
+
+        # Fallback method for old processed_files.json format
+        if isinstance(processed_timestamps, list):
+            processed_timestamps = {"default": processed_timestamps}
+
     except FileNotFoundError:
         logger.warning(f"Processed timestamps file not found | file_path={processed_file_path}")
         processed_timestamps = []
+        logger.warning(
+            f"Processed timestamp file not found: {processed_file_path}. Skipping load"
+            f"and returning empty list.",
+        )
+        processed_timestamps = {"default": []}
+
+    if data_tag not in processed_timestamps.keys():
+        logger.warning(f"Data tag not found: {processed_file_path}. Creating new list.")
+        processed_timestamps[data_tag] = []
 
     for file in files:
-        processed_timestamps.append(file.dt_timestamp.strftime("%Y-%m-%d %H:%M:%S"))
+        processed_timestamps[data_tag].append(file.dt_timestamp.strftime("%Y-%m-%d %H:%M:%S"))
     store_in_json(
         output_storage=output_storage, file_path=processed_file_path, data=processed_timestamps
     )
@@ -218,10 +234,12 @@ def load_job_configurations(
 ) -> list[dict]:
     """
     Get the pipeline configuration for the specified job from the configurations folder
+
     Args:
         config_storage (DataStorage): The configuration data storage.
         job_name (str): The name of the job to get the configuration for.
         logger (logging.Logger): The logger to use for logging.
+
     Returns:
         job_config (list[dict]): List of job configuration dictionaries
             from the loaded yaml file.
@@ -262,11 +280,13 @@ def load_job_configurations(
     return job_configurations
 
 
-def get_oldest_unprocessed_hour(
-    input_timestamps: list[datetime.datetime],
+def get_oldest_unprocessed_period(
+    input_timestamps: list[EmatSensorDataFile],
     output_storage: DataStorage,
     job_name: str,
     logger: logging.Logger,
+    timedelta_seconds: float = 3600,
+    data_tag: str = "default",
 ) -> tuple[datetime.datetime | None, datetime.datetime | None]:
     """
     Get the oldest unprocessed hour (start and stop time) of input file timestamps. Comparing input
@@ -280,6 +300,10 @@ def get_oldest_unprocessed_hour(
         output_storage (DataStorage): The output data storage.
         job_name (str): The name of the job to collect unprocessed files for.
         logger (logging.Logger): The logger to use.
+        timedelta_seconds (float): Timedelta in seconds to process. Defaults to 1 hour.
+        data_tag: Optional string that labels the data. Defaults to 'default'.
+
+
     Returns:
         tuple[datetime, datetime]: The oldest unprocessed hour of input file timestamps (start
             and stop time)
@@ -287,6 +311,7 @@ def get_oldest_unprocessed_hour(
     processed_timestamps = get_processed_timestamps(
         job_name=job_name,
         output_storage=output_storage,
+        data_tag=data_tag,
         logger=logger,
     )
 
@@ -295,12 +320,16 @@ def get_oldest_unprocessed_hour(
         for input_timestamp in input_timestamps
         if input_timestamp not in processed_timestamps
     }
+
     if not unprocessed_hours:
         logger.info("No unprocessed hours identified | unprocessed_hour_count=0")
         return None, None
-    logger.info(f"Unprocessed hours identified | unprocessed_hour_count={len(unprocessed_hours)}")
+
     oldest_unprocessed_hour_start = sorted(list(unprocessed_hours))[0]
     oldest_unprocessed_hour_stop = oldest_unprocessed_hour_start + datetime.timedelta(hours=1)
+    oldest_unprocessed_hour_stop = oldest_unprocessed_hour_start + datetime.timedelta(
+        seconds=timedelta_seconds
+    )
     logger.info(
         f"Oldest unprocessed hour identified | hour_start={oldest_unprocessed_hour_start} "
         f"hour_stop={oldest_unprocessed_hour_stop}"
@@ -316,6 +345,7 @@ def get_processed_timestamps(
     logger: logging.Logger,
     time_format: str = "%Y-%m-%d %H:%M:%S",
     time_zone: datetime.timezone = datetime.UTC,
+    data_tag: str = "default",
 ) -> list[datetime.datetime | None]:
     """
     Returns list of processed timestamps from given output data storage and job name.
@@ -325,7 +355,8 @@ def get_processed_timestamps(
         output_storage: The output data storage.
         logger: The logger to use for logging.
         time_format: The time format of stored timestamps. Defaults to "%Y-%m-%d %H:%M:%S".
-        time_zone: The time zone of stored timestamps. Default to UTC
+        time_zone: The time zone of stored timestamps. Defaults to UTC.
+        data_tag: Optional string that labels the data. Defaults to 'default'.
 
     Returns:
         list[datetime.datetime]: Timestamp list of previously processed files.
@@ -336,9 +367,13 @@ def get_processed_timestamps(
             input_storage=output_storage, file_path=processed_file_path
         )
 
+        # Fallback method for old processed_files.json format
+        if isinstance(processed_timestamps, list):
+            processed_timestamps = {"default": processed_timestamps}
+
         processed_timestamps_utc = [
             datetime.datetime.strptime(timestamp, time_format).replace(tzinfo=time_zone)
-            for timestamp in processed_timestamps
+            for timestamp in processed_timestamps[data_tag]
         ]
         logger.info(
             f"Processed timestamps loaded | timestamp_count={len(processed_timestamps_utc)} "
@@ -346,7 +381,14 @@ def get_processed_timestamps(
         )
     except FileNotFoundError:
         logger.warning(f"Processed timestamps file not found | file_path={processed_file_path}")
+        processed_timestamps_utc = {"default": []}
+
+    except KeyError:
+        logger.warning(
+            f"Key error: {data_tag=}. Returning empty list.",
+        )
         processed_timestamps_utc = []
+
     return processed_timestamps_utc
 
 
@@ -377,54 +419,50 @@ def get_active_job_runs(context: SensorEvaluationContext, job_name: str) -> list
     return active_runs
 
 
-def get_input_storage_from_job_config(job_config: dict) -> DataStorage:
+def get_storage_from_job_config(
+    job_config: dict, storage_name: str = "emat_input_storage"
+) -> DataStorage:
     """
-    Configure and initialize input storage from a job configuration dictionary.
-    We assume that the input storage is of type EmatInputStorage.
+    Configure and initialize storage from a job configuration dictionary. The
+    'storage_name' parameter determines the type of storage, which can either be
+    'emat_input_storage' or 'output_storage'. Defaults to the former.
 
     Args:
         job_config: The job configuration dictionary.
+        storage_name: Name of the storage. Can either be 'emat_input_storage'
+            or 'output_storage'. Defaults to the former.
 
     Returns:
-        DataStorage: The input data storage.
-    """
-    resource_config = EmatInputStorageConfig(
-        **job_config["resources"]["emat_input_storage"]["config"]
-    )
-
-    data_path = get_joined_path(
-        resource_config.input_base_path,
-        [
-            resource_config.sensor_id,
-            resource_config.subfolder,
-            resource_config.experiment_id,
-        ]
-        if resource_config.subfolder
-        else [resource_config.sensor_id, resource_config.experiment_id],
-    )
-    input_storage = create_data_storage(data_path)
-    return input_storage
-
-
-def get_output_storage_from_job_config(job_config: dict) -> DataStorage:
-    """
-    Configure and initialize output storage from a job configuration dictionary.
-
-    Args:
-        job_config: The job configuration dictionary.
-
-    Returns:
-        DataStorage: The output data storage.
+        DataStorage: The data storage.
     """
 
-    resource_config = OutputStorageConfig(**job_config["resources"]["output_storage"]["config"])
+    if storage_name in ["emat_input_storage", "datahandler_input_storage"]:
+        resource_config = EmatInputStorageConfig(**job_config["resources"][storage_name]["config"])
+        base_path = resource_config.input_base_path
+        storage_path = (
+            [
+                resource_config.sensor_id,
+                resource_config.subfolder,
+                resource_config.experiment_id,
+            ]
+            if resource_config.subfolder
+            else [resource_config.sensor_id, resource_config.experiment_id]
+        )
 
-    data_path = get_joined_path(
-        resource_config.output_base_path,
-        [resource_config.sensor_id, resource_config.experiment_id],
-    )
-    output_storage = create_data_storage(data_path)
-    return output_storage
+    elif storage_name == "output_storage":
+        resource_config = OutputStorageConfig(**job_config["resources"][storage_name]["config"])
+        base_path = resource_config.output_base_path
+        storage_path = [resource_config.sensor_id, resource_config.experiment_id]
+
+    else:
+        raise ValueError(
+            f"Parameter 'storage_name' must either be 'emat_input_storage', "
+            f"'datahandler_input_storage' or 'output_storage'. Got {storage_name=}."
+        )
+
+    data_path = get_joined_path(base_path, storage_path)
+    storage = create_data_storage(data_path)
+    return storage
 
 
 def get_run_for_date_range(
@@ -432,6 +470,7 @@ def get_run_for_date_range(
     start_time: str,
     stop_time: str,
     job_name: str,
+    partition_key: str | None = None,
 ) -> RunRequest:
     """
     Create a run request for a given date range.
@@ -446,6 +485,8 @@ def get_run_for_date_range(
         start_time (str): The start time of data to be processed.
         stop_time (str): The stop time of data to be processed.
         job_name (str): The name of the job to trigger.
+        partition_key (str): Optional partition key
+
     Returns:
         RunRequest: The run request for the triggered pipeline.
     """
@@ -458,6 +499,9 @@ def get_run_for_date_range(
     elif "ac_embedding_files" in job_config["ops"]:
         job_config["ops"]["ac_embedding_files"]["config"]["start_time"] = start_time
         job_config["ops"]["ac_embedding_files"]["config"]["stop_time"] = stop_time
+    elif "fr_datahandler_files" in job_config["ops"]:
+        job_config["ops"]["fr_datahandler_files"]["config"]["start_time"] = start_time
+        job_config["ops"]["fr_datahandler_files"]["config"]["stop_time"] = stop_time
     else:
         available_ops = list(job_config.get("ops", {}).keys())
         raise ValueError(
@@ -480,8 +524,10 @@ def get_run_for_date_range(
         )
     # sanitize start_time for run_key as run keys should typically use URL-safe characters
     sanitized_start_time = start_time.replace(" ", "_").replace(":", "-")
+    run_key_suffix = f"_{partition_key}" if partition_key else ""
+    run_key = f"{job_name}_{sensor_id}_{experiment_id}_{sanitized_start_time}{run_key_suffix}"
     return RunRequest(
-        run_key=f"{job_name}_{sensor_id}_{experiment_id}_{sanitized_start_time}",
+        run_key=run_key,
         run_config=job_config,
         tags={
             "sensor_id": sensor_id,
@@ -489,4 +535,5 @@ def get_run_for_date_range(
             "hour_start": start_time,
             "hour_stop": stop_time,
         },
+        partition_key=partition_key,
     )

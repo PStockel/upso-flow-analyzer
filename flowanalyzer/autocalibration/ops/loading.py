@@ -6,6 +6,7 @@ from datetime import datetime
 import numpy as np
 
 from flowanalyzer.autocalibration.configs import LoadEmbeddingsConfig
+from flowanalyzer.data.flow.feature import add_features_to_embeddings
 from flowanalyzer.data.sensor.embedding import (
     Embedding,
     load_embeddings_from_file,
@@ -17,7 +18,6 @@ from flowanalyzer.data.temperature.openmeteo_temperature import (
     fetch_temperature_data_from_api,
 )
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.features.ops.feature import add_features_to_embeddings
 
 
 def load_embeddings_from_files(

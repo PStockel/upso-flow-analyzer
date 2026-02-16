@@ -54,11 +54,15 @@ yaml.SafeLoader.add_constructor("tag:yaml.org,2002:timestamp", no_timestamp_cons
             Jobnames.preprocess_gaslift,
             "configs/jobs/preprocess_reference/11_job_preprocess_gaslift.yaml",
         ),
-        # Other
+        # Flowregime
         (Jobnames.datahandler_emulation, "configs/jobs/features/60_job_datahandler_emulation.yaml"),
         (
-            Jobnames.flowregime_estimation,
-            "configs/jobs/flowregime/61_job_flowregime_estimation.yaml",
+            Jobnames.flowfeature_fitting,
+            "configs/jobs/flowregime/60_job_flowfeature_fitting.yaml",
+        ),
+        (
+            Jobnames.flowfeature_inference,
+            "configs/jobs/flowregime/61_job_flowfeature_inference.yaml",
         ),
     ],
 )

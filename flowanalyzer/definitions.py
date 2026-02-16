@@ -34,10 +34,12 @@ from flowanalyzer.autocalibration.assets_train import (
     ac_temperature_correction_model,
 )
 from flowanalyzer.automation.assets import sensor_configuration
+from flowanalyzer.automation.flowregime import flowfeature_sensor_partitions
 from flowanalyzer.automation.sensors import (
     autocalibration_inference_sensor,
     emlichheim_inference_sensor,
     fingerprint_inference_sensor,
+    flowfeature_inference_sensor,
     run_canceled_sensor,
     run_failure_sensor,
     run_success_sensor,
@@ -92,7 +94,13 @@ from flowanalyzer.fingerprint.assets_fitting import (
 )
 from flowanalyzer.fingerprint.assets_inference import fp_fingerprints
 from flowanalyzer.fingerprint.configs import FPPreprocessingConfig
-from flowanalyzer.flowregime.assets import datahandler_files, direct_signal_magnitudes
+from flowanalyzer.flowregime.assets import (
+    fr_datahandler_files,
+    fr_direct_signals_loaded,
+    fr_model,
+)
+from flowanalyzer.flowregime.assets_fitting import fr_logged_model, fr_trained_model
+from flowanalyzer.flowregime.assets_inference import fr_flowfeature
 from flowanalyzer.model.assets_pretrained import pretrained_backbone
 from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
 from flowanalyzer.preprocess_reference.assets import (
@@ -260,10 +268,30 @@ job_datahandler_emulation = define_asset_job(
 
 
 # FLOWREGIME ESTIMATION
-job_flowregime_estimation = define_asset_job(
-    name=Jobnames.flowregime_estimation,
-    selection=[datahandler_files, direct_signal_magnitudes],
-    description="Job to estimate flow regime from datahandler results.",
+job_feature_fitting = define_asset_job(
+    name=Jobnames.flowfeature_fitting,
+    selection=[
+        fr_datahandler_files,
+        fr_direct_signals_loaded,
+        fr_model,
+        fr_trained_model,
+        fr_logged_model,
+    ],
+    partitions_def=flowfeature_sensor_partitions,
+    description="Job to fit flow features from datahandler results.",
+)
+
+job_feature_inference = define_asset_job(
+    name=Jobnames.flowfeature_inference,
+    selection=[
+        sensor_configuration,
+        fr_datahandler_files,
+        fr_direct_signals_loaded,
+        fr_model,
+        fr_flowfeature,
+    ],
+    partitions_def=flowfeature_sensor_partitions,
+    description="Job to estimate flow features from datahandler results.",
 )
 
 
@@ -328,8 +356,9 @@ def get_job_list():
         job_emlichheim_fitting,
         job_emlichheim_inference,
         job_datahandler_emulation,
-        job_flowregime_estimation,
         job_fp_model_export_onnx,
+        job_feature_fitting,
+        job_feature_inference,
     ]
 
 
@@ -413,10 +442,15 @@ def get_assets_list():
         ac_temperature_correction_model,
         ac_embeddings_temperature_corrected,
         ac_embeddings_temperature_corrected_train,
+        # FLOWREGIME ASSETS
+        fr_datahandler_files,
+        fr_model,
+        fr_direct_signals_loaded,
+        fr_trained_model,
+        fr_logged_model,
+        fr_flowfeature,
         # DATAHANDLER ASSETS
         datahandler_features,
-        direct_signal_magnitudes,
-        datahandler_files,
         # FP to ONNX export
         ox_export_dir,
         ox_model_parameters,
@@ -449,6 +483,7 @@ def get_sensors_list():
         run_failure_sensor,
         run_success_sensor,
         fingerprint_inference_sensor,
+        flowfeature_inference_sensor,
         autocalibration_inference_sensor,
         emlichheim_inference_sensor,
     ]

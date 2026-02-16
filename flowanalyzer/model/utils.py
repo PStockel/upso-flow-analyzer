@@ -17,6 +17,7 @@ from flowanalyzer.model.fingerprint.conditionalematresnetautoencoder import (
 from flowanalyzer.model.fingerprint.ematresnetautoencoder import EmatResNetAutoEncoder
 from flowanalyzer.model.fingerprint.pretrainedresnetencoder import PretrainedResNetAutoEncoder
 from flowanalyzer.model.fingerprint.pretrainedvitencoder import PretrainedViTAutoEncoder
+from flowanalyzer.model.flowregime.flowfeaturemodel import FlowFeatureModel
 from flowanalyzer.model.versionedmodel import VersionedModel
 from flowanalyzer.utils.mlflowutils import get_model_run
 
@@ -41,6 +42,10 @@ EXPERIMENT_CLASSES = {
     "emlichheimnoisecleaning": EmlichheimNoiseCleaningModel,
 }
 
+FLOWREGIME_CLASSES = {
+    "flowfeature": FlowFeatureModel,
+}
+
 
 def get_model_class_from_model_name(
     model_name: str,
@@ -56,6 +61,7 @@ def get_model_class_from_model_name(
     | MultiTaskLassoModel
     | RandomForestModel
     | EmlichheimNoiseCleaningModel
+    | FlowFeatureModel
 ):
     """
     Get the model class from the model name.
@@ -78,6 +84,8 @@ def get_model_class_from_model_name(
         cls = AUTOCALIBRATION_CLASSES.get(model_class_str.lower())
     elif model_type_str == "ex":
         cls = EXPERIMENT_CLASSES.get(model_class_str.lower())
+    elif model_type_str == "fr":
+        cls = FLOWREGIME_CLASSES.get(model_class_str.lower())
     else:
         err_msg = f"Unknown model type prefix: {model_type_str} in model name: {model_name}"
         if logger:
@@ -299,6 +307,7 @@ def get_model_from_class(
     | EmatResNetAutoEncoder
     | BetaVariationalAutoEncoder
     | EmlichheimNoiseCleaningModel
+    | FlowFeatureModel
 ):
     """
     Factory function to get an encoder based on the model type. Either a run_id or a model_name with

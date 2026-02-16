@@ -9,7 +9,7 @@ import pytest
 from flowanalyzer.automation.utils import (
     extract_timestamp_from_filename,
     get_input_file_timestamps,
-    get_oldest_unprocessed_hour,
+    get_oldest_unprocessed_period,
 )
 
 
@@ -234,8 +234,8 @@ def test_get_input_file_timestamps_handles_malformed():
     assert logger.warning.called
 
 
-def test_get_oldest_unprocessed_hour_with_timestamps():
-    """Test finding oldest unprocessed hour with timestamp list."""
+def test_get_oldest_unprocessed_timedelta_with_timestamps():
+    """Test finding oldest unprocessed timedelta with timestamp list."""
     mock_storage = MagicMock()
     mock_storage.base_path = "/output"
     logger = MagicMock(spec=logging.Logger)
@@ -257,7 +257,7 @@ def test_get_oldest_unprocessed_hour_with_timestamps():
     with patch("flowanalyzer.automation.utils.get_processed_timestamps") as mock_get_processed:
         mock_get_processed.return_value = processed_timestamps
 
-        start_time, stop_time = get_oldest_unprocessed_hour(
+        start_time, stop_time = get_oldest_unprocessed_period(
             input_timestamps=input_timestamps,
             output_storage=mock_storage,
             job_name="test_job",
@@ -269,13 +269,13 @@ def test_get_oldest_unprocessed_hour_with_timestamps():
     assert stop_time == datetime.datetime(2025, 1, 15, 12, 0, 0, tzinfo=datetime.UTC)
 
 
-def test_get_oldest_unprocessed_hour_guarantees_oldest():
-    """Test that the function returns the OLDEST unprocessed hour."""
+def test_get_oldest_unprocessed_timedelta_guarantees_oldest():
+    """Test that the function returns the OLDEST unprocessed timedelta."""
     mock_storage = MagicMock()
     mock_storage.base_path = "/output"
     logger = MagicMock(spec=logging.Logger)
 
-    # Input timestamps - multiple unprocessed hours
+    # Input timestamps - multiple unprocessed timedelta
     input_timestamps = [
         datetime.datetime(2025, 1, 15, 14, 15, 30, tzinfo=datetime.UTC),  # Hour 14
         datetime.datetime(2025, 1, 15, 10, 45, 10, tzinfo=datetime.UTC),  # Hour 10 (oldest)
@@ -287,7 +287,7 @@ def test_get_oldest_unprocessed_hour_guarantees_oldest():
     with patch("flowanalyzer.automation.utils.get_processed_timestamps") as mock_get_processed:
         mock_get_processed.return_value = []
 
-        start_time, stop_time = get_oldest_unprocessed_hour(
+        start_time, stop_time = get_oldest_unprocessed_period(
             input_timestamps=input_timestamps,
             output_storage=mock_storage,
             job_name="test_job",
@@ -299,7 +299,7 @@ def test_get_oldest_unprocessed_hour_guarantees_oldest():
     assert stop_time == datetime.datetime(2025, 1, 15, 11, 0, 0, tzinfo=datetime.UTC)
 
 
-def test_get_oldest_unprocessed_hour_all_processed():
+def test_get_oldest_unprocessed_timedelta_all_processed():
     """Test when all timestamps have been processed."""
     mock_storage = MagicMock()
     mock_storage.base_path = "/output"
@@ -316,7 +316,7 @@ def test_get_oldest_unprocessed_hour_all_processed():
     with patch("flowanalyzer.automation.utils.get_processed_timestamps") as mock_get_processed:
         mock_get_processed.return_value = processed_timestamps
 
-        start_time, stop_time = get_oldest_unprocessed_hour(
+        start_time, stop_time = get_oldest_unprocessed_period(
             input_timestamps=input_timestamps,
             output_storage=mock_storage,
             job_name="test_job",
@@ -328,7 +328,7 @@ def test_get_oldest_unprocessed_hour_all_processed():
     assert stop_time is None
 
 
-def test_get_oldest_unprocessed_hour_empty_input():
+def test_get_oldest_unprocessed_timedelta_empty_input():
     """Test with empty input timestamp list."""
     mock_storage = MagicMock()
     mock_storage.base_path = "/output"
@@ -337,7 +337,7 @@ def test_get_oldest_unprocessed_hour_empty_input():
     with patch("flowanalyzer.automation.utils.get_processed_timestamps") as mock_get_processed:
         mock_get_processed.return_value = []
 
-        start_time, stop_time = get_oldest_unprocessed_hour(
+        start_time, stop_time = get_oldest_unprocessed_period(
             input_timestamps=[],
             output_storage=mock_storage,
             job_name="test_job",
