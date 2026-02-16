@@ -7,11 +7,9 @@ from dagster import (
     Output,
     asset,
 )
-from flowanalyzer.automation.decorators import (
-    with_mlflow_parameter_saving,
-)
 from flowanalyzer.automation.flowregime import flowfeature_sensor_partitions
 from flowanalyzer.model.flowregime.flowfeaturemodel import FlowFeatureModel
+from flowanalyzer.model.utils import set_model_name_tag
 from flowanalyzer.model.versioning import (
     log_abstract_model,
     log_dagster_run_config,
@@ -24,7 +22,6 @@ from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
     group_name="flowfeature",
     partitions_def=flowfeature_sensor_partitions,
 )
-@with_mlflow_parameter_saving
 def fr_trained_model(
     context: AssetExecutionContext,
     fr_direct_signals_loaded: tuple[np.ndarray, np.ndarray],
@@ -58,6 +55,12 @@ def fr_logged_model(
         tags=get_tags(context=context, run_config=run_config),
     )
 
+    set_model_name_tag(
+        job_name=context.job_name,
+        model=fr_trained_model,
+        job_config=run_config,
+        logger=context.log,
+    )
     log_dagster_run_config(config=run_config)
 
     fr_trained_model.log_model(artifact_path=fr_trained_model.__class__.__name__)

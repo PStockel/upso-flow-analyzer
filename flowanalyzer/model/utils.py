@@ -167,8 +167,10 @@ def get_sensorid_and_experimentid_from_config(
         input_config: dict = job_config["resources"]["emat_input_storage"]["config"]
     elif model_type == "ex":
         input_config: dict = job_config["resources"]["emat_input_storage"]["config"]
+    elif model_type == "fr":
+        input_config: dict = job_config["resources"]["datahandler_input_storage"]["config"]
     else:
-        err_msg = f"Unsupported model_type: {model_type}. Expected 'ac' or 'fp'."
+        err_msg = f"Unsupported model_type: {model_type}. Expected 'ac', 'fp', 'ex', or 'fr'."
         if logger:
             logger.error(err_msg)
         raise ValueError(err_msg)
@@ -276,6 +278,22 @@ def set_model_name_tag(  # noqa C901
         model_name_tag = f"{model_type_str}-{model_class_str}"
         sensor_id, experiment_id = get_sensorid_and_experimentid_from_config(
             model_type=model_type_str, job_config=job_config, logger=logger
+        )
+        model_name_tag += f"-{sensor_id}-{experiment_id}"
+
+    elif "flowfeature" in job_name.lower():
+        model_type_str = "fr"
+        model_class_str = next(
+            (cls_name for cls_name, cls in FLOWREGIME_CLASSES.items() if isinstance(model, cls)),
+            None,
+        )
+        if model_class_str is None:
+            raise AttributeError(f"Unknown model class for flowregime model: {type(model)}")
+        model_name_tag = f"{model_type_str}-{model_class_str}"
+        sensor_id, experiment_id = get_sensorid_and_experimentid_from_config(
+            model_type=model_type_str,
+            job_config=job_config,
+            logger=logger,
         )
         model_name_tag += f"-{sensor_id}-{experiment_id}"
     else:
