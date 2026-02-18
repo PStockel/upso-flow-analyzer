@@ -9,16 +9,10 @@ import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 
-from flowanalyzer.autocalibration.ops.reference_filtering import (
-    detect_median_outliers,
-    detect_temporal_outliers,
-)
 from flowanalyzer.data.configs import (
     LoadReferencesConfig,
 )
-from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
-from flowanalyzer.utils.filenames import Dirnames
 from sandbox.dataset_evaluation.ops.data import (
     load_reference_data,
 )
@@ -87,18 +81,6 @@ if __name__ == "__main__":
 
     plt.tight_layout()
 
-    temporal_outliers = {
-        phase: detect_temporal_outliers(time=reference_timestamps[phase])
-        for phase, reference_array in reference_arrays.items()
-    }
-    reference_arrays = {
-        phase: reference_array[~temporal_outliers[phase]]
-        for (phase, reference_array) in reference_arrays.items()
-    }
-    reference_timestamps = {
-        phase: np.array(reference_timestamps[phase])[~temporal_outliers[phase]]
-        for (phase, _) in reference_arrays.items()
-    }
 
     plt.figure()
     for idx, (phase, phase_reference_array) in enumerate(reference_arrays.items()):
@@ -120,36 +102,5 @@ if __name__ == "__main__":
 
     plt.tight_layout()
 
-    outliers = {
-        phase: detect_median_outliers(signal=np.squeeze(reference_array), window_size=4 * 24)
-        for phase, reference_array in reference_arrays.items()
-    }
-    reference_arrays = {
-        phase: reference_array[~outliers[phase]]
-        for (phase, reference_array) in reference_arrays.items()
-    }
-    reference_timestamps = {
-        phase: np.array(reference_timestamps[phase])[~outliers[phase]]
-        for (phase, _) in reference_arrays.items()
-    }
-    plt.figure()
-    for idx, (phase, phase_reference_array) in enumerate(reference_arrays.items()):
-        ax = plt.subplot(3, 1, idx + 1)
-
-        phase_reference_timestamps = reference_timestamps[phase]
-        ax.plot(
-            get_datetime(phase_reference_timestamps),
-            np.squeeze(phase_reference_array),
-            marker=".",
-            color="tab:orange",
-            linestyle="",
-        )
-        date_format = mdates.DateFormatter("%Y-%m-%d %H")  # %H is hour in 24-hour format
-        ax.xaxis.set_major_formatter(date_format)
-        ax.set_ylabel("Reference [m³/h]", color="tab:orange")
-        ax.set_title(f"medfilt: Phase {phase}")
-        ax.set_xlabel("Time")
-
-    plt.tight_layout()
 
     plt.show()

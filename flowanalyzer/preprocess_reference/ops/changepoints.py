@@ -4,7 +4,9 @@ import numpy as np
 import ruptures as rpt
 
 
-def cluster_changepoints_by_time(change_points, cluster_delta=3600, min_cluster_size=2):
+def cluster_changepoints_by_time(
+    change_points: list[int], cluster_delta: int = 3600, min_cluster_size: int = 2
+) -> list[int]:
     """
     Cluster change points that are within a certain time delta.
     Args:
