@@ -11,7 +11,9 @@ from flowanalyzer.autocalibration.configs import (
     OutlierDetectionConfig,
     ReferencePreprocessingConfig,
 )
-from flowanalyzer.autocalibration.ops.aggregation import aggregate_embeddings_to_reference
+from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
+from flowanalyzer.autocalibration.ops.evaluation import log_evaluation_figures
+from flowanalyzer.autocalibration.ops.logging import log_feature_indices
 from flowanalyzer.autocalibration.ops.normalization_embedding import EmbeddingNormalizationParams
 from flowanalyzer.autocalibration.ops.normalization_flow import FlowNormalizationParams
 from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetectionModel
@@ -27,6 +29,7 @@ from flowanalyzer.automation.decorators import (
     with_mlflow_config_saving,
     with_mlflow_parameter_saving,
 )
+from flowanalyzer.constants import MAX_EMBEDDING_DIMENSION
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
@@ -39,6 +42,7 @@ from flowanalyzer.model.versioning import (
     log_dagster_run_config,
 )
 from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
+from flowanalyzer.utils.mlflowutils import get_measurement_names_from_embedding_model_run_id
 
 
 @asset(required_resource_keys={"output_storage"}, group_name="references")
@@ -50,19 +54,18 @@ def ac_embedding_references_filtered(
     """Asset to prefilter reference data."""
 
     prefiltered_references = {}
-    if not config.apply_preprocessing:
-        context.log.info("Reference Prefiltering is disabled. Returning original reference data.")
-        prefiltered_references = ac_embedding_references
 
-    else:
-        context.log.info("Applying prefiltering to reference data.")
-        for phase, flowdata_list in ac_embedding_references.items():
-            prefiltered_references[phase] = filter_reference(
-                flowdata_list=flowdata_list,
-                max_time_diff=config.max_time_diff,
-                mad_threshold=config.mad_outlier_threshold,
-                logger=context.log,
-            )
+    context.log.info("Applying prefiltering to reference data.")
+    for phase, flowdata_list in ac_embedding_references.items():
+        prefiltered_references[phase] = filter_reference(
+            flowdata_list=flowdata_list,
+            apply_outlier_removal=config.apply_outlier_removal,
+            max_time_diff=config.max_time_diff,
+            mad_outlier_threshold=config.mad_outlier_threshold,
+            apply_moving_average=config.apply_moving_average,
+            filter_window_duration=config.filter_window_duration,
+            logger=context.log,
+        )
 
     return prefiltered_references
 
@@ -129,31 +132,21 @@ def ac_outlier_detection_model(
     return Output(outlier_detection_model)
 
 
-@multi_asset(
-    required_resource_keys={"mlflow_resource"},
-    outs={
-        "ac_embeddings_aggregated_with_reference": AssetOut(),
-        "ac_references_aggregated_to_embeddings": AssetOut(),
-        "ac_aggregation_config": AssetOut(),
-    },
+@asset(
+    required_resource_keys={"output_storage", "mlflow_resource"},
     group_name="autocalibration_train",
 )
-@with_mlflow_config_saving
-def ac_aggregate_embeddings_with_reference(
+@with_mlflow_parameter_saving
+def ac_aggregation_parameters(
     context: AssetExecutionContext,
     ac_embeddings_normalized_train: list[Embedding],
-    ac_embedding_references_filtered: dict[str, list[FlowData]],
     config: AggregationConfig,
 ):
-    """Asset to aggregate the embeddings according to the reference data timestamps."""
-
-    context.log.info(
-        f"Aggregating {len(ac_embeddings_normalized_train)} embeddings and "
-        f" {len(ac_embedding_references_filtered)} reference data items.",
-    )
+    """Asset to fit aggregation parameters ."""
 
     run_config = get_run_config(context)
     one_model_for_all = run_config["ops"]["ac_model"]["config"].get("one_model_for_all", True)
+
     if config.combine_to_liquid or one_model_for_all:
         aligned_timestamps = True
         context.log.info(
@@ -163,21 +156,51 @@ def ac_aggregate_embeddings_with_reference(
     else:
         aligned_timestamps = config.aligned_timestamps_between_phases
 
-    embeddings_aggregated_with_reference, references_aggregated_to_embeddings = (
-        aggregate_embeddings_to_reference(
-            embeddings=ac_embeddings_normalized_train,
+    aggregation_parameters = AggregationParams(
+        hist_minmax_metric=config.hist_minmax_metric,
+        add_histogram_features=config.add_histogram_features,
+        n_hist_bins=config.n_hist_bins,
+        combine_to_liquid=config.combine_to_liquid,
+        aligned_timestamps_between_phases=aligned_timestamps,
+        separator_sampling_time=config.separator_sampling_time,
+    )
+    aggregation_parameters.update(
+        data=ac_embeddings_normalized_train,
+        logger=context.log,
+    )
+
+    return Output(aggregation_parameters)
+
+
+@multi_asset(
+    required_resource_keys={"mlflow_resource"},
+    outs={
+        "ac_embeddings_aggregated_with_reference": AssetOut(),
+        "ac_references_aggregated_to_embeddings": AssetOut(),
+    },
+    group_name="autocalibration_train",
+)
+def ac_aggregate_embeddings_with_reference(
+    context: AssetExecutionContext,
+    ac_embeddings_normalized_train: list[Embedding],
+    ac_embedding_references_filtered: dict[str, list[FlowData]],
+    ac_aggregation_parameters: AggregationParams,
+):
+    """Asset to aggregate the embeddings according to the reference data timestamps."""
+
+    context.log.info(
+        f"Aggregating {len(ac_embeddings_normalized_train)} embeddings and "
+        f" {len(ac_embedding_references_filtered)} reference data items.",
+    )
+
+    (embeddings_aggregated_with_reference, references_aggregated_to_embeddings) = (
+        ac_aggregation_parameters.apply_to_embeddings(
+            data=ac_embeddings_normalized_train,
             reference_flowdata=ac_embedding_references_filtered,
-            separator_sampling_time=config.separator_sampling_time,
-            aligned_timestamps_between_phases=aligned_timestamps,
-            combine_to_liquid=config.combine_to_liquid,
+            logger=context.log,
         )
     )
 
-    used_config = AggregationConfig(
-        separator_sampling_time=config.separator_sampling_time,
-        combine_to_liquid=config.combine_to_liquid,
-        aligned_timestamps_between_phases=aligned_timestamps,
-    )
     yield Output(
         embeddings_aggregated_with_reference,
         output_name="ac_embeddings_aggregated_with_reference",
@@ -186,7 +209,6 @@ def ac_aggregate_embeddings_with_reference(
         references_aggregated_to_embeddings,
         output_name="ac_references_aggregated_to_embeddings",
     )
-    yield Output(used_config, output_name="ac_aggregation_config")
 
 
 @asset(
@@ -241,6 +263,8 @@ def ac_preprocessing(
     context: AssetExecutionContext,
     ac_embeddings_aggregated_with_reference: dict[str, list[Embedding]],
     ac_references_aggregated_to_embeddings: dict[str, list[FlowData]],
+    ac_aggregation_parameters: AggregationParams,
+    ac_embedding_model_dict: dict,
     config: AcPreprocessingConfig,
 ):
     """Asset to fit the preprocessing parameters."""
@@ -248,6 +272,17 @@ def ac_preprocessing(
     if not config.apply_preprocessing:
         context.log.info("Preprocessing is disabled. Returning default EmbeddingPreprocessing.")
         preprocessing_parameters = None
+        example_phase = next(iter(ac_embeddings_aggregated_with_reference.keys()))
+        n_dims = len(
+            ac_embeddings_aggregated_with_reference[example_phase][0].embedding_data.reshape(-1)
+        )
+        if n_dims > MAX_EMBEDDING_DIMENSION:
+            err_msg = (
+                f"Number of embedding dimensions without feature selection is {n_dims}, which "
+                f"exceeds the maximum allowed number of dimensions ({MAX_EMBEDDING_DIMENSION}). "
+                f"A larger number of dimensions will result in errors during model training."
+            )
+            raise ValueError(err_msg)
     else:
         if config.add_gramschmidt_orthogonalization:
             context.log.info("Using Gram-Schmidt orthogonalization for preprocessing.")
@@ -261,6 +296,17 @@ def ac_preprocessing(
             flow_references=ac_references_aggregated_to_embeddings,
             number_of_selected_features=config.number_of_selected_features,
             logger=context.log,
+        )
+        measurement_names = get_measurement_names_from_embedding_model_run_id(
+            embedding_model_run_id=ac_embedding_model_dict["run_id"]
+        )
+        example_phase = next(iter(ac_embeddings_aggregated_with_reference.keys()))
+        log_feature_indices(
+            embedding=ac_embeddings_aggregated_with_reference[example_phase][0],
+            aggregation_parameters=ac_aggregation_parameters,
+            measurement_names=measurement_names,
+            feature_indices=preprocessing_parameters.feature_indices,
+            correlation_factors=preprocessing_parameters.correlation_factors,
         )
 
     used_config = AcPreprocessingConfig(
@@ -357,6 +403,7 @@ def ac_model(
     ac_embeddings_temperature_corrected_train: dict[str, list[Embedding]],
     ac_references_normalized_train: dict[str, list[FlowData]],
     ac_embedding_model_dict: dict,
+    ac_flow_normalization_parameters: FlowNormalizationParams,
     config: AcModelConfig,
 ) -> AbstractAutoCalibrationModel:
     """Asset to train the autocalibration model."""
@@ -385,6 +432,19 @@ def ac_model(
         logger=context.log,
     )
 
+    estimations = autocalibration_model.predict_flowrates(
+        embeddings=ac_embeddings_temperature_corrected_train,
+    )
+    estimations = ac_flow_normalization_parameters.apply_denormalization(
+        flowdata=estimations,
+    )
+    references = ac_flow_normalization_parameters.apply_denormalization(
+        flowdata=ac_references_normalized_train,
+    )
+    log_evaluation_figures(
+        flowdata_estimations=estimations,
+        flowdata_references=references,
+    )
     log_abstract_model(
         model=autocalibration_model,
         run_id=context.resources.mlflow_resource.mlflow_run_id,

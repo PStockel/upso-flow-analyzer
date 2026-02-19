@@ -30,6 +30,7 @@ SCALAR_FACTORS: dict[tuple[str, str], float] = {
     ("bbl", "m3"): 0.158987,
 }
 
+
 # Non-linear or custom converters
 CONVERTERS: dict[tuple[str, str], Callable[[pd.Series], pd.Series]] = {
     ("f", "c"): lambda s: (s.astype(float) - 32) * 5.0 / 9.0,
@@ -38,6 +39,9 @@ CONVERTERS: dict[tuple[str, str], Callable[[pd.Series], pd.Series]] = {
     # TODO: conversion should depend on actual pressure and temperature
     ("mscf", "m3"): lambda s: (
         s.astype(float) * 1000 * (14.696 / 114.696) * ((100 + 459.67) / (60 + 459.67)) * 0.0283168
+    ),
+    ("m3", "mscf"): lambda s: (
+        s.astype(float) / (1000 * (14.696 / 114.696) * ((100 + 459.67) / (60 + 459.67)) * 0.0283168)
     ),
 }
 

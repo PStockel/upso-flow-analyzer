@@ -4,6 +4,7 @@ import difflib
 from os import environ
 
 import mlflow
+import yaml
 from dagster_mlflow.resources import MlflowMeta
 from mlflow.entities import Run
 
@@ -11,6 +12,33 @@ from dagster import InitResourceContext
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage
 from flowanalyzer.utils.storeutils import load_from_yaml
+
+
+def get_measurement_names_from_embedding_model_run_id(embedding_model_run_id: str) -> list[str]:
+    """Get the measurement names corresponding to the embedding dimensions from the embedding
+        model's MLflow run.
+    Args:
+        embedding_model_run_id: The MLflow run ID of the embedding model.
+    Returns:
+        list[str]: List of measurement names corresponding to the embedding dimensions.
+    """
+
+    run_id = embedding_model_run_id
+
+    # Artifact URI in format runs:/<run_id>/<relative_path>
+    artifact_uri = f"runs:/{run_id}/run_config.yaml"
+    config_text = mlflow.artifacts.load_text(artifact_uri)
+    config = yaml.safe_load(config_text)
+    measurement_names = config["resources"]["fp_preprocessing_config"]["config"][
+        "measurements_to_load"
+    ]
+
+    ffp_fitting_run = mlflow.get_run(run_id)  # gibt mlflow.entities.Run zurück
+    fingerprint_model_name: str = ffp_fitting_run.data.params["model_class"]
+    if "pretrained" not in fingerprint_model_name.lower():
+        measurement_names = ["combined_measurements"]
+
+    return measurement_names
 
 
 def get_model_run(

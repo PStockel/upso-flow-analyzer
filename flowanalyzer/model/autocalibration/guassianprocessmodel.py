@@ -101,6 +101,7 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
                 logger=logger,
             )
         self.log_model(artifact_path=self.name)
+        self.log_model_metrics()
 
     def fit_separate(
         self,
@@ -111,9 +112,10 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
         """
         Fit the GaussianProcess model for each phase separately based on the provided embeddings.
         Args:
-            embeddings (dict[str, list[Embedding]]): Dictionary of Embeddings ordered by phase.
-            flowdata_reference (dict[str, list[FlowData]]): Dictionary of Flowdata ordered by
-                phase model fitting.
+            embeddings (dict[str, list[Embedding]]): Dictionary of embeddings accessible by
+                phase as key.
+            flowdata_reference (dict[str, list[FlowData]]): Dictionary of reference flow data
+                accessible by phase as key.
             logger (logging.Logger | None): Logger for logging messages
         """
 
@@ -136,6 +138,7 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
             self.model[phase].fit(x, y)
 
             y_pred = self.model[phase].predict(x)
+
             mlflow.log_metric(f"r2_score_{phase}", r2_score(y, y_pred))
 
     def fit_combined(
@@ -192,6 +195,18 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
         self.model["all_phases"].fit(x, y)
         y_pred = self.model["all_phases"].predict(x)
         mlflow.log_metric("r2_score", r2_score(y, y_pred))
+
+    def log_model_metrics(self):
+        """
+        Log model hyperparameters and metrics to MLflow.
+        """
+        for phase in self.model.keys():
+            kernel = self.model[phase].kernel_
+            mlflow.log_param(f"kernel_{phase}", kernel)
+            # alpha = self.model[phase].alpha_
+            # mlflow.log_param(f"alpha_{phase}", alpha)
+            n_features_in = self.model[phase].n_features_in_
+            mlflow.log_param(f"n_features_in_{phase}", n_features_in)
 
     def predict_flowrates(
         self, embeddings: dict[str, list[Embedding]]

@@ -271,7 +271,7 @@ def load_flowestimations(
 
     flowestimation_data = defaultdict(list)
     for idx,file in enumerate(collected_flowestimation_files):
-        if idx % 10 == 0:
+        if idx % 1000 == 0:
             print(f"Loading file {idx+1} of {len(collected_flowestimation_files)} files")
         phase = file.filename.split("_", 1)[0]
         if phase in phase_list:
@@ -280,6 +280,59 @@ def load_flowestimations(
             )
 
     return flowestimation_data
+
+
+
+def load_csv_data(storage: DataStorage) -> dict:
+    """
+    Load data from csv files in the given storage and return it as a dictionary.
+    Args:
+        storage (DataStorage): The data storage instance to load data from.
+    Returns:
+        dict: A dictionary containing the loaded data.
+    """
+
+    with storage.get("well_changes.csv") as file:
+        df = pd.read_csv(file)
+    data = {col: df[col].to_numpy() for col in df.columns}
+    well_change_timestamps = data["well_change_timestamps"]
+
+
+    with storage.get("full_estimation_data.csv") as file:
+        df = pd.read_csv(file)
+    flow_estimations = {col: df[col].to_numpy() for col in df.columns}
+    timestamps = flow_estimations["timestamps"]    
+    well_change_idxs = [np.where(abs(timestamps - ts) < 60)[0] for ts in well_change_timestamps]
+    well_change_idxs = [idx[0] for idx in well_change_idxs if len(idx) > 0]
+    segments_ids = np.zeros(timestamps.shape, dtype=int)
+    segments_ids[well_change_idxs] = 1
+    segments_ids = np.cumsum(segments_ids)
+    flow_estimations = {col.split("_")[-1]: [FlowData(phase_name=col.split("_")[-1], 
+                                                      segment=segments_ids[i],
+                                                      timestamp=ts, 
+                                                      flowrate=flow_estimations[col][i]) 
+                                                      for i, ts in enumerate(timestamps)]
+                        for col in flow_estimations.keys() if col != "timestamps"}
+    
+
+    with storage.get("full_reference_data.csv") as file:
+        df = pd.read_csv(file)
+    flowreference = {col: df[col].to_numpy() for col in df.columns}
+    timestamps = flowreference["timestamps"]
+    
+    well_change_idxs = [np.where(abs(timestamps - ts) < 60)[0] for ts in well_change_timestamps]
+    well_change_idxs = [idx[0] for idx in well_change_idxs if len(idx) > 0]
+    segments_ids = np.zeros_like(timestamps)
+    segments_ids[well_change_idxs] = 1
+    segments_ids = np.cumsum(segments_ids)
+    flow_reference = {col.split("_")[-1]: [FlowData(phase_name=col.split("_")[-1], 
+                                                    segment=segments_ids[i],
+                                                    timestamp=ts, 
+                                                    flowrate=flowreference[col][i]) 
+                                                    for i, ts in enumerate(timestamps)]
+                    for col in flowreference.keys() if col != "timestamps"}
+    
+    return flow_estimations, flow_reference
 
 
 def load_reference_data(

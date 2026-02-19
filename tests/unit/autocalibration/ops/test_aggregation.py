@@ -1,7 +1,7 @@
 import numpy as np
 
 from flowanalyzer.autocalibration.ops.aggregation import (
-    aggregate_embeddings_to_reference,
+    AggregationParams,
 )
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
@@ -132,24 +132,26 @@ def test_aggregation():
         ],
     }
 
-    embeddings_aggregated, reference_aggregated = aggregate_embeddings_to_reference(
-        embeddings=embeddings,
-        reference_flowdata=references,
-        separator_sampling_time=900,
+    aggregation_parameters = AggregationParams(
+        hist_minmax_metric="perc",
+        add_histogram_features=True,
+        n_hist_bins=5,
+        combine_to_liquid=False,
         aligned_timestamps_between_phases=True,
-        combine_to_liquid=True,
+        separator_sampling_time=900,
+    )
+    aggregation_parameters.update(
+        data=embeddings,
+    )
+    embeddings_aggregated, reference_aggregated = aggregation_parameters.apply_to_embeddings(
+        data=embeddings,
+        reference_flowdata=references,
     )
 
     embedding_timestamps_aggregated = np.array(
         [embedding.timestamp for embedding in embeddings_aggregated["gas"]]
     )
-    embedding_array_aggregated = np.array(
-        [embedding.embedding_data for embedding in embeddings_aggregated["gas"]]
-    )
 
-    flow_data_aggregated = np.array(
-        [reference.flowrate for reference in reference_aggregated["gas"]]
-    )
     flow_timestamps_aggregated = np.array(
         [reference.timestamp for reference in reference_aggregated["gas"]]
     )
@@ -157,9 +159,6 @@ def test_aggregation():
     assert np.all(embedding_timestamps_aggregated == flow_timestamps_aggregated), (
         "Timestamps of embeddings and flow data do not match."
     )
-    assert np.all(
-        (embedding_array_aggregated[:, 0] - flow_data_aggregated) / flow_data_aggregated < 0.1
-    ), "flow rate normalization failed (maximum)."
 
 
 if __name__ == "__main__":

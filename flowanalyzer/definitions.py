@@ -8,11 +8,12 @@ from flowanalyzer.autocalibration.assets import (
     ac_load_embeddings_train,
 )
 from flowanalyzer.autocalibration.assets_eval import (
-    ac_aggegate_flowdata_with_reference,
+    ac_aggregate_flowdata_with_reference,
     ac_evaluation_results,
 )
 from flowanalyzer.autocalibration.assets_inference import (
     ac_embedding_outliers,
+    ac_embeddings_aggregation,
     ac_embeddings_normalized,
     ac_embeddings_preprocessed,
     ac_embeddings_temperature_corrected,
@@ -21,6 +22,7 @@ from flowanalyzer.autocalibration.assets_inference import (
 )
 from flowanalyzer.autocalibration.assets_train import (
     ac_aggregate_embeddings_with_reference,
+    ac_aggregation_parameters,
     ac_embedding_normalization_parameters,
     ac_embedding_references_filtered,
     ac_embeddings_normalized_train,
@@ -194,6 +196,7 @@ job_autocalibration_train = define_asset_job(
         ac_load_embeddings_train,
         ac_embedding_references,
         ac_embedding_references_filtered,
+        ac_aggregation_parameters,
         ac_embedding_normalization_parameters,
         ac_flow_normalization_parameters,
         ac_references_normalized_train,
@@ -215,14 +218,16 @@ job_autocalibration_test = define_asset_job(
         ac_embedding_files,
         ac_embeddings_loaded,
         ac_embedding_references,
+        ac_embedding_references_filtered,
         ac_load_model,
+        ac_embeddings_aggregation,
         ac_embeddings_normalized,
         ac_embedding_outliers,
         ac_embeddings_preprocessed,
         ac_embeddings_temperature_corrected,
         ac_flow_estimations,
         ac_evaluation_results,
-        ac_aggegate_flowdata_with_reference,
+        ac_aggregate_flowdata_with_reference,
     ],
     description="Job to test autocalibration.",
 )
@@ -234,6 +239,7 @@ job_autocalibration_inference = define_asset_job(
         ac_embedding_files,
         ac_embeddings_loaded,
         ac_load_model,
+        ac_embeddings_aggregation,
         ac_embeddings_normalized,
         ac_embedding_outliers,
         ac_embeddings_preprocessed,
@@ -425,7 +431,9 @@ def get_assets_list():
         ac_embedding_references_filtered,
         ac_references_normalized_train,
         ac_aggregate_embeddings_with_reference,
-        ac_aggegate_flowdata_with_reference,
+        ac_aggregate_flowdata_with_reference,
+        ac_embeddings_aggregation,
+        ac_aggregation_parameters,
         ac_load_model,
         ac_preprocessing,
         ac_embeddings_preprocessed,

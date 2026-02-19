@@ -63,14 +63,14 @@ class BaseParameters(ABC):
         pass
 
     @abstractmethod
-    def apply(self, data: list | dict, logger: logging.Logger | None = None):
+    def apply(self, data: list | dict, logger: logging.Logger | None = None, **kwargs) -> Any:
         """
         Apply the model to new data.
 
         Args:
             data: List or dictionary of input data to apply the model to
             logger: Optional logger for logging information during the application process
-
+            **kwargs: Additional keyword arguments for applying the model
         Returns:
             The processed data after applying the model
         """

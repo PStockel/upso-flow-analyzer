@@ -1,14 +1,10 @@
 ops:
-  ac_aggegate_flowdata_with_reference:
-    config:
-      aligned_timestamps_between_phases: true
-      separator_sampling_time: 900
   ac_embedding_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-08-22 00:00:00
-      stop_time: 2025-08-23 00:00:00
+      start_time: 2025-10-01 00:00:00
+      stop_time: 2025-10-02 00:00:00
   ac_embedding_references:
     config:
       apply_well_filter: false
@@ -21,14 +17,25 @@ ops:
         gas: 100.0
         oil: 0.0
         water: 0.0
+  ac_embedding_references_filtered:
+    config:
+      apply_moving_average: true
+      apply_outlier_removal: true
+      filter_window_duration: 14400
+      mad_outlier_threshold: 3.0
+      max_time_diff: 1500
+  ac_embeddings_aggregation:
+    config:
+      aggregation_time: 900
+      apply_aggregation: true
   ac_evaluation_results:
     config:
-      train_test_separation_date: 2025-09-16 00:00:00
+      train_test_separation_date: 2025-11-01 00:00:00
   ac_load_model:
     config:
       alias: champion
       registered_model_name: ac-bayesianridge-Ptn0006-LCU_Foster_Separator_801
-      run_id: ''
+      run_id: 66e9e447cb364cf6b7dbc238baed5554
       version: 0
 resources:
   datahandler_input_storage:

@@ -4,12 +4,16 @@ ops:
       file_extension: .hdf5
       filter_string: mux_config
       start_time: 2025-10-01 00:00:00
-      stop_time: 2025-11-01 00:00:00
+      stop_time: 2025-10-02 00:00:00
+  ac_embeddings_aggregation:
+    config:
+      aggregation_time: 450
+      apply_aggregation: true
   ac_load_model:
     config:
       alias: champion
       registered_model_name: ac-bayesianridge-Ptn0006-LCU_Foster_Separator_801
-      run_id: ""
+      run_id: fe327fe7b61e4306a202c05db78823b0
       version: 0
 resources:
   datahandler_input_storage:

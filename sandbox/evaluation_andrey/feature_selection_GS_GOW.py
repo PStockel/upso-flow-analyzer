@@ -53,14 +53,14 @@ reference_train_file = 'train_reference_data.hdf5'
 reference_test_file = 'test_reference_data.hdf5'
 
 sensor_id = "rofm-n01-0006"
-separator_id = "LCU_Foster_Separator_801"
+experiment_id = "LCU_Foster_Separator_801_ematresnet_260212"
 reference_id = "LCU_Foster_Separator_801"
 input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
 reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
-start_time_train = "2025-09-03 00:00:00"
-stop_time_train = "2025-09-17 00:00:00"
-start_time_test = "2025-09-17 00:00:00"
-stop_time_test = "2025-09-23 00:00:00"
+start_time_train = "2025-10-01 00:00:00"
+stop_time_train = "2025-12-01 00:00:00"
+start_time_test = "2025-12-01 00:00:00"
+stop_time_test = "2026-01-01 00:00:00"
 
 
 # ============================================================================
@@ -86,7 +86,7 @@ else:
         reference_id=reference_id,
         sensor_data_path=input_base_path,
         sensor_id=sensor_id,
-        experiment_id=separator_id,
+        experiment_id=experiment_id,
         start_time=start_time_train,
         stop_time=stop_time_train
     )
@@ -95,7 +95,7 @@ else:
         reference_id=reference_id,
         sensor_data_path=input_base_path,
         sensor_id=sensor_id,
-        experiment_id=separator_id,
+        experiment_id=experiment_id,
         start_time=start_time_test,
         stop_time=stop_time_test
     )
@@ -302,6 +302,92 @@ for phase in phases:
     
     print(f"\nDataset sizes: Train={train_size}, Test={test_size}")
 
+
+
+# ============================================================================
+# CORRELATION COMPARISON: TRAIN vs TEST DATASETS
+# ============================================================================
+
+print("\n" + "="*70)
+print("GRAM-SCHMIDT FEATURE CORRELATIONS: TRAIN vs TEST COMPARISON")
+print("="*70)
+
+for phase in phases:
+    print(f"\n{phase.upper()}:")
+    print("=" * 80)
+    
+    train_size = train_sizes[phase]
+    test_size = len(flow_values_combined[phase]) - train_size
+    
+    if test_size == 0:
+        print("  No test data available for this phase.")
+        continue
+    
+    # Get train and test reduced features
+    reduced_train = gs_results[phase]['train_reduced']
+    reduced_test = gs_results[phase]['test_reduced']
+    
+    # Get train and test flow values
+    flow_train = flow_values_combined[phase][:train_size]
+    flow_test = flow_values_combined[phase][train_size:]
+    
+    n_components = reduced_train.shape[1]
+    
+    # Calculate correlations for each component
+    train_correlations = []
+    test_correlations = []
+    
+    for i in range(n_components):
+        # Train correlation
+        train_feature = reduced_train[:, i]
+        if np.std(train_feature) > 1e-10:
+            train_corr = np.corrcoef(train_feature, flow_train)[0, 1]
+            if np.isnan(train_corr):
+                train_corr = 0.0
+        else:
+            train_corr = 0.0
+        train_correlations.append(train_corr)
+        
+        # Test correlation
+        test_feature = reduced_test[:, i]
+        if np.std(test_feature) > 1e-10:
+            test_corr = np.corrcoef(test_feature, flow_test)[0, 1]
+            if np.isnan(test_corr):
+                test_corr = 0.0
+        else:
+            test_corr = 0.0
+        test_correlations.append(test_corr)
+    
+    # Print comparison table
+    print(f"\n{'Component':<12} {'Train Corr':<15} {'Test Corr':<15} {'Difference':<15}")
+    print("-" * 55)
+    
+    for i in range(n_components):
+        train_corr = train_correlations[i]
+        test_corr = test_correlations[i]
+        diff = train_corr - test_corr
+        
+        print(f"{i:<12} {train_corr:+.6f}{'':<7} {test_corr:+.6f}{'':<7} {diff:+.6f}")
+    
+    print("-" * 55)
+    
+    # Calculate summary statistics
+    avg_train = np.mean(train_correlations)
+    avg_test = np.mean(test_correlations)
+    avg_diff = avg_train - avg_test
+    
+    print(f"{'AVERAGE':<12} {avg_train:+.6f}{'':<7} {avg_test:+.6f}{'':<7} {avg_diff:+.6f}")
+    print(f"\nTrain samples: {train_size}, Test samples: {test_size}")
+    
+    # Calculate correlation of correlations (stability measure)
+    if len(train_correlations) > 1:
+        corr_of_corrs = np.corrcoef(
+            [abs(c) for c in train_correlations], 
+            [abs(c) for c in test_correlations]
+        )[0, 1]
+        print(f"Correlation stability (corr of |correlations|): {corr_of_corrs:.6f}")
+
+        
 if SAVE_FEATURES:
     # ============================================================================
     # SAVE GRAM-SCHMIDT MODELS AND REDUCED FEATURES

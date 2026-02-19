@@ -1,8 +1,8 @@
 """Module for Autocalibration evaluation (used in model test pipeline)"""
 
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
-from flowanalyzer.autocalibration.configs import AggregationTestConfig, EvaluationConfig
-from flowanalyzer.autocalibration.ops.aggregation import aggregate_flowdata_to_reference
+from flowanalyzer.autocalibration.configs import EvaluationConfig
+from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
 from flowanalyzer.autocalibration.ops.evaluation import (
     evaluate_estimations,
     save_evaluation_results,
@@ -17,6 +17,7 @@ from flowanalyzer.model.versioning import (
     log_model_to_eval_run,
 )
 from flowanalyzer.utils.dagsterutils import get_run_config
+from flowanalyzer.versioning.utils import load_parameters_from_run
 
 
 @asset(
@@ -58,37 +59,29 @@ def ac_evaluation_results(
     group_name="autocalibration_eval",
     outs={"ac_evaluation_flows": AssetOut(), "ac_evaluation_references": AssetOut()},
 )
-def ac_aggegate_flowdata_with_reference(
+def ac_aggregate_flowdata_with_reference(
     context: AssetExecutionContext,
     ac_flow_estimations: dict[str, list[FlowData]],
-    ac_embedding_references: dict[str, list[FlowData]],
+    ac_embedding_references_filtered: dict[str, list[FlowData]],
     ac_loaded_model: AbstractAutoCalibrationModel,
-    config: AggregationTestConfig,
 ):
     """Asset to aggregate the estimated flows to match with the reference data timestamps."""
 
-    if "liquid" in ac_loaded_model.flow_phases:
-        combine_to_liquid = True
-        if not config.aligned_timestamps_between_phases:
-            context.log.info(
-                " For combining to liquid phase, timestamps have to be aligned."
-                " Overriding aligned_timestamps_between_phases to True."
-            )
-        aligned_timestamps = True
-    else:
-        combine_to_liquid = False
-        aligned_timestamps = config.aligned_timestamps_between_phases
+    aggregation_parameters: AggregationParams = load_parameters_from_run(
+        parameters_class=AggregationParams,
+        run_id=ac_loaded_model.run_id,
+        subdir="",
+        logger=context.log,
+    )
 
-    flow_estimations_aggregated, references_aggregated = aggregate_flowdata_to_reference(
-        estimations=ac_flow_estimations,
-        reference_flowdata=ac_embedding_references,
-        separator_sampling_time=config.separator_sampling_time,
-        aligned_timestamps_between_phases=aligned_timestamps,
-        combine_to_liquid=combine_to_liquid,
+    (flow_estimations_aggregated, references_aggregated) = aggregation_parameters.apply_to_flows(
+        data=ac_flow_estimations,
+        reference_flowdata=ac_embedding_references_filtered,
+        logger=context.log,
     )
     context.log.info(
         f"Aggregated {len(ac_flow_estimations)} flow estimations and "
-        f"{len(ac_embedding_references)} reference data items.",
+        f"{len(ac_embedding_references_filtered)} reference data items.",
     )
 
     yield Output(flow_estimations_aggregated, output_name="ac_evaluation_flows")

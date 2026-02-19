@@ -6,6 +6,7 @@ class Filenames:
     A class to manage filenames for FlowAnalyzer.
     """
 
+    aggregation_parameters: str = "aggregation_parameters.npy"
     preprocessing_parameters: str = "preprocessing_parameters.npy"
     temperature_correction: str = "temperature_correction_model.npy"
     normalization_parameters_embedding: str = "embedding_normalization_parameters.npy"

@@ -7,12 +7,12 @@ import os
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
+from sklearn.decomposition import PCA
 
 from flowanalyzer.data.configs import (
     EmatSensorFilesConfig,
     LoadReferencesConfig,
 )
-from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
 from sandbox.dataset_evaluation.ops.data import (
     load_embeddings,
@@ -22,18 +22,16 @@ from sandbox.dataset_evaluation.ops.utils import get_datetime, timebased_movmean
 
 
 
-
-
 if __name__ == "__main__":
     sensor_id = "rofm-n01-0006"
-    experiment_id = "LCU_Foster_Separator_801"  # "LCU_Foster_2_28H"
+    experiment_id = "LCU_Foster_Separator_801_ematresnet_260212"  # "LCU_Foster_2_28H"
     separator_id = "LCU_Foster_Separator_801"
 
     input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
     reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
 
-    start_time = "2025-08-22 00:00:00"
-    stop_time = "2025-09-30 00:00:00"
+    start_time = "2025-10-01 00:00:00"
+    stop_time = "2025-12-01 00:00:00"
 
     data_path = get_joined_path(base_path=reference_output_base_path, subfolders=[separator_id])
     reference_storage = create_data_storage(data_path)
@@ -81,12 +79,13 @@ if __name__ == "__main__":
     plt.gca().set_title("Embedding values over time")
     plt.title(f"embedding value {0}")
 
+    embedding_pca = PCA(n_components=10).fit_transform(embedding_array)
     plt.figure()
     for idx, (phase, phase_reference) in enumerate(reference_data.items()):
         ax1 = plt.subplot(3, 1, idx + 1)
         ax2 = ax1.twinx()
 
-        ax1.plot(get_datetime(embedding_timestamps), np.squeeze(embedding_array)[:, 0], "g-")
+        ax1.plot(get_datetime(embedding_timestamps), np.squeeze(embedding_pca)[:, 0], "g-")
 
         phase_reference_array = [ref.flowrate for ref in phase_reference]
         phase_reference_timestamps = [ref.timestamp for ref in phase_reference]

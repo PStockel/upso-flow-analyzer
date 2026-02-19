@@ -66,9 +66,13 @@ def timeit(func):
 
 @app.command()
 def download(  # noqa
-    date: datetime = typer.Argument(
+    start_date: datetime = typer.Argument(
         ...,
-        help="Date to download data for (format: YYYY-MM-DD, e.g., 2024-03-15)",
+        help="Start Date to download data for (format: YYYY-MM-DD, e.g., 2024-03-15)",
+    ),
+    end_date: datetime = typer.Argument(
+        ...,
+        help="End Date to download data for (format: YYYY-MM-DD, e.g., 2024-03-15)",
     ),
     dest: str = typer.Option(
         "./data/raw_data",
@@ -108,16 +112,17 @@ def download(  # noqa
     ),
 ):
     """
-    Download sensor data files for a specific day from Azure Blob Storage.
+    Download sensor data files for a specific date range from Azure Blob Storage.
 
     The script will:
     1. Connect to source storage (Azure or local) using path from .env or --source
-    2. Scan recursively for files matching the specified date and filter criteria
+    2. Scan recursively for files matching the specified date range and filter criteria
     3. Download matching files to the local destination directory
     4. Preserve full subdirectory structure during download
 
     Args:
-        date: Target date for files to download (format: YYYY-MM-DD)
+        start_date: Start date for files to download (format: YYYY-MM-DD, e.g., 2024-03-15)
+        end_date: End date for files to download (format: YYYY-MM-DD, e.g., 2024-03-15)
         dest: Local output directory for downloaded files
         source: Source path (overrides INPUT_DATA_LOCATION env var)
         filter_str: Additional substring filter for filenames
@@ -126,7 +131,7 @@ def download(  # noqa
         max_files: Maximum number of files to download (optional)
 
     Example:
-    $ uv run scripts/download_raw_data.py 2025-12-16 \
+    $ uv run scripts/download_raw_data.py 2025-12-16 2025-12-17 \
         --source az://iothub/rofm-n01-0012/wf/Harbour_EM71_Doppler \
         --dest ./data/raw_data
     """
@@ -145,11 +150,11 @@ def download(  # noqa
         raise typer.Exit(1)
 
     typer.echo(
-        f"📅 Downloading data for date: {typer.style(date, fg=typer.colors.CYAN, bold=True)}"
+        f"📅 Downloading data between {typer.style(start_date, fg=typer.colors.CYAN, bold=True)} "
+        f"and {typer.style(end_date, fg=typer.colors.CYAN, bold=True)}"
     )
     typer.echo(f"📦 Source: {source_path}")
     typer.echo(f"💾 Destination: {dest}")
-    typer.echo(f"🗓️  Date: {date.strftime('%Y-%m-%d')}")
     typer.echo(f"🔍 Filter: '{filter_str}'")
     typer.echo(f"📄 Extension: '{extension}'")
     typer.echo(f"🔢 Max files: {max_files if max_files is not None else 'No limit'}")
@@ -174,7 +179,9 @@ def download(  # noqa
             if f.endswith(extension) and filter_str in f
         ]
 
-        matching_files = [sf for sf in sensor_files if sf.date.date() == date.date()]
+        matching_files = [
+            sf for sf in sensor_files if start_date.date() <= sf.date.date() <= end_date.date()
+        ]
 
         typer.echo(f"🔍 Found {len(matching_files)} files in total.")
 

@@ -5,7 +5,7 @@ from pathlib import Path
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 from flowanalyzer.autocalibration.configs import LoadEmbeddingsConfig
 from flowanalyzer.autocalibration.ops.loading import load_embeddings_from_files
-from flowanalyzer.autocalibration.ops.preprocessing.well_filtering import filter_for_wells
+from flowanalyzer.autocalibration.ops.well_filtering import filter_for_wells
 from flowanalyzer.automation.decorators import with_mlflow_config_saving
 from flowanalyzer.data.configs import EmatSensorFilesConfig, LoadReferencesConfig
 from flowanalyzer.data.flow.flowdata import FlowData
