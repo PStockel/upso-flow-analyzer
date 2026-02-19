@@ -53,8 +53,6 @@ def collect_embedding_files_op(
     Returns:
         List of EmatSensorDataFile objects found in the storage.
 
-    Raises:
-        FileNotFoundError: If no embedding files are found matching the criteria.
     """
     if context.resources.set_configuration:
         collected_embedding_files = []

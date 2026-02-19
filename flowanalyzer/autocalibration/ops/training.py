@@ -398,11 +398,6 @@ def aggregate_embeddings_with_references_op(
     return embeddings_aggregated, references_aggregated, used_config
 
 
-# ============================================================================
-# STAGE 3: PREPROCESSING OPS (PCA/Whitening)
-# ============================================================================
-
-
 @op(
     required_resource_keys={"output_storage", "mlflow_resource"},
     out={
@@ -472,7 +467,7 @@ def fit_preprocessing_op(
 def apply_preprocessing_op(
     context: OpExecutionContext,
     aggregated_embeddings: dict[str, list[Embedding]],
-    preprocessing_parameters: object,  # CrossCorrPreprocessing | GramSchmidtPreprocessing | None
+    preprocessing_parameters: CrossCorrPreprocessing | GramSchmidtPreprocessing | None,
 ) -> dict[str, list[Embedding]]:
     """Apply preprocessing to embeddings.
 
@@ -503,11 +498,6 @@ def apply_preprocessing_op(
     total_embeddings = sum(len(v) for v in preprocessed_embeddings.values())
     context.log.info(f"Applied preprocessing to {total_embeddings} embeddings.")
     return preprocessed_embeddings
-
-
-# ============================================================================
-# STAGE 4: CORRECTION MODELS OPS
-# ============================================================================
 
 
 @op(required_resource_keys={"output_storage", "mlflow_resource"})
@@ -629,11 +619,6 @@ def fit_outlier_detection_op(
 
     context.log.info("Outlier detection model fitted successfully.")
     return outlier_detection_model
-
-
-# ============================================================================
-# STAGE 5: FINAL MODEL OPS
-# ============================================================================
 
 
 @op(required_resource_keys={"mlflow_resource"})
