@@ -14,6 +14,13 @@ class PretrainedResNetEncoder(BaseEncoderModel):
     def _initialize_model(self, **kwargs):
         """
         Initialize the model. This method is called in the initialization.
+
+            Args:
+                kwargs: Keyword arguments for model initialization.
+                Expected keys include:
+                    - resnet_type: Type of ResNet model
+                        (e.g., "resnet18", "resnet34", "resnet50")
+                    - weights: Weights to load (e.g., "DEFAULT" or None)
         """
         resnet_type = kwargs.get(
             "resnet_type", "resnet18"

@@ -5,64 +5,20 @@ from typing import Any
 
 import mlflow
 
-from flowanalyzer.model.autocalibration.bayesianridgemodel import BayesianRidgeModel
-from flowanalyzer.model.autocalibration.guassianprocessmodel import GaussianProcessModel
-from flowanalyzer.model.autocalibration.multitasklassomodel import MultiTaskLassoModel
-from flowanalyzer.model.autocalibration.randomforestmodel import RandomForestModel
-from flowanalyzer.model.emlichheim.noisecleaning import EmlichheimNoiseCleaningModel
-from flowanalyzer.model.fingerprint.betavariationalautoencoder import BetaVariationalAutoEncoder
-from flowanalyzer.model.fingerprint.conditionalematresnetautoencoder import (
-    ConditionalEmatResNetAutoEncoder,
+from flowanalyzer.model.model_classes import (
+    AUTOCALIBRATION_CLASSES,
+    BACKBONE_CLASSES,
+    EXPERIMENT_CLASSES,
+    FLOWREGIME_CLASSES,
 )
-from flowanalyzer.model.fingerprint.ematresnetautoencoder import EmatResNetAutoEncoder
-from flowanalyzer.model.fingerprint.pretrainedresnetencoder import PretrainedResNetAutoEncoder
-from flowanalyzer.model.fingerprint.pretrainedvitencoder import PretrainedViTAutoEncoder
-from flowanalyzer.model.flowregime.flowfeaturemodel import FlowFeatureModel
 from flowanalyzer.model.versionedmodel import VersionedModel
 from flowanalyzer.utils.mlflowutils import get_model_run
 
-BACKBONE_CLASSES = {
-    "pretrainedresnet": PretrainedResNetAutoEncoder,
-    "pretrainedvit": PretrainedViTAutoEncoder,
-    "ematresnet": EmatResNetAutoEncoder,
-    "conditionalematresnet": ConditionalEmatResNetAutoEncoder,
-    "betavariational": BetaVariationalAutoEncoder,
-    # Add more types as needed
-}
 
-AUTOCALIBRATION_CLASSES = {
-    "bayesianridge": BayesianRidgeModel,
-    "gaussianprocess": GaussianProcessModel,
-    "randomforest": RandomForestModel,
-    "multitasklasso": MultiTaskLassoModel,
-    # Add more types as needed
-}
-
-EXPERIMENT_CLASSES = {
-    "emlichheimnoisecleaning": EmlichheimNoiseCleaningModel,
-}
-
-FLOWREGIME_CLASSES = {
-    "flowfeature": FlowFeatureModel,
-}
-
-
-def get_model_class_from_model_name(
+def get_model_class_from_model_name(  # noqa C901
     model_name: str,
     logger: Logger | None = None,
-) -> (
-    PretrainedResNetAutoEncoder
-    | PretrainedViTAutoEncoder
-    | EmatResNetAutoEncoder
-    | ConditionalEmatResNetAutoEncoder
-    | BetaVariationalAutoEncoder
-    | BayesianRidgeModel
-    | GaussianProcessModel
-    | MultiTaskLassoModel
-    | RandomForestModel
-    | EmlichheimNoiseCleaningModel
-    | FlowFeatureModel
-):
+) -> type[VersionedModel]:
     """
     Get the model class from the model name.
 
@@ -94,8 +50,14 @@ def get_model_class_from_model_name(
     if cls is None:
         if model_type_str in ["bb", "fp"]:
             available_classes = list(BACKBONE_CLASSES.keys())
-        else:
+        elif model_type_str == "ac":
             available_classes = list(AUTOCALIBRATION_CLASSES.keys())
+        elif model_type_str == "ex":
+            available_classes = list(EXPERIMENT_CLASSES.keys())
+        elif model_type_str == "fr":
+            available_classes = list(FLOWREGIME_CLASSES.keys())
+        else:
+            available_classes = []
         err_msg = (
             f"Unknown model class: {model_class_str} in model name: '{model_name}'."
             f" Available classes: {available_classes}"
@@ -315,18 +277,7 @@ def get_model_from_class(
     alias: str = "",
     logger: Logger | None = None,
     **kwargs,
-) -> (
-    PretrainedResNetAutoEncoder
-    | PretrainedViTAutoEncoder
-    | BayesianRidgeModel
-    | MultiTaskLassoModel
-    | GaussianProcessModel
-    | RandomForestModel
-    | EmatResNetAutoEncoder
-    | BetaVariationalAutoEncoder
-    | EmlichheimNoiseCleaningModel
-    | FlowFeatureModel
-):
+) -> VersionedModel:
     """
     Factory function to get an encoder based on the model type. Either a run_id or a model_name with
     a version or an alias has to be provided.
