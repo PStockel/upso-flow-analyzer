@@ -35,6 +35,7 @@ from flowanalyzer.autocalibration.assets_train import (
 )
 from flowanalyzer.autocalibration.jobs import (
     job_autocalibration_inference_ops,
+    job_autocalibration_test_ops,
     job_autocalibration_train_ops,
 )
 from flowanalyzer.automation.assets import sensor_configuration
@@ -315,6 +316,7 @@ def get_job_list():
         job_autocalibration_train,
         job_autocalibration_inference_ops,
         job_autocalibration_train_ops,
+        job_autocalibration_test_ops,
         job_autocalibration_inference,
         job_autocalibration_test,
         job_register_pretrained_backbone_ops,

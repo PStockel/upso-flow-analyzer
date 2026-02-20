@@ -101,6 +101,7 @@ class Jobnames:
     autocalibration_train: str = "20_job_autocalibration_train"
     autocalibration_test: str = "21_job_autocalibration_test"
     autocalibration_train_ops: str = "20_job_autocalibration_train_ops"
+    autocalibration_test_ops: str = "21_job_autocalibration_test_ops"
     autocalibration_inference: str = "22_job_autocalibration_inference"
     autocalibration_inference_ops: str = "22_job_autocalibration_inference_ops"
     model_benchmark: str = "40_job_model_benchmarking"

@@ -10,7 +10,12 @@ from flowanalyzer.autocalibration.ops.inference import (
     detect_outliers_op,
     estimate_flows_inference_op,
     load_autocalibration_models_op,
+    load_embeddings_op,
     preprocess_embeddings_inference_op,
+)
+from flowanalyzer.autocalibration.ops.testing import (
+    aggregate_flowdata_with_reference_op,
+    evaluate_autocalibration_op,
 )
 from flowanalyzer.autocalibration.ops.training import (
     aggregate_embeddings_with_references_op,
@@ -23,7 +28,6 @@ from flowanalyzer.autocalibration.ops.training import (
     fit_preprocessing_op,
     fit_temperature_correction_op,
     load_embedding_references_op,
-    load_embeddings_op,
     normalize_embeddings_op,
     normalize_references_op,
     train_autocalibration_model_op,
@@ -144,4 +148,77 @@ def job_autocalibration_inference_ops():
         embedding_outliers=embedding_outliers,
         autocalibration_model=autocalibration_model,
         flow_normalization_params=flow_normalization_params,
+    )
+
+
+@job(name=Jobnames.autocalibration_test_ops)
+def job_autocalibration_test_ops() -> None:
+    """Test autocalibration model performance against reference data.
+
+    This job evaluates a trained autocalibration model by:
+    1. Loading embeddings and reference flow data
+    2. Processing embeddings through the full pipeline
+    3. Estimating flows using the trained model
+    4. Aggregating estimations to match reference timestamps
+    5. Evaluating performance with train/test split
+    """
+    # 1. Load data
+    embedding_files = collect_embedding_files_op()
+    embeddings, _ = load_embeddings_op(embedding_files=embedding_files)
+    embedding_references = load_embedding_references_op(embedding_files=embedding_files)
+
+    # 2. Load models (8 outputs!)
+    (
+        autocalibration_model,
+        _,
+        embedding_normalizer,
+        flow_normalizer,
+        _,
+        preprocessing_model,
+        temperature_correction_params,
+        outlier_detector,
+    ) = load_autocalibration_models_op()
+
+    # 3. Process embeddings
+    embeddings_normalized = normalize_embeddings_op(
+        embeddings=embeddings,
+        embedding_normalization_params=embedding_normalizer,
+    )
+
+    embedding_outliers = detect_outliers_op(
+        normalized_embeddings=embeddings_normalized,
+        outlier_detection_model=outlier_detector,
+    )
+
+    embeddings_preprocessed = preprocess_embeddings_inference_op(
+        normalized_embeddings=embeddings_normalized,
+        preprocessing_params=preprocessing_model,
+        autocalibration_model=autocalibration_model,
+    )
+
+    embeddings_temperature_corrected = apply_temperature_correction_op(
+        preprocessed_embeddings=embeddings_preprocessed,
+        temperature_correction_model=temperature_correction_params,
+    )
+
+    # 4. Estimate flows
+    flow_estimations = estimate_flows_inference_op(
+        embedding_files=embedding_files,
+        temperature_corrected_embeddings=embeddings_temperature_corrected,
+        embedding_outliers=embedding_outliers,
+        autocalibration_model=autocalibration_model,
+        flow_normalization_params=flow_normalizer,
+    )
+
+    # 5. Aggregate and evaluate
+    evaluation_flows, evaluation_references = aggregate_flowdata_with_reference_op(
+        flow_estimations=flow_estimations,
+        embedding_references=embedding_references,
+        autocalibration_model=autocalibration_model,
+    )
+
+    evaluate_autocalibration_op(
+        evaluation_flows=evaluation_flows,
+        evaluation_references=evaluation_references,
+        autocalibration_model=autocalibration_model,
     )
