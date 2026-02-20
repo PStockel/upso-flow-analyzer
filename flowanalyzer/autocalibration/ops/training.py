@@ -304,24 +304,37 @@ def normalize_references_op(
     return normalized_references
 
 
-@op
+@op(required_resource_keys={"set_configuration"})
 def normalize_embeddings_op(
     context: OpExecutionContext,
-    embeddings_loaded: list[Embedding],
-    embedding_normalization_parameters: EmbeddingNormalizationParams,
+    embeddings: list[Embedding],
+    embedding_normalization_params: EmbeddingNormalizationParams,
 ) -> list[Embedding]:
     """Apply embedding normalization.
 
     Args:
         context: Dagster op execution context.
-        embeddings_loaded: List of loaded embeddings.
-        embedding_normalization_parameters: Parameters for normalization.
+        embeddings: List of embeddings.
+        embedding_normalization_params: Parameters for normalization.
 
     Returns:
         List of normalized embeddings.
     """
-    normalized_embeddings = embedding_normalization_parameters.apply(
-        data=embeddings_loaded,
+
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: returning empty normalized embeddings")
+        return []
+
+    if not embeddings:
+        context.log.warning("No embeddings to normalize")
+        return []
+
+    if embedding_normalization_params is None:
+        context.log.warning("No normalization parameters found: returning original embeddings")
+        return embeddings
+
+    normalized_embeddings = embedding_normalization_params.apply(
+        data=embeddings,
         logger=context.log,
     )
     context.log.info(f"Applied embedding normalization to {len(normalized_embeddings)} embeddings.")
@@ -467,7 +480,8 @@ def fit_preprocessing_op(
 def apply_preprocessing_op(
     context: OpExecutionContext,
     aggregated_embeddings: dict[str, list[Embedding]],
-    preprocessing_parameters: CrossCorrPreprocessing | GramSchmidtPreprocessing | None,
+    preprocessing_parameters: object
+    | None,  # CrossCorrPreprocessing | GramSchmidtPreprocessing | None
 ) -> dict[str, list[Embedding]]:
     """Apply preprocessing to embeddings.
 
@@ -546,13 +560,13 @@ def fit_temperature_correction_op(
     return temperature_correction_model
 
 
-@op
+@op(required_resource_keys={"set_configuration"})
 def apply_temperature_correction_op(
     context: OpExecutionContext,
     preprocessed_embeddings: dict[str, list[Embedding]],
     temperature_correction_model: TemperatureCorrectionModel | None,
 ) -> dict[str, list[Embedding]]:
-    """Apply temperature correction to embeddings.
+    """Apply temperature correction to preprocessed embeddings..
 
     Args:
         context: Dagster op execution context.
@@ -565,6 +579,10 @@ def apply_temperature_correction_op(
     Raises:
         ValueError: If preprocessed embeddings is empty.
     """
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: returning empty temperature-corrected embeddings")
+        return {}
+
     if not preprocessed_embeddings:
         raise ValueError("No preprocessed embeddings provided for temperature correction.")
 

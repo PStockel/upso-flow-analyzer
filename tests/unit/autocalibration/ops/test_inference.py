@@ -7,14 +7,13 @@ Uses Dagster's built-in testing framework for op execution.
 from flowanalyzer.autocalibration.configs import LoadEmbeddingsConfig, LoadModelConfig
 from flowanalyzer.autocalibration.ops.inference import (
     collect_embedding_files_op,
-    correct_temperature_inference_op,
-    detect_outliers_inference_op,
+    detect_outliers_op,
     estimate_flows_inference_op,
     load_autocalibration_models_op,
     load_embeddings_op,
-    normalize_embeddings_inference_op,
     preprocess_embeddings_inference_op,
 )
+from flowanalyzer.autocalibration.ops.training import normalize_embeddings_op
 
 # ============================================================================
 # Tests for collect_embedding_files_op
@@ -84,36 +83,35 @@ def test_load_autocalibration_models_op_has_correct_outputs():
 
 
 # ============================================================================
-# Tests for normalize_embeddings_inference_op
+# Tests for normalize_embeddings_op
 # ============================================================================
 
 
-def test_normalize_embeddings_inference_op_exists():
-    """Test that normalize_embeddings_inference_op is defined."""
-    assert callable(normalize_embeddings_inference_op)
+def test_normalize_embeddings_op_exists():
+    """Test that normalize_embeddings_op is defined."""
+    assert callable(normalize_embeddings_op)
 
 
-def test_normalize_embeddings_inference_op_has_correct_resources():
+def test_normalize_embeddings_op_has_correct_resources():
     """Test that op requires correct resources."""
-    op_def = normalize_embeddings_inference_op
+    op_def = normalize_embeddings_op
     resources = op_def.required_resource_keys
-    assert "output_storage" in resources
     assert "set_configuration" in resources
 
 
 # ============================================================================
-# Tests for detect_outliers_inference_op
+# Tests for detect_outliers_op
 # ============================================================================
 
 
-def test_detect_outliers_inference_op_exists():
-    """Test that detect_outliers_inference_op is defined."""
-    assert callable(detect_outliers_inference_op)
+def test_detect_outliers_op_exists():
+    """Test that detect_outliers_op is defined."""
+    assert callable(detect_outliers_op)
 
 
-def test_detect_outliers_inference_op_has_correct_resources():
+def test_detect_outliers_op_has_correct_resources():
     """Test that op requires correct resources."""
-    op_def = detect_outliers_inference_op
+    op_def = detect_outliers_op
     resources = op_def.required_resource_keys
     assert "output_storage" in resources
     assert "set_configuration" in resources
@@ -132,24 +130,6 @@ def test_preprocess_embeddings_inference_op_exists():
 def test_preprocess_embeddings_inference_op_has_correct_resources():
     """Test that op requires correct resources."""
     op_def = preprocess_embeddings_inference_op
-    resources = op_def.required_resource_keys
-    assert "output_storage" in resources
-    assert "set_configuration" in resources
-
-
-# ============================================================================
-# Tests for correct_temperature_inference_op
-# ============================================================================
-
-
-def test_correct_temperature_inference_op_exists():
-    """Test that correct_temperature_inference_op is defined."""
-    assert callable(correct_temperature_inference_op)
-
-
-def test_correct_temperature_inference_op_has_correct_resources():
-    """Test that op requires correct resources."""
-    op_def = correct_temperature_inference_op
     resources = op_def.required_resource_keys
     assert "output_storage" in resources
     assert "set_configuration" in resources
@@ -185,10 +165,9 @@ def test_all_inference_ops_importable():
         collect_embedding_files_op,
         load_embeddings_op,
         load_autocalibration_models_op,
-        normalize_embeddings_inference_op,
-        detect_outliers_inference_op,
+        normalize_embeddings_op,
+        detect_outliers_op,
         preprocess_embeddings_inference_op,
-        correct_temperature_inference_op,
         estimate_flows_inference_op,
     ]
 
@@ -214,10 +193,9 @@ def test_inference_ops_have_docstrings():
         collect_embedding_files_op,
         load_embeddings_op,
         load_autocalibration_models_op,
-        normalize_embeddings_inference_op,
-        detect_outliers_inference_op,
+        normalize_embeddings_op,
+        detect_outliers_op,
         preprocess_embeddings_inference_op,
-        correct_temperature_inference_op,
         estimate_flows_inference_op,
     ]
 

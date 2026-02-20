@@ -7,11 +7,9 @@ Includes jobs for training models, running inference on new data, and evaluating
 from dagster import job
 from flowanalyzer.autocalibration.ops.inference import (
     collect_embedding_files_op,
-    correct_temperature_inference_op,
-    detect_outliers_inference_op,
+    detect_outliers_op,
     estimate_flows_inference_op,
     load_autocalibration_models_op,
-    normalize_embeddings_inference_op,
     preprocess_embeddings_inference_op,
 )
 from flowanalyzer.autocalibration.ops.training import (
@@ -53,8 +51,8 @@ def job_autocalibration_train_ops():
     )
 
     normalized_embeddings = normalize_embeddings_op(
-        embeddings_loaded=embeddings_loaded,
-        embedding_normalization_parameters=embedding_normalization_params,
+        embeddings=embeddings_loaded,
+        embedding_normalization_params=embedding_normalization_params,
     )
 
     aggregated_normalized_embeddings, aggregated_references, _ = (
@@ -122,28 +120,28 @@ def job_autocalibration_inference_ops():
         outlier_detection_model,
     ) = load_autocalibration_models_op()
 
-    normalized_embeddings = normalize_embeddings_inference_op(
-        embeddings,
-        embedding_normalization_params,
+    normalized_embeddings = normalize_embeddings_op(
+        embeddings=embeddings,
+        embedding_normalization_params=embedding_normalization_params,
     )
-    embedding_outliers = detect_outliers_inference_op(
-        normalized_embeddings,
-        outlier_detection_model,
+    embedding_outliers = detect_outliers_op(
+        normalized_embeddings=normalized_embeddings,
+        outlier_detection_model=outlier_detection_model,
     )
     preprocessed_embeddings = preprocess_embeddings_inference_op(
-        normalized_embeddings,
-        preprocessing_params,
-        autocalibration_model,
+        normalized_embeddings=normalized_embeddings,
+        preprocessing_params=preprocessing_params,
+        autocalibration_model=autocalibration_model,
     )
-    temperature_corrected_embeddings = correct_temperature_inference_op(
-        preprocessed_embeddings,
-        temperature_correction_model,
+    temperature_corrected_embeddings = apply_temperature_correction_op(
+        preprocessed_embeddings=preprocessed_embeddings,
+        temperature_correction_model=temperature_correction_model,
     )
 
     estimate_flows_inference_op(
-        embedding_files,
-        temperature_corrected_embeddings,
-        embedding_outliers,
-        autocalibration_model,
-        flow_normalization_params,
+        embedding_files=embedding_files,
+        temperature_corrected_embeddings=temperature_corrected_embeddings,
+        embedding_outliers=embedding_outliers,
+        autocalibration_model=autocalibration_model,
+        flow_normalization_params=flow_normalization_params,
     )

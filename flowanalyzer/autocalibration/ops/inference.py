@@ -151,7 +151,7 @@ def load_autocalibration_models_op(
     EmbeddingNormalizationParams | None,
     FlowNormalizationParams | None,
     AcPreprocessingConfig,
-    object,
+    object | None,
     TemperatureCorrectionModel | None,
     OutlierDetectionModel | None,
 ]:
@@ -244,11 +244,13 @@ def load_autocalibration_models_op(
     )
 
     try:
-        preprocessing_params = load_parameters_from_run(
-            parameters_class=preprocessing_cls,
-            run_id=autocalibration_model.run_id,
-            subdir="",
-            logger=context.log,
+        preprocessing_params: CrossCorrPreprocessing | GramSchmidtPreprocessing = (
+            load_parameters_from_run(
+                parameters_class=preprocessing_cls,
+                run_id=autocalibration_model.run_id,
+                subdir="",
+                logger=context.log,
+            )
         )
     except FileNotFoundError:
         context.log.info("Preprocessing parameters not found: preprocessing disabled")
@@ -292,49 +294,8 @@ def load_autocalibration_models_op(
     )
 
 
-@op(required_resource_keys={"output_storage", "set_configuration"})
-def normalize_embeddings_inference_op(
-    context: OpExecutionContext,
-    embeddings: list[Embedding],
-    embedding_normalization_params: EmbeddingNormalizationParams | None,
-) -> list[Embedding]:
-    """Normalize embeddings using trained normalization parameters.
-
-    This op applies the embedding normalization parameters learned during model
-    training to normalize new inference embeddings.
-
-    Args:
-        context: Dagster op execution context providing resources and logging.
-        embeddings: List of embeddings to normalize.
-        embedding_normalization_params: Normalization parameters from training.
-
-    Returns:
-        List of normalized Embedding objects.
-    """
-    if context.resources.set_configuration:
-        context.log.info("Configuration mode: returning empty normalized embeddings")
-        return []
-
-    if not embeddings:
-        context.log.warning("No embeddings to normalize")
-        return []
-
-    if embedding_normalization_params is None:
-        context.log.warning("No normalization parameters found: returning original embeddings")
-        return embeddings
-
-    normalized_embeddings = embedding_normalization_params.apply(
-        data=embeddings,
-        logger=context.log,
-    )
-
-    context.log.info(f"Normalized {len(normalized_embeddings)} embeddings")
-
-    return normalized_embeddings
-
-
-@op(required_resource_keys={"output_storage", "set_configuration"})
-def detect_outliers_inference_op(
+@op(required_resource_keys={"set_configuration"})
+def detect_outliers_op(
     context: OpExecutionContext,
     normalized_embeddings: list[Embedding],
     outlier_detection_model: OutlierDetectionModel | None,
@@ -374,11 +335,11 @@ def detect_outliers_inference_op(
     return detected_outliers
 
 
-@op(required_resource_keys={"output_storage", "set_configuration"})
+@op(required_resource_keys={"set_configuration"})
 def preprocess_embeddings_inference_op(
     context: OpExecutionContext,
     normalized_embeddings: list[Embedding],
-    preprocessing_params: object,
+    preprocessing_params: object | None,
     autocalibration_model: AbstractAutoCalibrationModel | None,
 ) -> dict[str, list[Embedding]]:
     """Apply preprocessing to embeddings for inference.
@@ -418,47 +379,6 @@ def preprocess_embeddings_inference_op(
         context.log.info("Preprocessing disabled: returning original embeddings organized by phase")
 
     return preprocessed_embeddings
-
-
-@op(required_resource_keys={"output_storage", "set_configuration"})
-def correct_temperature_inference_op(
-    context: OpExecutionContext,
-    preprocessed_embeddings: dict[str, list[Embedding]],
-    temperature_correction_model: TemperatureCorrectionModel | None,
-) -> dict[str, list[Embedding]]:
-    """Apply temperature correction to preprocessed embeddings.
-
-    This op applies the trained temperature correction model to adjust embeddings
-    for temperature effects on the sensor measurements.
-
-    Args:
-        context: Dagster op execution context providing resources and logging.
-        preprocessed_embeddings: Dictionary of embeddings organized by phase.
-        temperature_correction_model: Temperature correction model from training.
-
-    Returns:
-        Dictionary of temperature-corrected embeddings organized by phase.
-    """
-    if context.resources.set_configuration:
-        context.log.info("Configuration mode: returning empty temperature-corrected embeddings")
-        return {}
-
-    if not preprocessed_embeddings:
-        context.log.warning("No preprocessed embeddings to correct")
-        return {}
-
-    if temperature_correction_model is None:
-        context.log.info("Temperature correction disabled: returning original embeddings")
-        return preprocessed_embeddings
-
-    temperature_corrected_embeddings = temperature_correction_model.apply(
-        data=preprocessed_embeddings,
-        logger=context.log,
-    )
-
-    context.log.info("Applied temperature correction to embeddings")
-
-    return temperature_corrected_embeddings
 
 
 @op(required_resource_keys={"output_storage", "set_configuration", "mlflow_resource"})
