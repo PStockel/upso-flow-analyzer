@@ -61,7 +61,6 @@ def aggregate_flowdata_with_reference_op(
     if not embedding_references:
         raise ValueError("No reference data provided for aggregation.")
 
-    # Determine liquid combination and timestamp alignment based on model
     if "liquid" in autocalibration_model.flow_phases:
         combine_to_liquid = True
         if not config.aligned_timestamps_between_phases:
@@ -130,7 +129,6 @@ def evaluate_autocalibration_op(
         f"{config.train_test_separation_date}"
     )
 
-    # Evaluate estimations and compute metrics
     evaluated_estimations_train, evaluated_estimations_test = evaluate_estimations(
         flowdata_estimations=evaluation_flows,
         flowdata_references=evaluation_references,
@@ -138,7 +136,6 @@ def evaluate_autocalibration_op(
         logger=context.log,
     )
 
-    # Save evaluation results to storage
     save_evaluation_results(
         flowdata_estimations=evaluation_flows,
         flowdata_references=evaluation_references,
@@ -149,7 +146,6 @@ def evaluate_autocalibration_op(
         logger=context.log,
     )
 
-    # Log configuration and link evaluation run to model
     log_dagster_run_config(config=get_run_config(context))
     log_model_to_eval_run(model_run_id=autocalibration_model.run_id)
     log_eval_run_to_model(model_run_id=autocalibration_model.run_id)
