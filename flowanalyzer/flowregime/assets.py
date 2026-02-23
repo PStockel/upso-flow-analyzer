@@ -8,11 +8,6 @@ from flowanalyzer.data.configs import EmatSensorFilesConfig
 from flowanalyzer.data.flow.feature import read_feature_files_as_array
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.flowregime.configs import ModelConfig
-from flowanalyzer.model.flowregime.flowfeaturemodel import FlowFeatureModel
-from flowanalyzer.model.utils import (
-    get_model_from_class,
-)
 from flowanalyzer.utils.filenames import Jobnames
 
 
@@ -94,28 +89,3 @@ def fr_direct_signals_loaded(
         )
 
         return Output((ds_times, ds_amplitudes))
-
-
-@asset(
-    required_resource_keys={"mlflow_resource", "set_configuration"},
-    group_name="flowfeature",
-    partitions_def=flowfeature_sensor_partitions,
-)
-def fr_model(
-    context: AssetExecutionContext,
-    config: ModelConfig,
-) -> FlowFeatureModel | None:
-    """Asset to load FlowFeatureModel."""
-
-    if not context.resources.set_configuration:
-        flowfeaturemodel = get_model_from_class(
-            model_name=config.registered_model_name,
-            run_id=config.run_id,
-            version=config.version,
-            alias=config.alias,
-        )
-
-        if flowfeaturemodel is None:
-            context.log.error(f"No module found for model {config.registered_model_name} ")
-
-        return flowfeaturemodel

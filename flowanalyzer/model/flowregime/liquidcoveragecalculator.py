@@ -93,7 +93,7 @@ class LiquidCoverageCalculator(AbstractFeatureCalculator):
         if logger is not None:
             logger.log("LiquidCoverageCalculator fitting completed.")
 
-    def predict(self, context, data: dict) -> list[Feature]:
+    def predict(self, data: dict) -> list[Feature]:
         """
         Predict features with the AbstractFeatureCalculator class. This
         methods determines the minimum and maximum values that are

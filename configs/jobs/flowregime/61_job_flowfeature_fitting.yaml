@@ -1,0 +1,23 @@
+ops:
+  fr_datahandler_files:
+    config:
+      file_extension: .hdf5
+      filter_string: mux_config
+      start_time: 2025-11-01 07:00:00
+      stop_time: 2025-11-05 09:00:00
+  fr_model:
+    config:
+      run_id: ""
+      registered_model_name: "fr-flowfeature"
+      version: 0
+      alias: ""
+resources:
+  datahandler_input_storage:
+    config:
+      experiment_id: LCU_Foster_Separator_801
+      sensor_id: rofm-n01-0006
+      subfolder: res
+  output_storage:
+    config:
+      experiment_id: LCU_Foster_Separator_801
+      sensor_id: rofm-n01-0006

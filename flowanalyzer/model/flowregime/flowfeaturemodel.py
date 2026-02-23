@@ -10,6 +10,7 @@ from flowanalyzer.data.flow.feature import (
 )
 from flowanalyzer.model.flowregime.abstractfeaturecalculator import AbstractFeatureCalculator
 from flowanalyzer.model.flowregime.flowstabilitycalculator import FlowStabilityCalculator
+from flowanalyzer.model.flowregime.flowstatisticscalculator import FlowStatisticsCalculator
 from flowanalyzer.model.flowregime.liquidcoveragecalculator import LiquidCoverageCalculator
 from flowanalyzer.model.versionedmodel import VersionedModel
 from flowanalyzer.utils.mlflowutils import (
@@ -25,26 +26,6 @@ class FlowFeatureModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
     feature_calculators: dict[str:AbstractFeatureCalculator]
 
-    def __init__(
-        self,
-        name: str | None = None,
-        run_id: str | None = None,
-        version: int = 0,
-        **kwargs,
-    ):
-        """
-        Initializes the wrapper model attributes.
-        The model for inference is initialized in _initialize_model.
-
-        Args:
-            name (str): Name of the model.
-            run_id (str): Unique identifier of the MLFlow run the model was trained in.
-            version (str): Version of the model defaults to 0 for a newly initialized model
-            **kwargs: Additional keyword arguments for model initialization
-        """
-
-        super().__init__(name=name, run_id=run_id, version=version, **kwargs)
-
     def _initialize_model(
         self,
         **kwargs: dict,
@@ -58,9 +39,17 @@ class FlowFeatureModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
         flowstability_calculator = FlowStabilityCalculator()
         liquidcoverage_calculator = LiquidCoverageCalculator()
+        mean_calculator = FlowStatisticsCalculator(statistics="roll_mean_of_ds")
+        min_calculator = FlowStatisticsCalculator(statistics="roll_min_of_ds")
+        max_calculator = FlowStatisticsCalculator(statistics="roll_max_of_ds")
+        std_calculator = FlowStatisticsCalculator(statistics="roll_std_of_ds")
 
         self.feature_calculators["flow_stability"] = flowstability_calculator
         self.feature_calculators["liquid_coverage"] = liquidcoverage_calculator
+        self.feature_calculators["roll_mean_of_ds"] = mean_calculator
+        self.feature_calculators["roll_min_of_ds"] = min_calculator
+        self.feature_calculators["roll_max_of_ds"] = max_calculator
+        self.feature_calculators["roll_std_of_ds"] = std_calculator
 
     def fit(
         self,
@@ -81,6 +70,8 @@ class FlowFeatureModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
         for calculator_key, calculator in self.feature_calculators.items():
             calculator.fit(logger=logger, **kwargs)
+
+        self.log_model(artifact_path=self.name)
 
         if logger is not None:
             logger.log("FlowFeatureCalculators fitting successfully completed.")
@@ -156,10 +147,10 @@ class FlowFeatureModel(mlflow.pyfunc.PythonModel, VersionedModel):
                 the MLflow artifact store.
         """
 
-        mlflow.pyfunc.log_model(artifact_path=artifact_path, python_model=self)
+        mlflow.pyfunc.log_model(artifact_path=artifact_path, python_model=self, signature=None)
 
         for _, calculator in self.feature_calculators.items():
-            cls_name = calculator.__class__.__name__
+            cls_name = calculator.get_class_name()
             mlflow.pyfunc.log_model(
                 python_model=calculator,
                 artifact_path=f"{artifact_path}/submodules/{cls_name}",
@@ -198,7 +189,7 @@ class FlowFeatureModel(mlflow.pyfunc.PythonModel, VersionedModel):
 
         for calculator_key, calculator in instance.feature_calculators.items():
             instance.feature_calculators[calculator_key] = mlflow.pyfunc.load_model(
-                f"runs:/{params['run_id']}/{instance.name}/submodules/{calculator.__class__.__name__}",
+                f"runs:/{params['run_id']}/{instance.name}/submodules/{calculator.get_class_name()}",
             )
 
         return instance

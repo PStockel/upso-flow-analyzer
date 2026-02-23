@@ -15,26 +15,15 @@ from flowanalyzer.model.flowregime.abstractfeaturecalculator import AbstractFeat
 class FlowStabilityCalculator(AbstractFeatureCalculator):
     """Model to predict the flow stability"""
 
-    def _initialize_model(
-        self,
-        **kwargs: dict,
-    ):
-        """
-        _initialize_model method not required for FlowStabilityModel; implemented
-        to be compliant with AbstractFeatureCalculator class.
-        """
-
-        pass
-
     def fit(self, logger: logging.Logger | None = None, **kwargs: dict):
         """
-        Fit method not required for FlowStabilityModel; implemented to be compliant
+        Fit method not required for FlowStabilityCalculator; implemented to be compliant
         with AbstractFeatureCalculator class.
         """
 
         pass
 
-    def predict(self, context, data: dict) -> list[Feature]:
+    def predict(self, data: dict) -> list[Feature]:
         """
         Predict the flow stability feature by applying a spectrogram to the
         direct signals. The method parameters allow to tune the period of
@@ -61,10 +50,12 @@ class FlowStabilityCalculator(AbstractFeatureCalculator):
         period_of_interest_max = data["period_of_interest_max"]
         min_cycle_count = data["min_cycle_count"]
 
-        ds_times_uniform, _ = self._unify_timestamps(ds_times=ds_times, ds_amplitudes=ds_amplitudes)
+        ds_times_uniform, ds_amplitudes_uniform = self._unify_timestamps(
+            ds_times=ds_times, ds_amplitudes=ds_amplitudes
+        )
 
         flow_stability_times, flow_stability_amplitudes, _, _ = self._get_spectrograms(
-            ds_amplitudes=ds_amplitudes,
+            ds_amplitudes=ds_amplitudes_uniform,
             sampling_step=ds_times_uniform[1] - ds_times_uniform[0],
             f_min=1.0 / period_of_interest_max,
             f_max=1.0 / period_of_interest_min,
@@ -97,8 +88,11 @@ class FlowStabilityCalculator(AbstractFeatureCalculator):
         """
 
         num_of_sensors = ds_amplitudes.shape[1]
-
+        time_deltas = np.diff(ds_times)
+        time_deltas_values, time_deltas_counts = np.unique(time_deltas, return_counts=True)
+        dt = time_deltas_values[np.argmax(time_deltas_counts)]
         dt = np.median(np.diff(ds_times))
+
         ds_times_uniform = np.arange(ds_times[0], ds_times[-1], dt)
 
         ds_amplitudes_uniform = np.empty((ds_times_uniform.shape[0], num_of_sensors))

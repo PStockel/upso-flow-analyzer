@@ -28,7 +28,7 @@ class AbstractFeatureCalculator(mlflow.pyfunc.PythonModel):
         raise NotImplementedError("This method must be implemented by subclasses.")
 
     @abstractmethod
-    def predict(self, context, model_input: dict) -> list[Feature]:
+    def predict(self, model_input: dict) -> list[Feature]:
         """
         Predict features with the AbstractFeatureCalculator class.
 
@@ -40,3 +40,8 @@ class AbstractFeatureCalculator(mlflow.pyfunc.PythonModel):
             List of predicted features
         """
         raise NotImplementedError("This method must be implemented by subclasses.")
+
+    def get_class_name(self):
+        """Returns the class name of the instance."""
+
+        return self.__class__.__name__

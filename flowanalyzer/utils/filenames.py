@@ -74,8 +74,6 @@ class Dirnames:
     decoder_benchmark: str = "decoder"
     onnx_embedding_validation: str = "embedding_validation"
     onnx_reconstructed_bscan_validation: str = "reconstructed_bscan_validation"
-    flowstability: str = "flowstability"
-    liquidcoverage: str = "liquidcoverage"
 
     @staticmethod
     def temp_run(run_id: str) -> str:
@@ -110,5 +108,5 @@ class Jobnames:
     emlichheim_fitting: str = "70_job_exp_emlichheim_fitting"
     emlichheim_inference: str = "71_job_exp_emlichheim_inference"
     datahandler_emulation: str = "60_job_datahandler_emulation"
-    flowfeature_fitting: str = "60_job_flowfeature_fitting"
-    flowfeature_inference: str = "61_job_flowfeature_inference"
+    flowfeature_fitting: str = "61_job_flowfeature_fitting"
+    flowfeature_inference: str = "62_job_flowfeature_inference"

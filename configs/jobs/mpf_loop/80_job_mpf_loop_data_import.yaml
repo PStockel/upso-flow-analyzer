@@ -1,5 +1,5 @@
 ops:
-  fr_datahandler_files:
+  sensor_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config

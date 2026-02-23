@@ -1,12 +1,12 @@
-# Dagster Job: 60_job_flowfeature_fitting
+# Dagster Job: 61_job_flowfeature_fitting
 
 ## 1. Description
 
-The `60_job_flowfeature_fitting` job is designed to fit the flow feature model. The flow feature model contains several submodules, labelled as 'calculators' that can predict the individual flow features. Examples are 'LiquidCoverageCalculator' and 'FlowStabilityCalculator' classes. As a consequence, also these submodules are fitted in the job. In general, the flow feature analysis is based on evaluating the direct signals (intermediate results) that are generated from the datahandler. The direct signals contain valuable information because they are greatly affected by the liquid level in the pipe. A full description of the methods and feature calculators can be found on the Loop page (Flow Performance Analytics/Miscellaneous/Flow Regime Stability Analysis). All parameters, i.e. model itself and all calculators, are logged afterwards to MLFlow.
+The `61_job_flowfeature_fitting` job is designed to fit the flow feature model. The flow feature model contains several submodules, labelled as 'calculators' that can predict the individual flow features. Examples are 'LiquidCoverageCalculator' and 'FlowStabilityCalculator' classes. As a consequence, also these submodules are fitted in the job. In general, the flow feature analysis is based on evaluating the direct signals (intermediate results) that are generated from the datahandler. The direct signals contain valuable information because they are greatly affected by the liquid level in the pipe. A full description of the methods and feature calculators can be found on the Loop page (Flow Performance Analytics/Miscellaneous/Flow Regime Stability Analysis). All parameters, i.e. model itself and all calculators, are logged afterwards to MLFlow.
 
 ## 2. Prerequisites
 
-Before launching the `60_job_flowfeature_fitting` job, ensure the following steps are completed:
+Before launching the `61_job_flowfeature_fitting` job, ensure the following steps are completed:
 
 - **(Project Setup:)**
   - Ensure you have a working project environment with Dagster installed. (Refer to the DEV_ENV_SETUP.md for setting up the development environment.)
@@ -17,7 +17,7 @@ Before launching the `60_job_flowfeature_fitting` job, ensure the following step
 
 ## 3. Configuration Options
 
-The `60_job_flowfeature_fitting` job leverages several configurable assets. These configurations can be set in the Dagster UI when launching the job or defined in a `configs/jobs/flowregime/60_job_flowfeature_fitting.yaml` file.
+The `61_job_flowfeature_fitting` job leverages several configurable assets. These configurations can be set in the Dagster UI when launching the job or defined in a `configs/jobs/flowregime/61_job_flowfeature_fitting.yaml` file.
 
 To set these configurations:
 
@@ -26,13 +26,13 @@ To set these configurations:
 
 ## 4. How to Launch the Job
 
-You can launch the `60_job_flowfeature_fitting` job using the Dagster UI, the Dagster CLI, or directly from the terminal.
+You can launch the `61_job_flowfeature_fitting` job using the Dagster UI, the Dagster CLI, or directly from the terminal.
 
 **Using the Dagster UI:**
 
 1. Open the Dagster UI in your web browser (local: `dagster dev -f flowanalyzer/definitions.py`).
 1. Navigate to the "Jobs" section.
-1. Find the `60_job_flowfeature_fitting` job in the list.
+1. Find the `61_job_flowfeature_fitting` job in the list.
 1. Click the "Open Launchpad" button as an option of "Materialize all" to open the launchpad for the job.
 1. Provide the necessary configurations in the YAML editor.
 1. Click the "Launch Run" button to start the job.
@@ -44,5 +44,5 @@ You can launch the `60_job_flowfeature_fitting` job using the Dagster UI, the Da
 1. Run the following command:
 
    ```bash
-   dagster job execute -j 60_job_flowfeature_fitting -f flowanalyzer/definitions.py -c configs/jobs/flowregime/60_job_flowfeature_fitting.yaml
+   dagster job execute -j 61_job_flowfeature_fitting -f flowanalyzer/definitions.py -c configs/jobs/flowregime/61_job_flowfeature_fitting.yaml
    ```

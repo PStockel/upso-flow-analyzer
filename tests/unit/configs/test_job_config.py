@@ -58,11 +58,11 @@ yaml.SafeLoader.add_constructor("tag:yaml.org,2002:timestamp", no_timestamp_cons
         (Jobnames.datahandler_emulation, "configs/jobs/features/60_job_datahandler_emulation.yaml"),
         (
             Jobnames.flowfeature_fitting,
-            "configs/jobs/flowregime/60_job_flowfeature_fitting.yaml",
+            "configs/jobs/flowregime/61_job_flowfeature_fitting.yaml",
         ),
         (
             Jobnames.flowfeature_inference,
-            "configs/jobs/flowregime/61_job_flowfeature_inference.yaml",
+            "configs/jobs/flowregime/62_job_flowfeature_inference.yaml",
         ),
     ],
 )

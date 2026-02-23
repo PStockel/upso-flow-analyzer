@@ -99,10 +99,9 @@ from flowanalyzer.fingerprint.configs import FPPreprocessingConfig
 from flowanalyzer.flowregime.assets import (
     fr_datahandler_files,
     fr_direct_signals_loaded,
-    fr_model,
 )
-from flowanalyzer.flowregime.assets_fitting import fr_logged_model, fr_trained_model
-from flowanalyzer.flowregime.assets_inference import fr_flowfeature
+from flowanalyzer.flowregime.assets_fitting import fr_model
+from flowanalyzer.flowregime.assets_inference import fr_flowfeature, fr_loaded_model
 from flowanalyzer.model.assets_pretrained import pretrained_backbone
 from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
 from flowanalyzer.preprocess_reference.assets import (
@@ -280,8 +279,6 @@ job_feature_fitting = define_asset_job(
         fr_datahandler_files,
         fr_direct_signals_loaded,
         fr_model,
-        fr_trained_model,
-        fr_logged_model,
     ],
     partitions_def=flowfeature_sensor_partitions,
     description="Job to fit flow features from datahandler results.",
@@ -293,7 +290,7 @@ job_feature_inference = define_asset_job(
         sensor_configuration,
         fr_datahandler_files,
         fr_direct_signals_loaded,
-        fr_model,
+        fr_loaded_model,
         fr_flowfeature,
     ],
     partitions_def=flowfeature_sensor_partitions,
@@ -453,9 +450,8 @@ def get_assets_list():
         # FLOWREGIME ASSETS
         fr_datahandler_files,
         fr_model,
+        fr_loaded_model,
         fr_direct_signals_loaded,
-        fr_trained_model,
-        fr_logged_model,
         fr_flowfeature,
         # DATAHANDLER ASSETS
         datahandler_features,

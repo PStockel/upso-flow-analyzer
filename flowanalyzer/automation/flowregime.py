@@ -215,6 +215,7 @@ def get_flowfeature_run_for_date_range(
     job_config["ops"]["fr_flowfeature"]["config"]["period_of_interest_max"] = period_of_interest_max
     job_config["ops"]["fr_flowfeature"]["config"]["feature_keys"] = feature_keys
     job_config["ops"]["fr_flowfeature"]["config"]["data_tag"] = data_tag
+    job_config["ops"]["fr_flowfeature"]["config"]["log_feature_plots"] = False
 
     logger.info(f"Triggering {job_name} for window {start_time} - {stop_time}.")
 
