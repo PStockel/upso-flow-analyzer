@@ -74,7 +74,7 @@ class FlowStatisticsCalculator(AbstractFeatureCalculator):
         df = pd.DataFrame(ds_amplitudes, index=df_times)
 
         # Compute rolling window statistics
-        rolling = df.rolling(window)
+        rolling = df.rolling(f"{window}s")
 
         if self.statistics == "roll_mean_of_ds":
             rolling_statistics = rolling.mean()
