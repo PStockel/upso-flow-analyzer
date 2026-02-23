@@ -213,3 +213,4 @@ environments/**/*plan
 # Ignore Dagster local storage and run history
 dagster/local/*
 !dagster/local/dagster.yaml
+.dagster/
