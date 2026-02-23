@@ -97,6 +97,7 @@ class Jobnames:
     fingerprint_inference: str = "01_job_fingerprint_inference"
     fingerprint_inference_ops: str = "01_job_fingerprint_inference_ops"
     preprocess_reference: str = "10_job_preprocess_reference"
+    preprocess_reference_ops: str = "10_job_preprocess_reference_ops"
     preprocess_gaslift: str = "11_job_preprocess_gaslift"
     autocalibration_train: str = "20_job_autocalibration_train"
     autocalibration_test: str = "21_job_autocalibration_test"
