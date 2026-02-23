@@ -68,6 +68,7 @@ def load_test_references_op(
         file_extension="csv",
         logger=context.log,
         job_name=Path(*[dataset_preprocessed.name, dataset_preprocessed.sub_dir]),
+        sub_directory=Dirnames.cleaned_reference,
     )
 
     return phase_reference
