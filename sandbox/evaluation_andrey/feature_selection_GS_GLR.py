@@ -48,11 +48,12 @@ sensor_id = "rofm-n01-0006"
 separator_id = "LCU_Foster_Separator_801"
 reference_id = "LCU_Foster_Separator_801"
 input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
+input_base_path = "az://results"
 reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
-start_time_train = "2025-09-01 00:00:00"
-stop_time_train = "2025-09-23 00:00:00"
-start_time_test = "2025-09-23 00:00:00"
-stop_time_test = "2025-09-30 00:00:00"
+start_time_train = "2025-10-01 00:00:00"
+stop_time_train = "2025-11-01 00:00:00"
+start_time_test = "2025-11-01 00:00:00"
+stop_time_test = "2025-12-01 00:00:00"
 
 
 

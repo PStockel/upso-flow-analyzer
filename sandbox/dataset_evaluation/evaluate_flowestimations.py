@@ -35,45 +35,48 @@ from sandbox.dataset_evaluation.ops.utils import (
     save_data_to_csv,
 )
 
-READ_CSV_OUTPUT = True
+READ_CSV_OUTPUT = False
 
-UNIT_CHANGE = True
+UNIT_CHANGE = False
 in_units = {"gas": "m3/h", "oil": "m3/h", "water": "m3/h"}
 out_units = {"gas": "mscf/d", "oil": "bbl/d", "water": "bbl/d"}
 
 ################# parameters for loading data from generated csv files ################
 
-# subfolder = "4928c9345d124b08831443f7f0ee559c"
-subfolder = "c12bd94808af43f89144ffb706054ea7"
-# subfolder = "7cb5e3df0c9448098614f4421762866d"
+
+# subfolder = "57f4b2be98ed496d85d259316aaaa5aa"
+subfolder = "6be4e630623e4935aaf4bd72b010fdd5"
+
 
 ################# parameters for loading data from storage ################
 
 sensor_id = "rofm-n01-0006"
-experiment_id = "LCU_Foster_Separator_801_ematresnet_260212"
+experiment_id = "LCU_Foster_Separator_801"
 reference_id = "LCU_Foster_Separator_801"
 
 start_time = "2025-10-01 00:00:00"
 stop_time = "2026-01-01 00:00:00"
 
+input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
+input_base_path = "az://results"
 
 ############## parameters for well filtering ################
 
 separation_timestamp = datetime.strptime("2025-11-30 00:00:00", "%Y-%m-%d %H:%M:%S")
 
-# gas_segment_max = 220
-# gas_segment_min = 100
-# oil_segment_max = 0.8
-# oil_segment_min = 0
-# water_segment_max = 10
-# water_segment_min = 0.7
-
-gas_segment_max = 1000
+gas_segment_max = 220
 gas_segment_min = 100
-oil_segment_max = 10
+oil_segment_max = 0.8
 oil_segment_min = 0
 water_segment_max = 10
-water_segment_min = 0
+water_segment_min = 0.7
+
+# gas_segment_max = 1000
+# gas_segment_min = 100
+# oil_segment_max = 10
+# oil_segment_min = 0
+# water_segment_max = 10
+# water_segment_min = 0
 
 if UNIT_CHANGE:
     gas_segment_max = convert_unit(np.array([gas_segment_max]), in_units["gas"], 
@@ -115,8 +118,7 @@ if __name__ == "__main__":
         flowdata, reference_data = load_csv_data(output_storage)
 
     else:
-        # input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
-        input_base_path = "./data/results"
+
         reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
 
 
@@ -436,9 +438,10 @@ if __name__ == "__main__":
                                for flowdata in flowdata_aggregated[example_phase]])
 
 
-    fig, axs = plt.subplots(nrows=num_phases, ncols=1, figsize=(10, 8))
+    fig_flow, axs_flow = plt.subplots(nrows=num_phases, ncols=1, figsize=(10, 8))
+    fig_vol, axs_vol = plt.subplots(nrows=num_phases, ncols=1, figsize=(10, 8))
 
-    in_limits = np.empty_like(np.array(segment_ids), dtype=bool)
+    in_limits = np.ones(np.array(segment_ids).shape, dtype=bool)
     
     for segment_id in segment_ids_set:
         segment_idxs = np.where(np.array(segment_ids) == segment_id)[0]
@@ -456,59 +459,98 @@ if __name__ == "__main__":
 
         in_limits[np.array(segment_ids) == segment_id] = segment_in_limits
 
+        segment_reference_volume = np.cumsum(
+            segment_reference_array
+            * 900
+            # * np.diff(well_timestamps, prepend=well_timestamps[0])
+            / 3600, axis=1
+        )
+        segment_volume = np.cumsum(
+            segment_estimated_array * 900 
+            # * np.diff(well_timestamps, prepend=well_timestamps[0])
+            / 3600,axis=1
+        )
 
         for phase_idx, phase in enumerate(phases):
 
 
             if segment_in_limits:
-                axs[phase_idx].plot(
+                axs_flow[phase_idx].plot(
                     get_datetime(segment_timestamps),
                     np.squeeze(segment_reference_array[phase_idx, :]),
                     "darkgreen",
                 )
-                axs[phase_idx].plot(
+                axs_flow[phase_idx].plot(
                     get_datetime(segment_timestamps),
                     np.squeeze(segment_reference_array_filtered[phase_idx, :]),
                     "lime",
                 )
+
+                axs_vol[phase_idx].plot(
+                    get_datetime(segment_timestamps),
+                    np.squeeze(segment_volume[phase_idx, :]),
+                    "darkgreen",
+                )
             else:
-                axs[phase_idx].plot(
+                axs_flow[phase_idx].plot(
                     get_datetime(segment_timestamps),
                     np.squeeze(segment_reference_array[phase_idx, :]),
                     "r",
                 )
-                axs[phase_idx].plot(
+                axs_flow[phase_idx].plot(
                     get_datetime(segment_timestamps),
                     np.squeeze(segment_reference_array_filtered[phase_idx, :]),
                     "darkred",
                 )
-            axs[phase_idx].plot(
+                axs_vol[phase_idx].plot(
+                    get_datetime(segment_timestamps),
+                    np.squeeze(segment_volume[phase_idx, :]),
+                    "r",
+                )
+            axs_flow[phase_idx].plot(
                 get_datetime(segment_timestamps),
                 np.squeeze(segment_estimated_array[phase_idx, :]),
                 "b",
             )
-            axs[phase_idx].axvline(x=get_datetime(np.array(segment_timestamps))[-1], 
+            axs_vol[phase_idx].plot(
+                get_datetime(segment_timestamps),
+                np.squeeze(segment_reference_volume[phase_idx, :]),
+                "b",
+            )
+            axs_flow[phase_idx].axvline(x=get_datetime(np.array(segment_timestamps))[-1], 
+                        color="k", linestyle="--", linewidth=1)
+            axs_vol[phase_idx].axvline(x=get_datetime(np.array(segment_timestamps))[-1], 
                         color="k", linestyle="--", linewidth=1)
 
     for phase_idx, phase in enumerate(phases): 
-        axs[phase_idx].axvline(x=separation_timestamp, color="r", linestyle="--")
+        axs_flow[phase_idx].axvline(x=separation_timestamp, color="r", linestyle="--")
         if UNIT_CHANGE:
-            axs[phase_idx].set_ylabel(f"Flowrate [{out_units[phase]}]")
+            axs_flow[phase_idx].set_ylabel(f"Flowrate [{out_units[phase]}]")
         else:
-            axs[phase_idx].set_ylabel("Flowrate [m³/h]")
-        axs[phase_idx].set_title(f"Phase {phase}")
-        axs[phase_idx].set_xlabel("Time")
-        axs[phase_idx].legend(["Reference", 
+            axs_flow[phase_idx].set_ylabel("Flowrate [m³/h]")
+        axs_flow[phase_idx].set_title(f"Phase {phase}")
+        axs_flow[phase_idx].set_xlabel("Time")
+        axs_flow[phase_idx].legend(["Reference", 
                    "Filtered Reference", 
                    "Estimation"])
-    fig.tight_layout()
+        axs_vol[phase_idx].axvline(x=separation_timestamp, color="r", linestyle="--")
+        if UNIT_CHANGE:
+            axs_vol[phase_idx].set_ylabel(f"Volume [{out_units[phase]}]")
+        else:
+            axs_vol[phase_idx].set_ylabel("Volume [m³]")
+        axs_vol[phase_idx].set_title(f"Phase {phase}")
+        axs_vol[phase_idx].set_xlabel("Time")
+        axs_vol[phase_idx].legend(["Reference", 
+                   "Filtered Reference", 
+                   "Estimation"])
+    fig_flow.tight_layout()
+    fig_vol.tight_layout()
 
 
 
     fig_vol, axs_vol = plt.subplots(nrows=num_phases, ncols=1, figsize=(10, 8)) 
     fig_rate, axs_rate = plt.subplots(nrows=num_phases, ncols=1, figsize=(10, 8)) 
 
-    in_limits = np.empty_like(np.array(segment_ids), dtype=bool)
     
     for segment_id in segment_ids_set:
         segment_idxs = np.where(np.array(segment_ids) == segment_id)[0]
@@ -535,8 +577,6 @@ if __name__ == "__main__":
             # * np.diff(well_timestamps, prepend=well_timestamps[0])
             / 3600,axis=1
         )
-
-        in_limits[np.array(segment_ids) == segment_id] = segment_in_limits
 
         for phase_idx, phase in enumerate(phases):
 
@@ -682,6 +722,32 @@ if __name__ == "__main__":
             segment_reference = reference[segment_mask]
             segment_mean = np.mean(segment_reference)
             reference_segmented[segment_mask] = segment_mean 
+            if len(segment_reference)*900>6*3600:
+                if np.any(train_mask & segment_mask):
+                    volume_estimation_train.append(np.cumsum(
+                        estimation[segment_mask] * 900 / 3600)[-1])
+                    volume_reference_train.append(np.cumsum(
+                        reference[segment_mask] * 900 / 3600)[-1])
+                    if np.sum(in_limits[segment_mask]) >len(in_limits[segment_mask])/2:
+                        volume_estimation_train_in_limits.append(np.cumsum(
+                            estimation[segment_mask] * 900 / 3600)[-1])
+                        volume_reference_train_in_limits.append(np.cumsum(
+                            reference[segment_mask] * 900 / 3600)[-1])
+                else:
+                    volume_estimation_test.append(np.cumsum(
+                        estimation[segment_mask] * 900 / 3600)[-1])
+                    volume_estimation_base_test.append(np.cumsum(
+                        baseline_estimation[segment_mask] * 900 / 3600)[-1])
+                    volume_reference_test.append(np.cumsum(
+                        reference[segment_mask] * 900 / 3600)[-1])
+                    if np.sum(in_limits[segment_mask]) >len(in_limits[segment_mask])/2:
+                        volume_estimation_test_in_limits.append(np.cumsum(
+                            estimation[segment_mask] * 900 / 3600)[-1])
+                        volume_estimation_base_test_in_limits.append(np.cumsum(
+                            baseline_estimation_in_limits[segment_mask] * 900 / 3600)[-1])
+                        volume_reference_test_in_limits.append(np.cumsum(
+                            reference[segment_mask] * 900 / 3600)[-1])
+
 
             if np.any(train_mask & segment_mask):
                 volume_estimation_train.append(np.cumsum(
@@ -752,6 +818,49 @@ if __name__ == "__main__":
         vol_rel_improvement_test_in_limits = (vol_rel_mae_base_in_limits_test  
                                                - vol_rel_mae_in_limits_test) 
 
+        vol_rms_train = np.sqrt(np.mean( (np.array(volume_estimation_train) 
+                                          - np.array(volume_reference_train))**2 ))
+        vol_rms_test = np.sqrt(np.mean( (np.array(volume_estimation_test) 
+                                         - np.array(volume_reference_test))**2 ))
+        vol_mae_train = np.mean( np.abs(np.array(volume_estimation_train) 
+                                        - np.array(volume_reference_train)) )
+        vol_mae_test = np.mean( np.abs(np.array(volume_estimation_test) 
+                                       - np.array(volume_reference_test)) )
+        vol_mae_base_test = np.mean( np.abs(np.array(volume_estimation_base_test) 
+                                - np.array(volume_reference_test)) )
+        vol_rel_mae_train = np.mean( np.abs(np.array(volume_estimation_train) 
+                                            - np.array(volume_reference_train)) 
+                                    / (np.array(volume_reference_train)+1e-6) ) *100
+        vol_rel_mae_test = np.mean( np.abs(np.array(volume_estimation_test) 
+                                           - np.array(volume_reference_test)) 
+                                   / (np.array(volume_reference_test)+1e-6) ) *100
+        vol_rel_mae_base_test = np.mean( np.abs(np.array(volume_estimation_base_test) 
+                                           - np.array(volume_reference_test))
+                                      / (np.array(volume_reference_test)+1e-6) ) *100
+        vol_rel_improvement_test = (vol_rel_mae_base_test - vol_rel_mae_test) 
+        vol_rms_in_limits_train = np.sqrt(np.mean( (np.array(volume_estimation_train_in_limits) 
+                                            - np.array(volume_reference_train_in_limits))**2 ))
+        vol_rms_in_limits_test = np.sqrt(np.mean( (np.array(volume_estimation_test_in_limits) 
+                                            - np.array(volume_reference_test_in_limits))**2 ))
+        vol_mae_in_limits_train = np.mean( np.abs(np.array(volume_estimation_train_in_limits) 
+                                                  - np.array(volume_reference_train_in_limits)) )
+        vol_mae_in_limits_test = np.mean( np.abs(np.array(volume_estimation_test_in_limits) 
+                                                 - np.array(volume_reference_test_in_limits)) )
+
+        vol_rel_mae_in_limits_train = np.mean( np.abs(np.array(volume_estimation_train_in_limits) 
+                                                      - np.array(volume_reference_train_in_limits)) 
+                                    / (np.array(volume_reference_train_in_limits)+1e-6) ) *100
+        vol_rel_mae_in_limits_test = np.mean( np.abs(np.array(volume_estimation_test_in_limits) 
+                                                     - np.array(volume_reference_test_in_limits)) 
+                                   / (np.array(volume_reference_test_in_limits)+1e-6) ) *100
+        vol_mae_base_in_limits_test = np.mean( np.abs(np.array(volume_estimation_base_test_in_limits) 
+                                                 - np.array(volume_reference_test_in_limits)) )        
+        vol_rel_mae_base_in_limits_test = np.mean( np.abs(np.array(volume_estimation_base_test_in_limits) 
+                                                 - np.array(volume_reference_test_in_limits))
+                                           / (np.array(volume_reference_test_in_limits)+1e-6) ) *100
+        vol_rel_improvement_test_in_limits = (vol_rel_mae_base_in_limits_test  
+                                               - vol_rel_mae_in_limits_test) 
+
         rel_mae_train = np.mean( np.abs(estimation[train_mask] - reference[train_mask]) 
                                 / (reference_segmented[train_mask]+1e-6) ) *100
         rel_mae_test = np.mean( np.abs(estimation[test_mask] - reference[test_mask]) 
@@ -774,7 +883,8 @@ if __name__ == "__main__":
                                        / (reference_segmented[test_mask & in_limits]+1e-6) ) *100
         mae_base_in_limits_test = np.mean(np.abs(baseline_estimation_in_limits[test_mask & in_limits] 
                                                       - reference[test_mask & in_limits]))
-        rel_mae_base_in_limits_test = ( mae_base_in_limits_test
+        rel_mae_base_in_limits_test = np.mean(np.abs(baseline_estimation_in_limits[test_mask & in_limits] 
+                                                      - reference[test_mask & in_limits])
                                        / (reference_segmented[test_mask & in_limits]+1e-6) ) *100
         rel_improvement_test = (rel_mae_base_test - rel_mae_test)
         rel_improvement_test_in_limits = (rel_mae_base_in_limits_test - rel_mae_in_limits_test) 

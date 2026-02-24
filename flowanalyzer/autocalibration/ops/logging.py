@@ -33,7 +33,7 @@ def log_feature_indices(
         )
     input_embed_dims = embedding.embedding_data.shape[0]
     if aggregation_parameters.add_histogram_features:
-        n_hist_bins = aggregation_parameters.hist_bins.shape[0]
+        n_hist_bins = aggregation_parameters.n_hist_bins
         input_embed_dims = embedding.embedding_data.shape[0] // (n_hist_bins + 1)
 
     # Embedding with 16 measurements and 512 embedding without histogram:
