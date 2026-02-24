@@ -9,6 +9,7 @@ preprocessing workflow.
 """
 
 import pandas as pd
+from dagster._core.errors import DagsterInvalidPropertyError
 
 from dagster import OpExecutionContext, op
 from flowanalyzer.data.flow.reference import load_raw_reference_files, save_reference_data
@@ -223,12 +224,19 @@ def save_reference_output_op(
 
     """
     context.log.info(f"Saving reference data to storage with parameters: {config}")
+
+    # Get job_name if available (not available during direct op invocation in tests)
+    try:
+        job_name = context.job_name
+    except DagsterInvalidPropertyError:
+        job_name = ""
+
     save_reference_data(
         data_storage=context.resources.reference_output_storage,
         reference_data_dict=reference_segmented,
         file_extension=config.file_extension,
         logger=context.log,
         sub_directory=Dirnames.cleaned_reference,
-        job_name=context.job_name,
+        job_name=job_name,
     )
     context.log.info("Reference data saved successfully.")

@@ -14,7 +14,7 @@ from flowanalyzer.utils.filenames import Jobnames
 
 
 @job(
-    name=Jobnames.preprocess_gaslift,
+    name=Jobnames.preprocess_gaslift_ops,
     description="Job to preprocess gaslift reference data.",
 )
 def job_preprocess_gaslift_ops():

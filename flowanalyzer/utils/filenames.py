@@ -99,6 +99,7 @@ class Jobnames:
     preprocess_reference: str = "10_job_preprocess_reference"
     preprocess_reference_ops: str = "10_job_preprocess_reference_ops"
     preprocess_gaslift: str = "11_job_preprocess_gaslift"
+    preprocess_gaslift_ops: str = "11_job_preprocess_gaslift_ops"
     autocalibration_train: str = "20_job_autocalibration_train"
     autocalibration_test: str = "21_job_autocalibration_test"
     autocalibration_train_ops: str = "20_job_autocalibration_train_ops"

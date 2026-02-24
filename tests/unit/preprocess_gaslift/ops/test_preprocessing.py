@@ -4,13 +4,14 @@ Tests focus on critical error handling and behavior preservation
 with meaningful, human-readable test names.
 """
 
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
-import pytest
 
 from dagster import build_op_context
 from flowanalyzer.preprocess_gaslift.configs import LoadRawGasliftConfig
+from flowanalyzer.preprocess_gaslift.jobs import job_preprocess_gaslift_ops
 from flowanalyzer.preprocess_gaslift.ops.preprocessing import (
     align_time_gaslift_op,
     load_raw_gaslift_op,
@@ -23,6 +24,11 @@ from flowanalyzer.preprocess_reference.configs import (
     TimeWindowConfig,
 )
 from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
+from tests.unit.preprocess_gaslift.conftest import (
+    GASLIFT_DATA_COLUMNS,
+    GASLIFT_TIME_COLUMN,
+    gaslift_resources,
+)
 
 
 def test_load_raw_gaslift_op_requires_reference_storage_resource():
@@ -56,7 +62,7 @@ def test_align_time_gaslift_op_handles_empty_input_gracefully():
 
 def test_align_time_gaslift_op_places_unix_timestamp_column_first():
     """Verify unix_timestamp is reordered to first column position."""
-    # Create mock ReferenceDataGroup with data that has unix_timestamp last
+    # Create actual ReferenceDataGroup with data that has unix_timestamp last
     mock_data = pd.DataFrame(
         {
             "value_1": [1.0, 2.0, 3.0],
@@ -65,8 +71,11 @@ def test_align_time_gaslift_op_places_unix_timestamp_column_first():
             "unix_timestamp": [1000, 2000, 3000],
         }
     )
-    mock_group = MagicMock(spec=ReferenceDataGroup)
-    mock_group.data = mock_data
+    # Create actual ReferenceDataGroup instance (not MagicMock)
+    actual_group = ReferenceDataGroup(
+        data=mock_data,
+        unit="m3/d",  # Example unit
+    )
 
     context = build_op_context()
     config = AlignTimeConfig(
@@ -80,12 +89,13 @@ def test_align_time_gaslift_op_places_unix_timestamp_column_first():
     with patch(
         "flowanalyzer.preprocess_gaslift.ops.preprocessing.align_time_reference_data"
     ) as mock_align:
-        # Mock returns the group with unix_timestamp at end
-        mock_align.return_value = mock_group
+        # Mock returns the actual ReferenceDataGroup with unix_timestamp at end
+        mock_align.return_value = actual_group
 
+        # Pass actual ReferenceDataGroup instance (not MagicMock) for type checking
         result = align_time_gaslift_op(
             context,
-            gaslift_raw={"test_well": MagicMock()},
+            gaslift_raw={"test_well": actual_group},
             config=config,
         )
 
@@ -97,9 +107,7 @@ def test_align_time_gaslift_op_places_unix_timestamp_column_first():
 
 def test_save_gaslift_output_op_skips_empty_dataframes_with_warning(tmp_output_storage):
     """Verify empty DataFrames are logged as warnings and skipped during save."""
-    context = build_op_context(
-        resources={"reference_output_storage": tmp_output_storage}
-    )
+    context = build_op_context(resources={"reference_output_storage": tmp_output_storage})
     config = CleanedReferenceOutputConfig(file_extension="parquet")
 
     # Create dict with one empty and one non-empty DataFrame
@@ -114,9 +122,7 @@ def test_save_gaslift_output_op_skips_empty_dataframes_with_warning(tmp_output_s
         ),
     }
 
-    with patch(
-        "flowanalyzer.preprocess_gaslift.ops.preprocessing.save_gaslift_data"
-    ) as mock_save:
+    with patch("flowanalyzer.preprocess_gaslift.ops.preprocessing.save_gaslift_data") as mock_save:
         save_gaslift_output_op(context, gaslift_data, config)
 
         # Verify save function was called (it handles empty DataFrame logic internally)
@@ -139,9 +145,7 @@ def test_save_gaslift_output_op_creates_files_in_cleaned_gaslift_directory():
         )
     }
 
-    with patch(
-        "flowanalyzer.preprocess_gaslift.ops.preprocessing.save_gaslift_data"
-    ) as mock_save:
+    with patch("flowanalyzer.preprocess_gaslift.ops.preprocessing.save_gaslift_data") as mock_save:
         save_gaslift_output_op(context, gaslift_data, config)
 
         # Verify save_gaslift_data was called with correct parameters
@@ -172,19 +176,32 @@ def test_load_raw_gaslift_op_provides_clear_error_when_no_files_match_filter():
         assert result == {}
 
 
-def test_gaslift_preprocessing_job_completes_successfully_end_to_end():
-    """Verify complete pipeline from file loading through save executes without errors."""
-    from flowanalyzer.preprocess_gaslift.jobs import job_preprocess_gaslift_ops
+def test_gaslift_preprocessing_job_completes_successfully_end_to_end(
+    seed_gaslift_files, gaslift_input_storage, gaslift_output_storage
+):
+    """Verify complete gaslift pipeline executes successfully with real data.
 
-    # Create minimal run config
+    Integration test that:
+    - Creates real CSV file with gaslift data (datetime + 3 gaslift columns)
+    - Executes full job: load → align → save
+    - Verifies job completes without errors
+    - Validates output file exists with correct structure
+    - Checks unix_timestamp is first column (critical requirement)
+    - Verifies row count preservation (no data loss)
+
+    This test uses real I/O with temporary storage, not mocks.
+    """
+    _, metadata = seed_gaslift_files
+
+    # Configure job to use temporary storage
     run_config = {
         "ops": {
             "load_raw_gaslift_op": {
                 "config": {
-                    "filter_string": "test",
+                    "filter_string": "test",  # Matches "test_gaslift_Foster.csv"
                     "file_extension": "csv",
-                    "time_column": 0,
-                    "gaslift_columns": [1, 2],
+                    "time_column": GASLIFT_TIME_COLUMN,
+                    "gaslift_columns": GASLIFT_DATA_COLUMNS,
                 }
             },
             "align_time_gaslift_op": {
@@ -199,24 +216,77 @@ def test_gaslift_preprocessing_job_completes_successfully_end_to_end():
             "save_gaslift_output_op": {"config": {"file_extension": "csv"}},
         },
         "resources": {
-            "reference_storage": {"config": {}},
-            "reference_output_storage": {"config": {}},
+            "reference_storage": {
+                "config": {
+                    "reference_base_path": str(gaslift_input_storage.base_path),
+                    "separator_id": "",
+                    "experiment_id": "",
+                }
+            },
+            "reference_output_storage": {
+                "config": {
+                    "reference_out_base_path": str(gaslift_output_storage.base_path),
+                    "separator_id": "",
+                }
+            },
         },
     }
 
-    # Mock all business logic functions to avoid file I/O
-    with patch(
-        "flowanalyzer.preprocess_gaslift.ops.preprocessing.load_raw_gaslift_files"
-    ) as mock_load, patch(
-        "flowanalyzer.preprocess_gaslift.ops.preprocessing.align_time_reference_data"
-    ) as mock_align, patch(
-        "flowanalyzer.preprocess_gaslift.ops.preprocessing.save_gaslift_data"
-    ):
-        # Setup mocks
-        mock_load.return_value = {}
-        mock_align.return_value = MagicMock(data=pd.DataFrame({"unix_timestamp": []}))
+    # Execute the complete job (no mocking - real end-to-end)
+    result = job_preprocess_gaslift_ops.execute_in_process(
+        run_config=run_config, resources=gaslift_resources
+    )
 
-        # This test verifies job structure, not execution
-        # (execution would require proper resource configuration)
-        assert job_preprocess_gaslift_ops is not None
-        assert job_preprocess_gaslift_ops.name == "11_job_preprocess_gaslift"
+    # CRITICAL: Verify job completed successfully
+    assert result.success, "Gaslift preprocessing job must complete without errors"
+
+    # Verify output directory structure
+    # When executed through job (not direct op invocation), files save to:
+    # {base_path}/{job_name}/cleaned_gaslift/
+    job_name = "11_job_preprocess_gaslift_ops"
+    cleaned_dir = Path(gaslift_output_storage.base_path) / job_name / "cleaned_gaslift"
+    assert cleaned_dir.exists(), f"Output directory must exist: {cleaned_dir}"
+
+    # Verify exactly ONE output file created (gaslift creates single group per input file)
+    output_files = list(cleaned_dir.glob("*.csv"))
+    assert len(output_files) == 1, (
+        f"Expected exactly 1 output file for single gaslift group, got {len(output_files)}"
+    )
+
+    # Load and verify output file structure
+    output_df = pd.read_csv(output_files[0])
+
+    # CRITICAL: Verify unix_timestamp is first column (requirement from preprocessing.py:85-87)
+    assert output_df.columns[0] == "unix_timestamp", (
+        "First column must be 'unix_timestamp' after time alignment "
+        "(see flowanalyzer/preprocess_gaslift/ops/preprocessing.py:85)"
+    )
+
+    # Verify unix_timestamp column exists and has valid data
+    assert "unix_timestamp" in output_df.columns, "Output must include unix_timestamp column"
+    assert not output_df["unix_timestamp"].isna().any(), (
+        "unix_timestamp column must not contain NaN values"
+    )
+
+    # Verify time column exists (may be "datetime" or "time" depending on processing)
+    time_columns = [col for col in output_df.columns if col in ["datetime", "time"]]
+    assert len(time_columns) > 0, "Output must include time column (datetime or time)"
+
+    # Verify gaslift data columns are preserved
+    gaslift_columns = [col for col in output_df.columns if "gaslift" in col.lower()]
+    assert len(gaslift_columns) == len(GASLIFT_DATA_COLUMNS), (
+        f"Expected {len(GASLIFT_DATA_COLUMNS)} gaslift columns, "
+        f"found {len(gaslift_columns)}: {gaslift_columns}"
+    )
+
+    # CRITICAL: Verify no data loss during processing (row count preserved)
+    assert len(output_df) == metadata["expected_rows"], (
+        f"Row count must be preserved: expected {metadata['expected_rows']}, got {len(output_df)}"
+    )
+
+    # Verify output filename contains expected group name
+    output_filename = output_files[0].stem
+    assert metadata["expected_group_name"] in output_filename, (
+        f"Output filename '{output_filename}' must contain group name "
+        f"'{metadata['expected_group_name']}'"
+    )

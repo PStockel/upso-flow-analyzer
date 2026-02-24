@@ -262,10 +262,9 @@ def test_save_reference_output_op(
     preprocessing.save_reference_output_op(ctx, reference_segmented=segmented, config=output_cfg)
 
     out_storage: LocalDataStorage = resources["reference_output_storage"]
-    # Expect files under job_name/cleaned_reference
-    cleaned_dir = (
-        Path(out_storage.base_path) / "10_job_preprocess_reference_ops" / "cleaned_reference"
-    )
+    # When invoking op directly (not through job), job_name is empty
+    # so files are saved to base_path/cleaned_reference (not base_path/job_name/cleaned_reference)
+    cleaned_dir = Path(out_storage.base_path) / "cleaned_reference"
     assert cleaned_dir.exists()
     written = list(cleaned_dir.glob("*.parquet"))
     assert len(written) >= 1

@@ -7,6 +7,7 @@ The pipeline loads raw gaslift data, aligns it by time, and saves the processed 
 from pathlib import Path
 
 import pandas as pd
+from dagster._core.errors import DagsterInvalidPropertyError
 
 from dagster import OpExecutionContext, op
 from flowanalyzer.data.flow.gaslift import load_raw_gaslift_files, save_gaslift_data
@@ -34,9 +35,6 @@ def load_raw_gaslift_op(
     Returns:
         Dictionary mapping gaslift group names to ReferenceDataGroup objects
         containing raw time-series data
-
-    Raises:
-        FileNotFoundError: If no files match the filter string
     """
     gaslift_raw = load_raw_gaslift_files(
         reference_storage=context.resources.reference_storage,
@@ -112,16 +110,21 @@ def save_gaslift_output_op(
         config: Output configuration specifying file extension
     """
     context.log.info(
-        f"Saving {len(gaslift_time_aligned)} gaslift groups "
-        f"with extension .{config.file_extension}"
+        f"Saving {len(gaslift_time_aligned)} gaslift groups with extension .{config.file_extension}"
     )
+
+    # Get job_name if available (not available during direct op invocation in tests)
+    try:
+        job_name = context.job_name
+    except DagsterInvalidPropertyError:
+        job_name = ""
 
     save_gaslift_data(
         data_storage=context.resources.reference_output_storage,
         gaslift_data_dict=gaslift_time_aligned,
         file_extension=config.file_extension,
         logger=context.log,
-        job_name=context.job_name,
+        job_name=job_name,
     )
 
     context.log.info("Gaslift data saved successfully to cleaned_gaslift/")
