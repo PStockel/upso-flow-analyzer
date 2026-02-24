@@ -5,12 +5,6 @@ ops:
       filter_string: mux_config
       start_time: 2025-11-01 07:00:00
       stop_time: 2025-11-05 09:00:00
-  fr_model:
-    config:
-      run_id: ""
-      registered_model_name: "fr-flowfeature"
-      version: 0
-      alias: ""
 resources:
   datahandler_input_storage:
     config:

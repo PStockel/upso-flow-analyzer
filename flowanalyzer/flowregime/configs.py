@@ -5,7 +5,7 @@ from dagster import Config
 
 class ModelConfig(Config):
     """
-    Configuration for the flow stability model.
+    Configuration for the flow feature model.
     """
 
     run_id: str = ""

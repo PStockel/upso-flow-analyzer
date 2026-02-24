@@ -7,7 +7,6 @@ from dagster import (
     asset,
 )
 from flowanalyzer.automation.flowregime import flowfeature_sensor_partitions
-from flowanalyzer.flowregime.configs import ModelConfig
 from flowanalyzer.model.utils import (
     get_model_from_class,
     set_model_name_tag,
@@ -28,7 +27,6 @@ from flowanalyzer.utils.mlflowutils import get_mlflow_run_id_from_context
 def fr_model(
     context: AssetExecutionContext,
     fr_direct_signals_loaded: tuple[np.ndarray, np.ndarray],
-    config: ModelConfig,
 ):
     """Asset to initiate, fit and log the FlowFeatureModel instance to mflow."""
 
@@ -37,9 +35,6 @@ def fr_model(
     flowfeaturemodel = get_model_from_class(
         model_name="fr-flowfeature",
     )
-
-    if flowfeaturemodel is None:
-        context.log.error(f"No module found for model {config.registered_model_name} ")
 
     flowfeaturemodel.fit(ds_times=ds_times, ds_amplitudes=ds_amplitudes)
 
