@@ -68,6 +68,7 @@ from flowanalyzer.emlichheim.assets import (
     em_logged_noise_cleaning_model,
     em_noise_cleaning_model,
 )
+from flowanalyzer.emlichheim.jobs import job_emlichheim_fitting_ops
 from flowanalyzer.export.assets_decoder import (
     ox_decoder,
     ox_decoder_benchmark,
@@ -103,6 +104,7 @@ from flowanalyzer.fingerprint.jobs import (
 )
 from flowanalyzer.flowregime.assets import datahandler_files, direct_signal_magnitudes
 from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
+from flowanalyzer.preprocess_gaslift.jobs import job_preprocess_gaslift_ops
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
     reference_flow_calculated,
@@ -113,7 +115,6 @@ from flowanalyzer.preprocess_reference.assets import (
     reference_time_aligned,
 )
 from flowanalyzer.preprocess_reference.jobs import job_preprocess_reference_ops
-from flowanalyzer.preprocess_gaslift.jobs import job_preprocess_gaslift_ops
 from flowanalyzer.resources import (
     MlflowTrackingWithRunName,
     configuration_storage,
@@ -325,6 +326,7 @@ def get_job_list():
         job_autocalibration_test,
         job_register_pretrained_backbone_ops,
         job_emlichheim_fitting,
+        job_emlichheim_fitting_ops,
         job_emlichheim_inference,
         job_datahandler_emulation,
         job_flowregime_estimation,

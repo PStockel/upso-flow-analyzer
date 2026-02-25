@@ -113,6 +113,7 @@ class Jobnames:
     register_pretrained_backbone: str = "52_job_register_pretrained_backbone"
     feature_extraction: str = "60_job_feature_extraction"
     emlichheim_fitting: str = "70_job_exp_emlichheim_fitting"
+    emlichheim_fitting_ops: str = "70_job_exp_emlichheim_fitting_ops"
     emlichheim_inference: str = "71_job_exp_emlichheim_inference"
     datahandler_emulation: str = "60_job_datahandler_emulation"
     flowregime_estimation: str = "61_job_flowregime_estimation"
