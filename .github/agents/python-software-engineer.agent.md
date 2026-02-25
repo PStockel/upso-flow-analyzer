@@ -40,6 +40,19 @@ Make sure table names are ALWAYS singular, e.g. "user" not "users".
 
 - Write unit tests to ensure code reliability.
 
+- **Integration Tests**: Write comprehensive integration tests that verify complete workflows end-to-end
+
+  - ✅ **DO**: Test with real I/O (file operations, storage) instead of heavy mocking for workflow validation
+  - ✅ **DO**: Use fixtures (`conftest.py`) to create reusable test data and avoid duplication
+  - ✅ **DO**: Add meaningful assertions with detailed error messages explaining the "why"
+  - ❌ **DON'T**: Over-mock business logic in integration tests - validate with actual operations
+  - Example from df620c8c→31826f4d: Test evolved from mocked unit test to integration test with real CSV files, storage I/O, and full pipeline execution
+
+- **Test Quality**: Use real types instead of MagicMock when possible for better type safety
+
+  - ✅ **DO**: `instance = RealClass(params)`
+  - ❌ **DON'T**: `mock_instance = MagicMock(spec=RealClass)`
+
 - Do not overcomplicate tests and aim for human readability.
 
 - Use functional instead of class based tests
