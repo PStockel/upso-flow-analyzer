@@ -68,7 +68,7 @@ from flowanalyzer.emlichheim.assets import (
     em_logged_noise_cleaning_model,
     em_noise_cleaning_model,
 )
-from flowanalyzer.emlichheim.jobs import job_emlichheim_fitting_ops
+from flowanalyzer.emlichheim.jobs import job_emlichheim_fitting_ops, job_emlichheim_inference_ops
 from flowanalyzer.export.assets_decoder import (
     ox_decoder,
     ox_decoder_benchmark,
@@ -328,6 +328,7 @@ def get_job_list():
         job_emlichheim_fitting,
         job_emlichheim_fitting_ops,
         job_emlichheim_inference,
+        job_emlichheim_inference_ops,
         job_datahandler_emulation,
         job_flowregime_estimation,
         job_fp_model_export_onnx,

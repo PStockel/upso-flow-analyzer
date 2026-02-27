@@ -115,5 +115,6 @@ class Jobnames:
     emlichheim_fitting: str = "70_job_exp_emlichheim_fitting"
     emlichheim_fitting_ops: str = "70_job_exp_emlichheim_fitting_ops"
     emlichheim_inference: str = "71_job_exp_emlichheim_inference"
+    emlichheim_inference_ops: str = "71_job_exp_emlichheim_inference_ops"
     datahandler_emulation: str = "60_job_datahandler_emulation"
     flowregime_estimation: str = "61_job_flowregime_estimation"
