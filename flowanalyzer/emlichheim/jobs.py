@@ -10,9 +10,13 @@ from flowanalyzer.emlichheim.ops.fitting import (
     fit_noise_cleaning_model_op,
     log_noise_cleaning_model_op,
 )
+from flowanalyzer.utils.filenames import Jobnames
 
 
-@job(description="Job to fit noise cleaning transfer function for Emlichheim doppler extraction.")
+@job(
+    name=Jobnames.emlichheim_fitting_ops,
+    description="Job to fit noise cleaning transfer function for Emlichheim doppler extraction.",
+)
 def job_emlichheim_fitting_ops():
     """Fit and log Emlichheim noise cleaning transfer function.
 
