@@ -2,35 +2,21 @@
 
 Tests cover noise cleaning model fitting and logging operations including
 configuration mode, memory limits, and error handling.
+
+Uses conftest fixtures for common test objects following project patterns.
 """
 
 from unittest.mock import MagicMock, patch
 
-import pytest
 from dagster._core.errors import DagsterInvalidPropertyError
 
 from dagster import build_op_context
-from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.emlichheim.ops.fitting import (
     fit_noise_cleaning_model_op,
     log_noise_cleaning_model_op,
 )
-from flowanalyzer.model.emlichheim.noisecleaning import EmlichheimNoiseCleaningModel
 
-
-@pytest.fixture
-def mock_sensor_files():
-    """Create mock sensor files for testing."""
-    return [MagicMock(spec=EmatSensorDataFile) for _ in range(10)]
-
-
-@pytest.fixture
-def mock_noise_cleaning_model():
-    """Create a mock noise cleaning model."""
-    model = MagicMock(spec=EmlichheimNoiseCleaningModel)
-    model.name = "ex-emlichheimnoisecleaning"
-    model.nco_frequency = 20000.0
-    return model
+# Import fixtures from conftest
 
 
 class TestFitNoiseCleaningModelOp:
