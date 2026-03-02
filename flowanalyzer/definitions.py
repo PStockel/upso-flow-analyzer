@@ -104,6 +104,7 @@ from flowanalyzer.fingerprint.jobs import (
     job_fingerprint_inference_ops,
 )
 from flowanalyzer.flowregime.assets import datahandler_files, direct_signal_magnitudes
+from flowanalyzer.flowregime.jobs import job_flowregime_estimation_ops
 from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
 from flowanalyzer.preprocess_gaslift.jobs import job_preprocess_gaslift_ops
 from flowanalyzer.preprocess_reference.assets import (
@@ -333,6 +334,7 @@ def get_job_list():
         job_datahandler_emulation,
         job_datahandler_emulation_ops,
         job_flowregime_estimation,
+        job_flowregime_estimation_ops,
         job_fp_model_export_onnx,
     ]
 

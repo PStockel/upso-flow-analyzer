@@ -119,3 +119,4 @@ class Jobnames:
     datahandler_emulation: str = "60_job_datahandler_emulation"
     datahandler_emulation_ops: str = "60_job_datahandler_emulation_ops"
     flowregime_estimation: str = "61_job_flowregime_estimation"
+    flowregime_estimation_ops: str = "61_job_flowregime_estimation_ops"
