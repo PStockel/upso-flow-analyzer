@@ -37,9 +37,6 @@ def extract_datahandler_features_op(
         sensor_files: List of EMAT sensor data files to process.
         config: Configuration specifying the MPF config ID for feature extraction.
 
-    Returns:
-        None. Results are written to HDF5 files in output storage.
-
     Note:
         If the MPF algorithm configuration is not found in the sensor file,
         it will be fetched from the remote API using Azure AD authentication.
