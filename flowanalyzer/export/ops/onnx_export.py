@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from dagster import OpExecutionContext, op
+from dagster import OpExecutionContext, Out, Output, op
 from flowanalyzer.benchmarking.torchonnxarena.torchonnxarenarun import TorchOnnxArenaRun
 from flowanalyzer.data.configs import CleaningConfig, LoadMeasurementsConfig, SamplingConfig
 from flowanalyzer.data.sensor.bscan import BScan, load_bscans_from_file_list
@@ -37,11 +37,6 @@ from flowanalyzer.utils.ioutils import check_batch_size_for_file
 from flowanalyzer.utils.storeutils import save_numpy, store_in_json
 from flowanalyzer.validation.arrayequalitycheck import ArrayEqualityCheck
 from flowanalyzer.versioning.utils import load_config_from_run, load_parameters_from_run
-
-
-# =============================================================================
-# Stage 1: Setup & Data Preparation Ops
-# =============================================================================
 
 
 @op(required_resource_keys={"export_storage"})
@@ -128,8 +123,7 @@ def extract_model_routines_op(
     routines_dict[SamplingConfig.__name__] = sampling_config
 
     context.log.info(
-        f"Stored data {len(routines_dict)} processing routines"
-        f" in export directory {routines_path}."
+        f"Stored data {len(routines_dict)} processing routines in export directory {routines_path}."
     )
     return routines_dict
 
@@ -221,7 +215,9 @@ def prepare_channeled_bscans_op(
 
         bscans_loaded = load_bscans_from_file_list(
             sensor_files=batch_files,
-            measurements_to_load=model_routines[LoadMeasurementsConfig.__name__].measurements_to_load,
+            measurements_to_load=model_routines[
+                LoadMeasurementsConfig.__name__
+            ].measurements_to_load,
             logger=context.log,
         )
         bscans_cleaned = clean_emat_sensor_data(
@@ -248,13 +244,23 @@ def prepare_channeled_bscans_op(
     return bscans_channeled
 
 
-@op
+@op(
+    out={
+        "bscans_transformed": Out(),
+        "torch_embeddings": Out(),
+        "torch_reconstructed": Out(is_required=False),
+    }
+)
 def prepare_export_data_op(
     context: OpExecutionContext,
     fp_model: BaseAutoEncoder,
     bscans_channeled: list[BScan],
     config: ExportConfig,
-) -> tuple[list[torch.Tensor], list[torch.Tensor], list[torch.Tensor] | None]:
+) -> tuple[
+    Output[list[torch.Tensor]],
+    Output[list[torch.Tensor]],
+    Output[list[torch.Tensor] | None],
+]:
     """Prepare data required for the export process of fingerprint model.
 
     Transforms B-scans to tensors and computes PyTorch embeddings (and optionally
@@ -267,16 +273,19 @@ def prepare_export_data_op(
         config: Export configuration with skip_decoder_export flag.
 
     Returns:
-        Tuple of (transformed tensors, PyTorch embeddings, reconstructed B-scans or None).
+        Tuple of Output objects containing:
+        - bscans_transformed: List of transformed B-scan tensors
+        - torch_embeddings: List of PyTorch embedding tensors
+        - torch_reconstructed: List of reconstructed B-scans (or None if decoder skipped)
     """
     fp_model.encoder.eval()
     decoder = getattr(fp_model, "decoder", None)
     if decoder is not None:
         decoder.eval()
 
-    bscans_transformed = []
-    torch_embeddings = []
-    bscans_reconstructed = []
+    bscans_transformed: list[torch.Tensor] = []
+    torch_embeddings: list[torch.Tensor] = []
+    bscans_reconstructed: list[torch.Tensor] = []
 
     for bscan in bscans_channeled:
         bscan_transformed = fp_model.get_input_bscan_tensor(bscan=bscan)
@@ -296,15 +305,18 @@ def prepare_export_data_op(
         context.log.info(
             f"Prepared {len(bscans_reconstructed)} reconstructed BScans for ONNX validation."
         )
-        return bscans_transformed, torch_embeddings, bscans_reconstructed
+        return (
+            Output(bscans_transformed, output_name="bscans_transformed"),
+            Output(torch_embeddings, output_name="torch_embeddings"),
+            Output(bscans_reconstructed, output_name="torch_reconstructed"),
+        )
 
     context.log.info("Decoder export will be skipped - no reconstructed BScans prepared.")
-    return bscans_transformed, torch_embeddings, None
-
-
-# =============================================================================
-# Stage 2: ONNX Export Ops
-# =============================================================================
+    return (
+        Output(bscans_transformed, output_name="bscans_transformed"),
+        Output(torch_embeddings, output_name="torch_embeddings"),
+        Output(None, output_name="torch_reconstructed"),
+    )
 
 
 @op(required_resource_keys={"export_storage"})
@@ -389,11 +401,6 @@ def export_decoder_to_onnx_op(
     return decoder_export_path
 
 
-# =============================================================================
-# Stage 3: Benchmarking Ops
-# =============================================================================
-
-
 @op(required_resource_keys={"export_storage"})
 def benchmark_encoder_op(
     context: OpExecutionContext,
@@ -415,7 +422,9 @@ def benchmark_encoder_op(
     torchonnx_benchmarker = TorchOnnxArenaRun(config)
 
     context.log.info(f"[Benchmarking]: Performance benchmark encoder model at: {encoder_path}")
-    benchmark_path = Path(encoder_path.parent, Dirnames.torch_onnx_benchmark, Dirnames.encoder_benchmark)
+    benchmark_path = Path(
+        encoder_path.parent, Dirnames.torch_onnx_benchmark, Dirnames.encoder_benchmark
+    )
 
     torchonnx_benchmarker.benchmark_and_compare_models(
         pytorch_model=fp_model.encoder,
@@ -457,7 +466,9 @@ def benchmark_decoder_op(
     export_storage = context.resources.export_storage
     torchonnx_benchmarker = TorchOnnxArenaRun(config)
 
-    benchmark_path = Path(decoder_path.parent, Dirnames.torch_onnx_benchmark, Dirnames.decoder_benchmark)
+    benchmark_path = Path(
+        decoder_path.parent, Dirnames.torch_onnx_benchmark, Dirnames.decoder_benchmark
+    )
 
     context.log.info(f"[Benchmarking]: Performance benchmark decoder model at: {decoder_path}")
     torchonnx_benchmarker.benchmark_and_compare_models(
@@ -472,11 +483,6 @@ def benchmark_decoder_op(
     context.log.info(f"[Benchmarking]: Decoder benchmarking report saved at: {benchmark_path}")
     for recommendation in torchonnx_benchmarker.recommendations:
         context.log.info(f"[Benchmarking]: Decoder recommendation: {recommendation}")
-
-
-# =============================================================================
-# Stage 4: Validation Ops
-# =============================================================================
 
 
 @op(required_resource_keys={"export_storage"})
@@ -513,8 +519,7 @@ def compute_onnx_embeddings_op(
     embeddings = np.squeeze(np.array(embeddings))
 
     context.log.info(
-        f"Successfully generated {embeddings.shape[0]} "
-        f"ONNX embeddings (shape: {embeddings.shape})"
+        f"Successfully generated {embeddings.shape[0]} ONNX embeddings (shape: {embeddings.shape})"
     )
 
     return embeddings
@@ -665,7 +670,11 @@ def validate_reconstructed_bscans_op(
         onnx_reconstructed_bscans: NumPy array of ONNX reconstructed B-scans.
         config: Validation configuration with absolute_tolerance.
     """
-    if decoder_path is None or torch_reconstructed_bscans is None or onnx_reconstructed_bscans is None:
+    if (
+        decoder_path is None
+        or torch_reconstructed_bscans is None
+        or onnx_reconstructed_bscans is None
+    ):
         context.log.info("Skipping reconstructed B-scan validation - decoder not exported.")
         return
 
