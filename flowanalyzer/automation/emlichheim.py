@@ -8,10 +8,9 @@ from flowanalyzer.automation.utils import (
     convert_datetime_entries_to_str,
     get_active_job_runs,
     get_input_file_timestamps,
-    get_input_storage_from_job_config,
-    get_oldest_unprocessed_hour,
-    get_output_storage_from_job_config,
+    get_oldest_unprocessed_period,
     get_run_for_date_range,
+    get_storage_from_job_config,
     load_job_configurations,
 )
 from flowanalyzer.data.configs import EmatSensorFilesConfig
@@ -69,8 +68,12 @@ def emlichheim_job_sensor(
         )
 
         # TODO(André): This assumes the input storage config to be EmatInputStorageConfig
-        input_storage = get_input_storage_from_job_config(job_config=job_config)
-        output_storage = get_output_storage_from_job_config(job_config=job_config)
+        input_storage = get_storage_from_job_config(
+            job_config=job_config, storage_name="emat_input_storage"
+        )
+        output_storage = get_storage_from_job_config(
+            job_config=job_config, storage_name="output_storage"
+        )
 
         # Extract identifiers from job config
         sensor_id = job_config["resources"]["emat_input_storage"]["config"]["sensor_id"]
@@ -106,7 +109,7 @@ def emlichheim_job_sensor(
         # processing of some hours here. Implement a more robust way of
         # tracking unprocessed hours.
 
-        run_start_time, run_stop_time = get_oldest_unprocessed_hour(
+        run_start_time, run_stop_time = get_oldest_unprocessed_period(
             input_timestamps=input_timestamps,
             output_storage=output_storage,
             job_name=job_name,

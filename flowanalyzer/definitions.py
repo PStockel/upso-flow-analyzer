@@ -8,11 +8,12 @@ from flowanalyzer.autocalibration.assets import (
     ac_load_embeddings_train,
 )
 from flowanalyzer.autocalibration.assets_eval import (
-    ac_aggegate_flowdata_with_reference,
+    ac_aggregate_flowdata_with_reference,
     ac_evaluation_results,
 )
 from flowanalyzer.autocalibration.assets_inference import (
     ac_embedding_outliers,
+    ac_embeddings_aggregation,
     ac_embeddings_normalized,
     ac_embeddings_preprocessed,
     ac_embeddings_temperature_corrected,
@@ -21,6 +22,7 @@ from flowanalyzer.autocalibration.assets_inference import (
 )
 from flowanalyzer.autocalibration.assets_train import (
     ac_aggregate_embeddings_with_reference,
+    ac_aggregation_parameters,
     ac_embedding_normalization_parameters,
     ac_embedding_references_filtered,
     ac_embeddings_normalized_train,
@@ -39,10 +41,12 @@ from flowanalyzer.autocalibration.jobs import (
     job_autocalibration_train_ops,
 )
 from flowanalyzer.automation.assets import sensor_configuration
+from flowanalyzer.automation.flowregime import flowfeature_sensor_partitions
 from flowanalyzer.automation.sensors import (
     autocalibration_inference_sensor,
     emlichheim_inference_sensor,
     fingerprint_inference_sensor,
+    flowfeature_inference_sensor,
     run_canceled_sensor,
     run_failure_sensor,
     run_success_sensor,
@@ -87,7 +91,6 @@ from flowanalyzer.export.assets_preparation import (
     ox_model_routines,
     ox_prepare_export,
 )
-from flowanalyzer.export.jobs import job_fp_model_export_onnx_ops
 from flowanalyzer.features.assets import datahandler_features
 from flowanalyzer.features.jobs import job_datahandler_emulation_ops
 from flowanalyzer.fingerprint.assets import (
@@ -104,7 +107,12 @@ from flowanalyzer.fingerprint.jobs import (
     job_fingerprint_fitting_ops,
     job_fingerprint_inference_ops,
 )
-from flowanalyzer.flowregime.assets import datahandler_files, direct_signal_magnitudes
+from flowanalyzer.flowregime.assets import (
+    fr_datahandler_files,
+    fr_direct_signals_loaded,
+)
+from flowanalyzer.flowregime.assets_fitting import fr_model
+from flowanalyzer.flowregime.assets_inference import fr_flowfeature, fr_loaded_model
 from flowanalyzer.flowregime.jobs import job_flowregime_estimation_ops
 from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
 from flowanalyzer.preprocess_gaslift.jobs import job_preprocess_gaslift_ops
@@ -181,6 +189,7 @@ job_autocalibration_train = define_asset_job(
         ac_load_embeddings_train,
         ac_embedding_references,
         ac_embedding_references_filtered,
+        ac_aggregation_parameters,
         ac_embedding_normalization_parameters,
         ac_flow_normalization_parameters,
         ac_references_normalized_train,
@@ -202,14 +211,16 @@ job_autocalibration_test = define_asset_job(
         ac_embedding_files,
         ac_embeddings_loaded,
         ac_embedding_references,
+        ac_embedding_references_filtered,
         ac_load_model,
+        ac_embeddings_aggregation,
         ac_embeddings_normalized,
         ac_embedding_outliers,
         ac_embeddings_preprocessed,
         ac_embeddings_temperature_corrected,
         ac_flow_estimations,
         ac_evaluation_results,
-        ac_aggegate_flowdata_with_reference,
+        ac_aggregate_flowdata_with_reference,
     ],
     description="Job to test autocalibration.",
 )
@@ -221,6 +232,7 @@ job_autocalibration_inference = define_asset_job(
         ac_embedding_files,
         ac_embeddings_loaded,
         ac_load_model,
+        ac_embeddings_aggregation,
         ac_embeddings_normalized,
         ac_embedding_outliers,
         ac_embeddings_preprocessed,
@@ -255,10 +267,28 @@ job_datahandler_emulation = define_asset_job(
 
 
 # FLOWREGIME ESTIMATION
-job_flowregime_estimation = define_asset_job(
-    name=Jobnames.flowregime_estimation,
-    selection=[datahandler_files, direct_signal_magnitudes],
-    description="Job to estimate flow regime from datahandler results.",
+job_feature_fitting = define_asset_job(
+    name=Jobnames.flowfeature_fitting,
+    selection=[
+        fr_datahandler_files,
+        fr_direct_signals_loaded,
+        fr_model,
+    ],
+    partitions_def=flowfeature_sensor_partitions,
+    description="Job to fit flow features from datahandler results.",
+)
+
+job_feature_inference = define_asset_job(
+    name=Jobnames.flowfeature_inference,
+    selection=[
+        sensor_configuration,
+        fr_datahandler_files,
+        fr_direct_signals_loaded,
+        fr_loaded_model,
+        fr_flowfeature,
+    ],
+    partitions_def=flowfeature_sensor_partitions,
+    description="Job to estimate flow features from datahandler results.",
 )
 
 
@@ -334,10 +364,10 @@ def get_job_list():
         job_emlichheim_inference_ops,
         job_datahandler_emulation,
         job_datahandler_emulation_ops,
-        job_flowregime_estimation,
         job_flowregime_estimation_ops,
         job_fp_model_export_onnx,
-        job_fp_model_export_onnx_ops,
+        job_feature_fitting,
+        job_feature_inference,
     ]
 
 
@@ -399,7 +429,9 @@ def get_assets_list():
         ac_embedding_references_filtered,
         ac_references_normalized_train,
         ac_aggregate_embeddings_with_reference,
-        ac_aggegate_flowdata_with_reference,
+        ac_aggregate_flowdata_with_reference,
+        ac_embeddings_aggregation,
+        ac_aggregation_parameters,
         ac_load_model,
         ac_preprocessing,
         ac_embeddings_preprocessed,
@@ -416,10 +448,14 @@ def get_assets_list():
         ac_temperature_correction_model,
         ac_embeddings_temperature_corrected,
         ac_embeddings_temperature_corrected_train,
+        # FLOWREGIME ASSETS
+        fr_datahandler_files,
+        fr_model,
+        fr_loaded_model,
+        fr_direct_signals_loaded,
+        fr_flowfeature,
         # DATAHANDLER ASSETS
         datahandler_features,
-        direct_signal_magnitudes,
-        datahandler_files,
         # FP to ONNX export
         ox_export_dir,
         ox_model_parameters,
@@ -451,6 +487,7 @@ def get_sensors_list():
         run_failure_sensor,
         run_success_sensor,
         fingerprint_inference_sensor,
+        flowfeature_inference_sensor,
         autocalibration_inference_sensor,
         emlichheim_inference_sensor,
     ]

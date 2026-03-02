@@ -193,6 +193,9 @@ def get_experiment_name(dagster_job_name: str) -> str:
         experiment_name = "backbone"
     elif "exp" in dagster_job_name:
         experiment_name = "experimental"
+    elif "flowfeature" in dagster_job_name:
+        experiment_name = "flowfeature"
     else:
         experiment_name = "Default"
+
     return experiment_name

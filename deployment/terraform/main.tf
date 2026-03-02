@@ -1,3 +1,11 @@
+locals {
+  base_tags = {
+    DeploymentSource = "Terraform"
+    Environment      = var.environment
+    GitRepo          = var.git_repo
+  }
+}
+
 module "naming" {
   source  = "registry.terraform.io/azure/naming/azurerm"
   version = "0.4.3"
@@ -30,6 +38,7 @@ module "aks_workload_identity" {
   cluster_namespace      = "dagster-${var.environment}"
   service_name           = "upso-flow-analyzer"
   managed_identity_name  = "upso-flow-analyzer-sa"
+  tags                   = local.base_tags
 }
 
 module "aks_workload_identity_external_secrets" {
@@ -42,6 +51,7 @@ module "aks_workload_identity_external_secrets" {
   cluster_namespace      = "dagster-${var.environment}"
   service_name           = "upso-flow-analyzer-external-secrets"
   managed_identity_name  = "upso-flow-analyzer-external-secrets-sa"
+  tags                   = local.base_tags
 }
 
 module "keyvault" {
@@ -69,4 +79,5 @@ module "keyvault" {
   }
 
   public_network_access_enabled = true
+  tags                          = local.base_tags
 }

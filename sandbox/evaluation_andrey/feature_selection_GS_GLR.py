@@ -48,11 +48,12 @@ sensor_id = "rofm-n01-0006"
 separator_id = "LCU_Foster_Separator_801"
 reference_id = "LCU_Foster_Separator_801"
 input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
+input_base_path = "az://results"
 reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
-start_time_train = "2025-09-01 00:00:00"
-stop_time_train = "2025-09-23 00:00:00"
-start_time_test = "2025-09-23 00:00:00"
-stop_time_test = "2025-09-30 00:00:00"
+start_time_train = "2025-10-01 00:00:00"
+stop_time_train = "2025-11-01 00:00:00"
+start_time_test = "2025-11-01 00:00:00"
+stop_time_test = "2025-12-01 00:00:00"
 
 
 
@@ -247,6 +248,92 @@ for phase in phases:
         'train_reduced': reduced_features_train,
         'test_reduced': reduced_features_test if len(features_test) > 0 else None
     }
+    
+# ============================================================================
+# SUMMARY - ORIGINAL vs GRAM-SCHMIDT FEATURES COMPARISON
+# ============================================================================
+
+print("\n" + "="*70)
+print("SUMMARY - ORIGINAL vs GRAM-SCHMIDT FEATURES COMPARISON")
+print("="*70)
+
+for phase in phases:
+    print(f"\n{phase.upper()}:")
+    print("=" * 70)
+    
+    # Get train and test sizes
+    train_size = train_sizes[phase]
+    test_size = len(gs_results[phase]['flow_values']) - train_size
+    
+    # Calculate actual number of GS components
+    n_gs_components = gs_results[phase]['reduced_features'].shape[1]
+    
+    # Get original top 10 correlations for display (already on training data)
+    orig_top_10 = original_correlations[phase][:10]
+    
+    # Get GS reduced features and flow values
+    reduced_features_train = gs_results[phase]['train_reduced']
+    flow_values_train = gs_results[phase]['flow_values'][:train_size]
+    
+    reduced_features_test = gs_results[phase]['test_reduced']
+    flow_values_test = gs_results[phase]['flow_values'][train_size:]
+    
+    # Calculate correlations for GS components on TRAIN data
+    gs_train_corr = []
+    n_to_show = min(10, n_gs_components)
+    for i in range(n_to_show):
+        gs_values = reduced_features_train[:, i]
+        if np.std(gs_values) > 1e-10:
+            corr = np.corrcoef(flow_values_train, gs_values)[0, 1]
+            if not np.isnan(corr):
+                gs_train_corr.append((i, corr))
+    
+    # Calculate correlations for GS components on TEST data (if exists)
+    gs_test_corr = []
+    if reduced_features_test is not None and len(reduced_features_test) > 0:
+        for i in range(n_to_show):
+            gs_values = reduced_features_test[:, i]
+            if np.std(gs_values) > 1e-10:
+                corr = np.corrcoef(flow_values_test, gs_values)[0, 1]
+                if not np.isnan(corr):
+                    gs_test_corr.append((i, corr))
+    
+    # Print table with train and test correlations
+    print(f"\n{'Rank':<6} {'Feature':<10} {'Train Corr':<15} {'GS':<8}"
+          f" {'Train Corr':<15} {'Test Corr':<15}")
+    print("-" * 70)
+    
+    max_rows = max(len(orig_top_10), len(gs_train_corr))
+    for i in range(max_rows):
+        rank = i + 1
+        
+        # Original features data (train)
+        if i < len(orig_top_10):
+            feat_idx, train_corr = orig_top_10[i]
+            orig_str = f"{feat_idx:<10} {train_corr:+.6f}"
+        else:
+            orig_str = f"{'-':<10} {'N/A':<15}"
+        
+        # GS features data (train and test)
+        if i < len(gs_train_corr):
+            gs_idx, train_corr = gs_train_corr[i]
+            gs_train_str = f"GS{gs_idx+1:<6} {train_corr:+.6f}"
+            
+            # Test correlation
+            if i < len(gs_test_corr):
+                _, test_corr = gs_test_corr[i]
+                gs_test_str = f"{test_corr:+.6f}"
+            else:
+                gs_test_str = "N/A"
+        else:
+            gs_train_str = f"{'-':<8} {'N/A':<15}"
+            gs_test_str = "N/A"
+        
+        print(f"{rank:<6} {orig_str:<25} {gs_train_str:<23} {gs_test_str:<15}")
+    
+    print(f"\nDataset sizes: Train={train_size}, Test={test_size}")
+
+
 
 # ============================================================================
 # CORRELATION COMPARISON: TRAIN vs TEST DATASETS
@@ -330,7 +417,6 @@ for phase in phases:
             [abs(c) for c in test_correlations]
         )[0, 1]
         print(f"Correlation stability (corr of |correlations|): {corr_of_corrs:.6f}")
-
 # ============================================================================
 # SAVE GRAM-SCHMIDT MODELS AND REDUCED FEATURES
 # ============================================================================

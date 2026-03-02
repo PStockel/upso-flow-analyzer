@@ -1,4 +1,4 @@
-"""BayesianRidge model implementation for auto-calibration with MLflow integration."""
+"""GaussianProcess model implementation for auto-calibration with MLflow integration."""
 
 import logging
 
@@ -27,22 +27,30 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
         groundtruth_noise: Float representing the noise level in the ground truth data
         combined_model: Bool indicating whether to use a single model for all phases
         phase_idx_mapping: Dictionary mapping phase names to their respective indices in the
+        funcion_smoothness: Float representing the smoothness of the function to be estimated,
+            corresponding to the nu parameter of the Matern kernel.
+        preprocessing_applied: Bool indicating whether preprocessing has been applied to the data
     """
 
     model: dict[str, None | GaussianProcessRegressor]
     groundtruth_noise: float
+    function_smoothness: float
     combined_model: bool
     phase_idx_mapping: dict[str, int]
     preprocessing_applied: bool
 
     def _initialize_model(self, **kwargs):
         """ "
-        Initalize the GaussianProcess model with hyperparameters for each phase.
+        Initialize the GaussianProcess model with hyperparameters for each phase.
 
         Args:
             **kwargs: Hyperparameters for the GaussianProcess model.
                 Supported kwargs:
                 - groundtruth_noise (float): percentage of noise to in the ground truth (0 to 1).
+                - function_smoothness (float): The smoothness of the function to be estimated.
+                    Corresponds to the nu parameter of the Matern kernel.
+                    Common values are 0.5 (exponential kernel), 1.5, 2.5,
+                    or np.inf (RBF kernel -> smooth).
                 - combined_model (bool): Whether to use one model for all phases or separate models
                     for each phase.
                 - phase_idx_mapping (dict[str, int]): Mapping of phase names to indices.
@@ -52,6 +60,7 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
         self.phase_idx_mapping = kwargs.get("phase_idx_mapping", {})
         self.preprocessing_applied = kwargs.get("preprocessing_applied", False)
         self.groundtruth_noise = float(kwargs.get("groundtruth_noise", 0.1))
+        self.function_smoothness = float(kwargs.get("function_smoothness", 1.5))
 
         combined_model_str = kwargs.get("combined_model", "false")
         self.combined_model = (
@@ -59,10 +68,11 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
         )
         self.flow_phases = self.flow_phases if not self.combined_model else ["all_phases"]
 
-        kernel = (
-            ConstantKernel(1.0, (1e-3, 1e3))
-            * Matern(length_scale=1.0, nu=2.5)  # well suited for less smooth functions
-            + WhiteKernel(noise_level=self.groundtruth_noise, noise_level_bounds=(1e-5, 1e1))
+        kernel = ConstantKernel(1.0, (1e-3, 1e3)) * Matern(
+            length_scale=1.5, nu=self.function_smoothness
+        ) + WhiteKernel(
+            noise_level=self.groundtruth_noise,
+            noise_level_bounds=(self.groundtruth_noise * 0.1, self.groundtruth_noise * 10),
         )
 
         self.model = {
@@ -101,6 +111,7 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
                 logger=logger,
             )
         self.log_model(artifact_path=self.name)
+        self.log_model_metrics()
 
     def fit_separate(
         self,
@@ -111,9 +122,10 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
         """
         Fit the GaussianProcess model for each phase separately based on the provided embeddings.
         Args:
-            embeddings (dict[str, list[Embedding]]): Dictionary of Embeddings ordered by phase.
-            flowdata_reference (dict[str, list[FlowData]]): Dictionary of Flowdata ordered by
-                phase model fitting.
+            embeddings (dict[str, list[Embedding]]): Dictionary of embeddings accessible by
+                phase as key.
+            flowdata_reference (dict[str, list[FlowData]]): Dictionary of reference flow data
+                accessible by phase as key.
             logger (logging.Logger | None): Logger for logging messages
         """
 
@@ -136,6 +148,7 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
             self.model[phase].fit(x, y)
 
             y_pred = self.model[phase].predict(x)
+
             mlflow.log_metric(f"r2_score_{phase}", r2_score(y, y_pred))
 
     def fit_combined(
@@ -192,6 +205,18 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
         self.model["all_phases"].fit(x, y)
         y_pred = self.model["all_phases"].predict(x)
         mlflow.log_metric("r2_score", r2_score(y, y_pred))
+
+    def log_model_metrics(self):
+        """
+        Log model hyperparameters and metrics to MLflow.
+        """
+        for phase in self.model.keys():
+            kernel = self.model[phase].kernel_
+            mlflow.log_param(f"kernel_{phase}", kernel)
+            # alpha = self.model[phase].alpha_
+            # mlflow.log_param(f"alpha_{phase}", alpha)
+            n_features_in = self.model[phase].n_features_in_
+            mlflow.log_param(f"n_features_in_{phase}", n_features_in)
 
     def predict_flowrates(
         self, embeddings: dict[str, list[Embedding]]

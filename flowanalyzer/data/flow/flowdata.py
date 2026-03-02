@@ -115,3 +115,38 @@ def load_flowdata_from_file(
         ]
 
     return flowdata
+
+
+def load_flowregime_data_from_storage(
+    metric: str, regime: str, output_storage: DataStorage
+) -> pd.DataFrame:
+    """
+    Load the flowregime data from .parquet files and returns a pandas dataframe.
+
+    Args:
+        metric: String that describes the metric. Can either be 'flow_stability',
+            'liquid_coverage', 'roll_min_of_ds', 'roll_max_of_ds', 'roll_mean_of_ds',
+            'roll_max_of_ds', or 'roll_std_of_ds'.
+        regime: String that describes the flow regime. Can either be 'slug_regime',
+            'slowslug_regime', or 'trend_regime'
+        output_storage: DataStorage instance where flow regimes parquet files are stored
+
+    returns:
+        Flowregime data as pandas dataframe
+    """
+
+    file_list = output_storage.ls(recursive=True)
+
+    file_list.sort()
+
+    if not file_list:
+        raise FileNotFoundError(
+            f"No parquet files found for metric='{metric}', regime='{regime}' in file_list"
+        )
+
+    dfs = []
+    for file in file_list:
+        with output_storage.get(file) as f:
+            dfs.append(pd.read_parquet(f))
+
+    return pd.concat(dfs, ignore_index=True)

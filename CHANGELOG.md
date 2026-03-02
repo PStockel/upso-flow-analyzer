@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.4.0](https://github.com/flowmeter-nxt/upso-flow-analyzer/compare/v0.3.0...v0.4.0) (2026-02-04)
+
+### Features
+
+- add dagster_home ([#237](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/237)) ([f99b665](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/f99b665389d82fb96d469983b79a8ec3871ecfd3))
+- add logging decorator ([#227](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/227)) ([9816422](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/98164224d282e2e5a4c2596d509f9d951fe6d404))
+- **azure-delta-writer:** implemented azure delta writer ([#226](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/226)) ([de01b9b](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/de01b9b1a986bf8d8bcf402d37b74f5c1e9b9dc8))
+- emlichheim dagster sensor ([#216](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/216)) ([2aa21bf](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/2aa21bf7d44c536caecba564faf615f46dcb7810))
+- **emlichheim-sandbox:** Added notebook for easy data acces for em ([#224](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/224)) ([89cbf31](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/89cbf313817b554e491d821d3e44727dac0492c2))
+- gram schmidt preprocessing ([#223](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/223)) ([657570d](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/657570d54968e6c3769529c883d9c153e1d52924))
+- onnx_converter ([#128](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/128)) ([0c47f66](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/0c47f66c4cdd4cfb18388ae0df62f27bc83484be))
+- optimize dagster sensors ([#240](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/240)) ([95372af](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/95372afb3bddd54cff1aa5021a291bd10742176a))
+- prevent outliers and segment reference data ([#238](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/238)) ([f4a6b9f](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/f4a6b9f73134ff9ed4067aba59d07aedfbdb1cc0))
+- **task-runner:** Added poethepoet as pythonic taskrunner for the project ([#239](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/239)) ([933b110](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/933b110764eb51625c1f44785c2760120dd2606c))
+
+### Bug Fixes
+
+- add logs to inference sensors ([#218](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/218)) ([4f8a42c](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/4f8a42cb8ee4d6ff58c106008560d205a41d4997))
+- datahandler with config ([#229](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/229)) ([91058ee](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/91058ee539523e56bfdfc9a96f4e778c95afa2a3))
+- datahandler with loaded config ([#228](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/228)) ([fea4c63](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/fea4c635284cd958e5a18cee61076fdb34f3bdbf))
+- dependabot: update ecosystems ([#232](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/232)) ([0822a16](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/0822a16fde9a75c4e3337e547f87a9f78a86581d))
+- prevent division by zero. Read flow_phases for gaussianprocess ([#244](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/244)) ([41a3769](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/41a376966423dd1ae84dc59157664475b5f8b179))
+- reference resource group in tf ([#219](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/219)) ([72526ab](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/72526abd8fb9014776e0efd252ff4ddaa311333b))
+- removed common number of bscans for stability ([#243](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/243)) ([5fc5146](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/5fc51461fb4302d35269b86a366b8b4fe4944121))
+- repair data handler emulation job ([#225](https://github.com/flowmeter-nxt/upso-flow-analyzer/issues/225)) ([53d9eeb](https://github.com/flowmeter-nxt/upso-flow-analyzer/commit/53d9eebc23742ff43156a80d609d96b9f25c6301))
+
 ## [0.3.0](https://github.com/flowmeter-nxt/upso-flow-analyzer/compare/v0.2.0...v0.3.0) (2026-01-12)
 
 ### Features

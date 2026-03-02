@@ -46,17 +46,14 @@ reference_train_file = 'train_reference_data.hdf5'
 reference_test_file = 'test_reference_data.hdf5'
 
 sensor_id = "rofm-n01-0006"
-separator_id = "LCU_Foster_Separator_801"
+experiment_id = "LCU_Foster_Separator_801_ematresnet_260212"
 reference_id = "LCU_Foster_Separator_801"
 input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
 reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
-start_time_train = "2025-09-01 00:00:00"
-stop_time_train = "2025-09-23 00:00:00"
-start_time_test = "2025-09-23 00:00:00"
-stop_time_test = "2025-09-30 00:00:00"
-
-
-
+start_time_train = "2025-10-01 00:00:00"
+stop_time_train = "2025-11-01 00:00:00"
+start_time_test = "2025-11-01 00:00:00"
+stop_time_test = "2025-12-01 00:00:00"
 
 
 
@@ -83,7 +80,7 @@ else:
         reference_id=reference_id,
         sensor_data_path=input_base_path,
         sensor_id=sensor_id,
-        experiment_id=separator_id,
+        experiment_id=experiment_id,
         start_time=start_time_train,
         stop_time=stop_time_train
     )
@@ -92,7 +89,7 @@ else:
         reference_id=reference_id,
         sensor_data_path=input_base_path,
         sensor_id=sensor_id,
-        experiment_id=separator_id,
+        experiment_id=experiment_id,
         start_time=start_time_test,
         stop_time=stop_time_test
     )

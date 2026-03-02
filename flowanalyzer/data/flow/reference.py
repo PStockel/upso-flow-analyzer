@@ -67,13 +67,16 @@ def load_cleaned_reference_from_file(
     flow_data = {}
     for phase, separator_df in separator_dfs.items():
         for _, row in separator_df.iterrows():
+            segment_value = row.get("segment", -1)
+            if pd.isna(segment_value):
+                segment_value = -1
             flow_data.setdefault(phase, []).append(
                 FlowData(
                     phase_name=phase,
                     timestamp=float(row["unix_timestamp"]),
                     flowrate=float(row["flowrate"]),
                     source_file=row["source_file"],
-                    segment=int(row.get("segment", -1)),
+                    segment=int(segment_value),
                 )
             )
 

@@ -24,6 +24,7 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
     different parameters for the different flow phases.
     """
 
+    correlation_factors: dict[str, list[float]]
     feature_indices: dict[str, list[int]]
     feature_scaling: dict[str, list[float]]
     embedding_means: dict[str, np.ndarray]
@@ -62,6 +63,7 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
             if embedding_means is not None
             else {}
         )
+        self.correlation_factors = {}
 
     @classmethod
     def get_file_path(cls, subdir: str | Path = "") -> Path:
@@ -145,6 +147,7 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
 
             self.feature_scaling[phase] = []
             self.feature_indices[phase] = []
+            self.correlation_factors[phase] = []
             for _ in range(number_of_selected_features):
                 embedding_norms, correlations = self._calculate_norms_and_correlations(
                     embeddings_array=embeddings_array, reference_array=reference_array
@@ -167,6 +170,7 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
                     embeddings_array - np.outer(projection, most_correlated_embedding_dimension).T
                 )
 
+                self.correlation_factors[phase].append(correlations[maximum_correlation_idx])
                 scaling = np.std(most_correlated_embedding_dimension)
                 self.feature_scaling[phase].append(scaling if scaling > 0 else 1.0)
                 self.feature_indices[phase].append(maximum_correlation_idx)
@@ -354,8 +358,15 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
             - self.embedding_means[phase]
         )
 
+        if logger:
+            logger.info(
+                f"Applying Gram-Schmidt preprocessing for phase '{phase}' on "
+                f"{embeddings_array.shape[0]} embeddings."
+            )
         preprocessed_array = np.zeros((embeddings_array.shape[0], len(self.feature_indices[phase])))
         for iter_idx, maximum_correlation_idx in enumerate(self.feature_indices[phase]):
+            if logger:
+                logger.info(f"Selected feature {iter_idx} of {len(self.feature_indices[phase])}.")
             most_correlated_embedding_dimension = embeddings_array[:, maximum_correlation_idx]
             preprocessed_array[:, iter_idx] = (
                 most_correlated_embedding_dimension / self.feature_scaling[phase][iter_idx]

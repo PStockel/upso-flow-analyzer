@@ -131,3 +131,53 @@ def calculate_cosine_similarity(v1, v2):
     if corr != 0:
         corr = corr / np.linalg.norm(v1) / np.linalg.norm(v2)
     return corr
+
+
+def downsample_array(x: np.ndarray, k: int) -> np.ndarray:
+    """
+    Downsamples an (n,...) array by a factor of k by
+    calculating the median values.
+
+    Args:
+        x: Array that is downsampled
+        k: Downsample factor
+
+    Returns:
+        Downsampled array
+    """
+
+    num_samples = x.shape[0]
+
+    m = num_samples // k
+    x = x[: m * k]
+
+    return np.nanmedian(x.reshape(m, k), axis=1)
+
+
+def unpack_feature_lists(times_list: list, feature_list: list) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Unpack list of array objects of shape (l,n) with length k together with
+    a list of corresponding timestamps, also of length k into a data array
+    of shape (n*k,l) and corresponding timestamps of shape (n*k).
+
+    Args:
+        times_list: List of unix times, length of k
+        feature_list: List of small ndarrays, length of k,
+            shape of (l,n)
+
+    Returns:
+        Tuple with unix timestamp (shape (n*k)) and arrays (shape (n*k,l))
+    """
+
+    feature_amplitudes = np.transpose(np.concatenate(feature_list, axis=1), (1, 0))
+
+    dt = np.min(np.diff(times_list))
+    num_of_samples_per_dt = feature_list[0].shape[1]
+
+    feature_times = np.empty((len(feature_list), num_of_samples_per_dt))
+
+    for sample_idx in range(num_of_samples_per_dt):
+        feature_times[:, sample_idx] = times_list + sample_idx * dt / num_of_samples_per_dt
+    feature_times = feature_times.reshape(-1)
+
+    return feature_times, feature_amplitudes

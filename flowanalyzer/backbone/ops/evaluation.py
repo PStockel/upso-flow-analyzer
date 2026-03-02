@@ -13,7 +13,7 @@ from sklearn.decomposition import PCA
 from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
 
-from flowanalyzer.autocalibration.ops.aggregation import aggregate_embeddings_to_reference
+from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 
@@ -130,14 +130,17 @@ def evaluate_correlations(
         correlation_dict (dict[str, dict[str, list[float]]]): Dictionary with correlations
     """
 
+    aggregation_parameters = AggregationParams(
+        add_histogram_features=False,
+        aligned_timestamps_between_phases=True,
+        combine_to_liquid=True,
+        separator_sampling_time=900,
+    )
     # Extract flowrate information from reference data
     embeddings_aggregated_with_reference, references_aggregated_to_embeddings = (
-        aggregate_embeddings_to_reference(
-            embeddings=embeddings,
+        aggregation_parameters.apply_to_embeddings(
+            data=embeddings,
             reference_flowdata=references,
-            separator_sampling_time=900,  # 15 minutes
-            aligned_timestamps_between_phases=True,
-            combine_to_liquid=False,
         )
     )
 

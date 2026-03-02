@@ -1,6 +1,6 @@
 [project]
 name = "flowanalyzer"
-version = "0.3.0"
+version = "0.4.0"
 description = "Rosennxt Upstream optimisation flow analyzer"
 authors = [
     { name = "Daniel Heile", email = "dheile@rosen-nxt.com" },
@@ -41,6 +41,8 @@ dependencies = [
     "thop>=0.1.1.post2209072238",
     "onnx>=1.20.0",
     "onnxruntime>=1.23.2",
+    "onnxscript>=0.6.0",
+    "onnx-ir>=0.1.15",
 ]
 
 [dependency-groups]

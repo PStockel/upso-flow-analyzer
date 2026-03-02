@@ -1,21 +1,22 @@
 """Assets for flow regime analysis."""
 
-from common.data_types import ResultData
 from common.ids.mpf_result_id import MpfResultId
 
 from dagster import AssetExecutionContext, Output, asset
+from flowanalyzer.automation.flowregime import flowfeature_sensor_partitions
 from flowanalyzer.data.configs import EmatSensorFilesConfig
+from flowanalyzer.data.flow.feature import read_feature_files_as_array
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.features.ops.data import read_feature_from_results_hdf5
 from flowanalyzer.utils.filenames import Jobnames
 
 
 @asset(
     required_resource_keys={"datahandler_input_storage", "output_storage", "set_configuration"},
-    group_name="flowregime",
+    group_name="flowfeature",
+    partitions_def=flowfeature_sensor_partitions,
 )
-def datahandler_files(
+def fr_datahandler_files(
     context: AssetExecutionContext,
     config: EmatSensorFilesConfig,
 ):
@@ -70,23 +71,21 @@ def datahandler_files(
 
 
 @asset(
-    group_name="flowregime",
+    group_name="flowfeature",
+    required_resource_keys={"set_configuration"},
+    partitions_def=flowfeature_sensor_partitions,
 )
-def direct_signal_magnitudes(
+def fr_direct_signals_loaded(
     context: AssetExecutionContext,
-    datahandler_files: list[EmatSensorDataFile],
+    fr_datahandler_files: list[EmatSensorDataFile],
 ):
     """Asset to extract direct signal magnitudes."""
 
-    direct_signal_id = MpfResultId.DS_AMPLITUDES
+    if not context.resources.set_configuration:
+        result_id = MpfResultId.DS_AMPLITUDES
 
-    direct_signals = []
-    for file in datahandler_files:
-        direct_signal_results: list[ResultData] = read_feature_from_results_hdf5(
-            result_file=file, feature_id=direct_signal_id
+        ds_times, ds_amplitudes = read_feature_files_as_array(
+            datahandler_files=fr_datahandler_files, result_id=result_id
         )
 
-        for ds_result in direct_signal_results:
-            direct_signals.append(ds_result.results[direct_signal_id])
-
-    context.log.info(f"Extracted {len(direct_signals)} direct signal magnitude entries.")
+        return Output((ds_times, ds_amplitudes))

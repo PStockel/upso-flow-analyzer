@@ -6,6 +6,7 @@ class Filenames:
     A class to manage filenames for FlowAnalyzer.
     """
 
+    aggregation_parameters: str = "aggregation_parameters.npy"
     preprocessing_parameters: str = "preprocessing_parameters.npy"
     temperature_correction: str = "temperature_correction_model.npy"
     normalization_parameters_embedding: str = "embedding_normalization_parameters.npy"
@@ -119,5 +120,6 @@ class Jobnames:
     emlichheim_inference_ops: str = "71_job_exp_emlichheim_inference_ops"
     datahandler_emulation: str = "60_job_datahandler_emulation"
     datahandler_emulation_ops: str = "60_job_datahandler_emulation_ops"
-    flowregime_estimation: str = "61_job_flowregime_estimation"
+    flowfeature_fitting: str = "61_job_flowfeature_fitting"
+    flowfeature_inference: str = "62_job_flowfeature_inference"
     flowregime_estimation_ops: str = "61_job_flowregime_estimation_ops"

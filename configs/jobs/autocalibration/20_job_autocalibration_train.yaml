@@ -1,34 +1,39 @@
 ops:
-  ac_aggregate_embeddings_with_reference:
+  ac_aggregation_parameters:
     config:
+      add_histogram_features: false
       aligned_timestamps_between_phases: true
       combine_to_liquid: false
+      hist_minmax_metric: perc
+      n_hist_bins: 5
       separator_sampling_time: 900
   ac_embedding_files:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-10-01 00:00:00
-      stop_time: 2025-10-04 00:00:00
+      start_time: '2025-10-01 00:00:00'
+      stop_time: '2025-12-01 00:00:00'
   ac_embedding_normalization_parameters:
     config:
       relative_noise_floor: 0.1
       scale_metric: std
   ac_embedding_references:
     config:
-      apply_well_filter: false
+      apply_well_filter: true
       file_extension: .parquet
       max_flowrate_per_phase:
-        gas: 220
+        gas: 200
         oil: 10
-        water: 10
+        water: 0.8
       min_flowrate_per_phase:
         gas: 100.0
         oil: 0.0
         water: 0.0
   ac_embedding_references_filtered:
     config:
-      apply_preprocessing: true
+      apply_moving_average: true
+      apply_outlier_removal: true
+      filter_window_duration: 14400
       mad_outlier_threshold: 3.0
       max_time_diff: 1500
   ac_flow_normalization_parameters:
@@ -46,7 +51,7 @@ ops:
       use_features: false
   ac_model:
     config:
-      model_name: ac-multitasklasso
+      model_name: ac-bayesianridge
       model_params:
         bayes_alpha_1: 0.001
         bayes_alpha_2: 0.01
@@ -57,8 +62,8 @@ ops:
   ac_preprocessing:
     config:
       add_gramschmidt_orthogonalization: true
-      apply_preprocessing: false
-      number_of_selected_features: 20
+      apply_preprocessing: true
+      number_of_selected_features: 10
   ac_temperature_correction_model:
     config:
       apply_temperature_correction: false
@@ -67,14 +72,21 @@ resources:
   datahandler_input_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
+      input_base_path: az://iothub
       sensor_id: rofm-n01-0006
       subfolder: res
+  mlflow_resource:
+    config:
+      artifact_location: wasbs://models@stflowanalyzerdevnortheu.blob.core.windows.net
+      tracking_uri: https://mlflow.dev.flow.rosen-nxt.com/
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
+      output_base_path: ./data/results
       sensor_id: rofm-n01-0006
   reference_output_storage:
     config:
+      reference_out_base_path: az://results
       separator_id: LCU_Foster_Separator_801
   set_configuration:
     config:

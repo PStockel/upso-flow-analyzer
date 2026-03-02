@@ -3,9 +3,11 @@
 from dagster import AssetExecutionContext, AssetOut, Output, asset, multi_asset
 from flowanalyzer.autocalibration.configs import (
     AcPreprocessingConfig,
+    InferenceAggregationConfig,
     LoadEmbeddingsConfig,
     LoadModelConfig,
 )
+from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
 from flowanalyzer.autocalibration.ops.normalization_embedding import EmbeddingNormalizationParams
 from flowanalyzer.autocalibration.ops.normalization_flow import (
     FlowNormalizationParams,
@@ -134,13 +136,49 @@ def ac_embedding_outliers(
     return Output(detected_outliers, metadata=metadata)
 
 
+@multi_asset(
+    required_resource_keys={"output_storage", "set_configuration"},
+    group_name="autocalibration_inference",
+    outs={"ac_embeddings_aggregated": AssetOut(), "ac_inference_aggregation_config": AssetOut()},
+)
+def ac_embeddings_aggregation(
+    context: AssetExecutionContext,
+    ac_embeddings_normalized: list[Embedding],
+    ac_loaded_model: AbstractAutoCalibrationModel | None,
+    config: InferenceAggregationConfig,
+):
+    """Asset to aggregate embeddings."""
+    if context.resources.set_configuration:
+        ac_embeddings_normalized = []
+        metadata = {"sensor_config_run": "true"}
+    else:
+        metadata = None
+        aggregation_parameters: AggregationParams = load_parameters_from_run(
+            parameters_class=AggregationParams,
+            run_id=ac_loaded_model.run_id,
+            subdir="",
+            logger=context.log,
+        )
+        ac_embeddings_normalized = aggregation_parameters.apply(
+            data=ac_embeddings_normalized,
+            apply_aggregation=config.apply_aggregation,
+            aggregation_time=config.aggregation_time,
+            logger=context.log,
+        )
+
+    yield Output(
+        ac_embeddings_normalized, output_name="ac_embeddings_aggregated", metadata=metadata
+    )
+    yield Output(config, output_name="ac_inference_aggregation_config", metadata=metadata)
+
+
 @asset(
     required_resource_keys={"output_storage", "set_configuration"},
     group_name="autocalibration_inference",
 )
 def ac_embeddings_preprocessed(
     context: AssetExecutionContext,
-    ac_embeddings_normalized: list[Embedding],
+    ac_embeddings_aggregated: list[Embedding],
     ac_loaded_model: AbstractAutoCalibrationModel | None,
 ) -> Output[dict[str, list[Embedding]]]:
     """Asset to extract the embedding dimensions most relevant for flow estimation."""
@@ -173,7 +211,7 @@ def ac_embeddings_preprocessed(
             model_preprocessing_parameters: None = None
 
         preprocessed_embeddings = {
-            phase: ac_embeddings_normalized.copy() for phase in ac_loaded_model.flow_phases
+            phase: ac_embeddings_aggregated.copy() for phase in ac_loaded_model.flow_phases
         }
         if model_preprocessing_parameters is not None:
             preprocessed_embeddings = model_preprocessing_parameters.apply(
@@ -229,6 +267,7 @@ def ac_flow_estimations(
     ac_embeddings_temperature_corrected: dict[str, list[Embedding]],
     ac_embedding_outliers: list[float],
     ac_loaded_model: AbstractAutoCalibrationModel | None,
+    ac_inference_aggregation_config: InferenceAggregationConfig,
 ) -> Output[dict[str, list[FlowData]]]:
     """Asset to estimate flows from embeddings using the autocalibration model."""
     if context.resources.set_configuration:
@@ -257,7 +296,16 @@ def ac_flow_estimations(
                 flow.outlier_score = ac_embedding_outliers[idx]
 
         if context.job_name == Jobnames.autocalibration_inference:
-            for embedding_file in ac_embedding_files:
+            if ac_inference_aggregation_config.apply_aggregation:
+                first_phase = next(iter(estimations.keys()))
+                output_embedding_files = [
+                    embedding.source_file
+                    for embedding in ac_embeddings_temperature_corrected[first_phase]
+                ]
+            else:
+                output_embedding_files = ac_embedding_files
+
+            for embedding_file in output_embedding_files:
                 flowdata_in_file = {}
                 for phase, phase_estimations in estimations.items():
                     flowdata_in_file[phase] = [
@@ -265,6 +313,7 @@ def ac_flow_estimations(
                         for flowdata in phase_estimations
                         if flowdata.source_file.filename == embedding_file.filename
                     ]
+
                 save_flowdata_to_files(
                     data_storage=context.resources.output_storage,
                     multiphase_flowdata=flowdata_in_file,

@@ -109,6 +109,7 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
             mlflow.log_metric(f"r2_score_{phase}", r2_score(y, y_pred))
 
         self.log_model(artifact_path=self.name)
+        self.log_model_metrics()
 
     def predict_flowrates(
         self, embeddings: dict[str, list[Embedding]]
@@ -143,3 +144,13 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
             ]
 
         return flowdata
+
+    def log_model_metrics(self):
+        """Log model hyperparameters and metrics to MLflow."""
+        for phase in self.model.keys():
+            alpha_ = self.model[phase].alpha_
+            lambda_ = self.model[phase].lambda_
+            mlflow.log_param(f"bayes_alpha_{phase}", alpha_)
+            mlflow.log_param(f"bayes_lambda_{phase}", lambda_)
+            # sigma_ = self.model[phase].sigma_
+            # mlflow.log_param(f"bayes_sigma_{phase}", sigma_ if sigma_ is not None else "None")

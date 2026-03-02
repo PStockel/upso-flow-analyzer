@@ -16,8 +16,28 @@ from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Dirnames, Filenames, Jobnames
 
 
+def baseline_estimation(flowdata_references: dict[str, list[FlowData]]) -> dict[str, float]:
+    """
+    Create a baseline estimation by using the reference flow data. This can be used to compare
+    the performance of the AutoCalibrationModel against a simple baseline.
+
+    Args:
+        flowdata_references (dict): Dictionary containing the reference flow data.
+    Returns:
+        dict: A dictionary containing the baseline flow estimation per phase.
+    """
+    baseline_estimations = {}
+    for phase, flowdata in flowdata_references.items():
+        baseline_estimations[phase] = np.mean(
+            np.array([flowdata.flowrate for flowdata in flowdata])
+        )
+    return baseline_estimations
+
+
 def calculate_evaluation_metrics(
-    estimated_flowrates: dict[str, np.ndarray], references_flowrates: dict[str, np.ndarray]
+    estimated_flowrates: dict[str, np.ndarray],
+    references_flowrates: dict[str, np.ndarray],
+    baseline_estimation: dict[str, np.floating] | None = None,
 ) -> dict[str, dict[str, float]]:
     """
     Evaluate the flow estimations against the reference data. Calculate RMS and correlation.
@@ -31,17 +51,32 @@ def calculate_evaluation_metrics(
     estimation_results = {}
     for phase, flowdata_estimations_per_phase in estimated_flowrates.items():
         if len(flowdata_estimations_per_phase) > 1:
-            rms = np.sqrt(
-                np.mean(
-                    (np.squeeze(flowdata_estimations_per_phase) - references_flowrates[phase]) ** 2
-                ),
+            err = np.squeeze(flowdata_estimations_per_phase) - np.squeeze(
+                references_flowrates[phase]
             )
+            rms = np.sqrt(np.mean(err**2))
+
+            mae = np.mean(np.abs(err))
+
+            rel_mae = mae / np.mean(references_flowrates[phase])
+
             estimation_results[phase] = {"rms": rms}
             corr = pearsonr(
                 np.squeeze(flowdata_estimations_per_phase), np.squeeze(references_flowrates[phase])
             )
+            estimation_results[phase]["mae"] = mae
+            estimation_results[phase]["rel_mae"] = rel_mae
+
             estimation_results[phase]["correlation"] = corr[0]
             estimation_results[phase]["p_value"] = corr[1]
+
+            if baseline_estimation is not None and phase in baseline_estimation:
+                baseline_mae = np.mean(
+                    np.abs(baseline_estimation[phase] - references_flowrates[phase])
+                )
+                rel_baseline_mae = baseline_mae / np.mean(references_flowrates[phase])
+                improvement_over_baseline = rel_baseline_mae - rel_mae
+                estimation_results[phase]["improvement_vs_baseline"] = improvement_over_baseline
         else:
             estimation_results[phase] = {"rms": np.nan, "correlation": np.nan, "p_value": np.nan}
 
@@ -151,7 +186,7 @@ def log_evaluation_metrics(
 def log_evaluation_figures(
     flowdata_estimations: dict[str, list[FlowData]],
     flowdata_references: dict[str, list[FlowData]],
-    train_test_separation_date: datetime.datetime,
+    train_test_separation_date: None | datetime.datetime = None,
 ):
     """
     Log evaluation figures to MLflow.
@@ -160,9 +195,8 @@ def log_evaluation_figures(
         flowdata_references (dict): Dictionary containing the reference flow data.
         train_test_separation_date (datetime): Date to separate training and testing data.
     """
-    for phase in flowdata_estimations.keys():  # noqa PLC0206
-        fig, ax = plt.subplots(figsize=(10, 6))
-        fig.set_figwidth(15)
+    fig, axs = plt.subplots(nrows=len(flowdata_estimations), ncols=1, figsize=(15, 6))
+    for phase_idx, phase in enumerate(flowdata_estimations.keys()):
         timestamps = np.array([flowdata.timestamp for flowdata in flowdata_estimations[phase]])
         estimated_flowrates = np.array(
             [flowdata.flowrate for flowdata in flowdata_estimations[phase]]
@@ -176,43 +210,50 @@ def log_evaluation_figures(
         outlier_mask = outlier_scores < 0
         inlier_mask = ~outlier_mask
 
-        ax.plot(
+        axs[phase_idx].plot(
             get_datetime_array(timestamps),
             references_flowrates,
             color="tab:orange",
+            marker="*",
             label="Reference",
         )
-        ax.plot(
+        axs[phase_idx].plot(
             get_datetime_array(timestamps[inlier_mask]),
             estimated_flowrates[inlier_mask],
             color="b",
+            marker="*",
             label="Estimation",
         )
-        ax.plot(
+        axs[phase_idx].plot(
             get_datetime_array(timestamps[outlier_mask]),
             estimated_flowrates[outlier_mask],
             color="c",
+            marker="*",
             label="Estimation (out of trained area)",
         )
 
         if (
-            train_test_separation_date >= get_datetime_array(timestamps)[0]
+            train_test_separation_date is not None
+            and train_test_separation_date >= get_datetime_array(timestamps)[0]
             and train_test_separation_date <= get_datetime_array(timestamps)[-1]
         ):
-            ax.vlines(
+            axs[phase_idx].vlines(
                 train_test_separation_date,
                 ymin=0,
                 ymax=np.max(references_flowrates) * 1.1,
                 color="red",
                 linestyle="--",
+                linewidth=2,
                 label="Train/Test Separation",
             )
 
-        ax.set_title(f"Phase: {phase}")
+        axs[phase_idx].set_title(f"Phase: {phase}")
         date_format = mdates.DateFormatter("%Y-%m-%d %H")  # %H is hour in 24-hour format
-        ax.xaxis.set_major_formatter(date_format)
-        ax.legend()
-        mlflow.log_figure(fig, artifact_file=f"flow_estimation_{phase}.png")
+        axs[phase_idx].xaxis.set_major_formatter(date_format)
+        axs[phase_idx].legend()
+    fig.tight_layout()
+
+    mlflow.log_figure(fig, artifact_file="flow_estimations.png")
 
 
 def evaluate_estimations(
@@ -247,11 +288,17 @@ def evaluate_estimations(
         train_test_separation_date=train_test_separation_date,
     )
 
+    baseline_estimations = baseline_estimation(flowdata_references=flowdata_references)
+
     test_evaluation_metrics = calculate_evaluation_metrics(
-        estimated_flowrates=test_estimations, references_flowrates=test_references
+        estimated_flowrates=test_estimations,
+        references_flowrates=test_references,
+        baseline_estimation=baseline_estimations,
     )
     train_evaluation_metrics = calculate_evaluation_metrics(
-        estimated_flowrates=train_estimations, references_flowrates=train_references
+        estimated_flowrates=train_estimations,
+        references_flowrates=train_references,
+        baseline_estimation=baseline_estimations,
     )
 
     log_evaluation_metrics(

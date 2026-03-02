@@ -21,14 +21,14 @@ ______________________________________________________________________
 ### Installation
 
 ```bash
-make install                    # CPU version
-make install_cuda              # CUDA version (Linux)
+poe install                    # CPU version
+poe install-cuda              # CUDA version (Linux)
 ```
 
 ### Testing
 
 ```bash
-make test                                          # Run all tests
+poe test                                          # Run all tests
 uv run pytest tests/unit/path/to/test_file.py     # Run single test file
 uv run pytest tests/unit/path/test_file.py::test_name  # Run specific test
 uv run pytest ./tests --cov=flowanalyzer          # With coverage
@@ -41,8 +41,8 @@ Use pre-commit hooks for linting and formatting.
 ### Development Tools
 
 ```bash
-make dagster_ui                # Start Dagster UI (localhost:3000)
-make mlflow_ui                 # Start MLflow UI (localhost:5000)
+poe dagster-ui                # Start Dagster UI (localhost:3000)
+poe mlflow-ui                 # Start MLflow UI (localhost:5000)
 ```
 
 ______________________________________________________________________
@@ -93,29 +93,12 @@ def process(path: str | Path, logger: logging.Logger | None = None) -> dict[str,
     ...
 ```
 
-**Best Practices:**
-
-- ✅ **DO**: Use precise union types for optional parameters
-
-  - Example: `preprocessing_params: CrossCorrPreprocessing | GramSchmidtPreprocessing | None`
-  - Pattern from 9a99e687→d6172688: Changed generic `object` to specific types
-
-- ✅ **DO**: Add type hints to variable assignments when type is not obvious
-
-  - Example: `preprocessing_params: CrossCorrPreprocessing = load_parameters_from_run(...)`
-
 ### Clean Code Principles
 
 - **Single Responsibility**: Each function/class should have one clear purpose
 - **Descriptive Naming**: Use clear, descriptive names; avoid abbreviations
 - **Meaningful Comments**: Comment only where necessary to explain "why", not "what"
-  - ❌ **DON'T**: Remove unnecessary comments that explain obvious code (e.g., `# 1. Load data`, `# 2. Load models`)
-  - Pattern from 9a99e687→d6172688: Code structure should be self-explanatory through descriptive function names
 - **Consistent Formatting**: Follow PEP 8 guidelines (ruff enforces this)
-- **DRY Principle**: Consolidate duplicate code - prefer reusability over specialization
-  - ✅ **DO**: Use consistent parameter naming across related functions
-  - ❌ **DON'T**: Create specialized versions when general functions can be reused
-  - Pattern from 9a99e687→d6172688: Consolidated training/inference ops (86-line reduction)
 
 ### Error Handling
 
@@ -127,16 +110,6 @@ try:
 except (TableNotFoundError, FileNotFoundError) as error:
     raise FileNotFoundError(f"Table not found at: {path}") from error
 ```
-
-**Additional Patterns:**
-
-- ✅ **DO**: Use simple try/except blocks instead of complex fallback logic
-
-  - Pattern from 10ef73e4→0e6088ff: Replaced complex fallback with straightforward exception handling
-
-- ✅ **DO**: Handle property access errors gracefully when properties may not be available
-
-  - Example: Dagster context properties during direct op invocation in tests (see Dagster Expert Agent for details)
 
 ______________________________________________________________________
 

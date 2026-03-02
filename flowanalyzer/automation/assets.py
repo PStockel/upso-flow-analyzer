@@ -23,7 +23,7 @@ def sensor_configuration(context: AssetExecutionContext) -> bool:
         store_in_json(
             output_storage=output_store,
             file_path=file_path,
-            data=[],
+            data={"default": []},
         )
         context.log.info(f"Emptied processed files list in {file_path}")
 

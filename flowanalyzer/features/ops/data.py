@@ -50,7 +50,7 @@ def read_result_data_from_hdf5(
     return result_data_list
 
 
-def read_feature_from_results_hdf5(
+def read_result_data_feature_from_hdf5(
     result_file: DataFile,
     feature_id: MpfResultId,
 ) -> list[ResultData]:

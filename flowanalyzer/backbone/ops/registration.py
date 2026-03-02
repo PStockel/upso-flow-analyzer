@@ -3,17 +3,9 @@
 from dagster import OpExecutionContext, op
 from flowanalyzer.model.configs import PretrainedModelConfig
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
-from flowanalyzer.model.fingerprint.pretrainedresnetencoder import PretrainedResNetAutoEncoder
-from flowanalyzer.model.fingerprint.pretrainedvitencoder import PretrainedViTAutoEncoder
 from flowanalyzer.model.utils import get_model_from_class, set_model_name_tag
 from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run_config
 from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
-
-# TODO: Caution! this is never used! (transferred from asset to op, where it is not used either)
-PRETRAINED_CLASSES = {
-    "pretrainedresnet": PretrainedResNetAutoEncoder,
-    "pretrainedvit": PretrainedViTAutoEncoder,
-}
 
 
 @op(required_resource_keys={"mlflow_resource"})

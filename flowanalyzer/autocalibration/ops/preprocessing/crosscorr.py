@@ -25,6 +25,7 @@ class CrossCorrPreprocessing(BaseParameters):
     """
 
     feature_indices: dict[str, list[int]]
+    correlation_factors: dict[str, list[float]]
     previous_idx_embedding_norms: dict[str, list[np.floating]]
     previous_reference_norm: dict[str, np.floating]
     previous_correlations: dict[str, list[list[np.floating]]]
@@ -45,14 +46,16 @@ class CrossCorrPreprocessing(BaseParameters):
             feature_indices: indexes of features to extract.
             previous_idx_embedding_norms: Norms of the embedding index vectors
                 (vector of all embedding values at one index idx). Contains information
-                of previous data used for correlation calculation.
+                on norms calculated in the previous update step used for correlation calculation.
             previous_reference_norm: Norm of the reference data vector. Contains information
-                of previous data used for correlation calculation.
+                on norm calculated in the previous update step used for correlation calculation.
             previous_correlations: Correlations between embedding vectors and reference data
-                vector. Contains information of previous data used for correlation calculation.
+                vector. Contains information on correlations calculated in the previous update step
+                used for correlation calculation.
         """
         super().__init__(total_data_seen=total_data_seen)
         self.feature_indices = feature_indices if feature_indices is not None else {}
+        self.correlation_factors = {}
         self.previous_idx_embedding_norms = (
             previous_idx_embedding_norms if previous_idx_embedding_norms is not None else {}
         )
@@ -307,10 +310,11 @@ class CrossCorrPreprocessing(BaseParameters):
         """
         absolute_correlations = [[idx, abs(corr)] for idx, corr in correlations]
         self.feature_indices[phase] = []
-
+        self.correlation_factors[phase] = []
         top_feature_correlations = sorted(absolute_correlations, key=lambda x: x[1], reverse=True)
-        for id, _ in top_feature_correlations[:number_of_selected_features]:
+        for id, corr in top_feature_correlations[:number_of_selected_features]:
             self.feature_indices[phase].append(id)
+            self.correlation_factors[phase].append(corr)
 
     @staticmethod
     def _calculate_combined_correlation(
@@ -538,6 +542,10 @@ class CrossCorrPreprocessing(BaseParameters):
 
         preprocessed_embeddings = {}
         for phase, embeddings in data.items():
+            if logger:
+                logger.info(
+                    f"Applying preprocessing for phase '{phase}' on {len(embeddings)} embeddings."
+                )
             preprocessed_embeddings[phase] = self._apply_preprocessing(
                 phase=phase,
                 embeddings=embeddings,

@@ -33,9 +33,11 @@ class LoadModelConfig(Config):
 class ReferencePreprocessingConfig(Config):
     """Configuration for preprocessing reference data."""
 
-    apply_preprocessing: bool = True
+    apply_outlier_removal: bool = True
     max_time_diff: float = 25 * 60  # in seconds
     mad_outlier_threshold: float = 3.0  # Deviation threshold in MAD units to classify a outlier.
+    apply_moving_average: bool = True
+    filter_window_duration: int = 4 * 60 * 60  # in seconds
 
 
 class AggregationConfig(Config):
@@ -44,6 +46,16 @@ class AggregationConfig(Config):
     separator_sampling_time: int = 15 * 60  # in seconds
     aligned_timestamps_between_phases: bool = True
     combine_to_liquid: bool = False
+    n_hist_bins: int = 5
+    add_histogram_features: bool = False
+    hist_minmax_metric: str = "perc"
+
+
+class InferenceAggregationConfig(Config):
+    """Configuration for aggregating fingerprints."""
+
+    apply_aggregation: bool = False
+    aggregation_time: int = 15 * 60  # in seconds
 
 
 class AcPreprocessingConfig(Config):
@@ -65,13 +77,6 @@ class AcModelConfig(Config):
     # model_name: str = "ac-gaussianprocess"
     # model_params: dict[str, Any] = {"groundtruth_noise": 0.1,
     #                                 "combined_model": True}
-
-
-class AggregationTestConfig(Config):
-    """Configuration for aggregating fingerprints."""
-
-    separator_sampling_time: int = 15 * 60  # in seconds
-    aligned_timestamps_between_phases: bool = True
 
 
 class OutlierDetectionConfig(Config):

@@ -214,3 +214,46 @@ def collect_sensor_files(
         sensor_file_list = sorted(sensor_file_list, key=lambda file: file.unix_timestamp)
 
         return sensor_file_list
+
+
+def generate_datafiles_with_timestamps(
+    timestamps: list[float],
+    storage: DataStorage,
+    prefix: str = "data_mux_config",
+    subdirectory: str | Path = "",
+    extension: str = ".hdf5",
+) -> list[EmatSensorDataFile]:
+    """
+    Generate a list of EmatSensorDataFile objects based on the provided timestamps.
+
+    Args:
+        timestamps (list[float]): List of UNIX timestamps to include in the filename.
+        storage (DataStorage): Data storage instance to create the file in.
+        prefix (str, optional): Optional string to include as a prefix in the
+            filename. Defaults to "data_mux_config".
+        subdirectory (str | Path, optional): Optional subdirectory within the data storage to create
+            the file in. Defaults to "".
+        extension (str, optional): The file extension to use for the generated file.
+            Defaults to ".hdf5".
+    Returns:
+        list[EmatSensorDataFile]: A list of EmatSensorDataFile instances representing the
+            generated files.
+    """
+    if not timestamps:
+        raise ValueError("Timestamps list cannot be empty.")
+
+    data_files = []
+    for timestamp in timestamps:
+        timestamp_dt = datetime.datetime.fromtimestamp(timestamp, tz=datetime.UTC)
+        date_str = timestamp_dt.strftime("%Y%m%d")
+        time_str = timestamp_dt.strftime("%H%M%S")
+        milliseconds_str = f"{int(timestamp_dt.microsecond / 1000):03d}"
+        filename_parts = [prefix, date_str, time_str, milliseconds_str]
+        filename = str(Path(subdirectory) / ("_".join(filename_parts) + extension))
+        data_files.append(
+            EmatSensorDataFile(
+                filepath=filename, storage=storage, config_type=prefix.rsplit("_", maxsplit=1)[-1]
+            )
+        )
+
+    return data_files

@@ -1,17 +1,3 @@
-#apiVersion: v1
-#kind: ServiceAccount
-#metadata:
-#  name: flowanalyzer-dagster-user-deployments
-#  labels:
-#    helm.sh/chart: dagster-user-deployments-1.10.21
-#    app.kubernetes.io/name: dagster-user-deployments
-#    app.kubernetes.io/instance: dagster-user-deployments
-#    app.kubernetes.io/version: "1.10.21"
-#    app.kubernetes.io/managed-by: Helm
-#  annotations:
-#    { }
-#automountServiceAccountToken: false
----
 # Source: dagster-user-deployments/templates/configmap-env-shared.yaml
 apiVersion: v1
 kind: ConfigMap
@@ -19,9 +5,6 @@ metadata:
   name: flowanalyzer-dagster-user-deployments-shared-env
   labels:
     app: dagster-user-deployments
-    chart: dagster-user-deployments-1.10.21
-    release: dagster-user-deployments
-    heritage: Helm
 data:
   DAGSTER_HOME: "/opt/dagster/dagster_home"
 ---
@@ -31,11 +14,8 @@ apiVersion: rbac.authorization.k8s.io/v1
 metadata:
   name: dagster-user-deployments-role
   labels:
-    helm.sh/chart: dagster-user-deployments-1.10.21
     app.kubernetes.io/name: dagster-user-deployments
     app.kubernetes.io/instance: dagster-user-deployments
-    app.kubernetes.io/version: "1.10.21"
-    app.kubernetes.io/managed-by: Helm
 # Allow the Dagster service account to read and write Kubernetes jobs, deployments, pods, and events.
 rules:
   - apiGroups: [ "batch" ]
@@ -58,11 +38,8 @@ apiVersion: rbac.authorization.k8s.io/v1
 metadata:
   name: dagster-user-deployments-rolebinding
   labels:
-    helm.sh/chart: dagster-user-deployments-1.10.21
     app.kubernetes.io/name: dagster-user-deployments
     app.kubernetes.io/instance: dagster-user-deployments
-    app.kubernetes.io/version: "1.10.21"
-    app.kubernetes.io/managed-by: Helm
 subjects:
   - kind: ServiceAccount
     name: upso-flow-analyzer-sa
@@ -77,11 +54,8 @@ kind: Service
 metadata:
   name: flowanalyzer-dagster
   labels:
-    helm.sh/chart: dagster-user-deployments-1.10.21
     app.kubernetes.io/name: dagster-user-deployments
     app.kubernetes.io/instance: dagster-user-deployments
-    app.kubernetes.io/version: "1.10.21"
-    app.kubernetes.io/managed-by: Helm
     component: user-deployments
     deployment: flowanalyzer-dagster
 spec:
@@ -101,11 +75,8 @@ kind: Deployment
 metadata:
   name: dagster-user-deployments-flowanalyzer-dagster
   labels:
-    helm.sh/chart: dagster-user-deployments-1.10.21
     app.kubernetes.io/name: dagster-user-deployments
     app.kubernetes.io/instance: dagster-user-deployments
-    app.kubernetes.io/version: "1.10.21"
-    app.kubernetes.io/managed-by: Helm
     component: user-deployments
     deployment: flowanalyzer-dagster
 spec:
