@@ -92,6 +92,7 @@ class Jobnames:
     """
 
     fp_model_onnx_export: str = "90_job_model_to_onnx_conversion"
+    fp_model_onnx_export_ops: str = "90_job_model_to_onnx_conversion_ops"
     fingerprint_fitting: str = "00_job_fingerprint_fitting"
     fingerprint_fitting_ops: str = "00_job_fingerprint_fitting_ops"
     fingerprint_inference: str = "01_job_fingerprint_inference"
