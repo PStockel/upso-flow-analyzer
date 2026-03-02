@@ -88,6 +88,7 @@ from flowanalyzer.export.assets_preparation import (
     ox_prepare_export,
 )
 from flowanalyzer.features.assets import datahandler_features
+from flowanalyzer.features.jobs import job_datahandler_emulation_ops
 from flowanalyzer.fingerprint.assets import (
     fp_model,
 )
@@ -330,6 +331,7 @@ def get_job_list():
         job_emlichheim_inference,
         job_emlichheim_inference_ops,
         job_datahandler_emulation,
+        job_datahandler_emulation_ops,
         job_flowregime_estimation,
         job_fp_model_export_onnx,
     ]
