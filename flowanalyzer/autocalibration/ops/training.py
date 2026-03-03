@@ -31,11 +31,11 @@ from flowanalyzer.autocalibration.ops.preprocessing.crosscorr import CrossCorrPr
 from flowanalyzer.autocalibration.ops.preprocessing.gramschmidt import (
     GramSchmidtPreprocessing,
 )
-from flowanalyzer.autocalibration.ops.preprocessing.well_filtering import filter_for_wells
 from flowanalyzer.autocalibration.ops.reference_filtering import filter_reference
 from flowanalyzer.autocalibration.ops.temperature_correction import (
     TemperatureCorrectionModel,
 )
+from flowanalyzer.autocalibration.ops.well_filtering import filter_for_wells
 from flowanalyzer.automation.decorators import (
     with_mlflow_config_saving,
     with_mlflow_parameter_saving,

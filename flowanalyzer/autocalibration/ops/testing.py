@@ -6,8 +6,8 @@ timestamps and compute evaluation metrics.
 """
 
 from dagster import OpExecutionContext, Out, op
-from flowanalyzer.autocalibration.configs import AggregationTestConfig, EvaluationConfig
-from flowanalyzer.autocalibration.ops.aggregation import aggregate_flowdata_to_reference
+from flowanalyzer.autocalibration.configs import EvaluationConfig
+from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
 from flowanalyzer.autocalibration.ops.evaluation import (
     evaluate_estimations,
     save_evaluation_results,
@@ -22,6 +22,7 @@ from flowanalyzer.model.versioning import (
     log_model_to_eval_run,
 )
 from flowanalyzer.utils.dagsterutils import get_run_config
+from flowanalyzer.versioning.utils import load_parameters_from_run
 
 
 @op(
@@ -33,20 +34,18 @@ def aggregate_flowdata_with_reference_op(
     flow_estimations: dict[str, list[FlowData]],
     embedding_references: dict[str, list[FlowData]],
     autocalibration_model: AbstractAutoCalibrationModel,
-    config: AggregationTestConfig,
 ) -> tuple[dict[str, list[FlowData]], dict[str, list[FlowData]]]:
     """Aggregate flow estimations and references for evaluation.
 
-    This op aggregates estimated flows to match reference data timestamps, enabling
-    proper comparison for model evaluation. Handles liquid phase combination and
-    timestamp alignment based on the trained model's configuration.
+    This op loads aggregation parameters from the trained model and uses them to
+    aggregate estimated flows to match reference data timestamps. This enables
+    proper comparison for model evaluation.
 
     Args:
         context: Op execution context providing resources and logging.
         flow_estimations: Estimated flows from model indexed by phase.
         embedding_references: Reference flow measurements indexed by phase.
         autocalibration_model: The trained autocalibration model.
-        config: Aggregation configuration specifying time windows and alignment.
 
     Returns:
         Tuple of (evaluation_flows, evaluation_references):
@@ -54,36 +53,31 @@ def aggregate_flowdata_with_reference_op(
         - evaluation_references: Aggregated reference measurements indexed by phase
 
     Raises:
-        ValueError: If inputs are empty or mismatched.
+        ValueError: If inputs are empty.
     """
     if not flow_estimations:
         raise ValueError("No flow estimations provided for aggregation.")
     if not embedding_references:
         raise ValueError("No reference data provided for aggregation.")
 
-    if "liquid" in autocalibration_model.flow_phases:
-        combine_to_liquid = True
-        if not config.aligned_timestamps_between_phases:
-            context.log.info(
-                "For combining to liquid phase, timestamps must be aligned. "
-                "Overriding aligned_timestamps_between_phases to True."
-            )
-        aligned_timestamps = True
-    else:
-        combine_to_liquid = False
-        aligned_timestamps = config.aligned_timestamps_between_phases
+    # Load aggregation parameters from model run (same as asset)
+    aggregation_parameters: AggregationParams = load_parameters_from_run(
+        parameters_class=AggregationParams,
+        run_id=autocalibration_model.run_id,
+        subdir="",
+        logger=context.log,
+    )
 
     context.log.info(
         f"Aggregating {sum(len(v) for v in flow_estimations.values())} flow estimations "
         f"and {sum(len(v) for v in embedding_references.values())} reference data items."
     )
 
-    flow_estimations_aggregated, references_aggregated = aggregate_flowdata_to_reference(
-        estimations=flow_estimations,
+    # Use the apply_to_flows method (same as asset)
+    flow_estimations_aggregated, references_aggregated = aggregation_parameters.apply_to_flows(
+        data=flow_estimations,
         reference_flowdata=embedding_references,
-        separator_sampling_time=config.separator_sampling_time,
-        aligned_timestamps_between_phases=aligned_timestamps,
-        combine_to_liquid=combine_to_liquid,
+        logger=context.log,
     )
 
     context.log.info(

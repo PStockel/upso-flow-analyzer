@@ -187,14 +187,18 @@ def job_autocalibration_test_ops() -> None:
 
     This job evaluates a trained autocalibration model by:
     1. Loading embeddings and reference flow data
-    2. Processing embeddings through the full pipeline
-    3. Estimating flows using the trained model
-    4. Aggregating estimations to match reference timestamps
-    5. Evaluating performance with train/test split
+    2. Filtering references based on preprocessing config
+    3. Processing embeddings through the full pipeline
+    4. Estimating flows using the trained model
+    5. Aggregating estimations to match reference timestamps
+    6. Evaluating performance with train/test split
     """
     embedding_files = collect_embedding_files_op()
     embeddings, _ = load_embeddings_op(embedding_files=embedding_files)
     embedding_references = load_embedding_references_op(embedding_files=embedding_files)
+
+    # Filter references (same as training job and asset pipeline)
+    filtered_references = filter_embedding_references_op(embedding_references=embedding_references)
 
     (
         autocalibration_model,
@@ -250,9 +254,10 @@ def job_autocalibration_test_ops() -> None:
         aggregation_config=aggregation_config,
     )
 
+    # Aggregate flow estimations with filtered references for evaluation
     evaluation_flows, evaluation_references = aggregate_flowdata_with_reference_op(
         flow_estimations=flow_estimations,
-        embedding_references=embedding_references,
+        embedding_references=filtered_references,
         autocalibration_model=autocalibration_model,
     )
 
