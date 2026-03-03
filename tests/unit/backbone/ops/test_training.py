@@ -1,17 +1,12 @@
-"""Unit tests for backbone training ops."""
+"""Unit tests for backbone training ops.
+
+Note: Structure-only tests (checking hasattr/resource_keys) were removed as they
+don't test actual behavior. Behavioral tests should be added here when needed.
+"""
 
 import pytest
 
 from flowanalyzer.backbone.configs import EvaluateModelConfig, TrainModelConfig
-from flowanalyzer.backbone.ops.get_dataset_data import (
-    get_dataset_files_op,
-    load_datasets_metadata_op,
-)
-from flowanalyzer.backbone.ops.model_training import (
-    evaluate_backbone_model_op,
-    log_backbone_model_op,
-    train_backbone_model_op,
-)
 from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata
 from flowanalyzer.utils.filenames import Dirnames
 
@@ -49,37 +44,10 @@ def mock_eval_config():
     return EvaluateModelConfig(test_sampling=0.1)
 
 
-def test_load_datasets_metadata_op_structure():
-    """Test that load_datasets_metadata_op has correct structure."""
-    assert hasattr(load_datasets_metadata_op, "required_resource_keys")
-    assert "dataset_storage" in load_datasets_metadata_op.required_resource_keys
-    # Check it has multiple outputs
-    assert hasattr(load_datasets_metadata_op, "output_dict")
-    assert len(load_datasets_metadata_op.output_dict) == 3
-    assert "train_metadata" in load_datasets_metadata_op.output_dict
-    assert "test_metadata" in load_datasets_metadata_op.output_dict
-    assert "val_metadata" in load_datasets_metadata_op.output_dict
-
-
-def test_get_dataset_files_op_structure():
-    """Test that get_dataset_files_op has correct structure."""
-    assert hasattr(get_dataset_files_op, "required_resource_keys")
-    assert "dataset_storage" in get_dataset_files_op.required_resource_keys
-
-
-def test_train_backbone_model_op_structure():
-    """Test that train_backbone_model_op has correct structure."""
-    assert hasattr(train_backbone_model_op, "required_resource_keys")
-    assert "mlflow_resource" in train_backbone_model_op.required_resource_keys
-
-
-def test_evaluate_backbone_model_op_structure():
-    """Test that evaluate_backbone_model_op has correct structure."""
-    assert hasattr(evaluate_backbone_model_op, "required_resource_keys")
-    assert "dataset_storage" in evaluate_backbone_model_op.required_resource_keys
-
-
-def test_log_backbone_model_op_structure():
-    """Test that log_backbone_model_op has correct structure."""
-    assert hasattr(log_backbone_model_op, "required_resource_keys")
-    assert "mlflow_resource" in log_backbone_model_op.required_resource_keys
+# TODO: Add behavioral tests for backbone training ops
+# The following ops need proper unit/integration tests:
+# - load_datasets_metadata_op
+# - get_dataset_files_op
+# - train_backbone_model_op
+# - evaluate_backbone_model_op
+# - log_backbone_model_op

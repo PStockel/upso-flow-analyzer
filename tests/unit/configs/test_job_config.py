@@ -19,11 +19,11 @@ yaml.SafeLoader.add_constructor("tag:yaml.org,2002:timestamp", no_timestamp_cons
     "dagster_job, config_path",
     [
         # Dataset
-        (Jobnames.dataset_generation, "configs/jobs/backbone/50_job_dataset_generation.yaml"),
+        (Jobnames.dataset_generation_ops, "configs/jobs/backbone/50_job_dataset_generation.yaml"),
         # Backbone
         (Jobnames.backbone_training, "configs/jobs/backbone/51_job_backbone_training.yaml"),
         (
-            Jobnames.register_pretrained_backbone,
+            Jobnames.register_pretrained_backbone_ops,
             "configs/jobs/backbone/52_job_register_pretrained_backbone.yaml",
         ),
         # FP

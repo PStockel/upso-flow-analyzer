@@ -197,7 +197,7 @@ def job_autocalibration_test_ops() -> None:
     embeddings, _ = load_embeddings_op(embedding_files=embedding_files)
     embedding_references = load_embedding_references_op(embedding_files=embedding_files)
 
-    # Filter references (same as training job and asset pipeline)
+    # Filter references (same filtering as training job)
     filtered_references = filter_embedding_references_op(embedding_references=embedding_references)
 
     (

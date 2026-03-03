@@ -60,7 +60,7 @@ def aggregate_flowdata_with_reference_op(
     if not embedding_references:
         raise ValueError("No reference data provided for aggregation.")
 
-    # Load aggregation parameters from model run (same as asset)
+    # Load aggregation parameters from model run
     aggregation_parameters: AggregationParams = load_parameters_from_run(
         parameters_class=AggregationParams,
         run_id=autocalibration_model.run_id,
@@ -73,7 +73,7 @@ def aggregate_flowdata_with_reference_op(
         f"and {sum(len(v) for v in embedding_references.values())} reference data items."
     )
 
-    # Use the apply_to_flows method (same as asset)
+    # Use the apply_to_flows method
     flow_estimations_aggregated, references_aggregated = aggregation_parameters.apply_to_flows(
         data=flow_estimations,
         reference_flowdata=embedding_references,

@@ -1,7 +1,7 @@
 ---
 description: Reviews code for quality and best practices
 mode: subagent
-model: github-copilot/claude-sonnet-4
+model: claude-sonnet-4
 temperature: 0.1
 tools:
   write: false

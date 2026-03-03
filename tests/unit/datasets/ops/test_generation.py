@@ -1,4 +1,8 @@
-"""Unit tests for dataset generation ops."""
+"""Unit tests for dataset generation ops.
+
+Note: Structure-only tests (checking hasattr/resource_keys) were removed as they
+don't test actual behavior. This file now contains only behavioral tests.
+"""
 
 from unittest.mock import MagicMock
 
@@ -38,19 +42,6 @@ def mock_dataset_pipeline_config():
     return config
 
 
-def test_compute_normalization_parameters_op_structure():
-    """Test that compute_normalization_parameters_op has correct structure."""
-    assert hasattr(compute_normalization_parameters_op, "required_resource_keys")
-    assert "dataset_pipeline_config" in compute_normalization_parameters_op.required_resource_keys
-
-
-def test_preprocess_dataset_op_structure():
-    """Test that preprocess_dataset_op has correct structure."""
-    assert hasattr(preprocess_dataset_op, "required_resource_keys")
-    assert "dataset_storage" in preprocess_dataset_op.required_resource_keys
-    assert "dataset_pipeline_config" in preprocess_dataset_op.required_resource_keys
-
-
 def test_preprocess_dataset_op_validates_sub_folder(
     tmp_output_storage, mock_dataset_pipeline_config
 ):
@@ -70,13 +61,6 @@ def test_preprocess_dataset_op_validates_sub_folder(
             dataset_normalization_parameters=BscanNormalizationParams(metric="max"),
             config=invalid_config,
         )
-
-
-def test_load_test_references_op_structure():
-    """Test that load_test_references_op has correct structure."""
-    assert hasattr(load_test_references_op, "required_resource_keys")
-    assert "reference_output_storage" in load_test_references_op.required_resource_keys
-    assert "dataset_storage" in load_test_references_op.required_resource_keys
 
 
 def test_load_test_references_op_skips_non_test_dataset(tmp_output_storage):

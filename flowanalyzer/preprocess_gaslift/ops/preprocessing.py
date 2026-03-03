@@ -82,7 +82,7 @@ def align_time_gaslift_op(
         for name, group in gaslift_raw.items()
     }
 
-    # Reorder columns: unix_timestamp first (preserves asset behavior)
+    # Reorder columns: unix_timestamp first
     gaslift_data = {
         key: df[[df.columns[-1], *list(df.columns[:-1])]]
         for key, df in ((k, g.data) for k, g in gaslift_time_aligned.items())
