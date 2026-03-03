@@ -6,9 +6,11 @@ Includes jobs for training models, running inference on new data, and evaluating
 
 from dagster import job
 from flowanalyzer.autocalibration.ops.inference import (
+    aggregate_embeddings_inference_op,
     collect_embedding_files_op,
     detect_outliers_op,
     estimate_flows_inference_op,
+    load_aggregation_parameters_op,
     load_autocalibration_models_op,
     load_embeddings_op,
     preprocess_embeddings_inference_op,
@@ -135,30 +137,47 @@ def job_autocalibration_inference_ops():
         outlier_detection_model,
     ) = load_autocalibration_models_op()
 
+    # Load aggregation parameters from trained model
+    aggregation_parameters = load_aggregation_parameters_op(
+        autocalibration_model=autocalibration_model,
+    )
+
     normalized_embeddings = normalize_embeddings_op(
         embeddings=embeddings,
         embedding_normalization_params=embedding_normalization_params,
     )
+
+    # Aggregate embeddings using parameters from training
+    aggregated_embeddings, aggregation_config = aggregate_embeddings_inference_op(
+        normalized_embeddings=normalized_embeddings,
+        aggregation_parameters=aggregation_parameters,
+    )
+
     embedding_outliers = detect_outliers_op(
         normalized_embeddings=normalized_embeddings,
         outlier_detection_model=outlier_detection_model,
     )
+
+    # Use aggregated embeddings for preprocessing
     preprocessed_embeddings = preprocess_embeddings_inference_op(
-        normalized_embeddings=normalized_embeddings,
+        aggregated_embeddings=aggregated_embeddings,
         preprocessing_params=preprocessing_params,
         autocalibration_model=autocalibration_model,
     )
+
     temperature_corrected_embeddings = apply_temperature_correction_op(
         preprocessed_embeddings=preprocessed_embeddings,
         temperature_correction_model=temperature_correction_model,
     )
 
+    # Pass aggregation config for aggregation-aware file output
     estimate_flows_inference_op(
         embedding_files=embedding_files,
         temperature_corrected_embeddings=temperature_corrected_embeddings,
         embedding_outliers=embedding_outliers,
         autocalibration_model=autocalibration_model,
         flow_normalization_params=flow_normalization_params,
+        aggregation_config=aggregation_config,
     )
 
 
@@ -188,9 +207,20 @@ def job_autocalibration_test_ops() -> None:
         outlier_detection_model,
     ) = load_autocalibration_models_op()
 
+    # Load aggregation parameters from trained model
+    aggregation_parameters = load_aggregation_parameters_op(
+        autocalibration_model=autocalibration_model,
+    )
+
     embeddings_normalized = normalize_embeddings_op(
         embeddings=embeddings,
         embedding_normalization_params=embedding_normalization_params,
+    )
+
+    # Aggregate embeddings using parameters from training
+    aggregated_embeddings, aggregation_config = aggregate_embeddings_inference_op(
+        normalized_embeddings=embeddings_normalized,
+        aggregation_parameters=aggregation_parameters,
     )
 
     embedding_outliers = detect_outliers_op(
@@ -198,8 +228,9 @@ def job_autocalibration_test_ops() -> None:
         outlier_detection_model=outlier_detection_model,
     )
 
+    # Use aggregated embeddings for preprocessing
     embeddings_preprocessed = preprocess_embeddings_inference_op(
-        normalized_embeddings=embeddings_normalized,
+        aggregated_embeddings=aggregated_embeddings,
         preprocessing_params=preprocessing_params,
         autocalibration_model=autocalibration_model,
     )
@@ -209,12 +240,14 @@ def job_autocalibration_test_ops() -> None:
         temperature_correction_model=temperature_correction_model,
     )
 
+    # Pass aggregation config for flow estimation
     flow_estimations = estimate_flows_inference_op(
         embedding_files=embedding_files,
         temperature_corrected_embeddings=embeddings_temperature_corrected,
         embedding_outliers=embedding_outliers,
         autocalibration_model=autocalibration_model,
         flow_normalization_params=flow_normalization_params,
+        aggregation_config=aggregation_config,
     )
 
     evaluation_flows, evaluation_references = aggregate_flowdata_with_reference_op(

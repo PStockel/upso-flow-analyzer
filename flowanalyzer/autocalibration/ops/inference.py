@@ -13,9 +13,11 @@ from pathlib import Path
 from dagster import OpExecutionContext, Out, op
 from flowanalyzer.autocalibration.configs import (
     AcPreprocessingConfig,
+    InferenceAggregationConfig,
     LoadEmbeddingsConfig,
     LoadModelConfig,
 )
+from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
 from flowanalyzer.autocalibration.ops.loading import load_embeddings_from_files
 from flowanalyzer.autocalibration.ops.normalization_embedding import EmbeddingNormalizationParams
 from flowanalyzer.autocalibration.ops.normalization_flow import FlowNormalizationParams
@@ -294,6 +296,98 @@ def load_autocalibration_models_op(
     )
 
 
+@op(required_resource_keys={"mlflow_resource", "set_configuration"})
+def load_aggregation_parameters_op(
+    context: OpExecutionContext,
+    autocalibration_model: AbstractAutoCalibrationModel | None,
+) -> AggregationParams | None:
+    """Load aggregation parameters from trained model run.
+
+    This op loads the AggregationParams that were fitted during training,
+    which control histogram features and aggregation behavior during inference.
+
+    Args:
+        context: Dagster op execution context providing resources and logging.
+        autocalibration_model: Loaded autocalibration model.
+
+    Returns:
+        Loaded aggregation parameters, or None in configuration mode.
+
+    Raises:
+        FileNotFoundError: If aggregation parameters cannot be found in the run.
+    """
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: returning None for aggregation parameters")
+        return None
+
+    if autocalibration_model is None:
+        raise ValueError("Autocalibration model not loaded")
+
+    aggregation_parameters: AggregationParams = load_parameters_from_run(
+        parameters_class=AggregationParams,
+        run_id=autocalibration_model.run_id,
+        subdir="",
+        logger=context.log,
+    )
+
+    context.log.info(f"Loaded aggregation parameters from run {autocalibration_model.run_id}")
+
+    return aggregation_parameters
+
+
+@op(
+    required_resource_keys={"set_configuration"},
+    out={"aggregated_embeddings": Out(), "aggregation_config": Out()},
+)
+def aggregate_embeddings_inference_op(
+    context: OpExecutionContext,
+    normalized_embeddings: list[Embedding],
+    aggregation_parameters: AggregationParams | None,
+    config: InferenceAggregationConfig,
+) -> tuple[list[Embedding], InferenceAggregationConfig]:
+    """Aggregate embeddings during inference.
+
+    This op applies aggregation parameters to normalized embeddings. When
+    aggregation is enabled, embeddings are averaged over time windows defined
+    by the config. When disabled, histogram features may still be added based
+    on training parameters.
+
+    Args:
+        context: Dagster op execution context providing resources and logging.
+        normalized_embeddings: Normalized embeddings to aggregate.
+        aggregation_parameters: Loaded aggregation parameters from training.
+        config: Inference aggregation configuration.
+
+    Returns:
+        Tuple of (aggregated embeddings, aggregation config for downstream use).
+    """
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: returning empty aggregated embeddings")
+        return [], config
+
+    if not normalized_embeddings:
+        context.log.warning("No normalized embeddings to aggregate")
+        return [], config
+
+    if aggregation_parameters is None:
+        context.log.warning("No aggregation parameters: returning original embeddings")
+        return normalized_embeddings, config
+
+    aggregated_embeddings = aggregation_parameters.apply(
+        data=normalized_embeddings,
+        apply_aggregation=config.apply_aggregation,
+        aggregation_time=config.aggregation_time,
+        logger=context.log,
+    )
+
+    context.log.info(
+        f"Aggregation {'applied' if config.apply_aggregation else 'skipped'}: "
+        f"{len(normalized_embeddings)} -> {len(aggregated_embeddings)} embeddings"
+    )
+
+    return aggregated_embeddings, config
+
+
 @op(required_resource_keys={"set_configuration"})
 def detect_outliers_op(
     context: OpExecutionContext,
@@ -338,18 +432,18 @@ def detect_outliers_op(
 @op(required_resource_keys={"set_configuration"})
 def preprocess_embeddings_inference_op(
     context: OpExecutionContext,
-    normalized_embeddings: list[Embedding],
+    aggregated_embeddings: list[Embedding],
     preprocessing_params: object | None,
     autocalibration_model: AbstractAutoCalibrationModel | None,
 ) -> dict[str, list[Embedding]]:
-    """Apply preprocessing to embeddings for inference.
+    """Apply preprocessing to aggregated embeddings for inference.
 
     This op applies the trained preprocessing transformation (PCA/Gram-Schmidt/CrossCorr)
-    to the normalized embeddings, organizing them by flow phase.
+    to the aggregated embeddings, organizing them by flow phase.
 
     Args:
         context: Dagster op execution context providing resources and logging.
-        normalized_embeddings: List of normalized embeddings.
+        aggregated_embeddings: List of aggregated embeddings.
         preprocessing_params: Preprocessing parameters from load_autocalibration_models_op.
         autocalibration_model: The loaded autocalibration model (for phase information).
 
@@ -366,7 +460,7 @@ def preprocess_embeddings_inference_op(
 
     # Create phase dictionary with original embeddings
     preprocessed_embeddings = {
-        phase: normalized_embeddings.copy() for phase in autocalibration_model.flow_phases
+        phase: aggregated_embeddings.copy() for phase in autocalibration_model.flow_phases
     }
 
     if preprocessing_params is not None:
@@ -381,6 +475,62 @@ def preprocess_embeddings_inference_op(
     return preprocessed_embeddings
 
 
+def _save_inference_results(
+    context: OpExecutionContext,
+    embedding_files: list[EmatSensorDataFile],
+    temperature_corrected_embeddings: dict[str, list[Embedding]],
+    estimations: dict[str, list[FlowData]],
+    aggregation_config: InferenceAggregationConfig,
+) -> None:
+    """Save inference results to storage.
+
+    Helper function to handle saving flow estimations and updating processed file tracking.
+
+    Args:
+        context: Dagster op execution context providing resources and logging.
+        embedding_files: Original embedding files for tracking and saving results.
+        temperature_corrected_embeddings: Processed embeddings organized by phase.
+        estimations: Estimated flow data organized by phase.
+        aggregation_config: Inference aggregation configuration.
+    """
+    # Aggregation-aware output file selection
+    if aggregation_config.apply_aggregation:
+        first_phase = next(iter(estimations.keys()))
+        output_embedding_files = [
+            embedding.source_file for embedding in temperature_corrected_embeddings[first_phase]
+        ]
+        context.log.info(
+            f"Using aggregated embedding files for output: {len(output_embedding_files)} files"
+        )
+    else:
+        output_embedding_files = embedding_files
+
+    context.log.info(f"Saving flow estimations for {len(output_embedding_files)} embedding files")
+    for embedding_file in output_embedding_files:
+        flowdata_in_file = {}
+        for phase, phase_estimations in estimations.items():
+            flowdata_in_file[phase] = [
+                flowdata
+                for flowdata in phase_estimations
+                if flowdata.source_file.filename == embedding_file.filename
+            ]
+        save_flowdata_to_files(
+            data_storage=context.resources.output_storage,
+            multiphase_flowdata=flowdata_in_file,
+            filename=embedding_file.filename,
+            logger=context.log,
+            job_name=context.job_name,
+        )
+
+    # Update processed files tracking
+    update_processed_timestamps(
+        files=embedding_files,
+        output_storage=context.resources.output_storage,
+        job_name=context.job_name,
+        logger=context.log,
+    )
+
+
 @op(required_resource_keys={"output_storage", "set_configuration", "mlflow_resource"})
 def estimate_flows_inference_op(
     context: OpExecutionContext,
@@ -389,12 +539,14 @@ def estimate_flows_inference_op(
     embedding_outliers: list[float],
     autocalibration_model: AbstractAutoCalibrationModel | None,
     flow_normalization_params: FlowNormalizationParams | None,
+    aggregation_config: InferenceAggregationConfig,
 ) -> dict[str, list[FlowData]]:
     """Estimate flow rates using the autocalibration model.
 
     This op applies the trained autocalibration model to the processed embeddings
     to estimate flow rates for each phase. Results are denormalized to actual flow
-    values and saved to storage.
+    values and saved to storage. When aggregation is applied, output files are
+    based on aggregated embedding timestamps.
 
     Args:
         context: Dagster op execution context providing resources and logging.
@@ -403,6 +555,7 @@ def estimate_flows_inference_op(
         embedding_outliers: Outlier scores for each embedding.
         autocalibration_model: Loaded autocalibration model.
         flow_normalization_params: Flow normalization parameters.
+        aggregation_config: Inference aggregation configuration.
 
     Returns:
         Dictionary mapping phase names to lists of estimated FlowData objects.
@@ -445,29 +598,12 @@ def estimate_flows_inference_op(
 
     # Save results to storage per embedding file
     if context.job_name == Jobnames.autocalibration_inference_ops:
-        context.log.info(f"Saving flow estimations for {len(embedding_files)} embedding files")
-        for embedding_file in embedding_files:
-            flowdata_in_file = {}
-            for phase, phase_estimations in estimations.items():
-                flowdata_in_file[phase] = [
-                    flowdata
-                    for flowdata in phase_estimations
-                    if flowdata.source_file.filename == embedding_file.filename
-                ]
-            save_flowdata_to_files(
-                data_storage=context.resources.output_storage,
-                multiphase_flowdata=flowdata_in_file,
-                filename=embedding_file.filename,
-                logger=context.log,
-                job_name=context.job_name,
-            )
-
-        # Update processed files tracking
-        update_processed_timestamps(
-            files=embedding_files,
-            output_storage=context.resources.output_storage,
-            job_name=context.job_name,
-            logger=context.log,
+        _save_inference_results(
+            context=context,
+            embedding_files=embedding_files,
+            temperature_corrected_embeddings=temperature_corrected_embeddings,
+            estimations=estimations,
+            aggregation_config=aggregation_config,
         )
 
     return estimations
