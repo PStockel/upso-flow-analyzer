@@ -502,6 +502,9 @@ def get_run_for_date_range(
     elif "fr_datahandler_files" in job_config["ops"]:
         job_config["ops"]["fr_datahandler_files"]["config"]["start_time"] = start_time
         job_config["ops"]["fr_datahandler_files"]["config"]["stop_time"] = stop_time
+    elif "collect_datahandler_files_op" in job_config["ops"]:
+        job_config["ops"]["collect_datahandler_files_op"]["config"]["start_time"] = start_time
+        job_config["ops"]["collect_datahandler_files_op"]["config"]["stop_time"] = stop_time
     else:
         available_ops = list(job_config.get("ops", {}).keys())
         raise ValueError(

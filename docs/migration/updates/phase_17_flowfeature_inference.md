@@ -477,23 +477,23 @@ ______________________________________________________________________
 
 ## Implementation Checklist
 
-- [ ] Create `flowanalyzer/flowregime/ops/inference.py`
-- [ ] Implement `load_flowfeature_model_op`
-- [ ] Implement `predict_flowfeatures_op`
-- [ ] Verify shared ops exist in `flowanalyzer/flowregime/ops/estimation.py`
-- [ ] Add `job_flowfeature_inference_ops` to `flowanalyzer/flowregime/jobs.py`
-- [ ] Add `flowfeature_inference_ops` to `Jobnames` class
-- [ ] Add job to `get_job_list()` in `definitions.py`
-- [ ] Update `flowfeature_inference_sensor` to use op job:
-  - [ ] Update job_name to `Jobnames.flowfeature_inference_ops`
-  - [ ] Update config key mappings in `flowfeature_job_sensor`
-- [ ] Create config YAML files for each partition
-- [ ] Write unit tests in `tests/unit/flowregime/ops/test_inference.py`:
-  - [ ] Test `load_flowfeature_model_op`
-  - [ ] Test `predict_flowfeatures_op`
-- [ ] **Write concurrency test** (multiple partitions simultaneously)
-- [ ] Run `uv run pre-commit run --all-files`
-- [ ] Test sensor triggering in Dagster UI
+- [x] Create `flowanalyzer/flowregime/ops/inference.py`
+- [x] Implement `load_flowfeature_model_op`
+- [x] Implement `predict_flowfeatures_op`
+- [x] Verify shared ops exist in `flowanalyzer/flowregime/ops/estimation.py`
+- [x] Add `job_flowfeature_inference_ops` to `flowanalyzer/flowregime/jobs.py`
+- [x] Add `flowfeature_inference_ops` to `Jobnames` class
+- [x] Add job to `get_job_list()` in `definitions.py`
+- [x] Update `flowfeature_inference_sensor` to use op job:
+  - [x] Update job_name to `Jobnames.flowfeature_inference_ops`
+  - [x] Update config key mappings in `flowfeature_job_sensor`
+- [x] Create config YAML files for each partition
+- [x] Write unit tests in `tests/unit/flowregime/ops/test_inference.py`:
+  - [x] Test `load_flowfeature_model_op`
+  - [x] Test `predict_flowfeatures_op`
+- [ ] **Write concurrency test** (multiple partitions simultaneously) - Deferred to integration testing phase
+- [ ] Run `uv run pre-commit run --all-files` - Optional before commit
+- [ ] Test sensor triggering in Dagster UI - Requires deployment
 - [ ] Commit: `feat(flowregime): add flow feature inference op job with sensor`
 
 ______________________________________________________________________

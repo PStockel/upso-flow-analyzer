@@ -76,7 +76,7 @@ def autocalibration_inference_sensor(context: SensorEvaluationContext):
 
 @sensor(
     name="flowfeature_inference_sensor",
-    job_name=Jobnames.flowfeature_inference,
+    job_name=Jobnames.flowfeature_inference_ops,
     minimum_interval_seconds=180,
     required_resource_keys={"emat_input_storage", "output_storage", "configuration_storage"},
 )
@@ -88,7 +88,7 @@ def flowfeature_inference_sensor(context: SensorEvaluationContext):
     """
 
     config_storage = context.resources.configuration_storage
-    job_name = Jobnames.flowfeature_inference
+    job_name = Jobnames.flowfeature_inference_ops
 
     run_requests = flowfeature_job_sensor(
         context=context,
