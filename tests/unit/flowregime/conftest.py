@@ -1,6 +1,7 @@
 """Test fixtures for flowregime unit tests."""
 
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -22,6 +23,14 @@ def output_storage(tmp_path) -> LocalDataStorage:
     storage_path = tmp_path / "output"
     storage_path.mkdir()
     return LocalDataStorage(base_path=str(storage_path))
+
+
+@pytest.fixture
+def mlflow_resource() -> MagicMock:
+    """Create mock MLflow resource for fitting tests."""
+    mock = MagicMock()
+    mock.mlflow_run_id = "test-run-id"
+    return mock
 
 
 @pytest.fixture

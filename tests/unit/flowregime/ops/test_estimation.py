@@ -159,8 +159,8 @@ class TestExtractDirectSignalMagnitudesOp:
 
         assert result is None
 
-    def test_returns_empty_list_for_empty_input(self):
-        """Test that empty input returns empty list."""
+    def test_returns_empty_arrays_for_empty_input(self):
+        """Test that empty input returns empty arrays tuple."""
         context = build_op_context(
             resources={
                 "set_configuration": False,
@@ -169,4 +169,7 @@ class TestExtractDirectSignalMagnitudesOp:
 
         result = extract_direct_signal_magnitudes_op(context, datahandler_files=[])
 
-        assert result == []
+        assert isinstance(result, tuple)
+        assert len(result) == 2
+        assert len(result[0]) == 0
+        assert len(result[1]) == 0

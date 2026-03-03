@@ -113,7 +113,10 @@ from flowanalyzer.flowregime.assets import (
 )
 from flowanalyzer.flowregime.assets_fitting import fr_model
 from flowanalyzer.flowregime.assets_inference import fr_flowfeature, fr_loaded_model
-from flowanalyzer.flowregime.jobs import job_flowregime_estimation_ops
+from flowanalyzer.flowregime.jobs import (
+    job_flowfeature_fitting_ops,
+    job_flowregime_estimation_ops,
+)
 from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
 from flowanalyzer.preprocess_gaslift.jobs import job_preprocess_gaslift_ops
 from flowanalyzer.preprocess_reference.assets import (
@@ -365,6 +368,7 @@ def get_job_list():
         job_datahandler_emulation,
         job_datahandler_emulation_ops,
         job_flowregime_estimation_ops,
+        job_flowfeature_fitting_ops,
         job_fp_model_export_onnx,
         job_feature_fitting,
         job_feature_inference,

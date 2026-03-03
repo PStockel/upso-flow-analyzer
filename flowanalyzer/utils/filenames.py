@@ -121,5 +121,6 @@ class Jobnames:
     datahandler_emulation: str = "60_job_datahandler_emulation"
     datahandler_emulation_ops: str = "60_job_datahandler_emulation_ops"
     flowfeature_fitting: str = "61_job_flowfeature_fitting"
+    flowfeature_fitting_ops: str = "61_job_flowfeature_fitting_ops"
     flowfeature_inference: str = "62_job_flowfeature_inference"
     flowregime_estimation_ops: str = "61_job_flowregime_estimation_ops"

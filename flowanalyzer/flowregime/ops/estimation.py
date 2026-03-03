@@ -1,13 +1,13 @@
 """Ops for flow regime estimation."""
 
-from common.data_types import ResultData
+import numpy as np
 from common.ids.mpf_result_id import MpfResultId
 
 from dagster import OpExecutionContext, op
 from flowanalyzer.data.configs import EmatSensorFilesConfig
+from flowanalyzer.data.flow.feature import read_feature_files_as_array
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.features.ops.data import read_feature_from_results_hdf5
 from flowanalyzer.utils.filenames import Jobnames
 
 
@@ -69,34 +69,35 @@ def collect_datahandler_files_op(
 def extract_direct_signal_magnitudes_op(
     context: OpExecutionContext,
     datahandler_files: list[EmatSensorDataFile],
-) -> list | None:
+) -> tuple[np.ndarray, np.ndarray] | None:
     """Extract direct signal magnitudes from datahandler files.
+
+    Reads direct signal amplitude data from datahandler result files and returns
+    the timestamps and amplitudes as numpy arrays.
 
     Args:
         context: Dagster op execution context providing logging.
         datahandler_files: List of datahandler result files to process.
 
     Returns:
-        List of direct signal magnitude arrays, or None in configuration mode.
+        Tuple of (ds_times, ds_amplitudes) arrays, or None in configuration mode.
     """
     if context.resources.set_configuration:
         context.log.info("Skipping signal magnitude extraction (configuration mode)")
         return None
 
     if not datahandler_files:
-        context.log.warning("No datahandler files provided - returning empty list.")
-        return []
+        context.log.warning("No datahandler files provided - returning empty arrays.")
+        return (np.array([]), np.array([]))
 
-    direct_signal_id = MpfResultId.DS_AMPLITUDES
-    direct_signals: list = []
+    result_id = MpfResultId.DS_AMPLITUDES
 
-    for file in datahandler_files:
-        direct_signal_results: list[ResultData] = read_feature_from_results_hdf5(
-            result_file=file, feature_id=direct_signal_id
-        )
+    ds_times, ds_amplitudes = read_feature_files_as_array(
+        datahandler_files=datahandler_files, result_id=result_id
+    )
 
-        for ds_result in direct_signal_results:
-            direct_signals.append(ds_result.results[direct_signal_id])
-
-    context.log.info(f"Extracted {len(direct_signals)} direct signal magnitude entries.")
-    return direct_signals
+    context.log.info(
+        f"Extracted {len(ds_times)} direct signal magnitude entries "
+        f"from {len(datahandler_files)} files."
+    )
+    return (ds_times, ds_amplitudes)
