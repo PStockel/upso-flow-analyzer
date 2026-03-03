@@ -16,6 +16,7 @@ from flowanalyzer.autocalibration.configs import (
     OutlierDetectionConfig,
     ReferencePreprocessingConfig,
 )
+from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
 from flowanalyzer.autocalibration.ops.normalization_embedding import (
     EmbeddingNormalizationParams,
 )
@@ -494,3 +495,130 @@ def test_negative_relative_noise_floor():
 
     with pytest.raises(ValueError):
         params.validate()
+
+
+# ============================================================================
+# Unit Tests - Aggregation Parameters (fit_aggregation_parameters_op logic)
+# ============================================================================
+
+
+def test_aggregation_params_creation():
+    """Test creation of aggregation parameters with default values."""
+    params = AggregationParams(
+        hist_minmax_metric="perc",
+        add_histogram_features=True,
+        n_hist_bins=5,
+        combine_to_liquid=False,
+        aligned_timestamps_between_phases=True,
+        separator_sampling_time=900,
+    )
+
+    assert params.hist_minmax_metric == "perc"
+    assert params.add_histogram_features is True
+    assert params.n_hist_bins == 5
+    assert params.combine_to_liquid is False
+    assert params.aligned_timestamps_between_phases is True
+    assert params.separator_sampling_time == 900
+
+
+def test_aggregation_params_update(mock_embeddings):
+    """Test fitting aggregation parameters on embeddings."""
+    params = AggregationParams(
+        hist_minmax_metric="perc",
+        add_histogram_features=True,
+        n_hist_bins=5,
+        combine_to_liquid=False,
+        aligned_timestamps_between_phases=True,
+        separator_sampling_time=900,
+    )
+
+    params.update(data=mock_embeddings)
+
+    assert params.total_data_seen == len(mock_embeddings)
+    assert params.hist_bins is not None
+    assert params.hist_min is not None
+    assert params.hist_max is not None
+    # Check that hist_bins has correct shape: (n_bins + 1, embedding_dim)
+    assert params.hist_bins.shape[0] == params.n_hist_bins + 1
+    assert params.hist_bins.shape[1] == 128  # embedding dimension from fixture
+
+
+def test_aggregation_params_update_with_minmax_metric(mock_embeddings):
+    """Test fitting aggregation parameters using minmax metric."""
+    params = AggregationParams(
+        hist_minmax_metric="minmax",
+        add_histogram_features=True,
+        n_hist_bins=10,
+        combine_to_liquid=False,
+        aligned_timestamps_between_phases=True,
+        separator_sampling_time=900,
+    )
+
+    params.update(data=mock_embeddings)
+
+    assert params.total_data_seen == len(mock_embeddings)
+    assert params.hist_bins.shape[0] == params.n_hist_bins + 1
+
+
+def test_aggregation_params_validation_invalid_metric():
+    """Test that invalid hist_minmax_metric raises error."""
+    params = AggregationParams(
+        hist_minmax_metric="invalid",
+        add_histogram_features=False,
+        n_hist_bins=5,
+        combine_to_liquid=False,
+        aligned_timestamps_between_phases=True,
+        separator_sampling_time=900,
+    )
+
+    with pytest.raises(ValueError):
+        params.validate()
+
+
+def test_aggregation_params_combine_to_liquid_requires_aligned_timestamps():
+    """Test that combine_to_liquid requires aligned_timestamps_between_phases."""
+    params = AggregationParams(
+        hist_minmax_metric="perc",
+        add_histogram_features=False,
+        n_hist_bins=5,
+        combine_to_liquid=True,
+        aligned_timestamps_between_phases=False,
+        separator_sampling_time=900,
+    )
+
+    with pytest.raises(ValueError):
+        params.validate()
+
+
+def test_aggregation_params_invalid_separator_sampling_time():
+    """Test that negative separator_sampling_time raises error."""
+    params = AggregationParams(
+        hist_minmax_metric="perc",
+        add_histogram_features=False,
+        n_hist_bins=5,
+        combine_to_liquid=False,
+        aligned_timestamps_between_phases=True,
+        separator_sampling_time=-100,
+    )
+
+    with pytest.raises(ValueError):
+        params.validate()
+
+
+def test_aggregation_config_creation():
+    """Test aggregation config creation."""
+    config = AggregationConfig(
+        separator_sampling_time=15 * 60,
+        aligned_timestamps_between_phases=True,
+        combine_to_liquid=True,
+        hist_minmax_metric="perc",
+        add_histogram_features=True,
+        n_hist_bins=10,
+    )
+
+    assert config.separator_sampling_time == 900
+    assert config.aligned_timestamps_between_phases is True
+    assert config.combine_to_liquid is True
+    assert config.hist_minmax_metric == "perc"
+    assert config.add_histogram_features is True
+    assert config.n_hist_bins == 10

@@ -19,8 +19,9 @@ from flowanalyzer.autocalibration.configs import (
     OutlierDetectionConfig,
     ReferencePreprocessingConfig,
 )
-from flowanalyzer.autocalibration.ops.aggregation import aggregate_embeddings_to_reference
+from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
 from flowanalyzer.autocalibration.ops.loading import load_embeddings_from_files
+from flowanalyzer.autocalibration.ops.logging import log_feature_indices
 from flowanalyzer.autocalibration.ops.normalization_embedding import (
     EmbeddingNormalizationParams,
 )
@@ -57,6 +58,7 @@ from flowanalyzer.model.versioning import (
 )
 from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
+from flowanalyzer.utils.mlflowutils import get_measurement_names_from_embedding_model_run_id
 
 
 @op(
@@ -177,7 +179,7 @@ def filter_embedding_references_op(
     embedding_references: dict[str, list[FlowData]],
     config: ReferencePreprocessingConfig,
 ) -> dict[str, list[FlowData]]:
-    """Filter reference data by removing outliers.
+    """Filter reference data by removing outliers and applying moving average.
 
     Args:
         context: Dagster op execution context.
@@ -187,20 +189,23 @@ def filter_embedding_references_op(
     Returns:
         Dictionary of filtered FlowData lists by phase.
     """
-    if not config.apply_preprocessing:
-        context.log.info("Reference prefiltering disabled. Returning original reference data.")
-        return embedding_references
-
     context.log.info("Applying prefiltering to reference data.")
     filtered_references = {}
     for phase, flowdata_list in embedding_references.items():
         filtered_references[phase] = filter_reference(
             flowdata_list=flowdata_list,
+            apply_outlier_removal=config.apply_outlier_removal,
             max_time_diff=config.max_time_diff,
-            mad_threshold=config.mad_outlier_threshold,
+            mad_outlier_threshold=config.mad_outlier_threshold,
+            apply_moving_average=config.apply_moving_average,
+            filter_window_duration=config.filter_window_duration,
             logger=context.log,
         )
 
+    context.log.info(
+        f"Filtered reference data: "
+        f"{sum(len(v) for v in filtered_references.values())} points remaining."
+    )
     return filtered_references
 
 
@@ -341,31 +346,86 @@ def normalize_embeddings_op(
     return normalized_embeddings
 
 
+@op(required_resource_keys={"output_storage", "mlflow_resource"})
+@with_mlflow_parameter_saving
+def fit_aggregation_parameters_op(
+    context: OpExecutionContext,
+    normalized_embeddings: list[Embedding],
+    config: AggregationConfig,
+) -> AggregationParams:
+    """Fit aggregation parameters from normalized embeddings.
+
+    Args:
+        context: Dagster op execution context.
+        normalized_embeddings: List of normalized embeddings to fit parameters on.
+        config: Aggregation configuration settings.
+
+    Returns:
+        Fitted AggregationParams instance with histogram bins and ranges.
+
+    Raises:
+        ValueError: If no embeddings provided.
+    """
+    if not normalized_embeddings:
+        raise ValueError("No normalized embeddings provided for aggregation parameter fitting.")
+
+    run_config = get_run_config(context)
+    one_model_for_all = run_config["ops"]["train_autocalibration_model_op"]["config"].get(
+        "one_model_for_all", True
+    )
+
+    if config.combine_to_liquid or one_model_for_all:
+        aligned_timestamps = True
+        context.log.info(
+            "For combining to liquid phase or using only one model for all phases, "
+            "timestamps have to be aligned."
+        )
+    else:
+        aligned_timestamps = config.aligned_timestamps_between_phases
+
+    aggregation_parameters = AggregationParams(
+        hist_minmax_metric=config.hist_minmax_metric,
+        add_histogram_features=config.add_histogram_features,
+        n_hist_bins=config.n_hist_bins,
+        combine_to_liquid=config.combine_to_liquid,
+        aligned_timestamps_between_phases=aligned_timestamps,
+        separator_sampling_time=config.separator_sampling_time,
+    )
+    aggregation_parameters.update(
+        data=normalized_embeddings,
+        logger=context.log,
+    )
+
+    context.log.info(
+        f"Fitted aggregation parameters on {len(normalized_embeddings)} embeddings. "
+        f"Aligned timestamps: {aligned_timestamps}, Combine to liquid: {config.combine_to_liquid}"
+    )
+    return aggregation_parameters
+
+
 @op(
     required_resource_keys={"mlflow_resource"},
     out={
         "aggregated_embeddings": Out(),
         "aggregated_references": Out(),
-        "aggregation_config": Out(),
     },
 )
-@with_mlflow_config_saving
 def aggregate_embeddings_with_references_op(
     context: OpExecutionContext,
     normalized_embeddings: list[Embedding],
     filtered_references: dict[str, list[FlowData]],
-    config: AggregationConfig,
-):
-    """Aggregate embeddings and references by time windows.
+    aggregation_parameters: AggregationParams,
+) -> tuple[dict[str, list[Embedding]], dict[str, list[FlowData]]]:
+    """Aggregate embeddings with references using pre-fitted parameters.
 
     Args:
         context: Dagster op execution context.
         normalized_embeddings: List of normalized embeddings.
         filtered_references: Dictionary of filtered references by phase.
-        config: Configuration for aggregation.
+        aggregation_parameters: Pre-fitted aggregation parameters.
 
     Returns:
-        Tuple of (aggregated embeddings dict, aggregated references dict, used config).
+        Tuple of (aggregated embeddings dict, aggregated references dict).
 
     Raises:
         ValueError: If inputs are empty.
@@ -380,35 +440,16 @@ def aggregate_embeddings_with_references_op(
         f"{sum(len(v) for v in filtered_references.values())} reference data items."
     )
 
-    # Determine if timestamps should be aligned
-    run_config = get_run_config(context)
-    one_model_for_all = run_config["ops"]["train_autocalibration_model_op"]["config"].get(
-        "one_model_for_all", True
-    )
-    aligned_timestamps = (
-        True
-        if (config.combine_to_liquid or one_model_for_all)
-        else config.aligned_timestamps_between_phases
-    )
-
-    embeddings_aggregated, references_aggregated = aggregate_embeddings_to_reference(
-        embeddings=normalized_embeddings,
+    embeddings_aggregated, references_aggregated = aggregation_parameters.apply_to_embeddings(
+        data=normalized_embeddings,
         reference_flowdata=filtered_references,
-        separator_sampling_time=config.separator_sampling_time,
-        aligned_timestamps_between_phases=aligned_timestamps,
-        combine_to_liquid=config.combine_to_liquid,
-    )
-
-    used_config = AggregationConfig(
-        separator_sampling_time=config.separator_sampling_time,
-        combine_to_liquid=config.combine_to_liquid,
-        aligned_timestamps_between_phases=aligned_timestamps,
+        logger=context.log,
     )
 
     context.log.info(
         f"Aggregated embeddings into {sum(len(v) for v in embeddings_aggregated.values())} items."
     )
-    return embeddings_aggregated, references_aggregated, used_config
+    return embeddings_aggregated, references_aggregated
 
 
 @op(
@@ -424,6 +465,8 @@ def fit_preprocessing_op(
     context: OpExecutionContext,
     aggregated_embeddings: dict[str, list[Embedding]],
     aggregated_references: dict[str, list[FlowData]],
+    aggregation_parameters: AggregationParams,
+    embedding_model_dict: dict,
     config: AcPreprocessingConfig,
 ):
     """Fit preprocessing parameters for embeddings.
@@ -432,6 +475,8 @@ def fit_preprocessing_op(
         context: Dagster op execution context.
         aggregated_embeddings: Dictionary of aggregated embeddings by phase.
         aggregated_references: Dictionary of aggregated references by phase.
+        aggregation_parameters: Fitted aggregation parameters (for logging).
+        embedding_model_dict: Embedding model configuration dictionary.
         config: Configuration for preprocessing.
 
     Returns:
@@ -465,6 +510,19 @@ def fit_preprocessing_op(
         flow_references=aggregated_references,
         number_of_selected_features=config.number_of_selected_features,
         logger=context.log,
+    )
+
+    # Log feature indices to MLflow
+    measurement_names = get_measurement_names_from_embedding_model_run_id(
+        embedding_model_run_id=embedding_model_dict["run_id"]
+    )
+    example_phase = next(iter(aggregated_embeddings.keys()))
+    log_feature_indices(
+        embedding=aggregated_embeddings[example_phase][0],
+        aggregation_parameters=aggregation_parameters,
+        measurement_names=measurement_names,
+        feature_indices=preprocessing_parameters.feature_indices,
+        correlation_factors=preprocessing_parameters.correlation_factors,
     )
 
     used_config = AcPreprocessingConfig(

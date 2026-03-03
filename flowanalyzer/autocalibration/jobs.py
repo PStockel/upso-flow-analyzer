@@ -22,6 +22,7 @@ from flowanalyzer.autocalibration.ops.training import (
     apply_preprocessing_op,
     apply_temperature_correction_op,
     filter_embedding_references_op,
+    fit_aggregation_parameters_op,
     fit_embedding_normalization_op,
     fit_flow_normalization_op,
     fit_outlier_detection_op,
@@ -59,16 +60,23 @@ def job_autocalibration_train_ops():
         embedding_normalization_params=embedding_normalization_params,
     )
 
-    aggregated_normalized_embeddings, aggregated_references, _ = (
+    aggregation_parameters = fit_aggregation_parameters_op(
+        normalized_embeddings=normalized_embeddings,
+    )
+
+    aggregated_normalized_embeddings, aggregated_references = (
         aggregate_embeddings_with_references_op(
             normalized_embeddings=normalized_embeddings,
             filtered_references=filtered_references,
+            aggregation_parameters=aggregation_parameters,
         )
     )
 
     _, preprocessing_parameters = fit_preprocessing_op(
         aggregated_embeddings=aggregated_normalized_embeddings,
         aggregated_references=aggregated_references,
+        aggregation_parameters=aggregation_parameters,
+        embedding_model_dict=embedding_model_dict,
     )
 
     preprocessed_embeddings = apply_preprocessing_op(
