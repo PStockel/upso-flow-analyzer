@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pstats import Stats
 from typing import Any
 
-from dagster import AssetExecutionContext, Output, SensorEvaluationContext
+from dagster import AssetExecutionContext, OpExecutionContext, Output, SensorEvaluationContext
 from flowanalyzer.data.baseauxiliarymodel import BaseAuxiliaryModel
 from flowanalyzer.data.baseparameters import BaseParameters
 from flowanalyzer.versioning.utils import save_config_to_run, save_parameter_to_run
@@ -266,7 +266,7 @@ def with_mlflow_config_saving(func: Callable) -> Callable:
     def wrapper(*args, **kwargs) -> Any:
         """Extracts the context and processes the asset result."""
         context = _get_context(args, kwargs)
-        if "inference" in context.job_name:
+        if context and "inference" in context.job_name:
             context.log.info(
                 "[Decorator] with_mlflow_config_saving is skipping MLflow logging for "
                 "inference job."
@@ -304,7 +304,7 @@ def with_mlflow_parameter_saving(func: Callable) -> Callable:
         """Extracts the context and processes the asset result."""
         context = _get_context(args=args, kwargs=kwargs)
 
-        if "inference" in context.job_name:
+        if context and "inference" in context.job_name:
             context.log.info(
                 "[Decorator] with_mlflow_config_saving is skipping MLflow logging "
                 "for inference job."
@@ -343,33 +343,38 @@ def with_mlflow_parameter_saving(func: Callable) -> Callable:
 
 
 # --- Helper Functions ---
-def _get_context(args: tuple, kwargs: dict) -> AssetExecutionContext | None:
-    """Extracts the Dagster AssetExecutionContext from arguments.
+def _get_context(args: tuple, kwargs: dict) -> AssetExecutionContext | OpExecutionContext | None:
+    """Extracts the Dagster execution context from arguments.
 
-    Iterates through positional arguments to find an instance of AssetExecutionContext.
-    If not found, checks keyword arguments for 'context'.
+    Iterates through positional arguments to find an instance of AssetExecutionContext
+    or OpExecutionContext. If not found, checks keyword arguments for 'context'.
 
     Args:
         args (tuple): Positional arguments passed to the decorated function.
         kwargs (dict): Keyword arguments passed to the decorated function.
 
     Returns:
-        AssetExecutionContext: The execution context if found, else None.
+        AssetExecutionContext | OpExecutionContext: The execution context if found, else None.
     """
-    context = next((arg for arg in args if isinstance(arg, AssetExecutionContext)), None)
+    context = next(
+        (arg for arg in args if isinstance(arg, (AssetExecutionContext, OpExecutionContext))),
+        None,
+    )
     if not context:
         context = kwargs.get("context")
     return context
 
 
 def _save_artifact(
-    context: AssetExecutionContext, obj: Any, name: str, save_func: Callable
+    context: AssetExecutionContext | OpExecutionContext | None,
+    obj: Any,
+    name: str,
+    save_func: Callable,
 ) -> None:
     """Executes the provided saving function with error handling and logging.
 
     Args:
-        context (AssetExecutionContext): The dagster execution context for logging and resource
-            access.
+        context: The Dagster execution context for logging and resource access.
         obj (Any): The object/artifact to be saved.
         name (str): The name identifier for the artifact (used for logging).
         save_func (Callable): The function responsible for the actual saving logic
@@ -396,18 +401,20 @@ def _save_artifact(
 
 
 def _handle_asset_result(
-    result: Any, context: AssetExecutionContext | None, save_logic: Callable
+    result: Any,
+    context: AssetExecutionContext | OpExecutionContext | None,
+    save_logic: Callable,
 ) -> Any:
-    """Handles the result of the asset execution, supporting both generators and direct returns.
+    """Handles the result of the asset/op execution, supporting both generators and direct returns.
 
     If the result is a generator (yield), it iterates through events, applies the save logic
     to Output objects, and yields the events back.
-    If the result is a direct return value, it applies the save logic using the asset name
+    If the result is a direct return value, it applies the save logic using the asset/op name
     and returns the value.
 
     Args:
-        result (Any): The return value of the decorated asset function.
-        context (AssetExecutionContext, optional): The execution context.
+        result (Any): The return value of the decorated asset/op function.
+        context: The execution context (AssetExecutionContext or OpExecutionContext).
         save_logic (Callable): A callback function (obj, name) -> None that contains the
             specific saving criteria and logic for the decorator.
 
@@ -431,7 +438,20 @@ def _handle_asset_result(
 
     # Case B: Direct Return
     else:
+        # Check if result is a tuple/list of Output objects
+        if isinstance(result, (tuple, list)) and all(isinstance(item, Output) for item in result):
+            # Handle tuple/list of Outputs - save each one individually
+            for event in result:
+                output_name = event.output_name or "result"
+                save_logic(obj=event.value, name=output_name)
+            return result
+
+        # Handle single value return
         if context:
-            asset_name = context.asset_key.path[-1]
-            save_logic(obj=result, name=asset_name)
+            # AssetExecutionContext has asset_key, OpExecutionContext uses op_def.name
+            if isinstance(context, AssetExecutionContext):
+                name = context.asset_key.path[-1]
+            else:
+                name = context.op_def.name
+            save_logic(obj=result, name=name)
         return result
