@@ -1,4 +1,4 @@
-# Phase 15: Fingerprint Model ONNX Export Job
+# Phase 14: Fingerprint Model ONNX Export Job
 
 **Job**: `job_fp_model_export_onnx` → `job_fp_model_export_onnx_ops`\
 **Sensor Triggered**: No\

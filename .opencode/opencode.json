@@ -2,6 +2,9 @@
   "$schema": "https://opencode.ai/config.json",
   "enabled_providers": ["github-copilot"],
   "disabled_providers": ["openai", "gemini", "local"],
+  "provider": {
+    "github-copilot": {}
+  },
   "agent": {
     "dev-review-cycle": {
       "description": "Automated development and review cycle using dagster_expert and reviewer",

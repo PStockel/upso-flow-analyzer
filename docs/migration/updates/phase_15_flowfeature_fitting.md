@@ -1,4 +1,4 @@
-# Phase 16: Flow Feature Fitting Job (NEW)
+# Phase 15: Flow Feature Fitting Job (NEW)
 
 **Job**: `job_feature_fitting` → `job_flowfeature_fitting_ops`\
 **Job Name Constant**: `Jobnames.flowfeature_fitting` (`61_job_flowfeature_fitting`)\
@@ -108,7 +108,7 @@ ______________________________________________________________________
 
 **Jobs**: `flowanalyzer/flowregime/jobs.py` (add fitting job)
 
-### Shared Ops (from Phase 14)
+### Shared Ops
 
 Import from `flowanalyzer/flowregime/ops/estimation.py`:
 
@@ -123,7 +123,7 @@ ______________________________________________________________________
 
 ## Op Definitions
 
-### Shared Ops (from Phase 14)
+### Shared Ops
 
 #### `collect_datahandler_files_op`
 
@@ -286,7 +286,7 @@ class Jobnames:
     flowfeature_fitting: str = "61_job_flowfeature_fitting"
     flowfeature_fitting_ops: str = "61_job_flowfeature_fitting_ops"  # NEW
     flowfeature_inference: str = "62_job_flowfeature_inference"
-    flowfeature_inference_ops: str = "62_job_flowfeature_inference_ops"  # NEW (Phase 17)
+    flowfeature_inference_ops: str = "62_job_flowfeature_inference_ops"  # NEW (Phase 16)
 ```
 
 ______________________________________________________________________
@@ -305,7 +305,7 @@ ______________________________________________________________________
 - [ ] Write integration test (skipped - focus on unit tests per instructions)
 - [x] Run `uv run pre-commit run --all-files`
 - [ ] Test in Dagster UI
-- [x] Commit: `feat(flowregime): add job_flowfeature_fitting_ops (Phase 16)`
+- [x] Commit: `feat(flowregime): add job_flowfeature_fitting_ops (Phase 15)`
 
 **Status**: ✅ **COMPLETED** (2026-03-03)
 
@@ -314,7 +314,7 @@ ______________________________________________________________________
 ## Notes
 
 - This job is **NOT sensor-triggered** - it's run manually to train models
-- The fitted model is used by Phase 17 (inference) via MLflow model registry
+- The fitted model is used by Phase 16 (inference) via MLflow model registry
 - Model name tag format: `fr-flowfeature` (matches `get_model_from_class` call)
 - Partitioning allows fitting different models for different flow regimes
-- Phase 14 ops are shared - ensure they're implemented before Phase 16
+- Shared ops in `estimation.py` are used by both Phase 15 and Phase 16

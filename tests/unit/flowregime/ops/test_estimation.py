@@ -1,4 +1,8 @@
-"""Unit tests for flow regime estimation ops."""
+"""Unit tests for shared flowfeature pipeline ops.
+
+These tests cover the data collection and extraction ops that are
+shared between flowfeature fitting (Phase 15) and inference (Phase 16) jobs.
+"""
 
 from dagster import build_op_context
 from flowanalyzer.data.configs import EmatSensorFilesConfig

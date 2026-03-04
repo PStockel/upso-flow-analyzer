@@ -124,8 +124,9 @@ Execute in priority order. Each phase includes:
 | 11    | `job_emlichheim_fitting`        | No               | [Phase 11](./migration/phase_11_emlichheim_fitting.md)       |
 | 12    | `job_emlichheim_inference`      | **Yes**          | [Phase 12](./migration/phase_12_emlichheim_inference.md)     |
 | 13    | `job_datahandler_emulation`     | No               | [Phase 13](./migration/phase_13_datahandler_emulation.md)    |
-| 14    | `job_flowregime_estimation`     | No               | [Phase 14](./migration/phase_14_flowregime_estimation.md)    |
-| 15    | `job_fp_model_export_onnx`      | No               | [Phase 15](./migration/phase_15_fp_model_export_onnx.md)     |
+| 14    | `job_fp_model_export_onnx`      | No               | [Phase 14](./migration/phase_14_fp_model_export_onnx.md)     |
+| 15    | `job_flowfeature_fitting`       | No               | [Phase 15](./migration/phase_15_flowfeature_fitting.md)      |
+| 16    | `job_flowfeature_inference`     | **Yes**          | [Phase 16](./migration/phase_16_flowfeature_inference.md)    |
 
 ______________________________________________________________________
 
@@ -195,18 +196,19 @@ ______________________________________________________________________
 
 ## Validation Checklist
 
-After completing all 15 phases, verify:
+After completing all 16 phases, verify:
 
-- [ ] All 15 jobs migrated to ops
+- [ ] All 16 jobs migrated to ops
 - [ ] All sensor-triggered jobs tested with concurrent execution
 - [ ] No code duplication between asset and op implementations
 - [ ] All tests passing (`make test`)
 - [ ] Pre-commit hooks pass (`uv run pre-commit run --all-files`)
 - [ ] Dagster UI shows all jobs correctly
-- [ ] All 3 sensor-triggered jobs updated:
+- [ ] All 4 sensor-triggered jobs updated:
   - [ ] `fingerprint_inference_sensor`
   - [ ] `autocalibration_inference_sensor`
   - [ ] `emlichheim_inference_sensor`
+  - [ ] `flowfeature_inference_sensor`
 - [ ] Asset jobs removed
 - [ ] `_ops` suffix removed from all jobs
 - [ ] Documentation updated
@@ -255,24 +257,25 @@ See [SHARED_OPS_STRATEGY.md](./migration/SHARED_OPS_STRATEGY.md) for full detail
 
 ### Op File Naming Pattern
 
-| Workflow               | Op File                                                 | Job File  | Description             |
-| ---------------------- | ------------------------------------------------------- | --------- | ----------------------- |
-| `datasets`             | `ops/generation.py`                                     | `jobs.py` | Dataset generation ops  |
-| `backbone`             | `ops/training.py`                                       | `jobs.py` | Backbone training ops   |
-| `fingerprint`          | `ops/fitting.py`, `ops/inference.py`                    | `jobs.py` | FP fitting & inference  |
-| `autocalibration`      | `ops/training.py`, `ops/inference.py`, `ops/testing.py` | `jobs.py` | AC train/infer/test     |
-| `preprocess_reference` | `ops/preprocessing.py`                                  | `jobs.py` | Reference preprocessing |
-| `preprocess_gaslift`   | `ops/preprocessing.py`                                  | `jobs.py` | Gaslift preprocessing   |
-| `model`                | `ops/registration.py`                                   | `jobs.py` | Model registration      |
-| `emlichheim`           | `ops/fitting.py`, `ops/inference.py`                    | `jobs.py` | Emlichheim fit & infer  |
-| `features`             | `ops/extraction.py`                                     | `jobs.py` | Feature extraction      |
-| `flowregime`           | `ops/estimation.py`                                     | `jobs.py` | Flow regime estimation  |
-| `export`               | `ops/onnx_export.py`                                    | `jobs.py` | ONNX export             |
+| Workflow               | Op File                                                   | Job File  | Description              |
+| ---------------------- | --------------------------------------------------------- | --------- | ------------------------ |
+| `datasets`             | `ops/generation.py`                                       | `jobs.py` | Dataset generation ops   |
+| `backbone`             | `ops/training.py`                                         | `jobs.py` | Backbone training ops    |
+| `fingerprint`          | `ops/fitting.py`, `ops/inference.py`                      | `jobs.py` | FP fitting & inference   |
+| `autocalibration`      | `ops/training.py`, `ops/inference.py`, `ops/testing.py`   | `jobs.py` | AC train/infer/test      |
+| `preprocess_reference` | `ops/preprocessing.py`                                    | `jobs.py` | Reference preprocessing  |
+| `preprocess_gaslift`   | `ops/preprocessing.py`                                    | `jobs.py` | Gaslift preprocessing    |
+| `model`                | `ops/registration.py`                                     | `jobs.py` | Model registration       |
+| `emlichheim`           | `ops/fitting.py`, `ops/inference.py`                      | `jobs.py` | Emlichheim fit & infer   |
+| `features`             | `ops/extraction.py`                                       | `jobs.py` | Feature extraction       |
+| `flowregime`           | `ops/estimation.py`, `ops/fitting.py`, `ops/inference.py` | `jobs.py` | Flow feature fit & infer |
+| `export`               | `ops/onnx_export.py`                                      | `jobs.py` | ONNX export              |
 
 ### Key Dependencies
 
-- **Phases 3, 4, 11, 12, 13, 15** depend on Phase 1 (`collect_sensor_files_op`)
-- **Phases 6, 12** depend on Phase 4 (`load_sensor_configuration_op`)
+- **Phases 3, 4, 11, 12, 13, 14** depend on Phase 1 (`collect_sensor_files_op`)
+- **Phases 6, 12, 16** depend on Phase 4 (`load_sensor_configuration_op`)
 - **Phase 7** depends on Phase 6 (autocalibration inference ops)
+- **Phases 15, 16** share ops from `flowregime/ops/estimation.py`
 
 This refined structure eliminates duplication while maintaining clear, descriptive naming throughout the codebase.

@@ -126,4 +126,3 @@ class Jobnames:
     flowfeature_fitting_ops: str = "61_job_flowfeature_fitting_ops"
     flowfeature_inference: str = "62_job_flowfeature_inference"
     flowfeature_inference_ops: str = "62_job_flowfeature_inference_ops"
-    flowregime_estimation_ops: str = "61_job_flowregime_estimation_ops"

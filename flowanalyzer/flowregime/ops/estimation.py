@@ -1,4 +1,8 @@
-"""Ops for flow regime estimation."""
+"""Shared ops for flowfeature pipelines.
+
+These ops provide common data collection and extraction functionality
+used by both flowfeature fitting (Phase 15) and inference (Phase 16) jobs.
+"""
 
 import numpy as np
 from common.ids.mpf_result_id import MpfResultId

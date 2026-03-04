@@ -1,4 +1,4 @@
-# Phase 17: Flow Feature Inference Job (NEW)
+# Phase 16: Flow Feature Inference Job (NEW)
 
 **Job**: `job_feature_inference` → `job_flowfeature_inference_ops`\
 **Job Name Constant**: `Jobnames.flowfeature_inference` (`62_job_flowfeature_inference`)\
@@ -173,7 +173,7 @@ ______________________________________________________________________
 
 **Jobs**: `flowanalyzer/flowregime/jobs.py` (add inference job)
 
-### Shared Ops (from Phase 14/16)
+### Shared Ops
 
 Import from `flowanalyzer/flowregime/ops/estimation.py`:
 
@@ -188,9 +188,9 @@ ______________________________________________________________________
 
 ## Op Definitions
 
-### Shared Ops (from Phase 14)
+### Shared Ops
 
-Same as Phase 16 - see Phase 16 documentation.
+Same as Phase 15 - see Phase 15 documentation.
 
 ### New Ops
 
@@ -517,4 +517,4 @@ ______________________________________________________________________
 - The `data_tag` config controls output directory structure
 - Feature plots are disabled during sensor runs (`log_feature_plots: false`)
 - Processed timestamps are tracked per `data_tag` to avoid reprocessing
-- Phase 16 (fitting) must be completed first to have trained models available
+- Phase 15 (fitting) must be completed first to have trained models available

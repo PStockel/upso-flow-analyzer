@@ -15,8 +15,8 @@ ______________________________________________________________________
 
 | New Phase | Job Name                    | Sensor  | Complexity        | File                                                                               |
 | --------- | --------------------------- | ------- | ----------------- | ---------------------------------------------------------------------------------- |
-| 16        | `job_flowfeature_fitting`   | No      | Medium (3 assets) | [`phase_16_flowfeature_fitting.md`](./updates/phase_16_flowfeature_fitting.md)     |
-| 17        | `job_flowfeature_inference` | **YES** | High (5 assets)   | [`phase_17_flowfeature_inference.md`](./updates/phase_17_flowfeature_inference.md) |
+| 15        | `job_flowfeature_fitting`   | No      | Medium (3 assets) | [`phase_15_flowfeature_fitting.md`](./updates/phase_15_flowfeature_fitting.md)     |
+| 16        | `job_flowfeature_inference` | **YES** | High (5 assets)   | [`phase_16_flowfeature_inference.md`](./updates/phase_16_flowfeature_inference.md) |
 
 ### Phases Requiring Updates
 
@@ -25,7 +25,6 @@ ______________________________________________________________________
 | 5     | `job_autocalibration_train`     | **HIGH**     | +1 aggregation asset             | [`update_phase_05_autocalibration_train.md`](./updates/update_phase_05_autocalibration_train.md)         |
 | 6     | `job_autocalibration_inference` | **HIGH**     | +2 assets (aggregation + config) | [`update_phase_06_autocalibration_inference.md`](./updates/update_phase_06_autocalibration_inference.md) |
 | 7     | `job_autocalibration_test`      | **MEDIUM**   | Inherits phase 6 changes         | [`update_phase_07_autocalibration_test.md`](./updates/update_phase_07_autocalibration_test.md)           |
-| 14    | `job_flowregime_estimation`     | **LOW**      | Scope clarification only         | [`update_phase_14_flowregime_estimation.md`](./updates/update_phase_14_flowregime_estimation.md)         |
 
 ______________________________________________________________________
 
@@ -105,23 +104,22 @@ ______________________________________________________________________
 | 11     | job_emlichheim_fitting            | No      | Unchanged        | -                       | -                                                                              |
 | 12     | job_emlichheim_inference          | **Yes** | Unchanged        | -                       | -                                                                              |
 | 13     | job_datahandler_emulation         | No      | Unchanged        | -                       | -                                                                              |
-| **14** | **job_flowregime_estimation**     | No      | Clarify scope    | Doc update only         | [`update_phase_14...`](./updates/update_phase_14_flowregime_estimation.md)     |
-| 15     | job_fp_model_export_onnx          | No      | Unchanged        | -                       | -                                                                              |
-| **16** | **job_flowfeature_fitting**       | No      | **NEW PHASE**    | 3 assets                | [`phase_16...`](./updates/phase_16_flowfeature_fitting.md)                     |
-| **17** | **job_flowfeature_inference**     | **Yes** | **NEW PHASE**    | 5 assets + sensor       | [`phase_17...`](./updates/phase_17_flowfeature_inference.md)                   |
+| 14     | job_fp_model_export_onnx          | No      | Unchanged        | -                       | -                                                                              |
+| **15** | **job_flowfeature_fitting**       | No      | **NEW PHASE**    | 3 assets                | [`phase_15...`](./updates/phase_15_flowfeature_fitting.md)                     |
+| **16** | **job_flowfeature_inference**     | **Yes** | **NEW PHASE**    | 5 assets + sensor       | [`phase_16...`](./updates/phase_16_flowfeature_inference.md)                   |
 
 ______________________________________________________________________
 
 ## Timeline Impact
 
-| Metric                      | Original    | Updated         |
-| --------------------------- | ----------- | --------------- |
-| Total Phases                | 15          | 17              |
-| Estimated Time              | 20-25 hours | 26-32 hours     |
-| Sensor-Triggered Jobs       | 3           | 4               |
-| New Phases                  | -           | +2 (16, 17)     |
-| Phase Updates               | -           | 4 (5, 6, 7, 14) |
-| Additional Time for Updates | -           | ~4-6 hours      |
+| Metric                      | Original    | Updated     |
+| --------------------------- | ----------- | ----------- |
+| Total Phases                | 15          | 16          |
+| Estimated Time              | 20-25 hours | 24-30 hours |
+| Sensor-Triggered Jobs       | 3           | 4           |
+| New Phases                  | -           | +2 (15, 16) |
+| Phase Updates               | -           | 3 (5, 6, 7) |
+| Additional Time for Updates | -           | ~4-6 hours  |
 
 ______________________________________________________________________
 
@@ -129,19 +127,19 @@ ______________________________________________________________________
 
 ### New Shared Ops Required
 
-| Op Name                               | Created In | Used In    | Location                                        |
-| ------------------------------------- | ---------- | ---------- | ----------------------------------------------- |
-| `collect_datahandler_files_op`        | Phase 14   | 14, 16, 17 | `flowanalyzer/flowregime/ops/estimation.py`     |
-| `extract_direct_signal_magnitudes_op` | Phase 14   | 14, 16, 17 | `flowanalyzer/flowregime/ops/estimation.py`     |
-| `fit_aggregation_parameters_op`       | Phase 5    | 5          | `flowanalyzer/autocalibration/ops/training.py`  |
-| `aggregate_embeddings_inference_op`   | Phase 6    | 6, 7       | `flowanalyzer/autocalibration/ops/inference.py` |
+| Op Name                               | Created In | Used In | Location                                        |
+| ------------------------------------- | ---------- | ------- | ----------------------------------------------- |
+| `collect_datahandler_files_op`        | Phase 15   | 15, 16  | `flowanalyzer/flowregime/ops/estimation.py`     |
+| `extract_direct_signal_magnitudes_op` | Phase 15   | 15, 16  | `flowanalyzer/flowregime/ops/estimation.py`     |
+| `fit_aggregation_parameters_op`       | Phase 5    | 5       | `flowanalyzer/autocalibration/ops/training.py`  |
+| `aggregate_embeddings_inference_op`   | Phase 6    | 6, 7    | `flowanalyzer/autocalibration/ops/inference.py` |
 
 ### Existing Shared Ops (Unchanged)
 
 | Op Name                        | Created In | Used In Phases          | Location                                        |
 | ------------------------------ | ---------- | ----------------------- | ----------------------------------------------- |
-| `collect_sensor_files_op`      | Phase 1    | 1, 3, 4, 11, 12, 13, 15 | `flowanalyzer/data/ops/common_ops.py`           |
-| `load_sensor_configuration_op` | Phase 4    | 4, 6, 12, **17**        | `flowanalyzer/automation/ops/sensor_ops.py`     |
+| `collect_sensor_files_op`      | Phase 1    | 1, 3, 4, 11, 12, 13, 14 | `flowanalyzer/data/ops/common_ops.py`           |
+| `load_sensor_configuration_op` | Phase 4    | 4, 6, 12, **16**        | `flowanalyzer/automation/ops/sensor_ops.py`     |
 | AC inference ops (8 ops)       | Phase 6    | 6, 7                    | `flowanalyzer/autocalibration/ops/inference.py` |
 
 ______________________________________________________________________
@@ -157,7 +155,7 @@ Phase 1 (Dataset Gen) ─────┐
                             │                             │                             │
                             ├──> Phase 13 (Datahandler)  │                             │
                             │                             │                             │
-                            └──> Phase 15 (ONNX Export)──┘                             │
+                            └──> Phase 14 (ONNX Export)──┘                             │
                                                                                          │
 Phase 4 (creates sensor_ops) ───────────────────────────────────────────────────────────┤
                                                                                          │
@@ -166,12 +164,9 @@ Phase 5 (AC Train) ────┐  [UPDATED: +aggregation]                     
                        │                            │                                    │
                        └────────────────────────────┴──> Phase 7 (AC Test) [UPDATED]    │
                                                                                          │
-Phase 14 (Flow Regime) ───┐  [Creates datahandler ops]                                  │
-                          ├──> Phase 16 (FF Fitting) [NEW]                              │
-                          │                           │                                  │
-                          └───────────────────────────┴──> Phase 17 (FF Inference) [NEW]│
-                                                                                         │
-All sensor-triggered jobs import from Phase 4 ←──────────────────────────────────────────┘
+Phase 15 (FF Fitting) ───┐  [Creates datahandler ops]                                   │
+                         │                                                               │
+                         └──> Phase 16 (FF Inference) [NEW, sensor-triggered] ──────────┘
 ```
 
 ______________________________________________________________________
@@ -182,16 +177,12 @@ ______________________________________________________________________
 
 1. **Phase 5 Update** - Autocalibration train with aggregation parameters
 1. **Phase 6 Update** - Autocalibration inference with aggregation
-1. **Phase 17** - New flowfeature inference (sensor-triggered)
+1. **Phase 16** - New flowfeature inference (sensor-triggered)
 
 ### Medium Priority (New Features)
 
-4. **Phase 16** - New flowfeature fitting
+4. **Phase 15** - New flowfeature fitting
 1. **Phase 7 Update** - Autocalibration test (inherits phase 6)
-
-### Low Priority (Documentation)
-
-6. **Phase 14 Update** - Scope clarification
 
 ______________________________________________________________________
 
@@ -199,7 +190,7 @@ ______________________________________________________________________
 
 After completing all updates, verify:
 
-- [ ] All 17 jobs migrated to ops
+- [ ] All 16 jobs migrated to ops
 - [ ] All 4 sensor-triggered jobs updated:
   - [ ] `fingerprint_inference_sensor` → `job_fingerprint_inference_ops`
   - [ ] `autocalibration_inference_sensor` → `job_autocalibration_inference_ops`
