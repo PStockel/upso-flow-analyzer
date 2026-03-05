@@ -8,7 +8,7 @@ import yaml
 from dagster_mlflow.resources import MlflowMeta
 from mlflow.entities import Run
 
-from dagster import AssetExecutionContext, InitResourceContext
+from dagster import AssetExecutionContext, InitResourceContext, OpExecutionContext
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage
 from flowanalyzer.utils.storeutils import load_from_yaml
@@ -64,17 +64,18 @@ def get_model_run(
         raise ValueError("Either a valid run_id or a model_name and version have to be given")
 
 
-def get_mlflow_run_id_from_context(context: AssetExecutionContext) -> str:
-    """
-    Return the run_id from the Dagster context or current run as fallback.
+def get_mlflow_run_id_from_context(context: AssetExecutionContext | OpExecutionContext) -> str:
+    """Return the run_id from the Dagster context or current run as fallback.
+
+    Supports both asset and op execution contexts. When mlflow_run_id is not
+    available on the mlflow_resource, falls back to the active MLflow run.
 
     Args:
-        context: Dagster context
+        context: Dagster execution context (AssetExecutionContext or OpExecutionContext).
 
-    Return:
-        Run ID of current MLFlow run
+    Returns:
+        Run ID of current MLFlow run.
     """
-
     return context.resources.mlflow_resource.mlflow_run_id or mlflow.active_run().info.run_id
 
 

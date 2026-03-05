@@ -6,6 +6,7 @@ from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.utils import get_model_from_class, set_model_name_tag
 from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run_config
 from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
+from flowanalyzer.utils.mlflowutils import get_mlflow_run_id_from_context
 
 
 @op(required_resource_keys={"mlflow_resource"})
@@ -35,7 +36,7 @@ def register_pretrained_backbone_op(
     )
 
     context.log.info(f"Logging pretrained {config.model_name} model to MLflow")
-    run_id = context.resources.mlflow_resource.mlflow_run_id
+    run_id = get_mlflow_run_id_from_context(context)
 
     run_config = get_run_config(context=context)
     log_abstract_model(
