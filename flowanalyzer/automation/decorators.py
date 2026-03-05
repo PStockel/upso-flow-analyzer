@@ -264,7 +264,15 @@ def with_mlflow_config_saving(func: Callable) -> Callable:
 
     @functools.wraps(func)
     def wrapper(*args, **kwargs) -> Any:
-        """Extracts the context and processes the asset result."""
+        """Extracts the context and processes the asset result.
+
+        Args:
+            *args: Positional arguments for the wrapped function.
+            **kwargs: Keyword arguments for the wrapped function.
+
+        Returns:
+            The result of the wrapped function, with MLflow logging side effects.
+        """
         context = _get_context(args, kwargs)
         if context and "inference" in context.job_name:
             context.log.info(
@@ -301,9 +309,16 @@ def with_mlflow_parameter_saving(func: Callable) -> Callable:
 
     @functools.wraps(func)
     def wrapper(*args, **kwargs) -> Any:
-        """Extracts the context and processes the asset result."""
-        context = _get_context(args=args, kwargs=kwargs)
+        """Extracts the context and processes the asset result.
 
+        Args:
+            *args: Positional arguments for the wrapped function.
+            **kwargs: Keyword arguments for the wrapped function.
+
+        Returns:
+            The result of the wrapped function, with MLflow logging side effects.
+        """
+        context = _get_context(args, kwargs)
         if context and "inference" in context.job_name:
             context.log.info(
                 "[Decorator] with_mlflow_config_saving is skipping MLflow logging "
@@ -342,7 +357,6 @@ def with_mlflow_parameter_saving(func: Callable) -> Callable:
     return wrapper
 
 
-# --- Helper Functions ---
 def _get_context(args: tuple, kwargs: dict) -> AssetExecutionContext | OpExecutionContext | None:
     """Extracts the Dagster execution context from arguments.
 
@@ -380,8 +394,6 @@ def _save_artifact(
         save_func (Callable): The function responsible for the actual saving logic
             (e.g., save_config_to_run).
 
-    Raises:
-        Exception: Re-raises any exception that occurs during saving to ensure the asset fails.
     """
     if not context:
         return
@@ -426,7 +438,11 @@ def _handle_asset_result(
     if inspect.isgenerator(result):
 
         def generator_wrapper():
-            """Wraps the generator to apply save logic on Output events."""
+            """Wraps the generator to apply save logic on Output events.
+
+            Yields:
+                The original events from the generator, after applying save logic to Outputs.
+            """
             for event in result:
                 if isinstance(event, Output):
                     # Default to "result" if output_name is None
