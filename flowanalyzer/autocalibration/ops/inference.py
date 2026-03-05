@@ -62,7 +62,7 @@ def collect_embedding_files_op(
     else:
         data_storage = context.resources.output_storage
         sub_directory = Path(
-            *[Jobnames.fingerprint_inference, Dirnames.embedding],
+            *[Jobnames.fingerprint_inference_ops, Dirnames.embedding],
         )
         context.log.info(
             f"Collecting embedding files from {Path(*[data_storage.base_path, sub_directory])!s}",
@@ -106,10 +106,6 @@ def load_embeddings_op(
         Tuple of (embeddings, embedding_model_dict):
         - embeddings: List of loaded Embedding objects
         - embedding_model_dict: Dictionary with embedding model metadata
-
-    Raises:
-        FileNotFoundError: If embedding files cannot be read.
-        ValueError: If embedding data is malformed.
     """
     if context.resources.set_configuration:
         context.log.info("Configuration mode: returning empty embeddings")
@@ -179,9 +175,6 @@ def load_autocalibration_models_op(
             outlier_detection_model,
         )
 
-    Raises:
-        FileNotFoundError: If model files cannot be found.
-        ValueError: If model configuration is invalid.
     """
     if context.resources.set_configuration:
         context.log.info("Configuration mode: returning empty model dictionary")
@@ -314,7 +307,7 @@ def load_aggregation_parameters_op(
         Loaded aggregation parameters, or None in configuration mode.
 
     Raises:
-        FileNotFoundError: If aggregation parameters cannot be found in the run.
+        ValueError: If autocalibration_model is None or invalid.
     """
     if context.resources.set_configuration:
         context.log.info("Configuration mode: returning None for aggregation parameters")
@@ -562,7 +555,6 @@ def estimate_flows_inference_op(
 
     Raises:
         ValueError: If model prediction fails.
-        FileNotFoundError: If output storage is not available.
     """
     if context.resources.set_configuration:
         context.log.info("Configuration mode: returning empty flow estimations")
