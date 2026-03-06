@@ -5,6 +5,7 @@ interpolate reference data in a pandas DataFrame.
 
 import logging
 
+import numpy as np
 import pandas as pd
 
 from flowanalyzer.preprocess_reference.configs import CalculateFlowConfig
@@ -104,6 +105,17 @@ def calculate_flow_rate(
     ref_df = ref_df.loc[mask].copy()
 
     ref_df["flowrate"] = ref_df["volume_diff"] / ref_df["unix_timestamp_diff"] * 3600
+
+    # Remove rows with NaN or infinite flowrate values
+    initial_count = len(ref_df)
+    valid_flowrate_mask = ref_df["flowrate"].notna() & np.isfinite(ref_df["flowrate"])
+    ref_df = ref_df[valid_flowrate_mask]
+    removed_count = initial_count - len(ref_df)
+    if removed_count > 0:
+        logging.warning(
+            f"Removed {removed_count} rows with NaN or infinite flowrate values "
+            f"({removed_count / initial_count * 100:.1f}% of calculated flowrates)."
+        )
 
     ref_df = ref_df.drop(columns=["volume_diff", "unix_timestamp_diff"], errors="ignore")
 

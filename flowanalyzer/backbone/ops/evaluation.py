@@ -2,6 +2,7 @@
 
 from logging import Logger
 
+import matplotlib
 import mlflow
 import numpy as np
 import pandas as pd
@@ -17,6 +18,8 @@ from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 
+matplotlib.use("Agg")
+
 
 def evaluate_embeddings(
     embeddings: list[Embedding], reference_data: dict[str, list[FlowData]], logger: Logger
@@ -27,7 +30,7 @@ def evaluate_embeddings(
 
     Args:
         embeddings (list[Embedding]): List of Embedding objects to evaluate.
-        references (dict[str,list[FlowData]]): Dictionary with FlowData for different phases.
+        reference_data (dict[str,list[FlowData]]): Dictionary with FlowData for different phases.
         logger (Logger): Logger for logging information.
     """
 
@@ -76,18 +79,18 @@ def log_metrics(
         mlflow.log_figure(fig, artifact_file=f"embedding_correlation_{phase}.png")
         plt.close(fig)
 
-    metric_dataframe = pd.DataFrame(
-        [
-            {
-                "stepsize_score": stepsize_score,
-                "embedding_clusters": cluster_score["embedding"],
-                "water_clusters": cluster_score["water"],
-                "oil_clusters": cluster_score["oil"],
-                "gas_clusters": cluster_score["gas"],
-                "weighted_sum": weighted_sum,
-            }
-        ]
-    )
+    # Build metric dictionary dynamically based on available phases
+    metric_dict = {
+        "stepsize_score": stepsize_score,
+        "embedding_clusters": cluster_score["embedding"],
+        "weighted_sum": weighted_sum,
+    }
+    # Add cluster scores for all available phases (excluding "embedding")
+    for phase, n_clusters in cluster_score.items():
+        if phase != "embedding":
+            metric_dict[f"{phase}_clusters"] = n_clusters
+
+    metric_dataframe = pd.DataFrame([metric_dict])
 
     correlation_dataframe = pd.DataFrame(
         [(phase, np.abs(correlation_dict[phase]["corr"])) for phase in correlation_dict]

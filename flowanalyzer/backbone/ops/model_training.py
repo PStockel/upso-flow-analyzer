@@ -231,8 +231,6 @@ def log_backbone_model_op(
     Returns:
         MLflow run ID where the model was logged.
 
-    Raises:
-        RuntimeError: If MLflow logging fails.
     """
     mlflow_run_id = context.resources.mlflow_resource.mlflow_run_id
 
