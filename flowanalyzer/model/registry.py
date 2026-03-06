@@ -236,11 +236,12 @@ def get_backbone_run_description(
     description = f"Model of class {type(model).__name__} trained with job {jobname}. \n"
     description += f"Dagster run ID: {dagster_run_id}, MLflow run ID: {mlflow_run_id}. \n \n"
 
-    dataset = run_config["ops"]["backbone_get_datasets_metadata"]["config"]["name"]
+    # TODO: Remove op suffix, when removing assets and renaming ops to more generic names
+    dataset = run_config["ops"]["load_datasets_metadata_op"]["config"]["name"]
     description += f"Trained using the dataset: {dataset}. \n"
 
     description += "Model Configuration: \n"
-    for key, value in run_config["ops"]["backbone_trained_model"]["config"].items():
+    for key, value in run_config["ops"]["train_backbone_model_op"]["config"].items():
         description += f"{key}: {value} \n"
 
     return description
