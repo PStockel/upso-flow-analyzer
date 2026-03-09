@@ -2,7 +2,6 @@
 description: Automated dev-review cycle using dagster_expert and reviewer
 mode: primary
 color: '#00D9FF'
-model: claude-opus-4.5
 ---
 
 # Development-Review Cycle Orchestrator
