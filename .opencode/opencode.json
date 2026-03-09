@@ -1,36 +1,71 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "logLevel": "INFO",
+  "model": "github-copilot/claude-sonnet-4",
+  "small_model": "github-copilot/gpt-4o-mini",
+  "default_agent": "build",
+  "autoupdate": false,
   "enabled_providers": ["github-copilot"],
-  "disabled_providers": ["openai", "gemini", "local"],
+  "share": "disabled",
   "provider": {
     "github-copilot": {}
   },
-  "agent": {
-    "dev-review-cycle": {
-      "description": "Automated development and review cycle using dagster_expert and reviewer",
-      "mode": "primary",
-      "prompt": "{file:./prompts/dev-review-orchestrator.txt}",
-      "steps": 10,
-      "temperature": 0.3,
-      "permission": {
-        "task": {
-          "*": "deny",
-          "dagster_expert": "allow",
-          "reviewer": "allow",
-          "general": "allow",
-          "explore": "allow"
-        }
-      },
-      "tools": {
-        "write": true,
-        "edit": true,
-        "bash": true,
-        "read": true,
-        "glob": true,
-        "grep": true,
-        "task": true,
-        "todowrite": true
-      }
-    }
+  "compaction": {
+    "auto": true,
+    "prune": true,
+    "reserved": 2048
+  },
+  "watcher": {
+    "enabled": true,
+    "ignore": [
+      ".git/**",
+      ".venv/**",
+      "__pycache__/**",
+      "*.pyc",
+      ".pytest_cache/**",
+      ".ruff_cache/**",
+      ".dagster_home/**",
+      ".tmp_dagster_home*/**",
+      "*.log",
+      "*.tmp",
+      ".DS_Store",
+      "node_modules/**",
+      "dist/**",
+      "build/**",
+      ".coverage",
+      "htmlcov/**",
+      "*.egg-info/**",
+      "__marimo__/**",
+      ".vscode/**",
+      "*.swp",
+      "*.swo",
+      "*~"
+    ]
+  },
+  "permission": {
+    "read": "allow",
+    "edit": "allow",
+    "write": "allow",
+    "bash": {
+      "*" : "allow",
+      "git commit *" : "ask",
+      "git push *" : "ask",
+      "git pull *" : "ask",
+      "rm -rf *" : "ask",
+      "sudo *" : "ask"
+    },
+    "glob": "allow",
+    "grep": "allow",
+    "list": "allow",
+    "task": "allow",
+    "todowrite": "allow",
+    "todoread": "allow",
+    "question": "allow",
+    "patch": "allow",
+    "skill": "ask",
+    "webfetch": "ask",
+    "websearch": "deny",
+    "lsp": "allow",
+    "conventional-commit": "ask"
   }
 }
