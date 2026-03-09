@@ -49,7 +49,7 @@ from flowanalyzer.utils.filenames import Jobnames
 def job_autocalibration_train_ops():
     """Train autocalibration model for flow estimation"""
     embedding_files = collect_embedding_files_op()
-    embeddings_loaded, embedding_model_dict = load_embeddings_op(embedding_files=embedding_files)
+    embeddings_loaded, embedding_model_dict, _ = load_embeddings_op(embedding_files=embedding_files)
     embedding_references = load_embedding_references_op(embedding_files=embedding_files)
 
     filtered_references = filter_embedding_references_op(embedding_references=embedding_references)
@@ -124,7 +124,7 @@ def job_autocalibration_inference_ops():
     empty_processed_files_op()
     save_sensor_configuration_op()
     embedding_files = collect_embedding_files_op()
-    embeddings, _ = load_embeddings_op(embedding_files=embedding_files)
+    embeddings, _, _ = load_embeddings_op(embedding_files=embedding_files)
 
     (
         autocalibration_model,
@@ -194,7 +194,7 @@ def job_autocalibration_test_ops() -> None:
     6. Evaluating performance with train/test split
     """
     embedding_files = collect_embedding_files_op()
-    embeddings, _ = load_embeddings_op(embedding_files=embedding_files)
+    embeddings, _, _ = load_embeddings_op(embedding_files=embedding_files)
     embedding_references = load_embedding_references_op(embedding_files=embedding_files)
 
     # Filter references (same filtering as training job)

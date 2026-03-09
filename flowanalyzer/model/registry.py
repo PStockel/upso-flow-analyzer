@@ -187,8 +187,8 @@ def get_autocalibration_run_description(
     experiment_id = run_config["resources"]["output_storage"]["config"]["experiment_id"]
     description += f"Trained using data from sensor {sensor_id} and experiment {experiment_id}. \n"
 
-    start_time = run_config["ops"]["ac_embedding_files"]["config"].get("start_time", "N/A")
-    stop_time = run_config["ops"]["ac_embedding_files"]["config"].get("stop_time", "N/A")
+    start_time = run_config["ops"]["collect_embedding_files_op"]["config"].get("start_time", "N/A")
+    stop_time = run_config["ops"]["collect_embedding_files_op"]["config"].get("stop_time", "N/A")
     description += f"Trained using data from {start_time} to {stop_time}. \n \n"
 
     embedding_model_name = model.embedding_model_config["model_name"]
@@ -198,16 +198,14 @@ def get_autocalibration_run_description(
         f"Embeddings generated using model '{embedding_model_name}' "
         f"from run '{embedding_model_run_id}'. \n "
     )
-    feature_flag = run_config["ops"]["ac_load_embeddings_train"]["config"].get(
-        "use_features", False
-    )
+    feature_flag = run_config["ops"]["load_embeddings_op"]["config"].get("use_features", False)
     if feature_flag:
         description += "Using human generated features in addition to embeddings. \n \n"
     else:
         description += "Not using human generated features. \n \n"
 
     description += "Model Configuration: \n"
-    for key, value in run_config["ops"]["ac_model"]["config"].items():
+    for key, value in run_config["ops"]["train_autocalibration_model_op"]["config"].items():
         description += f"{key}: {value} \n"
 
     return description

@@ -7,7 +7,7 @@ correction models, and final model training.
 
 from pathlib import Path
 
-from dagster import OpExecutionContext, Out, op
+from dagster import OpExecutionContext, Out, Output, op
 from flowanalyzer.autocalibration.configs import (
     AcModelConfig,
     AcPreprocessingConfig,
@@ -66,6 +66,7 @@ from flowanalyzer.utils.mlflowutils import get_measurement_names_from_embedding_
     out={
         "embeddings": Out(),
         "embedding_model_dict": Out(),
+        "embedding_loading_config": Out(),
     },
 )
 @with_mlflow_config_saving
@@ -82,14 +83,18 @@ def load_embeddings_op(
         config: Configuration for loading embeddings.
 
     Returns:
-        Tuple of (embeddings list, embedding model dictionary).
+        Tuple of Output objects (embeddings, embedding_model_dict, embedding_loading_config).
 
     Raises:
         ValueError: If no embeddings could be loaded.
     """
     if context.resources.set_configuration:
         context.log.info("Set configuration active. Skipping embedding loading.")
-        return [], {}
+        return (
+            Output([], output_name="embeddings"),
+            Output({}, output_name="embedding_model_dict"),
+            Output(config, output_name="embedding_loading_config"),
+        )
     if not embedding_files:
         raise ValueError("No embedding files provided to load_embeddings_op.")
 
@@ -104,7 +109,11 @@ def load_embeddings_op(
         raise ValueError("No embeddings were loaded from the provided files.")
 
     context.log.info(f"Loaded {len(embeddings)} embeddings successfully.")
-    return embeddings, embedding_model_dict
+    return (
+        Output(embeddings, output_name="embeddings"),
+        Output(embedding_model_dict, output_name="embedding_model_dict"),
+        Output(config, output_name="embedding_loading_config"),
+    )
 
 
 @op(required_resource_keys={"reference_output_storage"})
@@ -134,7 +143,7 @@ def load_embedding_references_op(
     start_time = min(timestamps) - 10 * 60  # 10 min buffer
     stop_time = max(timestamps) + 10 * 60  # 10 min buffer
 
-    sub_directory = Path(*[Jobnames.preprocess_reference, Dirnames.cleaned_reference])
+    sub_directory = Path(*[Jobnames.preprocess_reference_ops, Dirnames.cleaned_reference])
 
     reference_dfs = load_cleaned_reference_dataframe_from_file(
         data_storage=context.resources.reference_output_storage,
@@ -480,7 +489,7 @@ def fit_preprocessing_op(
         config: Configuration for preprocessing.
 
     Returns:
-        Tuple of (used config, preprocessing parameters object or None).
+        Tuple of Output objects (preprocessing_config, preprocessing_parameters).
 
     Raises:
         ValueError: If aggregated data is empty.
@@ -495,7 +504,10 @@ def fit_preprocessing_op(
             number_of_selected_features=config.number_of_selected_features,
             add_gramschmidt_orthogonalization=config.add_gramschmidt_orthogonalization,
         )
-        return used_config, None
+        return (
+            Output(used_config, output_name="preprocessing_config"),
+            Output(None, output_name="preprocessing_parameters"),
+        )
 
     context.log.info("Fitting preprocessing parameters.")
     if config.add_gramschmidt_orthogonalization:
@@ -531,7 +543,10 @@ def fit_preprocessing_op(
         add_gramschmidt_orthogonalization=config.add_gramschmidt_orthogonalization,
     )
 
-    return used_config, preprocessing_parameters
+    return (
+        Output(used_config, output_name="preprocessing_config"),
+        Output(preprocessing_parameters, output_name="preprocessing_parameters"),
+    )
 
 
 @op(required_resource_keys={"output_storage"})

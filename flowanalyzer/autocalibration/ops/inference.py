@@ -10,7 +10,7 @@ new embedding data to estimate flow rates.
 
 from pathlib import Path
 
-from dagster import OpExecutionContext, Out, op
+from dagster import OpExecutionContext, Out, Output, op
 from flowanalyzer.autocalibration.configs import (
     AcPreprocessingConfig,
     InferenceAggregationConfig,
@@ -25,6 +25,7 @@ from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetectionM
 from flowanalyzer.autocalibration.ops.preprocessing.crosscorr import CrossCorrPreprocessing
 from flowanalyzer.autocalibration.ops.preprocessing.gramschmidt import GramSchmidtPreprocessing
 from flowanalyzer.autocalibration.ops.temperature_correction import TemperatureCorrectionModel
+from flowanalyzer.automation.decorators import with_mlflow_config_saving
 from flowanalyzer.automation.utils import update_processed_timestamps
 from flowanalyzer.data.configs import EmatSensorFilesConfig
 from flowanalyzer.data.flow.flowdata import FlowData, save_flowdata_to_files
@@ -84,18 +85,32 @@ def collect_embedding_files_op(
 
 
 @op(
-    required_resource_keys={"output_storage", "set_configuration", "datahandler_input_storage"},
-    out={"embeddings": Out(), "embedding_model_dict": Out()},
+    required_resource_keys={
+        "output_storage",
+        "set_configuration",
+        "datahandler_input_storage",
+        "mlflow_resource",
+    },
+    out={
+        "embeddings": Out(),
+        "embedding_model_dict": Out(),
+        "embedding_loading_config": Out(),
+    },
 )
+@with_mlflow_config_saving
 def load_embeddings_op(
     context: OpExecutionContext,
     embedding_files: list[EmatSensorDataFile],
     config: LoadEmbeddingsConfig,
-) -> tuple[list[Embedding], dict[str, object]]:
+) -> tuple[Output[list[Embedding]], Output[dict[str, object]], Output[LoadEmbeddingsConfig]]:
     """Load embeddings from collected files.
 
     This op loads embedding data from files, optionally adding temperature data
     and features based on the configuration.
+
+    The LoadEmbeddingsConfig is saved to MLflow artifacts via the
+    @with_mlflow_config_saving decorator during training jobs, so it can be
+    loaded during inference to ensure consistent embedding loading settings.
 
     Args:
         context: Dagster op execution context providing resources and logging.
@@ -103,17 +118,26 @@ def load_embeddings_op(
         config: Configuration for embedding loading options.
 
     Returns:
-        Tuple of (embeddings, embedding_model_dict):
+        Tuple of Output objects (embeddings, embedding_model_dict, embedding_loading_config):
         - embeddings: List of loaded Embedding objects
         - embedding_model_dict: Dictionary with embedding model metadata
+        - embedding_loading_config: The LoadEmbeddingsConfig used for loading
     """
     if context.resources.set_configuration:
         context.log.info("Configuration mode: returning empty embeddings")
-        return [], {}
+        return (
+            Output([], output_name="embeddings"),
+            Output({}, output_name="embedding_model_dict"),
+            Output(config, output_name="embedding_loading_config"),
+        )
 
     if not embedding_files:
         context.log.warning("No embedding files provided")
-        return [], {}
+        return (
+            Output([], output_name="embeddings"),
+            Output({}, output_name="embedding_model_dict"),
+            Output(config, output_name="embedding_loading_config"),
+        )
 
     embeddings, embedding_model_dict = load_embeddings_from_files(
         embedding_files=embedding_files,
@@ -124,7 +148,11 @@ def load_embeddings_op(
 
     context.log.info(f"Loaded {len(embeddings)} embeddings from {len(embedding_files)} files")
 
-    return embeddings, embedding_model_dict
+    return (
+        Output(embeddings, output_name="embeddings"),
+        Output(embedding_model_dict, output_name="embedding_model_dict"),
+        Output(config, output_name="embedding_loading_config"),
+    )
 
 
 @op(
