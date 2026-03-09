@@ -1,0 +1,39 @@
+# OpenCode Documentation for LLMs
+
+> OpenCode is an open-source AI coding agent available as a terminal interface, desktop application, or IDE extension. It helps developers write code, add features, and understand codebases through conversational interactions.
+
+**IMPORTANT**: Always fetch the relevant part of the documentation for your specific question or task. 
+
+## Documentation References
+
+**📚 Main Documentation**: https://opencode.ai/docs/
+
+### Core Configuration
+- **📖 Configuration Guide**: https://opencode.ai/docs/config/
+- **📖 Permissions**: https://opencode.ai/docs/permissions/
+- **📖 Providers**: https://opencode.ai/docs/providers/
+
+### Agent System
+- **📖 Agents Guide**: https://opencode.ai/docs/agents/
+- **📖 Agent Skills**: https://opencode.ai/docs/skills/
+
+### Tools & Commands
+- **📖 Tools Guide**: https://opencode.ai/docs/tools/
+- **📖 Custom Tools**: https://opencode.ai/docs/custom-tools/
+- **📖 Commands**: https://opencode.ai/docs/commands/
+
+### Advanced Features
+- **📖 Plugins**: https://opencode.ai/docs/plugins/
+- **📖 Plugin SDK**: https://opencode.ai/docs/sdk/
+- **📖 Plugin Ecosystem**: https://opencode.ai/docs/ecosystem/
+- **📖 MCP Servers**: https://opencode.ai/docs/mcp-servers/
+- **📖 LSP Servers**: https://opencode.ai/docs/lsp/
+
+### Resources
+- **📖 Troubleshooting**: https://opencode.ai/docs/troubleshooting/
+- **📖 Plugin Registry**: https://opencode.cafe
+- **📖 GitHub Plugins**: Search for "opencode-plugin"
+
+---
+
+**Configuration Schema**: https://opencode.ai/config.json

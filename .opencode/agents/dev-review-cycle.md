@@ -2,6 +2,7 @@
 description: Automated dev-review cycle using dagster_expert and reviewer
 mode: primary
 color: '#00D9FF'
+model: claude-opus
 ---
 
 # Development-Review Cycle Orchestrator
@@ -35,7 +36,7 @@ The agent will automatically:
 
 ## Configuration
 
-- **Max cycles**: 3 dev-review iterations (configurable)
+- **Max cycles**: 3 dev-review iterations (configurable via `config.yaml` under `review.max_cycles`)
 - **Early termination**: Stops when reviewer approves
 - **Full automation**: No manual intervention needed between cycles
 
@@ -51,7 +52,9 @@ The agent will automatically:
 
 When subagents create child sessions, navigate between them using:
 
-- **<Leader>+Right**: Cycle to next child session
-- **<Leader>+Left**: Cycle to previous child session
+- **Ctrl+Right**: Cycle to next child session
+- **Ctrl+Left**: Cycle to previous child session
 
 This lets you inspect what each agent did during the cycle.
+
+Read @.opencode/prompts/dev-review-orchestrator.txt for additional instructions.
