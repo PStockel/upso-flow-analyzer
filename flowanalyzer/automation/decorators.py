@@ -287,7 +287,7 @@ def with_mlflow_config_saving(func: Callable) -> Callable:
             if "config" in name:
                 _save_artifact(context=context, obj=obj, name=name, save_func=save_config_to_run)
 
-        return _handle_asset_result(result=result, context=context, save_logic=save_logic)
+        return _handle_execution_output(result=result, context=context, save_logic=save_logic)
 
     return wrapper
 
@@ -352,7 +352,7 @@ def with_mlflow_parameter_saving(func: Callable) -> Callable:
                 context=context, obj=obj, name=f"{name}", save_func=save_parameter_to_run
             )
 
-        return _handle_asset_result(result=result, context=context, save_logic=save_logic)
+        return _handle_execution_output(result=result, context=context, save_logic=save_logic)
 
     return wrapper
 
@@ -412,7 +412,7 @@ def _save_artifact(
         raise e
 
 
-def _handle_asset_result(
+def _handle_execution_output(
     result: Any,
     context: AssetExecutionContext | OpExecutionContext | None,
     save_logic: Callable,
