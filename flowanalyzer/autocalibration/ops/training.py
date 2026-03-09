@@ -15,12 +15,10 @@ from flowanalyzer.autocalibration.configs import (
     AggregationConfig,
     EmbeddingNormalizationConfig,
     FlowNormalizationConfig,
-    LoadEmbeddingsConfig,
     OutlierDetectionConfig,
     ReferencePreprocessingConfig,
 )
 from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
-from flowanalyzer.autocalibration.ops.loading import load_embeddings_from_files
 from flowanalyzer.autocalibration.ops.logging import log_feature_indices
 from flowanalyzer.autocalibration.ops.normalization_embedding import (
     EmbeddingNormalizationParams,
@@ -59,61 +57,6 @@ from flowanalyzer.model.versioning import (
 from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 from flowanalyzer.utils.mlflowutils import get_measurement_names_from_embedding_model_run_id
-
-
-@op(
-    required_resource_keys={"output_storage", "datahandler_input_storage"},
-    out={
-        "embeddings": Out(),
-        "embedding_model_dict": Out(),
-        "embedding_loading_config": Out(),
-    },
-)
-@with_mlflow_config_saving
-def load_embeddings_op(
-    context: OpExecutionContext,
-    embedding_files: list[EmatSensorDataFile],
-    config: LoadEmbeddingsConfig,
-):
-    """Load embeddings from files with optional temperature and features.
-
-    Args:
-        context: Dagster op execution context.
-        embedding_files: List of embedding files to load.
-        config: Configuration for loading embeddings.
-
-    Returns:
-        Tuple of Output objects (embeddings, embedding_model_dict, embedding_loading_config).
-
-    Raises:
-        ValueError: If no embeddings could be loaded.
-    """
-    if context.resources.set_configuration:
-        context.log.info("Set configuration active. Skipping embedding loading.")
-        return (
-            Output([], output_name="embeddings"),
-            Output({}, output_name="embedding_model_dict"),
-            Output(config, output_name="embedding_loading_config"),
-        )
-    if not embedding_files:
-        raise ValueError("No embedding files provided to load_embeddings_op.")
-
-    embeddings, embedding_model_dict = load_embeddings_from_files(
-        embedding_files=embedding_files,
-        loading_config=config,
-        datahandler_storage=context.resources.datahandler_input_storage,
-        logger=context.log,
-    )
-
-    if not embeddings:
-        raise ValueError("No embeddings were loaded from the provided files.")
-
-    context.log.info(f"Loaded {len(embeddings)} embeddings successfully.")
-    return (
-        Output(embeddings, output_name="embeddings"),
-        Output(embedding_model_dict, output_name="embedding_model_dict"),
-        Output(config, output_name="embedding_loading_config"),
-    )
 
 
 @op(required_resource_keys={"reference_output_storage"})
