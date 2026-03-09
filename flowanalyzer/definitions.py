@@ -91,6 +91,7 @@ from flowanalyzer.export.assets_preparation import (
     ox_model_routines,
     ox_prepare_export,
 )
+from flowanalyzer.export.jobs import job_fp_model_export_onnx_ops
 from flowanalyzer.features.assets import datahandler_features
 from flowanalyzer.features.jobs import job_datahandler_emulation_ops
 from flowanalyzer.fingerprint.assets import (
@@ -370,6 +371,7 @@ def get_job_list():
         job_flowfeature_fitting_ops,
         job_flowfeature_inference_ops,
         job_fp_model_export_onnx,
+        job_fp_model_export_onnx_ops,
         job_feature_fitting,
         job_feature_inference,
     ]
