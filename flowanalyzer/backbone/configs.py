@@ -36,8 +36,11 @@ class EvaluateModelConfig(Config):
     test_sampling: float = 1.0
 
 
-class BackboneTrainingOpConfig(Config):
-    """Configuration for backbone training op-based job."""
+class BackboneTrainingConfig(Config):
+    """Configuration for backbone training op-based job.
+    Note theis config is currently not used, but can be used in the future to pass all
+    training parameters as a single config object.
+    """
 
     dataset_name: str  # Name of the dataset to use for training
     epochs: int = 50

@@ -70,7 +70,7 @@ class DatasetPipelineConfig(PreprocessingConfig):
         }
 
 
-class DatasetGenerationOpConfig(Config):
+class DatasetGenerationConfig(Config):
     """Configuration for dataset generation op-based job.
 
     Note: This config class is currently not used by job_generate_dataset_ops.
