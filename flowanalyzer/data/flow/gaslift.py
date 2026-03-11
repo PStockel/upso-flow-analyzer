@@ -10,7 +10,7 @@ import pandas as pd
 from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.preprocess_gaslift.configs import LoadRawGasliftConfig
-from flowanalyzer.preprocess_reference.dataclasses import (
+from flowanalyzer.preprocess_reference.core.dataclasses import (
     ReferenceDataGroup,
     ReferenceIndicesGroup,
 )

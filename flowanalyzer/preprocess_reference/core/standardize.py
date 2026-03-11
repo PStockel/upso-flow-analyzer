@@ -6,14 +6,14 @@ import re
 import pandas as pd
 
 from flowanalyzer.preprocess_reference.configs import StandardizeConfig
-from flowanalyzer.preprocess_reference.constants import (
+from flowanalyzer.preprocess_reference.core.constants import (
     CONVERTERS,
     SCALAR_FACTORS,
     STANDARD_RATE_COLUMN,
     STANDARD_VOLUME_COLUMN,
     STANDARD_VOLUME_UNIT,
 )
-from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
+from flowanalyzer.preprocess_reference.core.dataclasses import ReferenceDataGroup
 
 
 def standardize_reference_data(
@@ -34,6 +34,9 @@ def standardize_reference_data(
             - convert_units: Configuration for unit conversion.
             - replace_characters: Configuration for character replacement in specified columns.
         logger: Logger for logging information during the standardization process.
+
+    Returns:
+        A new ReferenceDataGroup with the standardized DataFrame and the same unit.
 
     """
     reference_data = reference_group.data.copy()

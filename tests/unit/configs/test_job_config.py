@@ -51,7 +51,7 @@ yaml.SafeLoader.add_constructor("tag:yaml.org,2002:timestamp", no_timestamp_cons
             "configs/jobs/preprocess_reference/10_job_preprocess_reference.yaml",
         ),
         (
-            Jobnames.preprocess_gaslift_ops,
+            Jobnames.preprocess_gaslift,
             "configs/jobs/preprocess_reference/11_job_preprocess_gaslift.yaml",
         ),
         # Flowregime
@@ -71,7 +71,7 @@ def test_job_config_validation(dagster_job: str, config_path: str):
     Loads a job configuration from a YAML file and validates it against the provided Dagster job
     definition.
     """
-    with open(config_path) as config_file:
+    with open(config_path, encoding="utf-8") as config_file:
         run_config = yaml.safe_load(config_file)
 
     job_def = all_dagster_defs.resolve_job_def(dagster_job)

@@ -13,7 +13,7 @@ from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.flow.reference import interpolate_reference_data
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.preprocess_reference.constants import CONVERTERS, SCALAR_FACTORS
+from flowanalyzer.preprocess_reference.core.constants import CONVERTERS, SCALAR_FACTORS
 
 
 def moving_std(signal: np.ndarray, window_length: int) -> np.ndarray:

@@ -7,8 +7,11 @@ import logging
 import pandas as pd
 
 from flowanalyzer.preprocess_reference.configs import AlignTimeConfig
-from flowanalyzer.preprocess_reference.constants import CUSTOM_TIMESTAMP_COLUMN, STANDARD_TIMEZONE
-from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
+from flowanalyzer.preprocess_reference.core.constants import (
+    CUSTOM_TIMESTAMP_COLUMN,
+    STANDARD_TIMEZONE,
+)
+from flowanalyzer.preprocess_reference.core.dataclasses import ReferenceDataGroup
 
 
 def align_time_reference_data(

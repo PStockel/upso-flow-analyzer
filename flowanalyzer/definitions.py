@@ -51,15 +51,6 @@ from flowanalyzer.automation.sensors import (
     run_failure_sensor,
     run_success_sensor,
 )
-from flowanalyzer.backbone.assets import (
-    backbone_evaluated_model,
-    backbone_get_datasets_metadata,
-    backbone_logged_model,
-    backbone_test_files,
-    backbone_train_files,
-    backbone_trained_model,
-    backbone_val_files,
-)
 from flowanalyzer.backbone.jobs import (
     job_backbone_training,
     job_register_pretrained_backbone_ops,
@@ -118,17 +109,7 @@ from flowanalyzer.flowregime.jobs import (
     job_flowfeature_fitting_ops,
     job_flowfeature_inference_ops,
 )
-from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
 from flowanalyzer.preprocess_gaslift.jobs import job_preprocess_gaslift
-from flowanalyzer.preprocess_reference.assets import (
-    reference_filtered,
-    reference_flow_calculated,
-    reference_output,
-    reference_raw,
-    reference_segmented,
-    reference_standardized,
-    reference_time_aligned,
-)
 from flowanalyzer.preprocess_reference.jobs import job_preprocess_reference
 from flowanalyzer.resources import (
     MlflowTrackingWithRunName,
@@ -233,13 +214,6 @@ job_autocalibration_inference = define_asset_job(
     ],
     description="Job to estimate flows from fingerprints.",
 )
-
-# REFERENCE
-# Asset job removed - using ops version only
-
-
-# GASLIFT
-# Asset job removed - using ops version only
 
 
 # FEATURE EXTRACTION
@@ -378,26 +352,6 @@ def get_assets_list():
     """returns a list of all assets"""
 
     return [
-        # REFERENCE ASSETS
-        reference_raw,
-        reference_standardized,
-        reference_filtered,
-        reference_flow_calculated,
-        reference_segmented,
-        reference_output,
-        reference_time_aligned,
-        # GASLIFT ASSETS
-        gaslift_raw,
-        gaslift_output,
-        gaslift_time_aligned,
-        # BACKBONE ASSETS
-        backbone_test_files,
-        backbone_val_files,
-        backbone_train_files,
-        backbone_get_datasets_metadata,
-        backbone_trained_model,
-        backbone_evaluated_model,
-        backbone_logged_model,
         # FINGERPRINT ASSETS
         fp_model,
         fp_save_fitting_configs,

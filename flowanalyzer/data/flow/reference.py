@@ -13,8 +13,8 @@ from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.preprocess_reference.configs import (
     LoadRawReferencesConfig,
 )
-from flowanalyzer.preprocess_reference.constants import PHASE_LIST
-from flowanalyzer.preprocess_reference.dataclasses import (
+from flowanalyzer.preprocess_reference.core.constants import PHASE_LIST
+from flowanalyzer.preprocess_reference.core.dataclasses import (
     ReferenceDataGroup,
     ReferenceIndicesGroup,
 )
@@ -43,6 +43,9 @@ def load_cleaned_reference_from_file(
         phase_list (list[str]): List of phases to load.
     Returns:
         dict[str, list[FlowData]]: Dictionary containing lists of FlowData objects for each phase.
+
+    Raises:
+        ValueError: If any phase has no valid timestamps or if flowrate values contain NaNs.
     """
 
     reference_files = collect_files(

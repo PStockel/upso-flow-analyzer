@@ -23,7 +23,7 @@ from flowanalyzer.preprocess_reference.configs import (
     ComputeUnixTimestampConfig,
     TimeWindowConfig,
 )
-from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
+from flowanalyzer.preprocess_reference.core.dataclasses import ReferenceDataGroup
 from tests.unit.preprocess_gaslift.conftest import (
     GASLIFT_DATA_COLUMNS,
     GASLIFT_TIME_COLUMN,

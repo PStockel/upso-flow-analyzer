@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from flowanalyzer.preprocess_reference.functions.changepoints import detect_change_points
+from flowanalyzer.preprocess_reference.core.changepoints import detect_change_points
 
 
 def segment_wells(

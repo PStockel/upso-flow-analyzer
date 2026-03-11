@@ -1,20 +1,20 @@
 """Integration tests for backbone training job."""
 
-from flowanalyzer.backbone.jobs import job_backbone_training_ops
+from flowanalyzer.backbone.jobs import job_backbone_training
 from flowanalyzer.utils.filenames import Jobnames
 
 
 def test_job_backbone_training_ops_definition():
     """Test that job_backbone_training_ops is properly defined."""
-    assert job_backbone_training_ops is not None
-    assert hasattr(job_backbone_training_ops, "name")
-    assert job_backbone_training_ops.name == Jobnames.backbone_training_ops
+    assert job_backbone_training is not None
+    assert hasattr(job_backbone_training, "name")
+    assert job_backbone_training.name == Jobnames.backbone_training
 
 
 def test_job_backbone_training_ops_has_ops():
     """Test that job_backbone_training_ops contains expected ops."""
     # Get all ops in the job
-    ops = list(job_backbone_training_ops.graph.node_dict.keys())
+    ops = list(job_backbone_training.graph.node_dict.keys())
 
     # Expected ops based on the job definition
     expected_ops = [
@@ -35,7 +35,7 @@ def test_job_backbone_training_ops_required_resources():
     """Test that job_backbone_training_ops has the expected op composition."""
     # Simply verify the job was constructed successfully and has ops
     # Resources will be validated at runtime
-    ops = list(job_backbone_training_ops.graph.node_dict.keys())
+    ops = list(job_backbone_training.graph.node_dict.keys())
 
     # Check we have all required ops
     assert len(ops) == 7, f"Expected 7 ops, got {len(ops)}"

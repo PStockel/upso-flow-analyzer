@@ -13,8 +13,8 @@ from dagster import OpExecutionContext, op
 from flowanalyzer.data.flow.gaslift import load_raw_gaslift_files, save_gaslift_data
 from flowanalyzer.preprocess_gaslift.configs import LoadRawGasliftConfig
 from flowanalyzer.preprocess_reference.configs import AlignTimeConfig, CleanedReferenceOutputConfig
-from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
-from flowanalyzer.preprocess_reference.functions.aligntime import align_time_reference_data
+from flowanalyzer.preprocess_reference.core.aligntime import align_time_reference_data
+from flowanalyzer.preprocess_reference.core.dataclasses import ReferenceDataGroup
 
 
 @op(required_resource_keys={"reference_storage"})

@@ -22,12 +22,12 @@ from flowanalyzer.preprocess_reference.configs import (
     StandardizeConfig,
     WellFilterConfig,
 )
-from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
-from flowanalyzer.preprocess_reference.functions.aligntime import align_time_reference_data
-from flowanalyzer.preprocess_reference.functions.calculateflow import calculate_flow
-from flowanalyzer.preprocess_reference.functions.filter import filter_reference_data
-from flowanalyzer.preprocess_reference.functions.segmentation import segment_wells
-from flowanalyzer.preprocess_reference.functions.standardize import standardize_reference_data
+from flowanalyzer.preprocess_reference.core.aligntime import align_time_reference_data
+from flowanalyzer.preprocess_reference.core.calculateflow import calculate_flow
+from flowanalyzer.preprocess_reference.core.dataclasses import ReferenceDataGroup
+from flowanalyzer.preprocess_reference.core.filter import filter_reference_data
+from flowanalyzer.preprocess_reference.core.segmentation import segment_wells
+from flowanalyzer.preprocess_reference.core.standardize import standardize_reference_data
 from flowanalyzer.utils.filenames import Dirnames
 
 

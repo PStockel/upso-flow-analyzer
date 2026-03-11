@@ -1,6 +1,6 @@
 import pandas as pd
 
-from flowanalyzer.preprocess_reference.ops import filter as mut
+from flowanalyzer.preprocess_reference.core import filter as mut
 
 # -------------------- Utility: drop_specified_columns --------------------
 

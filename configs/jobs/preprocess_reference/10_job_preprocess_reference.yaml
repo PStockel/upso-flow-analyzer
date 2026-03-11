@@ -1,8 +1,17 @@
 ops:
-  reference_output:
+  align_time_reference_op:
     config:
-      file_extension: parquet
-  reference_raw:
+      compute_unix_timestamp:
+        timezone: America/North_Dakota/Center
+      time_window:
+        start_time: 2020-01-01 00:00:00
+        stop_time: 2030-12-31 00:00:00
+  calculate_flow_op:
+    config:
+      calculate_flow_rate:
+        time_column: unix_timestamp
+        volume_column: volume
+  load_raw_reference_op:
     config:
       file_extension: csv
       filter_string: FosterCTB_2026-01-20T0000
@@ -17,22 +26,24 @@ ops:
       water_data_column: 3
       water_time_column: 0
       water_unit: bbl
-  reference_segmented:
+  save_reference_output_op:
+    config:
+      file_extension: parquet
+  segment_reference_op:
     config:
       timestamp_clusterdiff: 3600
       timestamp_maxdiff: 21600
-  reference_time_aligned:
+  standardize_reference_op:
     config:
-      compute_unix_timestamp:
-        timezone: America/North_Dakota/Center
-      time_window:
-        start_time: 2020-01-01 00:00:00
-        stop_time: 2030-12-31 00:00:00
+      clean_redundant_columns: true
+      clean_redundant_rows: true
 resources:
   reference_output_storage:
     config:
+      reference_out_base_path: az://results
       separator_id: LCU_Foster_Separator_801
   reference_storage:
     config:
       experiment_id: manual_export
+      reference_base_path: az://reference
       separator_id: LCU_Foster_Separator_801

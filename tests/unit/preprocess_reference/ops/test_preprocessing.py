@@ -19,7 +19,7 @@ from flowanalyzer.preprocess_reference.configs import (
     TimeWindowConfig,
     WellFilterConfig,
 )
-from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
+from flowanalyzer.preprocess_reference.core.dataclasses import ReferenceDataGroup
 from flowanalyzer.preprocess_reference.ops import preprocessing
 
 # ----------------------------- Fixtures ----------------------------- #

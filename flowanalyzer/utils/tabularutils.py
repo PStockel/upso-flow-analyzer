@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.preprocess_reference.dataclasses import (
+from flowanalyzer.preprocess_reference.core.dataclasses import (
     ReferenceDataGroup,
     ReferenceIndicesGroup,
 )

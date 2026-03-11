@@ -1,0 +1,93 @@
+ops:
+  collect_embedding_files_op:
+    config:
+      file_extension: .hdf5
+      filter_string: mux_config
+      start_time: 2025-10-11 00:00:00
+      stop_time: 2025-10-11 05:00:00
+  filter_embedding_references_op:
+    config:
+      apply_moving_average: true
+      apply_outlier_removal: true
+      filter_window_duration: 14400
+      mad_outlier_threshold: 3.0
+      max_time_diff: 1500
+  fit_aggregation_parameters_op:
+    config:
+      add_histogram_features: false
+      aligned_timestamps_between_phases: true
+      combine_to_liquid: false
+      hist_minmax_metric: perc
+      n_hist_bins: 5
+      separator_sampling_time: 900
+  fit_embedding_normalization_op:
+    config:
+      relative_noise_floor: 0.1
+      scale_metric: std
+  fit_flow_normalization_op:
+    config:
+      scale_metric: std
+  fit_outlier_detection_op:
+    config:
+      apply_outlier_detection: false
+      n_neighbors: 20
+  fit_preprocessing_op:
+    config:
+      add_gramschmidt_orthogonalization: true
+      apply_preprocessing: false
+      number_of_selected_features: 20
+  fit_temperature_correction_op:
+    config:
+      apply_temperature_correction: false
+      polynom_degree: 3
+  load_embedding_references_op:
+    config:
+      apply_well_filter: false
+      file_extension: .csv
+      max_flowrate_per_phase:
+        gas: 220
+        oil: 10
+        water: 10
+      min_flowrate_per_phase:
+        gas: 100.0
+        oil: 0.0
+        water: 0.0
+  load_embeddings_op:
+    config:
+      add_openmeteo_temperature: true
+      emat_sensor_latitude: 48.04951
+      emat_sensor_longitude: -103.42707
+      feature_selection:
+      - DopplerVelocity
+      - GasVoidFraction_Dir
+      include_temp_in_embedding: false
+      use_features: false
+  train_autocalibration_model_op:
+    config:
+      model_name: ac-bayesianridge
+      model_params:
+        bayes_alpha_1: 0.001
+        bayes_alpha_2: 0.01
+resources:
+  datahandler_input_storage:
+    config:
+      experiment_id: LCU_Foster_Separator_801
+      input_base_path: ./data/results
+      sensor_id: rofm-n01-0006
+      subfolder: res
+  mlflow_resource:
+    config:
+      artifact_location: "wasbs://models@stflowanalyzerdevnortheu.blob.core.windows.net"
+      tracking_uri: "https://mlflow.dev.flow.rosen-nxt.com"
+  output_storage:
+    config:
+      experiment_id: LCU_Foster_Separator_801
+      output_base_path: ./data/results
+      sensor_id: rofm-n01-0006
+  reference_output_storage:
+    config:
+      reference_out_base_path: ./data/results
+      separator_id: LCU_Foster_Separator_801
+  set_configuration:
+    config:
+      save_as_sensor_config: false

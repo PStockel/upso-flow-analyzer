@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from flowanalyzer.preprocess_reference.ops import calculateflow as mut
+from flowanalyzer.preprocess_reference.core import calculateflow as mut
 
 
 class _InterpolateCfg:
