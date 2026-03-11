@@ -1,4 +1,4 @@
-"""Asset and job definitions for the flowanalyzer"""
+"""Job definitions for the flowanalyzer"""
 
 from dagster import Definitions
 from flowanalyzer.autocalibration.jobs import (
@@ -6,7 +6,6 @@ from flowanalyzer.autocalibration.jobs import (
     job_autocalibration_test,
     job_autocalibration_train,
 )
-from flowanalyzer.automation.assets import sensor_configuration
 from flowanalyzer.automation.sensors import (
     autocalibration_inference_sensor,
     emlichheim_inference_sensor,
@@ -20,7 +19,6 @@ from flowanalyzer.backbone.jobs import (
     job_backbone_training,
     job_register_pretrained_backbone,
 )
-from flowanalyzer.data.assets import get_sensor_files
 from flowanalyzer.datasets.configs import DatasetPipelineConfig
 from flowanalyzer.datasets.jobs import job_generate_dataset
 from flowanalyzer.emlichheim.jobs import job_emlichheim_fitting, job_emlichheim_inference
@@ -52,24 +50,6 @@ from flowanalyzer.resources import (
     set_configuration,
 )
 from flowanalyzer.utils.filenames import Jobnames
-
-# BACKBONE
-# Asset job removed - using ops version only
-
-# FINGERPRINT
-# Asset jobs removed - using ops versions only
-
-# AUTOCALIBRATION
-# Asset jobs removed - using ops versions only
-
-# FEATURE EXTRACTION
-# Asset job removed - using ops version only
-
-# FLOWREGIME ESTIMATION
-# Asset jobs removed - using ops versions only
-
-# MODEL EXPORT TO ONNX
-# Asset job removed - using ops version only
 
 
 def get_job_list():
@@ -115,16 +95,6 @@ def get_resources():
     }
 
 
-def get_assets_list():
-    """returns a list of all assets"""
-
-    return [
-        # OTHER ASSETS
-        sensor_configuration,
-        get_sensor_files,
-    ]
-
-
 def get_sensors_list():
     """returns a list of all sensors"""
 
@@ -140,7 +110,6 @@ def get_sensors_list():
 
 
 defs = Definitions(
-    assets=get_assets_list(),
     resources=get_resources(),
     jobs=get_job_list(),
     sensors=get_sensors_list(),
