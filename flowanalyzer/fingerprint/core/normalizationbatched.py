@@ -27,6 +27,7 @@ def fit_normalization_in_batches(
         sampling_dict: Configuration for sampling sensor data
         normalization_parameters: Normalization parameters to be fitted
         logger: logger object for logging
+
     Returns:
         Updated normalization parameters
     """

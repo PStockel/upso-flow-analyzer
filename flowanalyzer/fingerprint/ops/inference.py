@@ -50,9 +50,6 @@ def compute_fingerprints_op(
         fp_model: Loaded fingerprint model for embedding generation.
         config: Configuration for batch processing.
 
-    Returns:
-        None. Results are saved to output storage as HDF5 files.
-
     Note:
         This op skips processing when set_configuration=True (configuration-only mode).
     """

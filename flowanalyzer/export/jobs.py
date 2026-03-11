@@ -6,20 +6,24 @@ to ONNX format, including benchmarking and validation.
 
 from dagster import job
 from flowanalyzer.data.ops.loading import collect_sensor_files_op
-from flowanalyzer.export.ops.onnx_export import (
+from flowanalyzer.export.ops.decoder import (
     benchmark_decoder_op,
+    export_decoder_to_onnx_op,
+    reconstruct_bscans_op,
+    validate_reconstructed_bscans_op,
+)
+from flowanalyzer.export.ops.encoder import (
     benchmark_encoder_op,
     compute_onnx_embeddings_op,
-    create_export_directory_op,
-    export_decoder_to_onnx_op,
     export_encoder_to_onnx_op,
+    validate_embeddings_op,
+)
+from flowanalyzer.export.ops.preparation import (
+    create_export_directory_op,
     extract_model_parameters_op,
     extract_model_routines_op,
     prepare_channeled_bscans_op,
     prepare_export_data_op,
-    reconstruct_bscans_op,
-    validate_embeddings_op,
-    validate_reconstructed_bscans_op,
 )
 from flowanalyzer.fingerprint.ops.model_ops import load_fingerprint_model_op
 from flowanalyzer.utils.filenames import Jobnames

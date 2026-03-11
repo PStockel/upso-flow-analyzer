@@ -43,9 +43,6 @@ def load_fingerprint_model_op(
     Returns:
         Loaded BaseAutoEncoder model, or None if in set_configuration mode.
 
-    Raises:
-        ValueError: If sensor/experiment ID mismatch during inference.
-
     Note:
         When set_configuration=True, this op skips loading to avoid unnecessary work
         during configuration-only runs (used for saving sensor configs).
