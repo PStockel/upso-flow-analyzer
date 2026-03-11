@@ -68,7 +68,7 @@ def autocalibration_inference_sensor(context: SensorEvaluationContext):
     """
     run_requests = autocalibration_job_sensor(
         context=context,
-    job_name=Jobnames.autocalibration_inference,
+        job_name=Jobnames.autocalibration_inference,
         config_storage=context.resources.configuration_storage,
     )
     return SensorResult(run_requests=run_requests, cursor=context.cursor)
@@ -102,7 +102,7 @@ def flowfeature_inference_sensor(context: SensorEvaluationContext):
 # add sensor for emlichheim jobs
 @sensor(
     name="emlichheim_inference_sensor",
-    job_name=Jobnames.emlichheim_inference_ops,
+    job_name=Jobnames.emlichheim_inference,
     minimum_interval_seconds=180,
     required_resource_keys={"emat_input_storage", "output_storage", "configuration_storage"},
     default_status=DefaultSensorStatus.STOPPED,
@@ -121,7 +121,7 @@ def emlichheim_inference_sensor(context: SensorEvaluationContext):
         SensorResult with run requests and cursor.
     """
     config_storage = context.resources.configuration_storage
-    job_name = Jobnames.emlichheim_inference_ops
+    job_name = Jobnames.emlichheim_inference
 
     run_requests = emlichheim_job_sensor(
         context=context,

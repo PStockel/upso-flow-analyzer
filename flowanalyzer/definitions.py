@@ -24,12 +24,7 @@ from flowanalyzer.backbone.jobs import (
 from flowanalyzer.data.assets import get_sensor_files
 from flowanalyzer.datasets.configs import DatasetPipelineConfig
 from flowanalyzer.datasets.jobs import job_generate_dataset_ops
-from flowanalyzer.emlichheim.assets import (
-    em_doppler_signals_processed,
-    em_logged_noise_cleaning_model,
-    em_noise_cleaning_model,
-)
-from flowanalyzer.emlichheim.jobs import job_emlichheim_fitting_ops, job_emlichheim_inference_ops
+from flowanalyzer.emlichheim.jobs import job_emlichheim_fitting, job_emlichheim_inference
 from flowanalyzer.export.jobs import job_fp_model_export_onnx
 from flowanalyzer.features.assets import datahandler_features
 from flowanalyzer.features.jobs import job_datahandler_emulation_ops
@@ -109,27 +104,6 @@ job_feature_inference = define_asset_job(
 )
 
 
-# EMLICHHEIM DOPPLER EXTRACTION
-job_emlichheim_fitting = define_asset_job(
-    name=Jobnames.emlichheim_fitting,
-    selection=[
-        get_sensor_files,
-        em_logged_noise_cleaning_model,
-    ],
-    description="Job to fit transfer function for emlichheim doppler extraction.",
-)
-
-job_emlichheim_inference = define_asset_job(
-    name=Jobnames.emlichheim_inference,
-    selection=[
-        sensor_configuration,
-        get_sensor_files,
-        em_doppler_signals_processed,
-        em_noise_cleaning_model,
-    ],
-    description="Job to extract features from the data.",
-)
-
 # MODEL EXPORT TO ONNX
 # Asset job removed - using ops version only
 
@@ -149,9 +123,7 @@ def get_job_list():
         job_autocalibration_test,
         job_register_pretrained_backbone_ops,
         job_emlichheim_fitting,
-        job_emlichheim_fitting_ops,
         job_emlichheim_inference,
-        job_emlichheim_inference_ops,
         job_datahandler_emulation,
         job_datahandler_emulation_ops,
         job_flowfeature_fitting_ops,
@@ -197,10 +169,6 @@ def get_assets_list():
         # OTHER ASSETS
         sensor_configuration,
         get_sensor_files,
-        # Ehmlichheim Assets
-        em_doppler_signals_processed,
-        em_noise_cleaning_model,
-        em_logged_noise_cleaning_model,
     ]
 
 

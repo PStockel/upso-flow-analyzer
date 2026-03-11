@@ -10,12 +10,12 @@ from flowanalyzer.automation.utils import update_processed_timestamps
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.emlichheim.configs import ModelConfig, ProcessingConfig
-from flowanalyzer.emlichheim.data import create_doppler_velocity_dataframe
-from flowanalyzer.emlichheim.ops.doppler_evaluation import (
+from flowanalyzer.emlichheim.core.doppler_evaluation import (
     DopplerStateData,
     evaluate_doppler_signals,
     read_doppler_signals_from_hdf5,
 )
+from flowanalyzer.emlichheim.data import create_doppler_velocity_dataframe
 from flowanalyzer.model.emlichheim.noisecleaning import EmlichheimNoiseCleaningModel
 from flowanalyzer.model.utils import get_model_from_class
 from flowanalyzer.utils.catalog import CatalogEntries

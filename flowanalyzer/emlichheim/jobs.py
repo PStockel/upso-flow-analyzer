@@ -23,10 +23,10 @@ from flowanalyzer.utils.filenames import Jobnames
 
 
 @job(
-    name=Jobnames.emlichheim_fitting_ops,
+    name=Jobnames.emlichheim_fitting,
     description="Job to fit noise cleaning transfer function for Emlichheim doppler extraction.",
 )
-def job_emlichheim_fitting_ops():
+def job_emlichheim_fitting():
     """Fit and log Emlichheim noise cleaning transfer function.
 
     This job collects sensor files, fits the noise cleaning model using
@@ -40,10 +40,10 @@ def job_emlichheim_fitting_ops():
 
 @job(
     hooks={failure_hook_cleanup_job_run_folder},
-    name=Jobnames.emlichheim_inference_ops,
+    name=Jobnames.emlichheim_inference,
     description="Job to extract features from EMAT doppler sensor data using noise cleaning model.",
 )
-def job_emlichheim_inference_ops() -> None:
+def job_emlichheim_inference() -> None:
     """Emlichheim inference op-based job for sensor-triggered execution.
 
     This job processes EMAT sensor files using a pre-trained noise cleaning

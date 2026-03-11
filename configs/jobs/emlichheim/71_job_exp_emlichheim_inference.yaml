@@ -1,14 +1,14 @@
 ops:
-  em_doppler_signals_processed:
+  process_doppler_signals_op:
     config:
       batch_size: 10
-  em_noise_cleaning_model:
+  load_noise_cleaning_model_op:
     config:
       alias: champion
       registered_model_name: ex-emlichheimnoisecleaning-Ptn0012-EM71_Doppler
       run_id: 3d8ad495c8fa45a788ab226a8c40c793
       version: 0
-  get_sensor_files:
+  collect_sensor_files_op:
     config:
       file_extension: .hdf5
       filter_string: doppler_2

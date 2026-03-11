@@ -4,7 +4,7 @@ from dagster._core.errors import DagsterInvalidPropertyError
 
 from dagster import OpExecutionContext, op
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
-from flowanalyzer.emlichheim.ops.doppler_evaluation import (
+from flowanalyzer.emlichheim.core.doppler_evaluation import (
     check_batch_size_doppler_data,
     get_nco_frequency,
     read_doppler_signals_from_hdf5,
