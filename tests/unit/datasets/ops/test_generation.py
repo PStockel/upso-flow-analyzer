@@ -17,7 +17,7 @@ from flowanalyzer.datasets.ops.normalization import (
 )
 from flowanalyzer.datasets.ops.preprocessing import preprocess_dataset_op
 from flowanalyzer.datasets.ops.reference import load_test_references_op
-from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
+from flowanalyzer.fingerprint.core.normalization import BscanNormalizationParams
 from flowanalyzer.utils.filenames import Dirnames
 
 

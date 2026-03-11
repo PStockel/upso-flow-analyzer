@@ -26,11 +26,11 @@ from flowanalyzer.utils.filenames import Jobnames
 
 
 @job(
-    name=Jobnames.fp_model_onnx_export_ops,
+    name=Jobnames.fp_model_onnx_export,
     description="Job to export a registered fingerprint model to ONNX format. "
     "Includes benchmarking PyTorch vs ONNX and validation of exported models.",
 )
-def job_fp_model_export_onnx_ops():
+def job_fp_model_export_onnx():
     """Export fingerprint model to ONNX format with benchmarking and validation.
 
     This job performs the complete ONNX export pipeline:

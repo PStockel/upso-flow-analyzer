@@ -50,7 +50,7 @@ class TestLoadFingerprintModelOp:
         mock_get_model.return_value = mock_model
 
         # Mock Jobnames to avoid job_def access
-        mock_jobnames.fingerprint_inference_ops = "01_job_fingerprint_inference_ops"
+        mock_jobnames.fingerprint_inference = "01_job_fingerprint_inference"
 
         config = ModelConfig(
             registered_model_name="fp-test-model",
@@ -111,14 +111,14 @@ class TestLoadFingerprintModelOp:
         mock_get_model.return_value = mock_model
 
         # Set job name to inference job
-        mock_jobnames.fingerprint_inference_ops = "01_job_fingerprint_inference_ops"
+        mock_jobnames.fingerprint_inference = "01_job_fingerprint_inference"
         mock_get_run_config.return_value = {"test": "config"}
 
         config = ModelConfig(registered_model_name="fp-test-model")
 
         # Mock job_def to return inference job name
         mock_job_def = MagicMock()
-        mock_job_def.name = "01_job_fingerprint_inference_ops"
+        mock_job_def.name = "01_job_fingerprint_inference"
 
         with patch.object(type(context), "job_def", property(lambda self: mock_job_def)):
             load_fingerprint_model_op(context, config)
@@ -147,13 +147,13 @@ class TestLoadFingerprintModelOp:
         mock_model.registered_name = "fp-test-model"
         mock_get_model.return_value = mock_model
 
-        mock_jobnames.fingerprint_inference_ops = "01_job_fingerprint_inference_ops"
+        mock_jobnames.fingerprint_inference = "01_job_fingerprint_inference"
 
         config = ModelConfig(registered_model_name="fp-test-model")
 
         # Mock job_def to return fitting job name (not inference)
         mock_job_def = MagicMock()
-        mock_job_def.name = "00_job_fingerprint_fitting_ops"
+        mock_job_def.name = "00_job_fingerprint_fitting"
 
         with patch.object(type(context), "job_def", property(lambda self: mock_job_def)):
             result = load_fingerprint_model_op(context, config)

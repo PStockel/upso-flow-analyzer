@@ -26,10 +26,10 @@ from flowanalyzer.utils.filenames import Jobnames
 
 @job(
     hooks={failure_hook_cleanup_job_run_folder},
-    name=Jobnames.fingerprint_fitting_ops,
+    name=Jobnames.fingerprint_fitting,
     description="Job to fit normalization parameters for fingerprint model on new sensor data. ",
 )
-def job_fingerprint_fitting_ops():
+def job_fingerprint_fitting():
     """Fit normalization parameters for fingerprint model on new sensor data."""
     fp_model = load_fingerprint_model_op()
     sensor_files = collect_sensor_files_op()
@@ -49,12 +49,12 @@ def job_fingerprint_fitting_ops():
 
 @job(
     hooks={failure_hook_cleanup_job_run_folder},
-    name=Jobnames.fingerprint_inference_ops,
+    name=Jobnames.fingerprint_inference,
     description="Job to compute fingerprints from EMAT sensor data using a fitted model. "
     "Supports sensor-triggered execution with different configurations running "
     "concurrently",
 )
-def job_fingerprint_inference_ops():
+def job_fingerprint_inference():
     """Compute fingerprints from EMAT sensor data using a fitted model.
 
     This job supports sensor-triggered execution with different configurations

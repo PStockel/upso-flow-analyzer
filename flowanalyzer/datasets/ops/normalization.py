@@ -8,8 +8,8 @@ from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datasets.configs import (
     DatasetPipelineConfig,
 )
-from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
-from flowanalyzer.fingerprint.ops.normalizationbatched import fit_normalization_in_batches
+from flowanalyzer.fingerprint.core.normalization import BscanNormalizationParams
+from flowanalyzer.fingerprint.core.normalizationbatched import fit_normalization_in_batches
 from flowanalyzer.utils.ioutils import check_batch_size_for_bscan
 
 

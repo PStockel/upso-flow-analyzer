@@ -63,7 +63,7 @@ def collect_embedding_files_op(
     else:
         data_storage = context.resources.output_storage
         sub_directory = Path(
-            *[Jobnames.fingerprint_inference_ops, Dirnames.embedding],
+            *[Jobnames.fingerprint_inference, Dirnames.embedding],
         )
         context.log.info(
             f"Collecting embedding files from {Path(*[data_storage.base_path, sub_directory])!s}",

@@ -1,14 +1,14 @@
 ops:
-  fp_fingerprints:
+  compute_fingerprints_op:
     config:
       batch_size: 5
-  fp_model:
+  load_fingerprint_model_op:
     config:
       alias: champion
       registered_model_name: bb-pretrainedresnet
       run_id: ''
       version: 0
-  get_sensor_files:
+  collect_sensor_files_op:
     config:
       file_extension: .hdf5
       filter_string: mux_config

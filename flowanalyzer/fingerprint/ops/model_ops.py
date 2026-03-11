@@ -62,7 +62,7 @@ def load_fingerprint_model_op(
     )
 
     # Validate sensor/experiment IDs for inference jobs
-    if context.job_def.name == Jobnames.fingerprint_inference_ops:
+    if context.job_def.name == Jobnames.fingerprint_inference:
         run_config = get_run_config(context)
         check_sensorid_and_experimentid(
             run_config=run_config, model_name=fingerprint_model.registered_name

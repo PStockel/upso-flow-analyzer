@@ -1,14 +1,14 @@
 ops:
-  fp_model:
+  load_fingerprint_model_op:
     config:
       alias: champion
       registered_model_name: bb-pretrainedresnet
       run_id: ''
       version: 0
-  fp_model_logged:
+  log_fingerprint_model_op:
     config:
       register_model: false
-  get_sensor_files:
+  collect_sensor_files_op:
     config:
       file_extension: .hdf5
       filter_string: mux_config

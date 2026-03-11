@@ -14,9 +14,9 @@ from flowanalyzer.data.sensor.embedding import save_embeddings_to_hdf5
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.fingerprint.configs import FingerprintProcessingConfig
-from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
-from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
-from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
+from flowanalyzer.fingerprint.core.cleaning import clean_emat_sensor_data
+from flowanalyzer.fingerprint.core.normalization import BscanNormalizationParams
+from flowanalyzer.fingerprint.core.sampling import sample_emat_sensor_data
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.utils.ioutils import check_batch_size_for_file
 from flowanalyzer.versioning.utils import load_config_from_run, load_parameters_from_run

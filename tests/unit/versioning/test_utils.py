@@ -20,7 +20,7 @@ from flowanalyzer.data.configs import (
     LoadMeasurementsConfig,
     SamplingConfig,
 )
-from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
+from flowanalyzer.fingerprint.core.normalization import BscanNormalizationParams
 from flowanalyzer.resources import ResourceConfig
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 from flowanalyzer.versioning.utils import get_config_path, save_config_to_run, save_parameter_to_run

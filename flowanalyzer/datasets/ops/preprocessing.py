@@ -21,9 +21,9 @@ from flowanalyzer.datasets.ops.datasetmetadata import (
 )
 from flowanalyzer.datasets.ops.utils import get_batch_list, get_dataset_config_dict
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
-from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
-from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
+from flowanalyzer.fingerprint.core.cleaning import clean_emat_sensor_data
+from flowanalyzer.fingerprint.core.normalization import BscanNormalizationParams
+from flowanalyzer.fingerprint.core.sampling import sample_emat_sensor_data
 from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.ioutils import check_batch_size_for_file
 

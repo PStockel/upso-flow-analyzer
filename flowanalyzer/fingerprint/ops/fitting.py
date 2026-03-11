@@ -21,8 +21,8 @@ from flowanalyzer.data.configs import (
 from flowanalyzer.data.sensor.bscan import BscanSampler, RawBscanDataset, collate_skip_none
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.fingerprint.configs import FPPreprocessingConfig
-from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
-from flowanalyzer.fingerprint.ops.normalizationbatched import fit_normalization_in_batches
+from flowanalyzer.fingerprint.core.normalization import BscanNormalizationParams
+from flowanalyzer.fingerprint.core.normalizationbatched import fit_normalization_in_batches
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.utils.ioutils import check_batch_size_for_bscan
 from flowanalyzer.versioning.utils import load_config_from_run, load_parameters_from_run

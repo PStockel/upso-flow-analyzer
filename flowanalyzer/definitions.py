@@ -64,40 +64,13 @@ from flowanalyzer.emlichheim.assets import (
     em_noise_cleaning_model,
 )
 from flowanalyzer.emlichheim.jobs import job_emlichheim_fitting_ops, job_emlichheim_inference_ops
-from flowanalyzer.export.assets_decoder import (
-    ox_decoder,
-    ox_decoder_benchmark,
-    ox_reconstructed_bscans,
-)
-from flowanalyzer.export.assets_encoder import (
-    ox_embeddings,
-    ox_embeddings_validation,
-    ox_encoder,
-    ox_encoder_benchmark,
-)
-from flowanalyzer.export.assets_preparation import (
-    ox_bscans_channeled,
-    ox_export_dir,
-    ox_model_parameters,
-    ox_model_routines,
-    ox_prepare_export,
-)
-from flowanalyzer.export.jobs import job_fp_model_export_onnx_ops
+from flowanalyzer.export.jobs import job_fp_model_export_onnx
 from flowanalyzer.features.assets import datahandler_features
 from flowanalyzer.features.jobs import job_datahandler_emulation_ops
-from flowanalyzer.fingerprint.assets import (
-    fp_model,
-)
-from flowanalyzer.fingerprint.assets_fitting import (
-    fp_model_logged,
-    fp_normalization_parameters,
-    fp_save_fitting_configs,
-)
-from flowanalyzer.fingerprint.assets_inference import fp_fingerprints
 from flowanalyzer.fingerprint.configs import FPPreprocessingConfig
 from flowanalyzer.fingerprint.jobs import (
-    job_fingerprint_fitting_ops,
-    job_fingerprint_inference_ops,
+    job_fingerprint_fitting,
+    job_fingerprint_inference,
 )
 from flowanalyzer.flowregime.assets import (
     fr_datahandler_files,
@@ -131,28 +104,7 @@ from flowanalyzer.utils.filenames import Jobnames
 # Asset job removed - using ops version only
 
 # FINGERPRINT
-job_fingerprint_fitting = define_asset_job(
-    name=Jobnames.fingerprint_fitting,
-    selection=[
-        get_sensor_files,
-        fp_save_fitting_configs,
-        fp_normalization_parameters,
-        fp_model,
-        fp_model_logged,
-    ],
-    description="Job to fit the parameters of the fingerprint pipeline to the sensor.",
-)
-
-job_fingerprint_inference = define_asset_job(
-    name=Jobnames.fingerprint_inference,
-    selection=[
-        sensor_configuration,
-        get_sensor_files,
-        fp_model,
-        fp_fingerprints,
-    ],
-    description="Job to calculate fingerprints from EMAT sensor input data.",
-)
+# Asset jobs removed - using ops versions only
 
 # AUTOCALIBRATION
 job_autocalibration_train = define_asset_job(
@@ -272,26 +224,7 @@ job_emlichheim_inference = define_asset_job(
 )
 
 # MODEL EXPORT TO ONNX
-job_fp_model_export_onnx = define_asset_job(
-    name=Jobnames.fp_model_onnx_export,
-    selection=[
-        get_sensor_files,
-        fp_model,
-        ox_export_dir,
-        ox_model_parameters,
-        ox_model_routines,
-        ox_bscans_channeled,
-        ox_prepare_export,
-        ox_encoder,
-        ox_decoder,
-        ox_encoder_benchmark,
-        ox_decoder_benchmark,
-        ox_embeddings,
-        ox_reconstructed_bscans,
-        ox_embeddings_validation,
-    ],
-    description="Job to export a registered fingerprint model to ONNX format.",
-)
+# Asset job removed - using ops version only
 
 
 def get_job_list():
@@ -301,9 +234,7 @@ def get_job_list():
         job_generate_dataset_ops,
         job_backbone_training,
         job_fingerprint_fitting,
-        job_fingerprint_fitting_ops,
         job_fingerprint_inference,
-        job_fingerprint_inference_ops,
         job_preprocess_reference,
         job_preprocess_gaslift,
         job_autocalibration_train,
@@ -322,7 +253,6 @@ def get_job_list():
         job_flowfeature_fitting_ops,
         job_flowfeature_inference_ops,
         job_fp_model_export_onnx,
-        job_fp_model_export_onnx_ops,
         job_feature_fitting,
         job_feature_inference,
     ]
@@ -352,12 +282,6 @@ def get_assets_list():
     """returns a list of all assets"""
 
     return [
-        # FINGERPRINT ASSETS
-        fp_model,
-        fp_save_fitting_configs,
-        fp_normalization_parameters,
-        fp_model_logged,
-        fp_fingerprints,
         # AUTOCALIBRATION ASSETS
         ac_embedding_files,
         ac_embeddings_loaded,
@@ -393,19 +317,6 @@ def get_assets_list():
         fr_flowfeature,
         # DATAHANDLER ASSETS
         datahandler_features,
-        # FP to ONNX export
-        ox_export_dir,
-        ox_model_parameters,
-        ox_model_routines,
-        ox_bscans_channeled,
-        ox_prepare_export,
-        ox_encoder,
-        ox_decoder,
-        ox_encoder_benchmark,
-        ox_decoder_benchmark,
-        ox_embeddings,
-        ox_reconstructed_bscans,
-        ox_embeddings_validation,
         # OTHER ASSETS
         sensor_configuration,
         get_sensor_files,

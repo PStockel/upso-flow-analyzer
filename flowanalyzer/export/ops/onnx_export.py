@@ -23,12 +23,12 @@ from flowanalyzer.export.configs import (
     ExportConfig,
     TorchOnnxArenaConfig,
 )
-from flowanalyzer.export.ops.pytorchexport import PytorchToOnnxExporter
+from flowanalyzer.export.core.pytorchexport import PytorchToOnnxExporter
 from flowanalyzer.export.utils import plot_differences_histogram, plot_embedding_equality_matrix
 from flowanalyzer.fingerprint.configs import FingerprintProcessingConfig
-from flowanalyzer.fingerprint.ops.cleaning import clean_emat_sensor_data
-from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
-from flowanalyzer.fingerprint.ops.sampling import sample_emat_sensor_data
+from flowanalyzer.fingerprint.core.cleaning import clean_emat_sensor_data
+from flowanalyzer.fingerprint.core.normalization import BscanNormalizationParams
+from flowanalyzer.fingerprint.core.sampling import sample_emat_sensor_data
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.modelexportutils import get_onnx_model_path
 from flowanalyzer.model.onnxutils import load_onnx_session, run_onnx_inference

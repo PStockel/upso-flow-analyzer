@@ -9,7 +9,7 @@ import torch
 
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
-from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
+from flowanalyzer.fingerprint.core.normalization import BscanNormalizationParams
 from flowanalyzer.model.fingerprint.ematresnetautoencoder import EmatResNetAutoEncoder
 
 # ---------------- HDF5 Mock Helpers (extracted to reduce fixture complexity) ---------------- #
