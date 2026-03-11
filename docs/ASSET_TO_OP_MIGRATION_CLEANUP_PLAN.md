@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document outlines the **Phase 2 cleanup strategy** for the upso-flow-analyzer repository after all 16 op-based jobs have been successfully implemented and tested. The cleanup removes obsolete asset-based infrastructure, renames `_ops` suffixes, and separates operations from business logic functions.
+This document outlines the **Phase 2 cleanup strategy** for the upso-flow-analyzer repository after all 16 op-based jobs have been successfully implemented and tested. The cleanup removes obsolete asset-based infrastructure, renames `_ops` suffixes, and separates Dagster operations from core business logic.
 
 **Status**: All 16 op-based jobs are implemented ✅\
 **Goal**: Complete cleanup to finalize the asset-to-op migration
@@ -17,9 +17,9 @@ ______________________________________________________________________
 1. **20 asset files** (`assets*.py`) across 9 domains
 1. **16 `_ops` suffixes** from job names (functions, constants, strings)
 1. **121 `_ops` references** across 23 files + 1 config YAML rename
-1. **24 pure function files** moved from `ops/` to `functions/` subdirectories
-1. **2 mixed files** split: ops stay in `ops/`, functions move to `functions/`
-1. **Test files restructured** to mirror the `functions/` directory layout
+1. **24 pure core logic files** moved from `ops/` to `core/` subdirectories
+1. **2 mixed files** split: ops stay in `ops/`, core logic moves to `core/`
+1. **Test files restructured** to mirror the `core/` directory layout
 1. **2 OpConfig class names** updated to remove `Op` infix
 
 ### What Stays Unchanged
@@ -27,7 +27,7 @@ ______________________________________________________________________
 - **All 55 `@op` function names** (already use correct `_op` singular suffix)
 - **Module filenames** `model_ops.py` and `sensor_ops.py` (descriptive names)
 - **Non-ops Jobnames constants** used as directory path segments (prevents data migration)
-- **All business logic** (functions just move location, no code changes)
+- **All core business logic** (classes and functions just move location, no code changes)
 
 ______________________________________________________________________
 
@@ -37,28 +37,30 @@ ______________________________________________________________________
 
 The cleanup is organized into **8 execution clusters** based on dependency relationships to avoid partial/dangling removals:
 
-| Cluster | Scope               | Phases     | Key Actions                                          |
-| ------- | ------------------- | ---------- | ---------------------------------------------------- |
-| **0**   | Pre-cleanup         | -          | Rename `OpConfig` classes                            |
-| **1**   | Standalone          | 2, 8, 9    | Remove assets, rename `_ops`, separate ops/functions |
-| **2**   | Fingerprint/Export  | 3, 4, 14   | Same + migrate 2 asset test files                    |
-| **3**   | Autocalibration     | 5, 6, 7    | Same + delete 4 shared asset files                   |
-| **4**   | Emlichheim          | 11, 12     | Same + delete shared asset files                     |
-| **5**   | Features/Flowregime | 13, 15, 16 | Same + rename config YAML                            |
-| **6**   | Ops-only            | 1, 10      | Just `_ops` suffix removal                           |
-| **7**   | Infrastructure      | -          | Remove `get_assets_list()`, clean imports            |
+| Cluster | Scope               | Phases     | Key Actions                                     |
+| ------- | ------------------- | ---------- | ----------------------------------------------- |
+| **0**   | Pre-cleanup         | -          | Rename `OpConfig` classes                       |
+| **1**   | Standalone          | 2, 8, 9    | Remove assets, rename `_ops`, separate ops/core |
+| **2**   | Fingerprint/Export  | 3, 4, 14   | Same + migrate 2 asset test files               |
+| **3**   | Autocalibration     | 5, 6, 7    | Same + delete 4 shared asset files              |
+| **4**   | Emlichheim          | 11, 12     | Same + delete shared asset files                |
+| **5**   | Features/Flowregime | 13, 15, 16 | Same + rename config YAML                       |
+| **6**   | Ops-only            | 1, 10      | Just `_ops` suffix removal                      |
+| **7**   | Infrastructure      | -          | Remove `get_assets_list()`, clean imports       |
 
 ### Commit & Test Strategy
 
 - **One commit per cluster** (8 total commits)
 - **Run full test suite** after each cluster
-- **Move test files** to mirror `functions/` structure
+- **Move test files** to mirror `core/` structure
 
 ______________________________________________________________________
 
 ## Detailed Cluster Plans
 
 ### Cluster 0: Pre-cleanup (OpConfig Renaming)
+
+> **Detailed plan:** [migration/cleanup/cluster_0_opconfig_renaming.md](migration/cleanup/cluster_0_opconfig_renaming.md)
 
 **Files to modify:**
 
@@ -74,6 +76,8 @@ ______________________________________________________________________
 ______________________________________________________________________
 
 ### Cluster 1: Standalone Phases (2, 8, 9)
+
+> **Detailed plan:** [migration/cleanup/cluster_1_standalone.md](migration/cleanup/cluster_1_standalone.md)
 
 **Phases:** Backbone Training (2), Preprocess Reference (8), Preprocess Gaslift (9)
 
@@ -97,16 +101,18 @@ ______________________________________________________________________
 - Job files: `preprocess_reference/jobs.py`, `preprocess_gaslift/jobs.py`
 - Test files: update imports and hardcoded strings
 
-**Ops/functions separation:**
+**Ops/core separation:**
 
-- `backbone/ops/` - Move 2 function files to `backbone/functions/`
-- `preprocess_reference/ops/` - Move 6 function files to `preprocess_reference/functions/`
+- `backbone/ops/` - Move 2 core logic files to `backbone/core/`
+- `preprocess_reference/ops/` - Move 6 core logic files to `preprocess_reference/core/`
 - `preprocess_gaslift/ops/` - No separation needed (pure ops)
 - Update test files to mirror structure
 
 ______________________________________________________________________
 
 ### Cluster 2: Fingerprint + Export (3, 4, 14)
+
+> **Detailed plan:** [migration/cleanup/cluster_2_fingerprint_export.md](migration/cleanup/cluster_2_fingerprint_export.md)
 
 **Phases:** Fingerprint Fitting (3), Fingerprint Inference (4), FP Model Export (14)
 
@@ -116,9 +122,9 @@ ______________________________________________________________________
 
 **Asset jobs to remove:**
 
-- `job_fingerprint_fitting` (lines 150-164)
-- `job_fingerprint_inference` (lines 165-176)
-- `job_fp_model_export_onnx` (lines 285-299)
+- `job_fingerprint_fitting` (lines 133-144)
+- `job_fingerprint_inference` (lines 146-155)
+- `job_fp_model_export_onnx` (lines 275-294)
 
 **Asset files to delete:**
 
@@ -137,15 +143,17 @@ ______________________________________________________________________
 
 - Fingerprint jobs, export jobs, sensor references, test files, runtime logic
 
-**Ops/functions separation:**
+**Ops/core separation:**
 
-- `fingerprint/ops/` - Move 5 function files to `fingerprint/functions/`
-- `export/ops/` - Move 1 function file to `export/functions/`
-- Handle 1 mixed file: `fingerprint/ops/fitting.py` (split helper function)
+- `fingerprint/ops/` - Move 5 core logic files to `fingerprint/core/`
+- `export/ops/` - Move 1 core logic file to `export/core/`
+- Handle 1 mixed file: `fingerprint/ops/fitting.py` (split helper function to core)
 
 ______________________________________________________________________
 
 ### Cluster 3: Autocalibration (5, 6, 7)
+
+> **Detailed plan:** [migration/cleanup/cluster_3_autocalibration.md](migration/cleanup/cluster_3_autocalibration.md)
 
 **Phases:** AC Train (5), AC Inference (6), AC Test (7)
 
@@ -166,14 +174,16 @@ ______________________________________________________________________
 
 - Autocalibration jobs, sensor references, runtime logic checks
 
-**Ops/functions separation:**
+**Ops/core separation:**
 
-- `autocalibration/ops/` - Move 12 function files (+ preprocessing subdir) to `functions/`
-- Handle 1 mixed file: `inference.py` (split `_save_inference_results` helper)
+- `autocalibration/ops/` - Move 12 core logic files (+ preprocessing subdir) to `core/`
+- Handle 1 mixed file: `inference.py` (split `_save_inference_results` helper to core)
 
 ______________________________________________________________________
 
 ### Cluster 4: Emlichheim (11, 12)
+
+> **Detailed plan:** [migration/cleanup/cluster_4_emlichheim.md](migration/cleanup/cluster_4_emlichheim.md)
 
 **Phases:** Emlichheim Fitting (11), Emlichheim Inference (12)
 
@@ -190,13 +200,15 @@ ______________________________________________________________________
 
 - Emlichheim jobs, sensor references
 
-**Ops/functions separation:**
+**Ops/core separation:**
 
-- `emlichheim/ops/` - Move 2 function files to `emlichheim/functions/`
+- `emlichheim/ops/` - Move 2 core logic files to `emlichheim/core/`
 
 ______________________________________________________________________
 
 ### Cluster 5: Features + Flowregime (13, 15, 16)
+
+> **Detailed plan:** [migration/cleanup/cluster_5_features_flowregime.md](migration/cleanup/cluster_5_features_flowregime.md)
 
 **Phases:** Features/Datahandler (13), Flowfeature Fitting (15), Flowfeature Inference (16)
 
@@ -222,14 +234,16 @@ ______________________________________________________________________
 
 - Features jobs, flowregime jobs, sensor references, YAML filename
 
-**Ops/functions separation:**
+**Ops/core separation:**
 
-- `features/ops/` - Move 2 function files to `features/functions/`
-- `flowregime/ops/` - Move 1 function file to `flowregime/functions/`
+- `features/ops/` - Move 2 core logic files to `features/core/`
+- `flowregime/ops/` - Move 1 core logic file to `flowregime/core/`
 
 ______________________________________________________________________
 
 ### Cluster 6: Ops-only Phases (1, 10)
+
+> **Detailed plan:** [migration/cleanup/cluster_6_ops_only.md](migration/cleanup/cluster_6_ops_only.md)
 
 **Phases:** Dataset Generation (1), Pretrained Backbone (10)
 
@@ -240,11 +254,13 @@ ______________________________________________________________________
 - Dataset generation job (4 sites)
 - Pretrained backbone job (5 sites)
 - No asset files to delete
-- No ops/functions separation needed
+- No ops/core separation needed
 
 ______________________________________________________________________
 
 ### Cluster 7: Final Infrastructure Cleanup
+
+> **Detailed plan:** [migration/cleanup/cluster_7_infrastructure.md](migration/cleanup/cluster_7_infrastructure.md)
 
 **Remove asset infrastructure:**
 
@@ -265,9 +281,9 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
-## Ops/Functions File Classification
+## Ops/Core File Classification
 
-### Files Moving from `ops/` to `functions/`
+### Files Moving from `ops/` to `core/`
 
 | Domain               | Files Moving              | Mixed Files (Split)               | Stay in ops/ |
 | -------------------- | ------------------------- | --------------------------------- | ------------ |
@@ -281,13 +297,13 @@ ______________________________________________________________________
 | flowregime           | 1 file                    | -                                 | 3 ops files  |
 | preprocess_reference | 6 files                   | -                                 | 1 ops file   |
 
-**Total:** 24 pure function files + 3 helpers from mixed files = 27 files moving
+**Total:** 24 pure core logic files + 3 helpers from mixed files = 27 files moving
 
 ### Test File Restructuring
 
-Test files that test function files will move to mirror the production structure:
+Test files that test core logic files will move to mirror the production structure:
 
-- `tests/unit/<domain>/ops/test_<function_file>.py` → `tests/unit/<domain>/functions/test_<function_file>.py`
+- `tests/unit/<domain>/ops/test_<core_file>.py` → `tests/unit/<domain>/core/test_<core_file>.py`
 - Tests for ops stay in `tests/unit/<domain>/ops/`
 
 ______________________________________________________________________
@@ -316,7 +332,7 @@ ______________________________________________________________________
 
 - **Test after each cluster** to catch issues early
 - **Preserve exception chains** when updating error handling
-- **Maintain exact function signatures** when moving files
+- **Maintain exact function and class signatures** when moving files
 - **Keep import paths absolute** when restructuring
 
 ### Rollback Plan
@@ -338,7 +354,7 @@ Final validation:
 
 - [ ] Asset jobs completely removed
 - [ ] All `_ops` suffixes removed
-- [ ] Functions properly separated from ops
+- [ ] Core logic properly separated from ops
 - [ ] Test structure mirrors production structure
 - [ ] All 4 sensors reference correct job names
 
@@ -347,10 +363,10 @@ ______________________________________________________________________
 ## Post-Cleanup Benefits
 
 1. **Clean job names**: No more `_ops` suffixes cluttering the interface
-1. **Clear separation**: Business logic in `functions/`, Dagster ops in `ops/`
+1. **Clear separation**: Core business logic in `core/`, Dagster ops in `ops/`
 1. **Simplified definitions**: Only ops infrastructure, no asset boilerplate
 1. **Consistent structure**: All 16 jobs follow identical patterns
-1. **Maintainable codebase**: Function files can be imported and tested independently
+1. **Maintainable codebase**: Core logic files can be imported and tested independently
 
 ______________________________________________________________________
 
@@ -359,7 +375,7 @@ ______________________________________________________________________
 Estimated time per cluster:
 
 - **Cluster 0**: 30 minutes (config renames)
-- **Clusters 1-5**: 45-60 minutes each (asset removal + ops/functions separation)
+- **Clusters 1-5**: 45-60 minutes each (asset removal + ops/core separation)
 - **Cluster 6**: 20 minutes (suffix removal only)
 - **Cluster 7**: 30 minutes (infrastructure cleanup)
 
