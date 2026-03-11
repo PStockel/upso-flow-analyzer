@@ -1,5 +1,5 @@
 ops:
-  fr_datahandler_files:
+  collect_datahandler_files_op:
     config:
       file_extension: .hdf5
       filter_string: mux_config
@@ -15,3 +15,6 @@ resources:
     config:
       experiment_id: LCU_Foster_Separator_801
       sensor_id: rofm-n01-0006
+  mlflow_resource:
+    config:
+      tracking_uri: databricks

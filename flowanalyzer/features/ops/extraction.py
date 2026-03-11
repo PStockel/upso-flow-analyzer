@@ -12,8 +12,8 @@ from dagster import OpExecutionContext, op
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.features.config import DataHandlerConfig
-from flowanalyzer.features.ops.data import read_state_data_from_hdf5
-from flowanalyzer.features.ops.mpfconfig import fetch_mpf_config_from_api
+from flowanalyzer.features.core.data import read_state_data_from_hdf5
+from flowanalyzer.features.core.mpfconfig import fetch_mpf_config_from_api
 from flowanalyzer.utils.filenames import Jobnames
 
 

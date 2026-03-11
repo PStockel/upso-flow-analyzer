@@ -11,10 +11,10 @@ from flowanalyzer.utils.filenames import Jobnames
 
 
 @job(
-    name=Jobnames.datahandler_emulation_ops,
+    name=Jobnames.datahandler_emulation,
     description="Job to emulate hu-apps datahandler to extract features from EMAT sensor data.",
 )
-def job_datahandler_emulation_ops():
+def job_datahandler_emulation():
     """Extract features from EMAT sensor files using datahandler emulation.
 
     This job collects sensor files and processes them through the

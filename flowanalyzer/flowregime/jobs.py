@@ -14,10 +14,10 @@ from flowanalyzer.utils.filenames import Jobnames
 
 
 @job(
-    name=Jobnames.flowfeature_fitting_ops,
+    name=Jobnames.flowfeature_fitting,
     description="Job to fit FlowFeatureModel on datahandler direct signal data.",
 )
-def job_flowfeature_fitting_ops():
+def job_flowfeature_fitting():
     """Fit FlowFeatureModel on direct signal data from datahandler outputs.
 
     This job collects datahandler result files, extracts direct signal
@@ -29,10 +29,10 @@ def job_flowfeature_fitting_ops():
 
 
 @job(
-    name=Jobnames.flowfeature_inference_ops,
+    name=Jobnames.flowfeature_inference,
     description="Job to generate flow features using trained FlowFeatureModel.",
 )
-def job_flowfeature_inference_ops():
+def job_flowfeature_inference():
     """Generate flow features from datahandler outputs using trained model.
 
     This job collects datahandler result files, extracts direct signal

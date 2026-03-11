@@ -7,7 +7,7 @@ from flowanalyzer.automation.utils import update_processed_timestamps
 from flowanalyzer.data.flow.feature import save_features_to_parquet
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.flowregime.configs import FlowFeatureConfig, ModelConfig
-from flowanalyzer.flowregime.ops.plotting import log_features_plot
+from flowanalyzer.flowregime.core.plotting import log_features_plot
 from flowanalyzer.model.flowregime.flowfeaturemodel import FlowFeatureModel
 from flowanalyzer.model.utils import get_model_from_class
 

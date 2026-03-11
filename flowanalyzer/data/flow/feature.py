@@ -14,7 +14,7 @@ from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.features.ops.data import (
+from flowanalyzer.features.core.data import (
     read_result_data_feature_from_hdf5,
     read_result_data_from_hdf5,
 )

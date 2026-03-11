@@ -1,13 +1,12 @@
 """Asset and job definitions for the flowanalyzer"""
 
-from dagster import Definitions, define_asset_job
+from dagster import Definitions
 from flowanalyzer.autocalibration.jobs import (
     job_autocalibration_inference,
     job_autocalibration_test,
     job_autocalibration_train,
 )
 from flowanalyzer.automation.assets import sensor_configuration
-from flowanalyzer.automation.flowregime import flowfeature_sensor_partitions
 from flowanalyzer.automation.sensors import (
     autocalibration_inference_sensor,
     emlichheim_inference_sensor,
@@ -26,22 +25,15 @@ from flowanalyzer.datasets.configs import DatasetPipelineConfig
 from flowanalyzer.datasets.jobs import job_generate_dataset_ops
 from flowanalyzer.emlichheim.jobs import job_emlichheim_fitting, job_emlichheim_inference
 from flowanalyzer.export.jobs import job_fp_model_export_onnx
-from flowanalyzer.features.assets import datahandler_features
-from flowanalyzer.features.jobs import job_datahandler_emulation_ops
+from flowanalyzer.features.jobs import job_datahandler_emulation
 from flowanalyzer.fingerprint.configs import FPPreprocessingConfig
 from flowanalyzer.fingerprint.jobs import (
     job_fingerprint_fitting,
     job_fingerprint_inference,
 )
-from flowanalyzer.flowregime.assets import (
-    fr_datahandler_files,
-    fr_direct_signals_loaded,
-)
-from flowanalyzer.flowregime.assets_fitting import fr_model
-from flowanalyzer.flowregime.assets_inference import fr_flowfeature, fr_loaded_model
 from flowanalyzer.flowregime.jobs import (
-    job_flowfeature_fitting_ops,
-    job_flowfeature_inference_ops,
+    job_flowfeature_fitting,
+    job_flowfeature_inference,
 )
 from flowanalyzer.preprocess_gaslift.jobs import job_preprocess_gaslift
 from flowanalyzer.preprocess_reference.jobs import job_preprocess_reference
@@ -71,38 +63,10 @@ from flowanalyzer.utils.filenames import Jobnames
 # Asset jobs removed - using ops versions only
 
 # FEATURE EXTRACTION
-job_datahandler_emulation = define_asset_job(
-    name=Jobnames.datahandler_emulation,
-    selection=[get_sensor_files, datahandler_features],
-    description="Job to emulate hu-apps datahandler to extract features.",
-)
-
+# Asset job removed - using ops version only
 
 # FLOWREGIME ESTIMATION
-job_feature_fitting = define_asset_job(
-    name=Jobnames.flowfeature_fitting,
-    selection=[
-        fr_datahandler_files,
-        fr_direct_signals_loaded,
-        fr_model,
-    ],
-    partitions_def=flowfeature_sensor_partitions,
-    description="Job to fit flow features from datahandler results.",
-)
-
-job_feature_inference = define_asset_job(
-    name=Jobnames.flowfeature_inference,
-    selection=[
-        sensor_configuration,
-        fr_datahandler_files,
-        fr_direct_signals_loaded,
-        fr_loaded_model,
-        fr_flowfeature,
-    ],
-    partitions_def=flowfeature_sensor_partitions,
-    description="Job to estimate flow features from datahandler results.",
-)
-
+# Asset jobs removed - using ops versions only
 
 # MODEL EXPORT TO ONNX
 # Asset job removed - using ops version only
@@ -125,12 +89,9 @@ def get_job_list():
         job_emlichheim_fitting,
         job_emlichheim_inference,
         job_datahandler_emulation,
-        job_datahandler_emulation_ops,
-        job_flowfeature_fitting_ops,
-        job_flowfeature_inference_ops,
+        job_flowfeature_fitting,
+        job_flowfeature_inference,
         job_fp_model_export_onnx,
-        job_feature_fitting,
-        job_feature_inference,
     ]
 
 
@@ -158,14 +119,6 @@ def get_assets_list():
     """returns a list of all assets"""
 
     return [
-        # FLOWREGIME ASSETS
-        fr_datahandler_files,
-        fr_model,
-        fr_loaded_model,
-        fr_direct_signals_loaded,
-        fr_flowfeature,
-        # DATAHANDLER ASSETS
-        datahandler_features,
         # OTHER ASSETS
         sensor_configuration,
         get_sensor_files,
