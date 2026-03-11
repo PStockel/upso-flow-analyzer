@@ -14,10 +14,10 @@ from flowanalyzer.utils.filenames import Jobnames
 
 
 @job(
-    name=Jobnames.dataset_generation_ops,
+    name=Jobnames.dataset_generation,
     description="Job to generate datasets for backbone training.",
 )
-def job_generate_dataset_ops():
+def job_generate_dataset():
     """Generate preprocessed datasets from EMAT sensor data.
 
     Collects sensor files, computes normalization parameters, preprocesses the data

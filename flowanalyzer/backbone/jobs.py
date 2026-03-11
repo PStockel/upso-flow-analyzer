@@ -38,9 +38,9 @@ def job_backbone_training():
 
 
 @job(
-    name=Jobnames.register_pretrained_backbone_ops,
+    name=Jobnames.register_pretrained_backbone,
     description="Register pretrained backbone model to MLflow.",
 )
-def job_register_pretrained_backbone_ops():
+def job_register_pretrained_backbone():
     """Register pretrained backbone model for fingerprint calculation."""
     register_pretrained_backbone_op()

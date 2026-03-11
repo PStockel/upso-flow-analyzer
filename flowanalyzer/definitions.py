@@ -18,11 +18,11 @@ from flowanalyzer.automation.sensors import (
 )
 from flowanalyzer.backbone.jobs import (
     job_backbone_training,
-    job_register_pretrained_backbone_ops,
+    job_register_pretrained_backbone,
 )
 from flowanalyzer.data.assets import get_sensor_files
 from flowanalyzer.datasets.configs import DatasetPipelineConfig
-from flowanalyzer.datasets.jobs import job_generate_dataset_ops
+from flowanalyzer.datasets.jobs import job_generate_dataset
 from flowanalyzer.emlichheim.jobs import job_emlichheim_fitting, job_emlichheim_inference
 from flowanalyzer.export.jobs import job_fp_model_export_onnx
 from flowanalyzer.features.jobs import job_datahandler_emulation
@@ -76,7 +76,7 @@ def get_job_list():
     """returns a list of all jobs"""
 
     return [
-        job_generate_dataset_ops,
+        job_generate_dataset,
         job_backbone_training,
         job_fingerprint_fitting,
         job_fingerprint_inference,
@@ -85,7 +85,7 @@ def get_job_list():
         job_autocalibration_train,
         job_autocalibration_inference,
         job_autocalibration_test,
-        job_register_pretrained_backbone_ops,
+        job_register_pretrained_backbone,
         job_emlichheim_fitting,
         job_emlichheim_inference,
         job_datahandler_emulation,
