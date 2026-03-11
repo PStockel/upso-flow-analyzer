@@ -18,10 +18,10 @@ from flowanalyzer.utils.filenames import Jobnames
 
 
 @job(
-    name=Jobnames.backbone_training_ops,
+    name=Jobnames.backbone_training,
     description="Job to train and evaluate backbone model for fingerprint calculation.",
 )
-def job_backbone_training_ops():
+def job_backbone_training():
     """Train and evaluate backbone model for fingerprint calculation"""
     train_metadata, test_metadata, val_metadata = load_datasets_metadata_op()
 

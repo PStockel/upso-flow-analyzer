@@ -11,7 +11,7 @@ import pandas as pd
 
 from dagster import build_op_context
 from flowanalyzer.preprocess_gaslift.configs import LoadRawGasliftConfig
-from flowanalyzer.preprocess_gaslift.jobs import job_preprocess_gaslift_ops
+from flowanalyzer.preprocess_gaslift.jobs import job_preprocess_gaslift
 from flowanalyzer.preprocess_gaslift.ops.preprocessing import (
     align_time_gaslift_op,
     load_raw_gaslift_op,
@@ -233,7 +233,7 @@ def test_gaslift_preprocessing_job_completes_successfully_end_to_end(
     }
 
     # Execute the complete job (no mocking - real end-to-end)
-    result = job_preprocess_gaslift_ops.execute_in_process(
+    result = job_preprocess_gaslift.execute_in_process(
         run_config=run_config, resources=gaslift_resources
     )
 
@@ -243,7 +243,7 @@ def test_gaslift_preprocessing_job_completes_successfully_end_to_end(
     # Verify output directory structure
     # When executed through job (not direct op invocation), files save to:
     # {base_path}/{job_name}/cleaned_gaslift/
-    job_name = "11_job_preprocess_gaslift_ops"
+    job_name = "11_job_preprocess_gaslift"
     cleaned_dir = Path(gaslift_output_storage.base_path) / job_name / "cleaned_gaslift"
     assert cleaned_dir.exists(), f"Output directory must exist: {cleaned_dir}"
 

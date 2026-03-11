@@ -23,11 +23,11 @@ from flowanalyzer.preprocess_reference.configs import (
     WellFilterConfig,
 )
 from flowanalyzer.preprocess_reference.dataclasses import ReferenceDataGroup
-from flowanalyzer.preprocess_reference.ops.aligntime import align_time_reference_data
-from flowanalyzer.preprocess_reference.ops.calculateflow import calculate_flow
-from flowanalyzer.preprocess_reference.ops.filter import filter_reference_data
-from flowanalyzer.preprocess_reference.ops.segmentation import segment_wells
-from flowanalyzer.preprocess_reference.ops.standardize import standardize_reference_data
+from flowanalyzer.preprocess_reference.functions.aligntime import align_time_reference_data
+from flowanalyzer.preprocess_reference.functions.calculateflow import calculate_flow
+from flowanalyzer.preprocess_reference.functions.filter import filter_reference_data
+from flowanalyzer.preprocess_reference.functions.segmentation import segment_wells
+from flowanalyzer.preprocess_reference.functions.standardize import standardize_reference_data
 from flowanalyzer.utils.filenames import Dirnames
 
 

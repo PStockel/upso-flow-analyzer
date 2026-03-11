@@ -7,8 +7,8 @@ from torch.utils.data import DataLoader
 
 from dagster import OpExecutionContext, op
 from flowanalyzer.backbone.configs import EvaluateModelConfig, TrainModelConfig
-from flowanalyzer.backbone.ops.bscandataset import embed_bscan_dataset
-from flowanalyzer.backbone.ops.evaluation import evaluate_embeddings
+from flowanalyzer.backbone.functions.bscandataset import embed_bscan_dataset
+from flowanalyzer.backbone.functions.evaluation import evaluate_embeddings
 from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
 from flowanalyzer.data.sensor.bscan import BscanDataset, BscanSampler
 from flowanalyzer.data.sensor.file import EmatSensorDataFile

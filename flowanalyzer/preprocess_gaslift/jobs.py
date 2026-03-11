@@ -14,10 +14,10 @@ from flowanalyzer.utils.filenames import Jobnames
 
 
 @job(
-    name=Jobnames.preprocess_gaslift_ops,
+    name=Jobnames.preprocess_gaslift,
     description="Job to preprocess gaslift reference data.",
 )
-def job_preprocess_gaslift_ops():
+def job_preprocess_gaslift():
     """Preprocess gaslift reference data from raw files.
 
     Pipeline steps:

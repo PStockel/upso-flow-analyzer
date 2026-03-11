@@ -1,6 +1,6 @@
 """Asset and job definitions for the flowanalyzer"""
 
-from dagster import AssetSelection, Definitions, define_asset_job
+from dagster import Definitions, define_asset_job
 from flowanalyzer.autocalibration.assets import (
     ac_embedding_files,
     ac_embedding_references,
@@ -61,7 +61,7 @@ from flowanalyzer.backbone.assets import (
     backbone_val_files,
 )
 from flowanalyzer.backbone.jobs import (
-    job_backbone_training_ops,
+    job_backbone_training,
     job_register_pretrained_backbone_ops,
 )
 from flowanalyzer.data.assets import get_sensor_files
@@ -119,7 +119,7 @@ from flowanalyzer.flowregime.jobs import (
     job_flowfeature_inference_ops,
 )
 from flowanalyzer.preprocess_gaslift.assets import gaslift_output, gaslift_raw, gaslift_time_aligned
-from flowanalyzer.preprocess_gaslift.jobs import job_preprocess_gaslift_ops
+from flowanalyzer.preprocess_gaslift.jobs import job_preprocess_gaslift
 from flowanalyzer.preprocess_reference.assets import (
     reference_filtered,
     reference_flow_calculated,
@@ -129,7 +129,7 @@ from flowanalyzer.preprocess_reference.assets import (
     reference_standardized,
     reference_time_aligned,
 )
-from flowanalyzer.preprocess_reference.jobs import job_preprocess_reference_ops
+from flowanalyzer.preprocess_reference.jobs import job_preprocess_reference
 from flowanalyzer.resources import (
     MlflowTrackingWithRunName,
     configuration_storage,
@@ -147,19 +147,7 @@ from flowanalyzer.resources import (
 from flowanalyzer.utils.filenames import Jobnames
 
 # BACKBONE
-job_backbone_training = define_asset_job(
-    name=Jobnames.backbone_training,
-    selection=[
-        backbone_get_datasets_metadata,
-        backbone_val_files,
-        backbone_train_files,
-        backbone_test_files,
-        backbone_trained_model,
-        backbone_evaluated_model,
-        backbone_logged_model,
-    ],
-    description="Job to train the backbone model.",
-)
+# Asset job removed - using ops version only
 
 # FINGERPRINT
 job_fingerprint_fitting = define_asset_job(
@@ -247,19 +235,11 @@ job_autocalibration_inference = define_asset_job(
 )
 
 # REFERENCE
-job_preprocess_reference = define_asset_job(
-    name=Jobnames.preprocess_reference,
-    selection=AssetSelection.groups("Preprocessing_Reference"),
-    description="Job to preprocess reference data.",
-)
+# Asset job removed - using ops version only
 
 
 # GASLIFT
-job_preprocess_gaslift = define_asset_job(
-    name=Jobnames.preprocess_gaslift,
-    selection=AssetSelection.groups("Preprocessing_Gaslift"),
-    description="Job to preprocess gaslift reference data.",
-)
+# Asset job removed - using ops version only
 
 
 # FEATURE EXTRACTION
@@ -346,15 +326,12 @@ def get_job_list():
     return [
         job_generate_dataset_ops,
         job_backbone_training,
-        job_backbone_training_ops,
         job_fingerprint_fitting,
         job_fingerprint_fitting_ops,
         job_fingerprint_inference,
         job_fingerprint_inference_ops,
         job_preprocess_reference,
-        job_preprocess_reference_ops,
         job_preprocess_gaslift,
-        job_preprocess_gaslift_ops,
         job_autocalibration_train,
         job_autocalibration_inference_ops,
         job_autocalibration_train_ops,

@@ -19,10 +19,10 @@ from flowanalyzer.utils.filenames import Jobnames
 
 
 @job(
-    name=Jobnames.preprocess_reference_ops,
-    description="Op-based job to preprocess reference data from raw files to cleaned output",
+    name=Jobnames.preprocess_reference,
+    description="Job to preprocess reference data from raw files to cleaned output",
 )
-def job_preprocess_reference_ops():
+def job_preprocess_reference():
     """Preprocess reference data using ops.
 
     This job orchestrates the complete reference data preprocessing pipeline:
