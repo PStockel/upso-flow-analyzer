@@ -126,9 +126,13 @@ def read_gaslift_as_series(
         time_of_last_measurement (float): End time for filtering the data (unix).
         time_col (str): The name of the time column in the CSV or parquet file.
         file_extension (str): The file extension indicating the file type ("csv" or "parquet").
+
     Returns:
         dict[str, tuple[pd.Series, pd.Series]]: A dictionary where keys are attribute names
         and values are tuples of (timestamps, values) as pd.Series.
+
+    Raises:
+        ValueError: If the file extension is not supported or if the time column is missing.
     """
     if file_extension in {"csv", ".csv"}:
         gaslift_df = pd.read_csv(file)
@@ -147,7 +151,7 @@ def read_gaslift_as_series(
 
     result = {}
     for col in filtered_df.columns:
-        if col in (time_col, "time"):
+        if col in {time_col, "time"}:
             continue
 
         non_nan_mask = filtered_df[col].notna()

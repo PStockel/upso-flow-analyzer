@@ -74,7 +74,6 @@ def standardize_reference_data(
     return ReferenceDataGroup(data=reference_data, unit=reference_group.unit)
 
 
-### Utility functions for standardization operations ###
 def standardize_column_names(
     reference_data: pd.DataFrame,
     unit: str,
@@ -94,6 +93,9 @@ def standardize_column_names(
         unit: The detected unit of the *data* column (e.g., 'bbl', 'bbl/day', 'mcf').
         index_mappings: Mapping column index → explicit new column name.
         replacements: Dict of character replacements.
+
+    Returns:
+        DataFrame with standardized column names.
     """
     ref_df = reference_data.copy()
 
@@ -121,6 +123,15 @@ def _standardize_column_name(
 ) -> str:
     """
     Standardize a single column name using the configured rules.
+
+    Args:
+        idx: Column index.
+        col: Original column name.
+        index_mappings: Mapping column index → explicit new column name.
+        replacements: Dict of character replacements.
+
+    Returns:
+        Standardized column name.
     """
     if index_mappings and idx in index_mappings:
         return index_mappings[idx]
