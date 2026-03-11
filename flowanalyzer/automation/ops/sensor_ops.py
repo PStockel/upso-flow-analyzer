@@ -28,7 +28,7 @@ def empty_processed_files_op(context: OpExecutionContext) -> None:
     Note:
         This op is shared across all sensor-triggered jobs in Phases 4, 6, and 12:
         - job_fingerprint_inference
-        - job_autocalibration_inference_ops
+        - job_autocalibration_inference
         - job_emlichheim_inference_ops
     """
     if context.resources.empty_processed:
@@ -64,7 +64,7 @@ def save_sensor_configuration_op(context: OpExecutionContext) -> None:
     Note:
         This op is shared across all sensor-triggered jobs in Phases 4, 6, and 12:
         - job_fingerprint_inference
-        - job_autocalibration_inference_ops
+        - job_autocalibration_inference
         - job_emlichheim_inference_ops
 
     Warning:

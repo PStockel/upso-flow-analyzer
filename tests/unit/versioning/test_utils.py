@@ -11,10 +11,10 @@ from flowanalyzer.autocalibration.configs import (
     LoadEmbeddingsConfig,
     LoadModelConfig,
 )
-from flowanalyzer.autocalibration.ops.normalization_embedding import (
+from flowanalyzer.autocalibration.core.normalization_embedding import (
     EmbeddingNormalizationParams,
 )
-from flowanalyzer.autocalibration.ops.normalization_flow import FlowNormalizationParams
+from flowanalyzer.autocalibration.core.normalization_flow import FlowNormalizationParams
 from flowanalyzer.data.configs import (
     CleaningConfig,
     LoadMeasurementsConfig,

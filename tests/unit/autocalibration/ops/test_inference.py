@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from flowanalyzer.autocalibration.configs import InferenceAggregationConfig
-from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
+from flowanalyzer.autocalibration.core.aggregation import AggregationParams
 from flowanalyzer.data.sensor.embedding import Embedding
 
 

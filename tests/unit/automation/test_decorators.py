@@ -5,8 +5,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from dagster import AssetExecutionContext, AssetKey, Output
-from flowanalyzer.autocalibration.ops.normalization_embedding import EmbeddingNormalizationParams
-from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetectionModel
+from flowanalyzer.autocalibration.core.normalization_embedding import EmbeddingNormalizationParams
+from flowanalyzer.autocalibration.core.outlier_detection import OutlierDetectionModel
 from flowanalyzer.automation.decorators import (
     with_mlflow_config_saving,
     with_mlflow_parameter_saving,

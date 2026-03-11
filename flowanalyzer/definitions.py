@@ -1,44 +1,10 @@
 """Asset and job definitions for the flowanalyzer"""
 
 from dagster import Definitions, define_asset_job
-from flowanalyzer.autocalibration.assets import (
-    ac_embedding_files,
-    ac_embedding_references,
-    ac_embeddings_loaded,
-    ac_load_embeddings_train,
-)
-from flowanalyzer.autocalibration.assets_eval import (
-    ac_aggregate_flowdata_with_reference,
-    ac_evaluation_results,
-)
-from flowanalyzer.autocalibration.assets_inference import (
-    ac_embedding_outliers,
-    ac_embeddings_aggregation,
-    ac_embeddings_normalized,
-    ac_embeddings_preprocessed,
-    ac_embeddings_temperature_corrected,
-    ac_flow_estimations,
-    ac_load_model,
-)
-from flowanalyzer.autocalibration.assets_train import (
-    ac_aggregate_embeddings_with_reference,
-    ac_aggregation_parameters,
-    ac_embedding_normalization_parameters,
-    ac_embedding_references_filtered,
-    ac_embeddings_normalized_train,
-    ac_embeddings_preprocessed_train,
-    ac_embeddings_temperature_corrected_train,
-    ac_flow_normalization_parameters,
-    ac_model,
-    ac_outlier_detection_model,
-    ac_preprocessing,
-    ac_references_normalized_train,
-    ac_temperature_correction_model,
-)
 from flowanalyzer.autocalibration.jobs import (
-    job_autocalibration_inference_ops,
-    job_autocalibration_test_ops,
-    job_autocalibration_train_ops,
+    job_autocalibration_inference,
+    job_autocalibration_test,
+    job_autocalibration_train,
 )
 from flowanalyzer.automation.assets import sensor_configuration
 from flowanalyzer.automation.flowregime import flowfeature_sensor_partitions
@@ -107,66 +73,7 @@ from flowanalyzer.utils.filenames import Jobnames
 # Asset jobs removed - using ops versions only
 
 # AUTOCALIBRATION
-job_autocalibration_train = define_asset_job(
-    name=Jobnames.autocalibration_train,
-    selection=[
-        ac_embedding_files,
-        ac_load_embeddings_train,
-        ac_embedding_references,
-        ac_embedding_references_filtered,
-        ac_aggregation_parameters,
-        ac_embedding_normalization_parameters,
-        ac_flow_normalization_parameters,
-        ac_references_normalized_train,
-        ac_embeddings_normalized_train,
-        ac_aggregate_embeddings_with_reference,
-        ac_preprocessing,
-        ac_embeddings_preprocessed_train,
-        ac_temperature_correction_model,
-        ac_embeddings_temperature_corrected_train,
-        ac_outlier_detection_model,
-        ac_model,
-    ],
-    description="Job to train autocalibration.",
-)
-
-job_autocalibration_test = define_asset_job(
-    name=Jobnames.autocalibration_test,
-    selection=[
-        ac_embedding_files,
-        ac_embeddings_loaded,
-        ac_embedding_references,
-        ac_embedding_references_filtered,
-        ac_load_model,
-        ac_embeddings_aggregation,
-        ac_embeddings_normalized,
-        ac_embedding_outliers,
-        ac_embeddings_preprocessed,
-        ac_embeddings_temperature_corrected,
-        ac_flow_estimations,
-        ac_evaluation_results,
-        ac_aggregate_flowdata_with_reference,
-    ],
-    description="Job to test autocalibration.",
-)
-
-job_autocalibration_inference = define_asset_job(
-    name=Jobnames.autocalibration_inference,
-    selection=[
-        sensor_configuration,
-        ac_embedding_files,
-        ac_embeddings_loaded,
-        ac_load_model,
-        ac_embeddings_aggregation,
-        ac_embeddings_normalized,
-        ac_embedding_outliers,
-        ac_embeddings_preprocessed,
-        ac_embeddings_temperature_corrected,
-        ac_flow_estimations,
-    ],
-    description="Job to estimate flows from fingerprints.",
-)
-
+# Asset jobs removed - using ops versions only
 
 # FEATURE EXTRACTION
 job_datahandler_emulation = define_asset_job(
@@ -238,9 +145,6 @@ def get_job_list():
         job_preprocess_reference,
         job_preprocess_gaslift,
         job_autocalibration_train,
-        job_autocalibration_inference_ops,
-        job_autocalibration_train_ops,
-        job_autocalibration_test_ops,
         job_autocalibration_inference,
         job_autocalibration_test,
         job_register_pretrained_backbone_ops,
@@ -282,33 +186,6 @@ def get_assets_list():
     """returns a list of all assets"""
 
     return [
-        # AUTOCALIBRATION ASSETS
-        ac_embedding_files,
-        ac_embeddings_loaded,
-        ac_load_embeddings_train,
-        ac_embedding_references,
-        ac_embedding_references_filtered,
-        ac_references_normalized_train,
-        ac_aggregate_embeddings_with_reference,
-        ac_aggregate_flowdata_with_reference,
-        ac_embeddings_aggregation,
-        ac_aggregation_parameters,
-        ac_load_model,
-        ac_preprocessing,
-        ac_embeddings_preprocessed,
-        ac_embeddings_preprocessed_train,
-        ac_embeddings_normalized,
-        ac_embedding_normalization_parameters,
-        ac_embeddings_normalized_train,
-        ac_flow_normalization_parameters,
-        ac_model,
-        ac_flow_estimations,
-        ac_embedding_outliers,
-        ac_outlier_detection_model,
-        ac_evaluation_results,
-        ac_temperature_correction_model,
-        ac_embeddings_temperature_corrected,
-        ac_embeddings_temperature_corrected_train,
         # FLOWREGIME ASSETS
         fr_datahandler_files,
         fr_model,

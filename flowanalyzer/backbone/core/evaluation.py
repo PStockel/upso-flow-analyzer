@@ -14,7 +14,7 @@ from sklearn.decomposition import PCA
 from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
 
-from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
+from flowanalyzer.autocalibration.core.aggregation import AggregationParams
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 

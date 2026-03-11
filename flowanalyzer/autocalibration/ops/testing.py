@@ -7,8 +7,8 @@ timestamps and compute evaluation metrics.
 
 from dagster import OpExecutionContext, Out, op
 from flowanalyzer.autocalibration.configs import EvaluationConfig
-from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
-from flowanalyzer.autocalibration.ops.evaluation import (
+from flowanalyzer.autocalibration.core.aggregation import AggregationParams
+from flowanalyzer.autocalibration.core.evaluation import (
     evaluate_estimations,
     save_evaluation_results,
 )

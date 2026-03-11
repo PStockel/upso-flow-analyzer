@@ -6,7 +6,7 @@ test pipeline for evaluating trained models against reference data.
 
 import pytest
 
-from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
+from flowanalyzer.autocalibration.core.aggregation import AggregationParams
 from flowanalyzer.data.flow.flowdata import FlowData
 
 

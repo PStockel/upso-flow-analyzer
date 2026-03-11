@@ -43,10 +43,10 @@ from flowanalyzer.utils.filenames import Jobnames
 
 
 @job(
-    name=Jobnames.autocalibration_train_ops,
+    name=Jobnames.autocalibration_train,
     description="Job to train autocalibration model for flow estimation",
 )
-def job_autocalibration_train_ops():
+def job_autocalibration_train():
     """Train autocalibration model for flow estimation"""
     embedding_files = collect_embedding_files_op()
     embeddings_loaded, embedding_model_dict, _ = load_embeddings_op(embedding_files=embedding_files)
@@ -110,10 +110,10 @@ def job_autocalibration_train_ops():
 
 
 @job(
-    name=Jobnames.autocalibration_inference_ops,
+    name=Jobnames.autocalibration_inference,
     description="Job to estimate flows from fingerprints.",
 )
-def job_autocalibration_inference_ops():
+def job_autocalibration_inference():
     """Apply trained autocalibration model to estimate flows from sensor embeddings.
 
     This is a sensor-triggered job that loads new embedding data and applies a
@@ -181,8 +181,8 @@ def job_autocalibration_inference_ops():
     )
 
 
-@job(name=Jobnames.autocalibration_test_ops, description="Job to test autocalibration.")
-def job_autocalibration_test_ops() -> None:
+@job(name=Jobnames.autocalibration_test, description="Job to test autocalibration.")
+def job_autocalibration_test() -> None:
     """Test autocalibration model performance against reference data.
 
     This job evaluates a trained autocalibration model by:

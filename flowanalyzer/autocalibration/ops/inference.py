@@ -17,18 +17,18 @@ from flowanalyzer.autocalibration.configs import (
     LoadEmbeddingsConfig,
     LoadModelConfig,
 )
-from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
-from flowanalyzer.autocalibration.ops.loading import load_embeddings_from_files
-from flowanalyzer.autocalibration.ops.normalization_embedding import EmbeddingNormalizationParams
-from flowanalyzer.autocalibration.ops.normalization_flow import FlowNormalizationParams
-from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetectionModel
-from flowanalyzer.autocalibration.ops.preprocessing.crosscorr import CrossCorrPreprocessing
-from flowanalyzer.autocalibration.ops.preprocessing.gramschmidt import GramSchmidtPreprocessing
-from flowanalyzer.autocalibration.ops.temperature_correction import TemperatureCorrectionModel
+from flowanalyzer.autocalibration.core.inference_helpers import save_inference_results
+from flowanalyzer.autocalibration.core.aggregation import AggregationParams
+from flowanalyzer.autocalibration.core.loading import load_embeddings_from_files
+from flowanalyzer.autocalibration.core.normalization_embedding import EmbeddingNormalizationParams
+from flowanalyzer.autocalibration.core.normalization_flow import FlowNormalizationParams
+from flowanalyzer.autocalibration.core.outlier_detection import OutlierDetectionModel
+from flowanalyzer.autocalibration.core.preprocessing.crosscorr import CrossCorrPreprocessing
+from flowanalyzer.autocalibration.core.preprocessing.gramschmidt import GramSchmidtPreprocessing
+from flowanalyzer.autocalibration.core.temperature_correction import TemperatureCorrectionModel
 from flowanalyzer.automation.decorators import with_mlflow_config_saving
-from flowanalyzer.automation.utils import update_processed_timestamps
 from flowanalyzer.data.configs import EmatSensorFilesConfig
-from flowanalyzer.data.flow.flowdata import FlowData, save_flowdata_to_files
+from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_sensor_files
 from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
@@ -496,62 +496,6 @@ def preprocess_embeddings_inference_op(
     return preprocessed_embeddings
 
 
-def _save_inference_results(
-    context: OpExecutionContext,
-    embedding_files: list[EmatSensorDataFile],
-    temperature_corrected_embeddings: dict[str, list[Embedding]],
-    estimations: dict[str, list[FlowData]],
-    aggregation_config: InferenceAggregationConfig,
-) -> None:
-    """Save inference results to storage.
-
-    Helper function to handle saving flow estimations and updating processed file tracking.
-
-    Args:
-        context: Dagster op execution context providing resources and logging.
-        embedding_files: Original embedding files for tracking and saving results.
-        temperature_corrected_embeddings: Processed embeddings organized by phase.
-        estimations: Estimated flow data organized by phase.
-        aggregation_config: Inference aggregation configuration.
-    """
-    # Aggregation-aware output file selection
-    if aggregation_config.apply_aggregation:
-        first_phase = next(iter(estimations.keys()))
-        output_embedding_files = [
-            embedding.source_file for embedding in temperature_corrected_embeddings[first_phase]
-        ]
-        context.log.info(
-            f"Using aggregated embedding files for output: {len(output_embedding_files)} files"
-        )
-    else:
-        output_embedding_files = embedding_files
-
-    context.log.info(f"Saving flow estimations for {len(output_embedding_files)} embedding files")
-    for embedding_file in output_embedding_files:
-        flowdata_in_file = {}
-        for phase, phase_estimations in estimations.items():
-            flowdata_in_file[phase] = [
-                flowdata
-                for flowdata in phase_estimations
-                if flowdata.source_file.filename == embedding_file.filename
-            ]
-        save_flowdata_to_files(
-            data_storage=context.resources.output_storage,
-            multiphase_flowdata=flowdata_in_file,
-            filename=embedding_file.filename,
-            logger=context.log,
-            job_name=context.job_name,
-        )
-
-    # Update processed files tracking
-    update_processed_timestamps(
-        files=embedding_files,
-        output_storage=context.resources.output_storage,
-        job_name=context.job_name,
-        logger=context.log,
-    )
-
-
 @op(required_resource_keys={"output_storage", "set_configuration", "mlflow_resource"})
 def estimate_flows_inference_op(
     context: OpExecutionContext,
@@ -617,13 +561,15 @@ def estimate_flows_inference_op(
     context.log.info(f"Estimated flows for {len(estimations)} phases")
 
     # Save results to storage per embedding file
-    if context.job_name == Jobnames.autocalibration_inference_ops:
-        _save_inference_results(
-            context=context,
+    if context.job_name == Jobnames.autocalibration_inference:
+        save_inference_results(
+            data_storage=context.resources.output_storage,
+            job_name=context.job_name,
             embedding_files=embedding_files,
             temperature_corrected_embeddings=temperature_corrected_embeddings,
             estimations=estimations,
             aggregation_config=aggregation_config,
+            logger=context.log,
         )
 
     return estimations

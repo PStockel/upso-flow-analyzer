@@ -18,22 +18,22 @@ from flowanalyzer.autocalibration.configs import (
     OutlierDetectionConfig,
     ReferencePreprocessingConfig,
 )
-from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
-from flowanalyzer.autocalibration.ops.logging import log_feature_indices
-from flowanalyzer.autocalibration.ops.normalization_embedding import (
+from flowanalyzer.autocalibration.core.aggregation import AggregationParams
+from flowanalyzer.autocalibration.core.logging import log_feature_indices
+from flowanalyzer.autocalibration.core.normalization_embedding import (
     EmbeddingNormalizationParams,
 )
-from flowanalyzer.autocalibration.ops.normalization_flow import FlowNormalizationParams
-from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetectionModel
-from flowanalyzer.autocalibration.ops.preprocessing.crosscorr import CrossCorrPreprocessing
-from flowanalyzer.autocalibration.ops.preprocessing.gramschmidt import (
+from flowanalyzer.autocalibration.core.normalization_flow import FlowNormalizationParams
+from flowanalyzer.autocalibration.core.outlier_detection import OutlierDetectionModel
+from flowanalyzer.autocalibration.core.preprocessing.crosscorr import CrossCorrPreprocessing
+from flowanalyzer.autocalibration.core.preprocessing.gramschmidt import (
     GramSchmidtPreprocessing,
 )
-from flowanalyzer.autocalibration.ops.reference_filtering import filter_reference
-from flowanalyzer.autocalibration.ops.temperature_correction import (
+from flowanalyzer.autocalibration.core.reference_filtering import filter_reference
+from flowanalyzer.autocalibration.core.temperature_correction import (
     TemperatureCorrectionModel,
 )
-from flowanalyzer.autocalibration.ops.well_filtering import filter_for_wells
+from flowanalyzer.autocalibration.core.well_filtering import filter_for_wells
 from flowanalyzer.automation.decorators import (
     with_mlflow_config_saving,
     with_mlflow_parameter_saving,
@@ -86,7 +86,7 @@ def load_embedding_references_op(
     start_time = min(timestamps) - 10 * 60  # 10 min buffer
     stop_time = max(timestamps) + 10 * 60  # 10 min buffer
 
-    sub_directory = Path(*[Jobnames.preprocess_reference_ops, Dirnames.cleaned_reference])
+    sub_directory = Path(*[Jobnames.preprocess_reference, Dirnames.cleaned_reference])
 
     reference_dfs = load_cleaned_reference_dataframe_from_file(
         data_storage=context.resources.reference_output_storage,

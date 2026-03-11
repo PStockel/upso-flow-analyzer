@@ -16,17 +16,17 @@ from flowanalyzer.autocalibration.configs import (
     OutlierDetectionConfig,
     ReferencePreprocessingConfig,
 )
-from flowanalyzer.autocalibration.ops.aggregation import AggregationParams
-from flowanalyzer.autocalibration.ops.normalization_embedding import (
+from flowanalyzer.autocalibration.core.aggregation import AggregationParams
+from flowanalyzer.autocalibration.core.normalization_embedding import (
     EmbeddingNormalizationParams,
 )
-from flowanalyzer.autocalibration.ops.normalization_flow import FlowNormalizationParams
-from flowanalyzer.autocalibration.ops.outlier_detection import OutlierDetectionModel
-from flowanalyzer.autocalibration.ops.preprocessing.crosscorr import CrossCorrPreprocessing
-from flowanalyzer.autocalibration.ops.preprocessing.gramschmidt import (
+from flowanalyzer.autocalibration.core.normalization_flow import FlowNormalizationParams
+from flowanalyzer.autocalibration.core.outlier_detection import OutlierDetectionModel
+from flowanalyzer.autocalibration.core.preprocessing.crosscorr import CrossCorrPreprocessing
+from flowanalyzer.autocalibration.core.preprocessing.gramschmidt import (
     GramSchmidtPreprocessing,
 )
-from flowanalyzer.autocalibration.ops.temperature_correction import (
+from flowanalyzer.autocalibration.core.temperature_correction import (
     TemperatureCorrectionModel,
 )
 from flowanalyzer.data.flow.flowdata import FlowData

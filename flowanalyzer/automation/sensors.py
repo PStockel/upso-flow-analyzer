@@ -48,7 +48,7 @@ def fingerprint_inference_sensor(context: SensorEvaluationContext):
 
 @sensor(
     name="autocalibration_inference_sensor",
-    job_name=Jobnames.autocalibration_inference_ops,
+    job_name=Jobnames.autocalibration_inference,
     minimum_interval_seconds=180,
     required_resource_keys={"output_storage", "configuration_storage"},
 )
@@ -68,7 +68,7 @@ def autocalibration_inference_sensor(context: SensorEvaluationContext):
     """
     run_requests = autocalibration_job_sensor(
         context=context,
-        job_name=Jobnames.autocalibration_inference_ops,
+    job_name=Jobnames.autocalibration_inference,
         config_storage=context.resources.configuration_storage,
     )
     return SensorResult(run_requests=run_requests, cursor=context.cursor)

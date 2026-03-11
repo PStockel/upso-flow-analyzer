@@ -1,15 +1,15 @@
 ops:
-  ac_embedding_files:
+  collect_embedding_files_op:
     config:
       file_extension: .hdf5
       filter_string: mux_config
       start_time: 2025-10-01 00:00:00
       stop_time: 2025-10-02 00:00:00
-  ac_embeddings_aggregation:
+  aggregate_embeddings_inference_op:
     config:
       aggregation_time: 450
       apply_aggregation: true
-  ac_load_model:
+  load_autocalibration_models_op:
     config:
       alias: champion
       registered_model_name: ac-bayesianridge-Ptn0006-LCU_Foster_Separator_801
