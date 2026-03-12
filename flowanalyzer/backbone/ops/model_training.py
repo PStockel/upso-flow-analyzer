@@ -60,7 +60,6 @@ def train_backbone_model_op(
         f"Initializing {config.model_name} model with parameters: {config.model_params}"
     )
 
-    # TODO: check if fingerprint or autocalibration model_class
     autoencoder: BaseAutoEncoder = get_model_from_class(
         model_name=config.model_name,
         **config.model_params,

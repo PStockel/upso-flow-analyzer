@@ -75,10 +75,6 @@ resources:
       input_base_path: az://iothub
       sensor_id: rofm-n01-0006
       subfolder: res
-  mlflow_resource:
-    config:
-      artifact_location: wasbs://models@stflowanalyzerdevnortheu.blob.core.windows.net
-      tracking_uri: https://mlflow.dev.flow.rosen-nxt.com/
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
