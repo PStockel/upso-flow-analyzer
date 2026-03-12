@@ -1,11 +1,96 @@
 import numpy as np
 
-from flowanalyzer.changepoint_detection.config import CandidateContext
+from flowanalyzer.changepoint_detection.config import (
+    MIN_SAMPLES,
+    MIN_SEGMENT_SIZE,
+    SEGMENT_MULTIPLIER,
+    SEGMENT_SIZE_DIVISOR,
+    CandidateContext,
+)
 from flowanalyzer.changepoint_detection.utils.statistics import (
+    _adjust_min_size_value,
     _compute_multivariate_ks,
     _compute_univariate_ks,
+    _default_penalty,
+    _ensure_penalty_value,
+    _get_breakpoints_with_pelt,
     _get_candidates_with_ks_test,
 )
+
+
+def test_ensure_penalty_value_defaults_for_invalid():
+    """Invalid penalties should fall back to the default heuristic."""
+    n_samples = 20
+    expected = _default_penalty(n_samples=n_samples)
+
+    for penalty in [None, float("nan"), -1.0, 0.0]:
+        assert _ensure_penalty_value(penalty=penalty, n_samples=n_samples) == expected
+
+
+def test_ensure_penalty_value_returns_valid_input():
+    """A positive finite penalty should be returned unchanged."""
+    assert _ensure_penalty_value(penalty=3.5, n_samples=20) == 3.5
+
+
+def test_default_penalty_daily_like_scales():
+    """Daily-like series should scale the default penalty by 1.5."""
+    base = _default_penalty(n_samples=10, daily_like=False)
+    scaled = _default_penalty(n_samples=10, daily_like=True)
+
+    assert np.isclose(scaled, base * 1.5)
+
+
+def test_adjust_min_size_value_downscales_for_small_series():
+    """Min size should be reduced when the series is too short."""
+    n_samples = 15
+    min_size = 10
+
+    expected = max(MIN_SEGMENT_SIZE, n_samples // SEGMENT_SIZE_DIVISOR)
+    assert _adjust_min_size_value(min_size=min_size, n_samples=n_samples) == expected
+
+
+def test_adjust_min_size_value_keeps_feasible_value():
+    """Min size should stay unchanged when the series is long enough."""
+    n_samples = 30
+    min_size = 10
+
+    assert n_samples >= SEGMENT_MULTIPLIER * min_size
+    assert _adjust_min_size_value(min_size=min_size, n_samples=n_samples) == min_size
+
+
+def test_get_breakpoints_with_pelt_returns_empty_for_short_series():
+    """PELT should return no breakpoints when n < MIN_SAMPLES."""
+    nd_array = np.arange(MIN_SAMPLES - 1, dtype=float).reshape(-1, 1)
+
+    assert (
+        _get_breakpoints_with_pelt(
+            nd_array,
+            model="l2",
+            min_size=2,
+            penalty=1.0,
+            fallback_n_bkps=1,
+        )
+        == []
+    )
+
+
+def test_get_breakpoints_with_pelt_indices_within_bounds():
+    """Detected breakpoints should be inside the open interval (0, n)."""
+    n_samples = 40
+    left = np.zeros((n_samples // 2, 1))
+    right = np.ones((n_samples // 2, 1))
+    nd_array = np.vstack([left, right])
+
+    cp_idxs = _get_breakpoints_with_pelt(
+        nd_array,
+        model="l2",
+        min_size=2,
+        penalty=1.0,
+        fallback_n_bkps=1,
+    )
+
+    assert isinstance(cp_idxs, list)
+    assert all(0 < int(idx) < n_samples for idx in cp_idxs)
 
 
 def test_compute_univariate_ks_with_clear_change():
@@ -65,7 +150,7 @@ def test_compute_multivariate_ks_with_clear_change():
     assert isinstance(delta, float)
     assert 0.0 <= ks_stat <= 1.0
     assert 0.0 <= ks_p <= 1.0
-    assert delta > 0.0  # L2 norm of mean shift
+    assert delta > 0.0
 
 
 def test_compute_multivariate_ks_with_nan_values():

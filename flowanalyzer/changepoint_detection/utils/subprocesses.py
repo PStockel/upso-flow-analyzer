@@ -136,6 +136,22 @@ def _normalize_samples(samples: np.ndarray) -> np.ndarray | None:
     return samples_norm.reshape(samples.shape[0], -1)
 
 
+def _reshape_samples_for_pelt(samples: np.ndarray) -> np.ndarray:
+    """Reshape samples to 2D without normalization for PELT.
+
+    Args:
+        samples: Input array of shape (n,), (n, d), or higher.
+
+    Returns:
+        np.ndarray: Array reshaped to (n, d_flat).
+    """
+    arr = np.asarray(samples, dtype=float)
+    if arr.ndim == 1:
+        return arr.reshape(-1, 1)
+    n_features = int(np.prod(arr.shape[1:]))
+    return arr.reshape(arr.shape[0], n_features)
+
+
 def _apply_pca_if_needed(
     samples_norm: np.ndarray,
     n_samples: int,
