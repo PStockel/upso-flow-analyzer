@@ -17,9 +17,9 @@ ______________________________________________________________________
 The job is defined in `50_job_dataset_generation.yaml` and orchestrates the following 4 ops:
 
 1. `collect_sensor_files_op` — Collect EMAT sensor files from storage within a time range
-2. `compute_normalization_parameters_op` — Compute B-scan normalization parameters (mean, max, std) by sampling a fraction of the collected files
-3. `preprocess_dataset_op` — Preprocess sensor data in batches (clean, sample, normalize) and save as dataset shards with metadata
-4. `load_test_references_op` — Load preprocessed reference data for test dataset evaluation
+1. `compute_normalization_parameters_op` — Compute B-scan normalization parameters (mean, max, std) by sampling a fraction of the collected files
+1. `preprocess_dataset_op` — Preprocess sensor data in batches (clean, sample, normalize) and save as dataset shards with metadata
+1. `load_test_references_op` — Load preprocessed reference data for test dataset evaluation
 
 Each step is configurable via the YAML file.
 
@@ -59,7 +59,7 @@ preprocess_dataset_op:
 
 Configures the dataset preprocessing and output subfolder.
 
-- **sub_folder (`str`)**: Dataset split subfolder (e.g., `train`, `test`, or `val`). Determines where preprocessed files are saved within the dataset directory.
+- **sub_folder (`str`)**: Dataset split subfolder (e.g., `train`, `test`, or `val`). Determines where preprocessed files are saved within the dataset directory. **Note** a full dataset contains each subfolder (e.g., `train`, `test`, or `val`).
 
 #### **load_test_references_op**
 
@@ -181,9 +181,9 @@ ______________________________________________________________________
    - Raw EMAT sensor data must be available at the configured input path.
    - Preprocessed reference data must be available (from `10_job_preprocess_reference`).
 
-2. **Edit the YAML file** to match your experiment, sensor, and data locations.
+1. **Edit the YAML file** to match your experiment, sensor, and data locations.
 
-3. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
+1. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
 
    ```yaml
    # emat_input_storage:
@@ -194,7 +194,7 @@ ______________________________________________________________________
    #     reference_out_base_path: az://results
    ```
 
-4. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
+1. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
 
    ```powershell
    dagster job execute `

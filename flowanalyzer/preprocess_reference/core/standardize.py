@@ -157,6 +157,11 @@ def _apply_replacements(name: str, replacements: dict[str, str]) -> str:
 def clean_redundant_columns(reference_data: pd.DataFrame) -> pd.DataFrame:
     """
     If several columns have the same name, keep the first and drop the rest.
+
+    Args:
+        reference_data: DataFrame that may contain duplicate column names.
+    Returns:
+        DataFrame with duplicate columns removed.
     """
     ref_df = reference_data.loc[:, ~reference_data.columns.duplicated()]
     return ref_df
@@ -166,6 +171,11 @@ def clean_redundant_rows(reference_data: pd.DataFrame) -> pd.DataFrame:
     """
     Remove duplicate rows based on specified criteria.
     Currently, it merges the rows with the same Unix timestamp.
+
+    Args:
+        reference_data: DataFrame that may contain duplicate rows.
+    Returns:
+        DataFrame with duplicate rows removed.
     """
     ref_df = reference_data.loc[~reference_data.duplicated()]
     ref_df = _dedup_by_unix_time(ref_df)
@@ -180,6 +190,13 @@ def _dedup_by_unix_time(ref_df: pd.DataFrame, time_col: str = "unix_timestamp") 
         1. If row B has the same missing values as A → remove A (keep later row).
         2. If row B has fewer missing values, and all non-NaN values matching
            (except for 'time') → remove A.
+
+    Args:
+        ref_df: DataFrame to deduplicate based on Unix timestamp.
+        time_col: Name of the column containing Unix timestamps.
+
+    Returns:
+        DataFrame with duplicate rows (based on Unix timestamp) removed according to the criteria.
     """
     # TODO: this does not work if the time_col is not in the DataFrame, which is the case
     # at this point in the pipeline.
@@ -210,7 +227,7 @@ def _dedup_by_unix_time(ref_df: pd.DataFrame, time_col: str = "unix_timestamp") 
 
                 # If B has fewer NaNs
                 if nan_mask_b.sum() < nan_mask_a.sum():
-                    compare_cols = [col for col in ref_df.columns if col not in [time_col, "Time"]]
+                    compare_cols = [col for col in ref_df.columns if col not in {time_col, "Time"}]
                     if all(pd.isna(row_a[col]) or row_a[col] == row_b[col] for col in compare_cols):
                         redundant = True
                         break
@@ -238,6 +255,9 @@ def convert_units(
         unit_map: Mapping of column names to their unit conversion mappings.
             Example: {"pressure": {"psi": "kPa"}, "temperature": {"F": "C"}}
         logger: Logger for logging information.
+
+    Returns:
+        DataFrame with units converted according to the provided mapping.
     """
     ref_df = reference_data.copy()
 
@@ -258,13 +278,21 @@ def convert_units(
     return ref_df
 
 
-def _split_unit(u: str) -> tuple[str, str | None]:
-    """Return (base_unit, time_period) from a unit like 'bbl/day' or 'mcf'."""
-    u = (u or "").strip().lower()
-    if "/" in u:
-        base, period = u.split("/", 1)
+def _split_unit(unit: str) -> tuple[str, str | None]:
+    """Return (base_unit, time_period) from a unit like 'bbl/day' or 'mcf'.
+
+    Args:
+        unit: The unit string to split.
+
+    Returns:
+        A tuple of (base_unit, time_period) where time_period is None if not a rate.
+
+    """
+    unit = (unit or "").strip().lower()
+    if "/" in unit:
+        base, period = unit.split("/", 1)
         return base, period
-    return u, None
+    return unit, None
 
 
 def _standard_target_from_unit(unit: str) -> tuple[str, dict[str, str]]:
@@ -272,6 +300,12 @@ def _standard_target_from_unit(unit: str) -> tuple[str, dict[str, str]]:
     From a provided unit (e.g., 'bbl/day' or 'mcf'), return:
     - target column name to convert (e.g., 'flowrate' or 'volume')
     - a mapping {old_unit: new_unit} to be merged into unit_map
+
+    Args:
+        unit: The detected unit of the *data* column (e.g., 'bbl', 'bbl/day', 'mcf').
+
+    Returns:
+        A tuple of (target_column_name, {old_unit: new_unit}) for unit conversion
     """
     _, period = _split_unit(unit)
     if period:  # rate
@@ -281,7 +315,16 @@ def _standard_target_from_unit(unit: str) -> tuple[str, dict[str, str]]:
 
 
 def _convert_series(series: pd.Series, old_unit: str, new_unit: str) -> pd.Series:
-    """Apply a conversion to a numeric series, using scalar or custom converters."""
+    """Apply a conversion to a numeric series, using scalar or custom converters.
+
+    Args:
+        series: The pandas Series to convert.
+        old_unit: The current unit of the data (e.g., 'bbl', 'bbl/day').
+        new_unit: The desired unit to convert to (e.g., 'm3', 'm3/day').
+
+    Returns:
+        The converted pandas Series.
+    """
     ou, nu = old_unit.lower(), new_unit.lower()
 
     if ou == nu:
@@ -316,9 +359,12 @@ def replace_characters(
     Replace specified characters in given columns of a DataFrame.
     Args:
         reference_data: DataFrame to perform character replacements on.
-        param: Configuration parameters.
-            - columns: List of column names to apply replacements to.
-            - characters_to_replace: Dict of character replacements,
+        columns: List of column names to apply replacements to.
+        characters_to_replace: Dict of character replacements, where keys are characters to be
+            replaced and values are the replacement characters.
+
+    Returns:
+        DataFrame with specified characters replaced in the given columns.
     """
     for col in columns:
         for old, new in characters_to_replace.items():
