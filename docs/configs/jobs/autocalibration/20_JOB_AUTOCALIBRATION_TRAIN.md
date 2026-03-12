@@ -17,21 +17,21 @@ ______________________________________________________________________
 The job is defined in `20_job_autocalibration_train.yaml` and orchestrates the following 16 ops:
 
 1. `collect_embedding_files_op` — Collect embedding files from storage within a time range
-2. `load_embeddings_op` — Load embeddings from collected files, optionally adding temperature or features
-3. `load_embedding_references_op` — Load reference data for the embedding time range
-4. `filter_embedding_references_op` — Filter reference data by removing outliers and applying moving average
-5. `fit_embedding_normalization_op` — Fit normalization parameters for embeddings
-6. `normalize_embeddings_op` — Apply embedding normalization
-7. `fit_aggregation_parameters_op` — Fit aggregation parameters from normalized embeddings
-8. `aggregate_embeddings_with_references_op` — Aggregate embeddings with references using fitted parameters
-9. `fit_preprocessing_op` — Fit preprocessing parameters (feature selection, Gram-Schmidt orthogonalization)
-10. `apply_preprocessing_op` — Apply preprocessing to aggregated embeddings
-11. `fit_flow_normalization_op` — Fit normalization parameters for flow reference data
-12. `normalize_references_op` — Apply flow normalization to reference data
-13. `fit_temperature_correction_op` — Fit temperature correction model
-14. `apply_temperature_correction_op` — Apply temperature correction to preprocessed embeddings
-15. `fit_outlier_detection_op` — Fit outlier detection model (Local Outlier Factor)
-16. `train_autocalibration_model_op` — Train the autocalibration model and log to MLflow
+1. `load_embeddings_op` — Load embeddings from collected files, optionally adding temperature or features
+1. `load_embedding_references_op` — Load reference data for the embedding time range
+1. `filter_embedding_references_op` — Filter reference data by removing outliers and applying moving average
+1. `fit_embedding_normalization_op` — Fit normalization parameters for embeddings
+1. `normalize_embeddings_op` — Apply embedding normalization
+1. `fit_aggregation_parameters_op` — Fit aggregation parameters from normalized embeddings
+1. `aggregate_embeddings_with_references_op` — Aggregate embeddings with references using fitted parameters
+1. `fit_preprocessing_op` — Fit preprocessing parameters (feature selection, Gram-Schmidt orthogonalization)
+1. `apply_preprocessing_op` — Apply preprocessing to aggregated embeddings
+1. `fit_flow_normalization_op` — Fit normalization parameters for flow reference data
+1. `normalize_references_op` — Apply flow normalization to reference data
+1. `fit_temperature_correction_op` — Fit temperature correction model
+1. `apply_temperature_correction_op` — Apply temperature correction to preprocessed embeddings
+1. `fit_outlier_detection_op` — Fit outlier detection model (Local Outlier Factor)
+1. `train_autocalibration_model_op` — Train the autocalibration model and log to MLflow
 
 Each step is configurable via the YAML file.
 
@@ -306,9 +306,9 @@ ______________________________________________________________________
    - The fingerprint inference job (`01_job_fingerprint_inference`) must have completed and produced embedding files.
    - The reference preprocessing job (`10_job_preprocess_reference`) must have completed and produced reference files.
 
-2. **Edit the YAML file** to match your experiment, sensor, and data locations.
+1. **Edit the YAML file** to match your experiment, sensor, and data locations.
 
-3. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
+1. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
 
    ```yaml
    # datahandler_input_storage:
@@ -319,7 +319,7 @@ ______________________________________________________________________
    #     output_base_path: az://results
    ```
 
-4. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
+1. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
 
    ```powershell
    dagster job execute `

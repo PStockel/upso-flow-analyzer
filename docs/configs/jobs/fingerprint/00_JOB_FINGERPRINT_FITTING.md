@@ -17,10 +17,10 @@ ______________________________________________________________________
 The job is defined in `00_job_fingerprint_fitting.yaml` and orchestrates the following 6 ops:
 
 1. `load_fingerprint_model_op` — Load a pretrained fingerprint model from MLflow by alias, version, or run ID
-2. `collect_sensor_files_op` — Collect EMAT sensor files from storage within a time range
-3. `transfer_preprocessing_configs_op` — Transfer preprocessing configurations (loading, cleaning, sampling) from the base model's MLflow run, falling back to resource config if not found
-4. `fit_normalization_parameters_op` — Fit B-scan normalization parameters (mean, max, std) on sampled sensor data
-5. `log_fingerprint_model_op` — Log the fitted model, parameters, and sensor metadata to MLflow
+1. `collect_sensor_files_op` — Collect EMAT sensor files from storage within a time range
+1. `transfer_preprocessing_configs_op` — Transfer preprocessing configurations (loading, cleaning, sampling) from the base model's MLflow run, falling back to resource config if not found
+1. `fit_normalization_parameters_op` — Fit B-scan normalization parameters (mean, max, std) on sampled sensor data
+1. `log_fingerprint_model_op` — Log the fitted model, parameters, and sensor metadata to MLflow
 
 The `transfer_preprocessing_configs_op` outputs three configs (`LoadMeasurementsConfig`, `CleaningConfig`, `SamplingConfig`) that are consumed by `fit_normalization_parameters_op`.
 
@@ -188,9 +188,9 @@ ______________________________________________________________________
    - A pretrained backbone model must be registered in MLflow.
    - Raw EMAT sensor data must be available at the configured input path.
 
-2. **Edit the YAML file** to match your experiment, sensor, and data locations.
+1. **Edit the YAML file** to match your experiment, sensor, and data locations.
 
-3. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
+1. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
 
    ```yaml
    # emat_input_storage:
@@ -201,7 +201,7 @@ ______________________________________________________________________
    #     output_base_path: az://results
    ```
 
-4. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
+1. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
 
    ```powershell
    dagster job execute `

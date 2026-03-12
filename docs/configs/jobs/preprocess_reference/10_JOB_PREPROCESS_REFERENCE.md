@@ -16,12 +16,12 @@ ______________________________________________________________________
 The job is defined in `10_job_preprocess_reference.yaml` and orchestrates the following 7 ops:
 
 1. `load_raw_reference_op` — Load raw reference data from CSV files with configurable column mappings for oil, gas, and water phases
-2. `align_time_reference_op` — Apply time windowing and compute unix timestamps with timezone conversion
-3. `standardize_reference_op` — Standardize column names and remove redundant columns/rows
-4. `filter_reference_op` — Filter data by removing unwanted columns or rows based on attribute criteria
-5. `calculate_flow_op` — Calculate flow rates from volume and time data
-6. `segment_reference_op` — Segment reference data into well periods based on timestamp gaps
-7. `save_reference_output_op` — Save processed reference data to output storage
+1. `align_time_reference_op` — Apply time windowing and compute unix timestamps with timezone conversion
+1. `standardize_reference_op` — Standardize column names and remove redundant columns/rows
+1. `filter_reference_op` — Filter data by removing unwanted columns or rows based on attribute criteria
+1. `calculate_flow_op` — Calculate flow rates from volume and time data
+1. `segment_reference_op` — Segment reference data into well periods based on timestamp gaps
+1. `save_reference_output_op` — Save processed reference data to output storage
 
 Each step is configurable via the YAML file.
 
@@ -189,9 +189,9 @@ ______________________________________________________________________
 
    - Raw reference data files must be available at the configured input path.
 
-2. **Edit the YAML file** to match your separator, experiment, and data locations. Pay special attention to column mappings in `load_raw_reference_op` as these depend on your CSV file format.
+1. **Edit the YAML file** to match your separator, experiment, and data locations. Pay special attention to column mappings in `load_raw_reference_op` as these depend on your CSV file format.
 
-3. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
+1. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
 
    ```yaml
    # reference_storage:
@@ -202,7 +202,7 @@ ______________________________________________________________________
    #     reference_out_base_path: az://results
    ```
 
-4. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
+1. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
 
    ```powershell
    dagster job execute `

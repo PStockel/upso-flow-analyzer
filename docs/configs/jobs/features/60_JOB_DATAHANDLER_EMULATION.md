@@ -16,7 +16,7 @@ ______________________________________________________________________
 The job is defined in `60_job_datahandler_emulation.yaml` and orchestrates the following 2 ops:
 
 1. `collect_sensor_files_op` — Collect EMAT sensor files from storage within a time range
-2. `extract_datahandler_features_op` — Process sensor files through datahandler emulation to extract features and save as HDF5
+1. `extract_datahandler_features_op` — Process sensor files through datahandler emulation to extract features and save as HDF5
 
 The `extract_datahandler_features_op` runs with internally derived parameters — it uses the `DataHandlerConfig` (with `config_id`) from the op's default configuration and accesses `emat_input_storage`, `output_storage`, and `set_configuration` resources.
 
@@ -101,9 +101,9 @@ ______________________________________________________________________
 
    - Raw EMAT sensor data must be available at the configured input path.
 
-2. **Edit the YAML file** to match your experiment, sensor, and data locations.
+1. **Edit the YAML file** to match your experiment, sensor, and data locations.
 
-3. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
+1. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
 
    ```yaml
    # emat_input_storage:
@@ -114,7 +114,7 @@ ______________________________________________________________________
    #     output_base_path: az://results
    ```
 
-4. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
+1. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
 
    ```powershell
    dagster job execute `

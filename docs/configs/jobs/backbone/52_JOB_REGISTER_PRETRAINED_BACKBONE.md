@@ -49,9 +49,9 @@ ______________________________________________________________________
 
 1. **No prior job dependencies** — the pretrained model weights are included in the codebase.
 
-2. **Edit the YAML file** to specify the desired pretrained model name.
+1. **Edit the YAML file** to specify the desired pretrained model name.
 
-3. **(Optional) Override MLflow configuration**:
+1. **(Optional) Override MLflow configuration**:
 
    ```yaml
    # resources:
@@ -60,7 +60,7 @@ ______________________________________________________________________
    #       tracking_uri: databricks
    ```
 
-4. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
+1. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
 
    ```powershell
    dagster job execute `

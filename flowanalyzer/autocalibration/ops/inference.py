@@ -17,8 +17,8 @@ from flowanalyzer.autocalibration.configs import (
     LoadEmbeddingsConfig,
     LoadModelConfig,
 )
-from flowanalyzer.autocalibration.core.inference_helpers import save_inference_results
 from flowanalyzer.autocalibration.core.aggregation import AggregationParams
+from flowanalyzer.autocalibration.core.inference_helpers import save_inference_results
 from flowanalyzer.autocalibration.core.loading import load_embeddings_from_files
 from flowanalyzer.autocalibration.core.normalization_embedding import EmbeddingNormalizationParams
 from flowanalyzer.autocalibration.core.normalization_flow import FlowNormalizationParams

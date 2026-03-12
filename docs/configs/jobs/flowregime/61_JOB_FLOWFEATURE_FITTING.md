@@ -16,8 +16,8 @@ ______________________________________________________________________
 The job is defined in `61_job_flowfeature_fitting.yaml` and orchestrates the following 3 ops:
 
 1. `collect_datahandler_files_op` — Collect datahandler result files from storage within a time range
-2. `extract_direct_signal_magnitudes_op` — Extract direct signal magnitudes from the collected datahandler files
-3. `fit_flowfeature_model_op` — Fit a FlowFeatureModel on the extracted direct signals and log to MLflow
+1. `extract_direct_signal_magnitudes_op` — Extract direct signal magnitudes from the collected datahandler files
+1. `fit_flowfeature_model_op` — Fit a FlowFeatureModel on the extracted direct signals and log to MLflow
 
 All ops run with internally derived parameters — only the `collect_datahandler_files_op` has configurable parameters in the YAML.
 
@@ -104,9 +104,9 @@ ______________________________________________________________________
 
    - Datahandler output files must be available at the configured input path.
 
-2. **Edit the YAML file** to match your experiment, sensor, and data locations.
+1. **Edit the YAML file** to match your experiment, sensor, and data locations.
 
-3. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
+1. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
 
    ```yaml
    # datahandler_input_storage:
@@ -117,7 +117,7 @@ ______________________________________________________________________
    #     output_base_path: az://results
    ```
 
-4. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
+1. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
 
    ```powershell
    dagster job execute `

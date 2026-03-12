@@ -17,10 +17,10 @@ ______________________________________________________________________
 The job is defined in `71_job_exp_emlichheim_inference.yaml` and orchestrates the following 5 ops:
 
 1. `save_sensor_configuration_op` — Save the current job configuration for sensor-triggered reruns (skips remaining ops when in configuration mode)
-2. `empty_processed_files_op` — Optionally clear previously processed files to force reprocessing
-3. `collect_sensor_files_op` — Collect EMAT sensor files from storage within a time range
-4. `load_noise_cleaning_model_op` — Load the pre-trained noise cleaning model from MLflow
-5. `process_doppler_signals_op` — Process doppler IQ data, apply noise cleaning, compute velocities, and save results
+1. `empty_processed_files_op` — Optionally clear previously processed files to force reprocessing
+1. `collect_sensor_files_op` — Collect EMAT sensor files from storage within a time range
+1. `load_noise_cleaning_model_op` — Load the pre-trained noise cleaning model from MLflow
+1. `process_doppler_signals_op` — Process doppler IQ data, apply noise cleaning, compute velocities, and save results
 
 > **Sensor-Triggered Execution:** This job can be triggered by a Dagster sensor. When `save_as_sensor_config` is `true`, the job runs in configuration mode — it saves the configuration for future sensor-triggered runs and skips the actual inference ops. When `false`, the job processes sensor data normally.
 
@@ -150,9 +150,9 @@ ______________________________________________________________________
    - A fitted noise cleaning model must be available in MLflow.
    - Raw EMAT sensor data with doppler signals must be available at the configured input path.
 
-2. **Edit the YAML file** to match your experiment, sensor, model, and data locations.
+1. **Edit the YAML file** to match your experiment, sensor, model, and data locations.
 
-3. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
+1. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
 
    ```yaml
    # emat_input_storage:
@@ -163,7 +163,7 @@ ______________________________________________________________________
    #     output_base_path: az://results
    ```
 
-4. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
+1. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
 
    ```powershell
    dagster job execute `

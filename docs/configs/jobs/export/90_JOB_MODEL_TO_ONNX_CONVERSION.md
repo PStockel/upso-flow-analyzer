@@ -17,27 +17,28 @@ ______________________________________________________________________
 The job is defined in `90_job_model_to_onnx_conversion.yaml` and orchestrates 15 ops across 4 stages:
 
 **Stage 1: Setup & Data Preparation**
+
 1. `collect_sensor_files_op` — Collect EMAT sensor files for validation data
-2. `load_fingerprint_model_op` — Load the fingerprint model from MLflow
-3. `create_export_directory_op` — Create the export directory structure
-4. `extract_model_routines_op` — Extract model preprocessing routines (normalization, channeling)
-5. `extract_model_parameters_op` — Extract model parameters (normalization params, config)
-6. `prepare_channeled_bscans_op` — Prepare channeled B-scan data for export validation
-7. `prepare_export_data_op` — Generate PyTorch reference data (embeddings, reconstructions) for validation
+1. `load_fingerprint_model_op` — Load the fingerprint model from MLflow
+1. `create_export_directory_op` — Create the export directory structure
+1. `extract_model_routines_op` — Extract model preprocessing routines (normalization, channeling)
+1. `extract_model_parameters_op` — Extract model parameters (normalization params, config)
+1. `prepare_channeled_bscans_op` — Prepare channeled B-scan data for export validation
+1. `prepare_export_data_op` — Generate PyTorch reference data (embeddings, reconstructions) for validation
 
 **Stage 2: ONNX Export**
-8. `export_encoder_to_onnx_op` — Export encoder to ONNX format
-9. `export_decoder_to_onnx_op` — Export decoder to ONNX format (conditionally skipped)
+8\. `export_encoder_to_onnx_op` — Export encoder to ONNX format
+9\. `export_decoder_to_onnx_op` — Export decoder to ONNX format (conditionally skipped)
 
 **Stage 3: Benchmarking**
-10. `benchmark_encoder_op` — Benchmark PyTorch vs ONNX encoder performance
-11. `benchmark_decoder_op` — Benchmark PyTorch vs ONNX decoder performance (conditionally skipped)
+10\. `benchmark_encoder_op` — Benchmark PyTorch vs ONNX encoder performance
+11\. `benchmark_decoder_op` — Benchmark PyTorch vs ONNX decoder performance (conditionally skipped)
 
 **Stage 4: Validation**
-12. `compute_onnx_embeddings_op` — Compute embeddings using ONNX encoder
-13. `validate_embeddings_op` — Validate ONNX embeddings against PyTorch reference
-14. `reconstruct_bscans_op` — Reconstruct B-scans using ONNX decoder (conditionally skipped)
-15. `validate_reconstructed_bscans_op` — Validate ONNX reconstructions against PyTorch reference (conditionally skipped)
+12\. `compute_onnx_embeddings_op` — Compute embeddings using ONNX encoder
+13\. `validate_embeddings_op` — Validate ONNX embeddings against PyTorch reference
+14\. `reconstruct_bscans_op` — Reconstruct B-scans using ONNX decoder (conditionally skipped)
+15\. `validate_reconstructed_bscans_op` — Validate ONNX reconstructions against PyTorch reference (conditionally skipped)
 
 > **Note:** Decoder ops (stages 2–4) are conditionally skipped when `skip_decoder_export` is `true`. This is the current default for fingerprint models that use additional decoder inputs beyond the encoder embedding.
 
@@ -198,9 +199,9 @@ ______________________________________________________________________
    - A fitted fingerprint model must be registered in MLflow.
    - A small sample of EMAT sensor data must be available for validation.
 
-2. **Edit the YAML file** to match your model, sensor, and data locations. Ensure the `registered_model_name` and `version` point to the model you want to export.
+1. **Edit the YAML file** to match your model, sensor, and data locations. Ensure the `registered_model_name` and `version` point to the model you want to export.
 
-3. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
+1. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
 
    ```yaml
    # emat_input_storage:
@@ -208,7 +209,7 @@ ______________________________________________________________________
    #     input_base_path: az://iothub
    ```
 
-4. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
+1. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
 
    ```powershell
    dagster job execute `

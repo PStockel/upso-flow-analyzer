@@ -17,17 +17,17 @@ ______________________________________________________________________
 The job is defined in `22_job_autocalibration_inference.yaml` and orchestrates the following 12 ops:
 
 1. `empty_processed_files_op` — Clear the processed files list to allow reprocessing (sensor automation)
-2. `save_sensor_configuration_op` — Save current job configuration for sensor-triggered reruns (sensor automation)
-3. `collect_embedding_files_op` — Collect embedding files from storage within a time range
-4. `load_embeddings_op` — Load embeddings from collected files
-5. `load_autocalibration_models_op` — Load all trained models and parameters from MLflow
-6. `load_aggregation_parameters_op` — Load aggregation parameters from the trained model run
-7. `normalize_embeddings_op` — Apply embedding normalization using trained parameters
-8. `aggregate_embeddings_inference_op` — Aggregate embeddings using trained aggregation parameters
-9. `detect_outliers_op` — Detect outlier embeddings using trained outlier detection model
-10. `preprocess_embeddings_inference_op` — Apply preprocessing transformation to aggregated embeddings
-11. `apply_temperature_correction_op` — Apply temperature correction using trained model
-12. `estimate_flows_inference_op` — Estimate flow rates, denormalize, and save results
+1. `save_sensor_configuration_op` — Save current job configuration for sensor-triggered reruns (sensor automation)
+1. `collect_embedding_files_op` — Collect embedding files from storage within a time range
+1. `load_embeddings_op` — Load embeddings from collected files
+1. `load_autocalibration_models_op` — Load all trained models and parameters from MLflow
+1. `load_aggregation_parameters_op` — Load aggregation parameters from the trained model run
+1. `normalize_embeddings_op` — Apply embedding normalization using trained parameters
+1. `aggregate_embeddings_inference_op` — Aggregate embeddings using trained aggregation parameters
+1. `detect_outliers_op` — Detect outlier embeddings using trained outlier detection model
+1. `preprocess_embeddings_inference_op` — Apply preprocessing transformation to aggregated embeddings
+1. `apply_temperature_correction_op` — Apply temperature correction using trained model
+1. `estimate_flows_inference_op` — Estimate flow rates, denormalize, and save results
 
 Each step is configurable via the YAML file. A **failure cleanup hook** is attached to this job to handle cleanup on failure during sensor-triggered runs.
 
@@ -154,9 +154,9 @@ ______________________________________________________________________
    - The fingerprint inference job must have produced embedding files.
    - A trained autocalibration model must be available in MLflow.
 
-2. **Edit the YAML file** to match your experiment, sensor, data locations, and the model to use.
+1. **Edit the YAML file** to match your experiment, sensor, data locations, and the model to use.
 
-3. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
+1. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
 
    ```yaml
    # datahandler_input_storage:
@@ -167,7 +167,7 @@ ______________________________________________________________________
    #     output_base_path: az://results
    ```
 
-4. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
+1. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
 
    ```powershell
    dagster job execute `

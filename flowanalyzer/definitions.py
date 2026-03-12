@@ -49,7 +49,6 @@ from flowanalyzer.resources import (
     reference_storage,
     set_configuration,
 )
-from flowanalyzer.utils.filenames import Jobnames
 
 
 def get_job_list():

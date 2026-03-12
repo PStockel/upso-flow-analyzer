@@ -17,9 +17,9 @@ ______________________________________________________________________
 The job is defined in `62_job_flowfeature_inference.yaml` and orchestrates the following 4 ops:
 
 1. `collect_datahandler_files_op` — Collect datahandler result files from storage within a time range
-2. `extract_direct_signal_magnitudes_op` — Extract direct signal magnitudes from the collected datahandler files
-3. `load_flowfeature_model_op` — Load a fitted FlowFeatureModel from MLflow
-4. `predict_flowfeatures_op` — Generate flow feature predictions using spectral analysis and save results as Parquet files
+1. `extract_direct_signal_magnitudes_op` — Extract direct signal magnitudes from the collected datahandler files
+1. `load_flowfeature_model_op` — Load a fitted FlowFeatureModel from MLflow
+1. `predict_flowfeatures_op` — Generate flow feature predictions using spectral analysis and save results as Parquet files
 
 Each step is configurable via the YAML file.
 
@@ -161,9 +161,9 @@ ______________________________________________________________________
    - Datahandler output files must be available at the configured input path.
    - A fitted FlowFeatureModel must be registered in MLflow.
 
-2. **Edit the YAML file** to match your experiment, sensor, model, and data locations.
+1. **Edit the YAML file** to match your experiment, sensor, model, and data locations.
 
-3. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
+1. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
 
    ```yaml
    # datahandler_input_storage:
@@ -174,7 +174,7 @@ ______________________________________________________________________
    #     output_base_path: az://results
    ```
 
-4. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
+1. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
 
    ```powershell
    dagster job execute `

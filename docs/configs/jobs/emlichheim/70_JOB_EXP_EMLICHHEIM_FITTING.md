@@ -16,8 +16,8 @@ ______________________________________________________________________
 The job is defined in `70_job_exp_emlichheim_fitting.yaml` and orchestrates the following 3 ops:
 
 1. `collect_sensor_files_op` — Collect EMAT sensor files from storage within a time range
-2. `fit_noise_cleaning_model_op` — Fit a noise cleaning transfer function model on doppler states extracted from sensor data
-3. `log_noise_cleaning_model_op` — Log the fitted model, metadata, and run configuration to MLflow
+1. `fit_noise_cleaning_model_op` — Fit a noise cleaning transfer function model on doppler states extracted from sensor data
+1. `log_noise_cleaning_model_op` — Log the fitted model, metadata, and run configuration to MLflow
 
 The `fit_noise_cleaning_model_op` and `log_noise_cleaning_model_op` run with internally derived parameters — `fit_noise_cleaning_model_op` automatically detects memory constraints and limits the number of files processed, while `log_noise_cleaning_model_op` handles MLflow logging and model tagging.
 
@@ -89,9 +89,9 @@ ______________________________________________________________________
 
    - Raw EMAT sensor data with doppler noise measurements must be available at the configured input path.
 
-2. **Edit the YAML file** to match your experiment, sensor, and data locations.
+1. **Edit the YAML file** to match your experiment, sensor, and data locations.
 
-3. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
+1. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
 
    ```yaml
    # emat_input_storage:
@@ -99,7 +99,7 @@ ______________________________________________________________________
    #     input_base_path: az://iothub
    ```
 
-4. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
+1. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
 
    ```powershell
    dagster job execute `

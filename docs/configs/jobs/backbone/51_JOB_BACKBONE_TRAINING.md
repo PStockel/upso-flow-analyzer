@@ -16,12 +16,12 @@ ______________________________________________________________________
 The job is defined in `51_job_backbone_training.yaml` and orchestrates the following 6 ops:
 
 1. `load_datasets_metadata_op` — Load dataset metadata (train, test, validation splits) from the dataset storage
-2. `get_train_files_op` — Retrieve training dataset files (aliased `get_dataset_files_op`)
-3. `get_validation_files_op` — Retrieve validation dataset files (aliased `get_dataset_files_op`)
-4. `get_test_files_op` — Retrieve test dataset files (aliased `get_dataset_files_op`)
-5. `train_backbone_model_op` — Train the backbone autoencoder model on training data with validation monitoring
-6. `evaluate_backbone_model_op` — Evaluate the trained model on test data
-7. `log_backbone_model_op` — Log the trained model, metrics, and artifacts to MLflow
+1. `get_train_files_op` — Retrieve training dataset files (aliased `get_dataset_files_op`)
+1. `get_validation_files_op` — Retrieve validation dataset files (aliased `get_dataset_files_op`)
+1. `get_test_files_op` — Retrieve test dataset files (aliased `get_dataset_files_op`)
+1. `train_backbone_model_op` — Train the backbone autoencoder model on training data with validation monitoring
+1. `evaluate_backbone_model_op` — Evaluate the trained model on test data
+1. `log_backbone_model_op` — Log the trained model, metrics, and artifacts to MLflow
 
 > **Note:** The `get_dataset_files_op` is called three times with different aliases (`get_train_files_op`, `get_validation_files_op`, `get_test_files_op`) to retrieve each dataset split. `log_backbone_model_op` runs with internally derived parameters.
 
@@ -125,9 +125,9 @@ ______________________________________________________________________
 
    - A dataset with the specified name and version must exist in the dataset storage.
 
-2. **Edit the YAML file** to match your dataset name, model architecture, and training hyperparameters.
+1. **Edit the YAML file** to match your dataset name, model architecture, and training hyperparameters.
 
-3. **(Optional) Override resource defaults** by adding resource sections:
+1. **(Optional) Override resource defaults** by adding resource sections:
 
    ```yaml
    # resources:
@@ -139,7 +139,7 @@ ______________________________________________________________________
    #       tracking_uri: databricks
    ```
 
-4. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
+1. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
 
    ```powershell
    dagster job execute `

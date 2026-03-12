@@ -16,8 +16,8 @@ ______________________________________________________________________
 The job is defined in `11_job_preprocess_gaslift.yaml` and orchestrates the following 3 ops:
 
 1. `load_raw_gaslift_op` — Load raw gaslift data from CSV files with configurable column indices for time and gaslift measurements
-2. `align_time_gaslift_op` — Apply time windowing and compute unix timestamps with timezone conversion
-3. `save_gaslift_output_op` — Save processed gaslift data to output storage
+1. `align_time_gaslift_op` — Apply time windowing and compute unix timestamps with timezone conversion
+1. `save_gaslift_output_op` — Save processed gaslift data to output storage
 
 Each step is configurable via the YAML file.
 
@@ -125,9 +125,9 @@ ______________________________________________________________________
 
    - Raw gaslift data files must be available at the configured input path.
 
-2. **Edit the YAML file** to match your separator, experiment, and data locations. Pay special attention to column indices in `load_raw_gaslift_op` as these depend on your CSV file format.
+1. **Edit the YAML file** to match your separator, experiment, and data locations. Pay special attention to column indices in `load_raw_gaslift_op` as these depend on your CSV file format.
 
-3. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
+1. **(Optional) Switch to Azure storage** by editing the relevant resource paths:
 
    ```yaml
    # reference_storage:
@@ -138,7 +138,7 @@ ______________________________________________________________________
    #     reference_out_base_path: az://results
    ```
 
-4. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
+1. **Start the job** using Dagster or your orchestration tool, referencing this YAML file as the configuration. For running this Dagster pipeline from PowerShell, use the command:
 
    ```powershell
    dagster job execute `
