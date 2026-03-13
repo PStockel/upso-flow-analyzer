@@ -5,15 +5,17 @@ import re
 
 import pandas as pd
 
-from flowanalyzer.preprocess_reference.configs import StandardizeConfig
-from flowanalyzer.preprocess_reference.core.constants import (
+from flowanalyzer.reference.configs import StandardizeConfig, WellTestUnitConversionConfig
+from flowanalyzer.reference.core.constants import (
     CONVERTERS,
+    PHASE_LIST,
     SCALAR_FACTORS,
     STANDARD_RATE_COLUMN,
     STANDARD_VOLUME_COLUMN,
     STANDARD_VOLUME_UNIT,
+    STANDARD_WELLTEST_COLUMN_NAMES,
 )
-from flowanalyzer.preprocess_reference.core.dataclasses import ReferenceDataGroup
+from flowanalyzer.reference.core.dataclasses import ReferenceDataGroup
 
 
 def standardize_reference_data(
@@ -142,6 +144,75 @@ def _standardize_column_name(
         cleaned = _apply_replacements(cleaned, replacements)
 
     return cleaned
+
+
+def unit_conversion_welltest_data(
+    reference_data: pd.DataFrame,
+    standardize_config: WellTestUnitConversionConfig,
+    logger: logging.Logger,
+) -> pd.DataFrame:
+    """
+    Convert the units of the production columns in the well test data according to the provided
+    configuration.
+
+    Args:
+    reference_data: The DataFrame containing the well test data with production columns.
+    standardize_config: Configuration parameters for unit conversion, including input and output
+        units for oil, water, and gas.
+    logger: Logger for logging information during the standardization process.
+
+    Returns:
+        DataFrame with converted units for the production columns.
+    """
+
+    production_columns = [
+        name for name in STANDARD_WELLTEST_COLUMN_NAMES.values() if "production" in name
+    ]
+    unit_mapping = {
+        "oil": (standardize_config.input_oil_unit, standardize_config.output_oil_unit),
+        "water": (standardize_config.input_water_unit, standardize_config.output_water_unit),
+        "gas": (standardize_config.input_gas_unit, standardize_config.output_gas_unit),
+    }
+
+    for col_name in production_columns:
+        if col_name not in reference_data.columns:
+            continue
+        phase = col_name.split("_")[0]
+
+        mapping = unit_mapping.get(phase)
+        reference_data[(col_name + mapping[1])] = _convert_series(
+            reference_data[col_name], mapping[0], mapping[1]
+        )
+
+    return reference_data
+
+
+def combine_meters_welltest_data(
+    reference_data: pd.DataFrame,
+    logger: logging.Logger,
+) -> pd.DataFrame:
+    """
+    Combine multiple production columns for the same phase into a single column.
+
+    Args:
+    reference_data: The DataFrame containing the well test data with production columns.
+    logger: Logger for logging information during the standardization process.
+
+    Returns:
+        DataFrame with combined production columns for each phase.
+    """
+
+    phases = PHASE_LIST
+
+    for phase in phases:
+        phase_columns = [
+            col for col in reference_data.columns if phase in col and "production" in col
+        ]
+
+        if len(phase_columns) > 1:
+            reference_data[f"{phase}_production"] = reference_data[phase_columns].sum(axis=1)
+
+    return reference_data
 
 
 def _clean_raw_column_name(col: str) -> str:

@@ -2,7 +2,7 @@ from unittest.mock import MagicMock
 
 import pandas as pd
 
-from flowanalyzer.preprocess_reference.core import standardize as standardize_ops
+from flowanalyzer.reference.core import standardize as standardize_ops
 
 
 class DummyConfig:

@@ -8,13 +8,13 @@ import logging
 import numpy as np
 import pandas as pd
 
-from flowanalyzer.preprocess_reference.configs import CalculateFlowConfig
-from flowanalyzer.preprocess_reference.core.constants import (
+from flowanalyzer.reference.configs import CalculateFlowConfig
+from flowanalyzer.reference.core.constants import (
     OUTPUT_COLUMN_ORDER,
     VALID_INTERVAL_SECONDS,
     VOLUME_UNITS,
 )
-from flowanalyzer.preprocess_reference.core.dataclasses import ReferenceDataGroup
+from flowanalyzer.reference.core.dataclasses import ReferenceDataGroup
 
 
 def calculate_flow(

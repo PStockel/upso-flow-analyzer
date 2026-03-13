@@ -33,8 +33,7 @@ from flowanalyzer.flowregime.jobs import (
     job_flowfeature_fitting,
     job_flowfeature_inference,
 )
-from flowanalyzer.preprocess_gaslift.jobs import job_preprocess_gaslift
-from flowanalyzer.preprocess_reference.jobs import job_preprocess_reference
+from flowanalyzer.reference.jobs import job_preprocess_gaslift, job_preprocess_reference
 from flowanalyzer.resources import (
     MlflowTrackingWithRunName,
     configuration_storage,

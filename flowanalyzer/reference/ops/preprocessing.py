@@ -13,7 +13,7 @@ from dagster._core.errors import DagsterInvalidPropertyError
 
 from dagster import OpExecutionContext, op
 from flowanalyzer.data.flow.reference import load_raw_reference_files, save_reference_data
-from flowanalyzer.preprocess_reference.configs import (
+from flowanalyzer.reference.configs import (
     AlignTimeConfig,
     CalculateFlowConfig,
     CleanedReferenceOutputConfig,
@@ -22,12 +22,12 @@ from flowanalyzer.preprocess_reference.configs import (
     StandardizeConfig,
     WellFilterConfig,
 )
-from flowanalyzer.preprocess_reference.core.aligntime import align_time_reference_data
-from flowanalyzer.preprocess_reference.core.calculateflow import calculate_flow
-from flowanalyzer.preprocess_reference.core.dataclasses import ReferenceDataGroup
-from flowanalyzer.preprocess_reference.core.filter import filter_reference_data
-from flowanalyzer.preprocess_reference.core.segmentation import segment_wells
-from flowanalyzer.preprocess_reference.core.standardize import standardize_reference_data
+from flowanalyzer.reference.core.aligntime import align_time_reference_data
+from flowanalyzer.reference.core.calculateflow import calculate_flow
+from flowanalyzer.reference.core.dataclasses import ReferenceDataGroup
+from flowanalyzer.reference.core.filter import filter_reference_data
+from flowanalyzer.reference.core.segmentation import segment_wells
+from flowanalyzer.reference.core.standardize import standardize_reference_data
 from flowanalyzer.utils.filenames import Dirnames
 
 

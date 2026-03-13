@@ -10,20 +10,20 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 
 from dagster import build_op_context
-from flowanalyzer.preprocess_gaslift.configs import LoadRawGasliftConfig
-from flowanalyzer.preprocess_gaslift.jobs import job_preprocess_gaslift
-from flowanalyzer.preprocess_gaslift.ops.preprocessing import (
+from flowanalyzer.reference.configs import (
+    AlignTimeConfig,
+    CleanedReferenceOutputConfig,
+    ComputeUnixTimestampConfig,
+    LoadRawGasliftConfig,
+    TimeWindowConfig,
+)
+from flowanalyzer.reference.core.dataclasses import ReferenceDataGroup
+from flowanalyzer.reference.jobs import job_preprocess_gaslift
+from flowanalyzer.reference.ops.preprocess_gaslift import (
     align_time_gaslift_op,
     load_raw_gaslift_op,
     save_gaslift_output_op,
 )
-from flowanalyzer.preprocess_reference.configs import (
-    AlignTimeConfig,
-    CleanedReferenceOutputConfig,
-    ComputeUnixTimestampConfig,
-    TimeWindowConfig,
-)
-from flowanalyzer.preprocess_reference.core.dataclasses import ReferenceDataGroup
 from tests.unit.preprocess_gaslift.conftest import (
     GASLIFT_DATA_COLUMNS,
     GASLIFT_TIME_COLUMN,

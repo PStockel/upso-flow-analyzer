@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.preprocess_reference.core.dataclasses import (
+from flowanalyzer.reference.core.dataclasses import (
     ReferenceDataGroup,
     ReferenceIndicesGroup,
 )
@@ -47,6 +47,49 @@ def load_and_split_tabular_file(
             ),
         )
     return split_dict
+
+
+def load_tabular_file(
+    data_storage: DataStorage,
+    file_path: Path,
+    header: list[int],
+    column_dict: dict[str, int],
+) -> dict[str, ReferenceDataGroup]:
+    """
+    Load and split a tabular file into multiple reference data groups.
+    Args:
+        data_storage: The data storage handler.
+        file_path: The path to the file to load.
+        header: The header row(s) for the DataFrame.
+        columns: The columns to use for splitting.
+
+    Returns:
+        A dictionary mapping group names to their corresponding DataFrames.
+    """
+    dataframes = _load_tabular_file_to_dataframes(
+        data_storage=data_storage,
+        filepath=file_path,
+        header=header,
+    )
+
+    for df in dataframes.values():
+        valid_indices = [i for i in column_dict.values() if i < len(df.columns)]
+
+        if not valid_indices:
+            continue
+
+        df_selected = df.iloc[:, valid_indices].copy()
+
+        # Create a mapping from index position to column name
+        index_to_name = {idx: key for key, idx in column_dict.items() if idx in valid_indices}
+        new_column_names = [index_to_name[idx] for idx in valid_indices]
+
+        # Rename the columns
+        df_selected.columns = new_column_names
+
+        df_clean = df_selected.dropna()
+
+    return df_clean
 
 
 def _load_tabular_file_to_dataframes(

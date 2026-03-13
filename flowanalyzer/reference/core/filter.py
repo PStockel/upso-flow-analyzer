@@ -8,8 +8,8 @@ from typing import Any
 
 import pandas as pd
 
-from flowanalyzer.preprocess_reference.configs import FilterConfig
-from flowanalyzer.preprocess_reference.core.dataclasses import ReferenceDataGroup
+from flowanalyzer.reference.configs import FilterConfig
+from flowanalyzer.reference.core.dataclasses import ReferenceDataGroup
 
 
 def filter_reference_data(

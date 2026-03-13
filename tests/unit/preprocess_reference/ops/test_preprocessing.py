@@ -8,7 +8,7 @@ import pytest
 
 from dagster import build_op_context
 from flowanalyzer.datastorage.localdatastorage import LocalDataStorage
-from flowanalyzer.preprocess_reference.configs import (
+from flowanalyzer.reference.configs import (
     AlignTimeConfig,
     CalculateFlowConfig,
     CleanedReferenceOutputConfig,
@@ -19,8 +19,8 @@ from flowanalyzer.preprocess_reference.configs import (
     TimeWindowConfig,
     WellFilterConfig,
 )
-from flowanalyzer.preprocess_reference.core.dataclasses import ReferenceDataGroup
-from flowanalyzer.preprocess_reference.ops import preprocessing
+from flowanalyzer.reference.core.dataclasses import ReferenceDataGroup
+from flowanalyzer.reference.ops import preprocessing
 
 # ----------------------------- Fixtures ----------------------------- #
 

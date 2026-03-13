@@ -10,15 +10,20 @@ from scipy import interpolate
 from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.preprocess_reference.configs import (
+from flowanalyzer.reference.configs import (
     LoadRawReferencesConfig,
+    LoadRawWellTestConfig,
 )
-from flowanalyzer.preprocess_reference.core.constants import PHASE_LIST
-from flowanalyzer.preprocess_reference.core.dataclasses import (
+from flowanalyzer.reference.core.constants import PHASE_LIST, STANDARD_WELLTEST_COLUMN_NAMES
+from flowanalyzer.reference.core.dataclasses import (
     ReferenceDataGroup,
     ReferenceIndicesGroup,
 )
-from flowanalyzer.utils.tabularutils import get_time_range_tag, load_and_split_tabular_file
+from flowanalyzer.utils.tabularutils import (
+    get_time_range_tag,
+    load_and_split_tabular_file,
+    load_tabular_file,
+)
 
 
 def load_cleaned_reference_from_file(
@@ -220,6 +225,68 @@ def load_raw_reference_files(
     return df_dict
 
 
+def load_raw_welltest_files(
+    reference_storage: DataStorage,
+    config: LoadRawWellTestConfig,
+    logger: logging.Logger,
+) -> dict[str, ReferenceDataGroup]:
+    """
+    Load raw volume data from a file path or blob storage
+    and parse the files to a pandas DataFrame dict.
+    """
+
+    reference_files = collect_files(
+        data_storage=reference_storage,
+        sub_directory="",
+        filter_str=config.filter_string,
+        file_extension=config.file_extension,
+        logger=logger,
+    )
+
+    df_dict = load_raw_welltest_data_from_files(
+        data_storage=reference_storage,
+        reference_files=reference_files,
+        config=config,
+    )
+    return df_dict
+
+
+def load_raw_welltest_data_from_files(
+    data_storage: DataStorage,
+    reference_files: list[DataFile],
+    config: LoadRawWellTestConfig,
+) -> pd.DataFrame:
+    """
+    Load raw reference data from tabular files (CSV or XLSX), optionally
+    splitting them into logical groups.
+    If an Excel file has only one sheet, the group prefix is the file stem;
+    otherwise, the sheet name is appended.
+    """
+
+    well_test_df = pd.DataFrame()
+
+    for reference_file in reference_files:
+        columns = {
+            STANDARD_WELLTEST_COLUMN_NAMES["start_time"]: config.start_time_column,
+            STANDARD_WELLTEST_COLUMN_NAMES["end_time"]: config.end_time_column,
+            STANDARD_WELLTEST_COLUMN_NAMES["well_name"]: config.well_name_column,
+            STANDARD_WELLTEST_COLUMN_NAMES["oil_production"]: config.oil_production_column,
+            STANDARD_WELLTEST_COLUMN_NAMES["water_production"]: config.water_production_column,
+            STANDARD_WELLTEST_COLUMN_NAMES["gas_production1"]: config.gas_production_column1,
+            STANDARD_WELLTEST_COLUMN_NAMES["gas_production_2"]: config.gas_production_column2,
+        }
+
+        well_test_df.update(
+            load_tabular_file(
+                data_storage=data_storage,
+                file_path=reference_file.filepath,
+                header=config.header,
+                column_dict=columns,
+            )
+        )
+    return well_test_df
+
+
 def load_raw_reference_data_from_files(
     data_storage: DataStorage,
     reference_files: list[DataFile],
@@ -335,6 +402,51 @@ def save_reference_data(
                 raise ValueError(f"Unsupported file extension: {file_extension}")
 
         logger.info(f"Reference data saved to {file_path}")
+
+
+def save_welltest_data(
+    data_storage: DataStorage,
+    reference_data: pd.DataFrame,
+    file_extension: str = ".csv",
+    logger: logging.Logger | None = None,
+    sub_directory: str | Path = "",
+    job_name: str | Path = "",
+):
+    """
+    Store a DataFrame as a Parquet file in local or Azure Blob Storage.
+    Output naming convention: "{well_name}_{time[optional]}.{file_extension}"
+
+    Args:
+        data_storage (DataStorage): Data storage object to save the files.
+        reference_data (pd.DataFrame): DataFrame to save.
+        file_extension (str): File extension for the output files (e.g., ".csv", ".parquet").
+        logger (logging.Logger): Logger for logging information.
+        job_name (str | Path): Job name or path prefix for saving files.
+    """
+    if reference_data.empty:
+        logger.warning("Skipping empty DataFrame")
+        return
+
+    time_range_tag = get_time_range_tag(reference_data["end_time"])
+    file_path = Path(
+        *[
+            job_name,
+            sub_directory,
+            f"welltest_{time_range_tag}.{file_extension}",
+        ],
+    )
+
+    with data_storage.open_write_stream(file_path) as file:
+        # Save DataFrame to the specified format
+        ext = file_extension.lower().lstrip(".")
+        if ext == "csv":
+            reference_data.to_csv(file, index=False)
+        elif ext == "parquet":
+            reference_data.to_parquet(file, index=False)
+        else:
+            raise ValueError(f"Unsupported file extension: {file_extension}")
+
+    logger.info(f"Reference data saved to {file_path}")
 
 
 def _compute_common_time_range(

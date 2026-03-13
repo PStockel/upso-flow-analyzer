@@ -12,7 +12,7 @@ from flowanalyzer.changepoint_detection.change_point_detection import change_poi
 from flowanalyzer.changepoint_detection.config import DetectionParams
 from flowanalyzer.data.configs import LoadReferencesConfig
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
-from flowanalyzer.preprocess_reference.core.changepoints import cluster_changepoints_by_time, detect_change_points
+from flowanalyzer.reference.core.changepoints import cluster_changepoints_by_time, detect_change_points
 from sandbox.dataset_evaluation.ops.data import load_reference_data
 from sandbox.dataset_evaluation.ops.utils import get_datetime
 

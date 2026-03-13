@@ -54,6 +54,7 @@ class Dirnames:
     sensor_cleaned: str = "cleaned_sensor_data"
     cleaned_reference: str = "cleaned_reference"
     cleaned_gaslift: str = "cleaned_gaslift"
+    cleaned_welltest: str = "cleaned_welltest"
     embedding: str = "embeddings"
     flows: str = "flows"
     full_embedding: str = "full_embeddings"

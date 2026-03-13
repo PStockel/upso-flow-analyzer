@@ -22,7 +22,7 @@ from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.data.temperature.openmeteo_temperature import fetch_temperature_data_from_api
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.data.flow.feature import Feature, load_features_for_embedding_file
-from flowanalyzer.preprocess_reference.core.constants import PHASE_LIST
+from flowanalyzer.reference.core.constants import PHASE_LIST
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 

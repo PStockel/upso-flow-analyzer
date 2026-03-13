@@ -5,6 +5,16 @@ from pydantic import Field
 from dagster import Config
 
 
+class LoadRawGasliftConfig(Config):
+    """Configuration class for loading selected data from raw gaslift files."""
+
+    filter_string: str = "Foster"
+    file_extension: str = "csv"
+    header: list[int] = [0]  # noqa: RUF012
+    time_column: int = 0
+    gaslift_columns: list[int] = [4, 5, 6]  # noqa: RUF012
+
+
 class LoadRawReferencesConfig(Config):
     """Configuration class for loading selected data from raw reference files."""
 
@@ -20,6 +30,28 @@ class LoadRawReferencesConfig(Config):
     gas_data_column: int = 2
     gas_time_column: int = 0
     gas_unit: str = "mscf"
+
+
+class LoadRawWellTestConfig(Config):
+    """Configuration class for loading selected data from raw well test files."""
+
+    filter_string: str = "FosterCTB_2026-01-20T0000"
+    file_extension: str = "csv"
+    header: list[int] = [0]  # noqa: RUF012
+
+    start_time_column: int = 7
+    end_time_column: int = 8
+    well_name_column: int = 1
+    oil_production_column: int = 10
+
+    water_production_column: int = 11
+
+    gas_production_column1: int = 12
+    gas_production_column2: int = 13
+
+    oil_unit: str = "bbl"
+    water_unit: str = "bbl"
+    gas_unit: str = "mcf"
 
 
 class TimeWindowConfig(Config):
@@ -64,6 +96,17 @@ class ConvertUnitsConfig(Config):
     """Configuration class for converting units in a DataFrame."""
 
     unit_map: dict[str, dict[str, str]] = Field(default_factory=dict)
+
+
+class WellTestUnitConversionConfig(Config):
+    """Configuration class for converting units in welltest data."""
+
+    input_oil_unit: str = "bbl"
+    input_water_unit: str = "bbl"
+    input_gas_unit: str = "mcf"
+    output_oil_unit: str = "bbl"
+    output_water_unit: str = "bbl"
+    output_gas_unit: str = "mcf"
 
 
 class ReplaceCharactersConfig(Config):

@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from flowanalyzer.preprocess_reference.core import aligntime as mut
+from flowanalyzer.reference.core import aligntime as mut
 
 
 def _make_time_df(n=5, start="2025-01-01T00:00:00Z", freq="h"):
