@@ -292,6 +292,9 @@ def get_model_from_class(
 
     Returns:
         Encoder instance corresponding to the model type.
+
+    Raises:
+        ValueError: If the model cannot be found based on the provided parameters.
     """
     if run_id:
         run = get_model_run(run_id=run_id)

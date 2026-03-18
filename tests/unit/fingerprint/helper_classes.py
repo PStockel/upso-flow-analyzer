@@ -9,7 +9,7 @@ import torch
 
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
-from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
+from flowanalyzer.fingerprint.core.normalization import BscanNormalizationParams
 from flowanalyzer.model.fingerprint.ematresnetautoencoder import EmatResNetAutoEncoder
 
 # ---------------- HDF5 Mock Helpers (extracted to reduce fixture complexity) ---------------- #
@@ -114,7 +114,7 @@ class MockSensorFile(EmatSensorDataFile):
 
 
 class DummyModel(EmatResNetAutoEncoder):
-    """Minimal dummy model for fingerprint asset unit tests."""
+    """Minimal dummy model for fingerprint op unit tests."""
 
     def __init__(self, *args, **kwargs):
         """Initialize the dummy model used in unit tests.
@@ -125,12 +125,12 @@ class DummyModel(EmatResNetAutoEncoder):
         ``(bscan - mean) / maximum`` (or by standard deviation depending on the metric).
         For this dummy model we set ``mean = 0`` and ``maximum = 1`` to make the
         normalization effectively a no-op, while ensuring the divisor (``maximum``)
-        is never zero. This avoids divide-by-zero and keeps tests focused on asset
+        is never zero. This avoids divide-by-zero and keeps tests focused on op
         wiring and logging behavior rather than numeric stability.
         """
         super().__init__(*args, **kwargs)
         self._initialize_model()
-        # Provide required metadata so inference asset can access without None errors
+        # Provide required metadata so inference op can access without None errors
         self.emat_loading = {
             "measurements_to_load": [
                 "04F_04F_00",

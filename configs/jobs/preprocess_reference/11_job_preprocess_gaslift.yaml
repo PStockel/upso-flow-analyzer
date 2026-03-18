@@ -1,25 +1,32 @@
 ops:
-  gaslift_raw:
+  align_time_gaslift_op:
+    config:
+      compute_unix_timestamp:
+        timezone: America/North_Dakota/Center
+      time_window:
+        start_time: 2020-01-01 00:00:00
+        stop_time: 2030-12-31 00:00:00
+  load_raw_gaslift_op:
     config:
       file_extension: csv
       filter_string: Foster
+      gaslift_columns:
+      - 4
+      - 5
+      - 6
+      header:
+      - 0
       time_column: 0
-      gaslift_columns: [4, 5, 6, 7, 8, 9, 10]
-  gaslift_time_aligned:
-    config:
-      time_window:
-        start_time: 2025-06-22 00:00:00
-        stop_time: 2025-09-30 00:00:00
-      compute_unix_timestamp:
-        timezone: America/North_Dakota/Center
-  gaslift_output:
+  save_gaslift_output_op:
     config:
       file_extension: parquet
 resources:
+  reference_output_storage:
+    config:
+      reference_out_base_path: az://results
+      separator_id: LCU_Foster_Separator_801
   reference_storage:
     config:
       experiment_id: manual_export
-      separator_id: LCU_Foster_Separator_801
-  reference_output_storage:
-    config:
+      reference_base_path: az://reference
       separator_id: LCU_Foster_Separator_801

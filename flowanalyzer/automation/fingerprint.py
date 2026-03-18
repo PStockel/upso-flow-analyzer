@@ -68,12 +68,12 @@ def fingerprint_job_sensor(
     run_requests = []
 
     for config_cnt, job_config in enumerate(job_configurations):
-        job_config["ops"]["get_sensor_files"]["config"]["stop_time"] = current_time.strftime(
+        job_config["ops"]["collect_sensor_files_op"]["config"]["stop_time"] = current_time.strftime(
             "%Y-%m-%d %H:%M:%S"
         )
 
         sensor_files_config = EmatSensorFilesConfig(
-            **job_config["ops"]["get_sensor_files"]["config"],
+            **job_config["ops"]["collect_sensor_files_op"]["config"],
         )
 
         input_storage = get_storage_from_job_config(job_config, storage_name="emat_input_storage")

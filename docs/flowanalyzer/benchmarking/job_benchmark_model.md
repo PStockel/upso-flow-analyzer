@@ -17,7 +17,7 @@ Before launching the `job_benchmark_model` job, ensure the following steps are c
 - **(Project Setup:)**
   - Ensure you have a working project environment with Dagster installed. (Refer to the DEV_ENV_SETUP.md for setting up the development environment.)
 - **Environment Setup:**
-  - Define the `DATA_LOCATION` and `EXPERIMENT_LOCATION` environment variables. These variables specify the base directories for input data and experiment outputs, respectively. Default values can be taken from the `sample.env` file in the project root.
+  - Define the `DATA_LOCATION` environment variable. This variable specifies the base directories for input data and experiment outputs, respectively. Default values can be taken from the `sample.env` file in the project root.
 - **Data Preparation:**
   - Place the prediction and ground truth data files at the location specified as `DATA_LOCATION` in a (new) subfolder `30_autocalibration`. Ensure the files are in a supported format (currently only CSV).
   - _example paths:_

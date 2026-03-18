@@ -1,7 +1,7 @@
 """Configuration classes for dataset generation."""
 
 from dagster import Config
-from flowanalyzer.data.configs import CleaningConfig, PreprocessingConfig
+from flowanalyzer.data.configs import CleaningConfig, EmatSensorFilesConfig, PreprocessingConfig
 from flowanalyzer.utils.filenames import Dirnames
 
 
@@ -34,9 +34,15 @@ class LoadDatasetConfig(Config):
 
 
 class DatasetPipelineConfig(PreprocessingConfig):
-    """Configuration for preprocessing EMAT sensor data files in Dataset pipeline."""
+    """Configuration for preprocessing EMAT sensor data files in Dataset pipeline.
+
+    When ``version`` is None (the default), the system automatically detects the latest
+    compatible version or creates a new version if the config is incompatible.
+    Set ``version`` to an explicit integer to target a specific dataset version.
+    """
 
     dataset_name: str = "backbone_dataset"
+    version: int | None = None
     enable_temperature_correction: bool = False
     latitude: float = 48.04951  # Default latitude (e.g., North dakota)
     longitude: float = -103.42707  # Default longitude (e.g., North dakota)
@@ -44,6 +50,10 @@ class DatasetPipelineConfig(PreprocessingConfig):
     def get_dataset_name(self) -> str:
         """Get the name of the dataset."""
         return self.dataset_name
+
+    def get_dataset_version(self) -> int | None:
+        """Get the version of the dataset. None means auto-detect/increment."""
+        return self.version
 
     def get_temperature_data_config(self) -> TemperatureDataConfig:
         """Configuration for loading temperature data."""
@@ -68,3 +78,16 @@ class DatasetPipelineConfig(PreprocessingConfig):
             "interpolate": True,
             "enable_temperature_correction": self.enable_temperature_correction,
         }
+
+
+class DatasetGenerationConfig(Config):
+    """Configuration for dataset generation op-based job.
+
+    Note: This config class is currently not used by job_generate_dataset.
+    The job uses individual op configs instead. This may be used in the future
+    for a unified job configuration interface.
+    """
+
+    sensor_files: EmatSensorFilesConfig
+    batch: BatchDatasetConfig
+    test_references: TestReferenceConfig

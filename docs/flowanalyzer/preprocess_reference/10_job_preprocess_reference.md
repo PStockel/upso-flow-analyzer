@@ -13,7 +13,7 @@ Before launching the `10_job_preprocess_reference` job, ensure the following ste
 - **(Project Setup:)**
   - Ensure you have a working project environment with Dagster installed. (Refer to the DEV_ENV_SETUP.md for setting up the development environment.)
 - **Environment Setup:**
-  - Define the `DATA_LOCATION` and `EXPERIMENT_LOCATION` environment variables. These variables specify the base directories for input data and experiment outputs, respectively. Default values can be taken from the `sample.env` file in the project root.
+  - Define the `DATA_LOCATION` environment variable. This variable specifies the base directories for input data. The default value can be taken from the `sample.env` file in the project root.
 - **Data Preparation:**
   - Place the raw reference data files at the location specified as `DATA_LOCATION` in a (new) subfolder `separator_name/project_name`. Ensure the files are in a supported format (currently CSV and XLSX).
   - _example paths:_

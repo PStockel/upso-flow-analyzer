@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from flowanalyzer.preprocess_reference.ops import calculateflow as mut
+from flowanalyzer.preprocess_reference.core import calculateflow as mut
 
 
 class _InterpolateCfg:
@@ -33,10 +33,16 @@ class _DummyGroup:
         self.unit = unit
 
 
+@pytest.fixture
+def mock_logger() -> MagicMock:
+    """Provide a mock logger for calculate_flow_rate tests."""
+    return MagicMock()
+
+
 # ----------------- calculate_flow_rate -----------------
 
 
-def test_calculate_flow_rate_basic():
+def test_calculate_flow_rate_basic(mock_logger: MagicMock):
     df = pd.DataFrame(
         {
             "time": [0.0, 600.0, 1800.0],
@@ -44,7 +50,7 @@ def test_calculate_flow_rate_basic():
         }
     )
 
-    out = mut.calculate_flow_rate(df.copy(), "volume", "time")
+    out = mut.calculate_flow_rate(df.copy(), "volume", "time", logger=mock_logger)
 
     assert "flowrate" in out.columns
     assert len(out["flowrate"]) == 2
@@ -52,10 +58,80 @@ def test_calculate_flow_rate_basic():
     assert out["flowrate"].iloc[1] == 1800
 
 
-def test_calculate_flow_rate_missing_time_raises():
+def test_calculate_flow_rate_missing_time_raises(mock_logger: MagicMock):
     df = pd.DataFrame({"X": [0, 1, 2], "volume": [1, 2, 3]})
     with pytest.raises(ValueError, match="DataFrame must contain specified time columns"):
-        mut.calculate_flow_rate(df, "volume", "time")
+        mut.calculate_flow_rate(df, "volume", "time", logger=mock_logger)
+
+
+def test_calculate_flow_rate_no_valid_intervals_raises(mock_logger: MagicMock):
+    """Timestamps too close together (100s apart) fall outside
+    VALID_INTERVAL_SECONDS (600-1200s).
+    """
+    df = pd.DataFrame(
+        {
+            "time": [0.0, 100.0, 200.0, 300.0],
+            "volume": [0.0, 100.0, 200.0, 300.0],
+        }
+    )
+
+    with pytest.raises(ValueError, match="No valid flowrate values calculated"):
+        mut.calculate_flow_rate(df, "volume", "time", logger=mock_logger)
+
+
+def test_calculate_flow_rate_removes_nan_and_inf_rows(mock_logger: MagicMock):
+    """Rows producing infinite flowrate are dropped; valid rows are kept.
+
+    Layout: 4 rows at 600s intervals → 3 diff-rows pass the interval filter.
+    Row 2 has volume=inf, producing inf diffs for rows 2 and 3, so only row 1
+    (volume_diff=100, time_diff=600 → flowrate=600.0) survives.
+    """
+    df = pd.DataFrame(
+        {
+            "time": [0.0, 600.0, 1200.0, 1800.0],
+            "volume": [0.0, 100.0, np.inf, 300.0],
+        }
+    )
+
+    out = mut.calculate_flow_rate(df, "volume", "time", logger=mock_logger)
+
+    assert len(out) == 1
+    assert out["flowrate"].iloc[0] == pytest.approx(600.0)
+    assert all(np.isfinite(out["flowrate"]))
+    mock_logger.warning.assert_called_once()
+
+
+def test_calculate_flow_rate_all_nan_or_inf_flowrates_raises(mock_logger: MagicMock):
+    """When all calculated flowrates are NaN or infinite, a ValueError is raised.
+
+    Note: np.nan volumes are dropped by dropna() before diffs are computed (line 105),
+    so they would hit the interval filter guard instead. This test uses np.inf volumes
+    which survive dropna() and produce inf flowrates that reach the NaN/inf guard.
+    """
+    df = pd.DataFrame(
+        {
+            "time": [0.0, 600.0, 1200.0],
+            "volume": [0.0, np.inf, np.inf],
+        }
+    )
+
+    with pytest.raises(ValueError, match="All flowrate values are NaN or infinite"):
+        mut.calculate_flow_rate(df, "volume", "time", logger=mock_logger)
+
+
+def test_calculate_flow_rate_empty_dataframe_raises(mock_logger: MagicMock):
+    """An empty DataFrame has no rows to compute diffs from, so the interval filter
+    yields zero rows and the function raises ValueError.
+    """
+    df = pd.DataFrame(
+        {
+            "time": pd.Series(dtype=float),
+            "volume": pd.Series(dtype=float),
+        }
+    )
+
+    with pytest.raises(ValueError, match="No valid flowrate values calculated"):
+        mut.calculate_flow_rate(df, "volume", "time", logger=mock_logger)
 
 
 # ----------------- interpolate -----------------

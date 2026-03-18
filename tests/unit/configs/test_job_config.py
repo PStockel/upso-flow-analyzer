@@ -64,6 +64,15 @@ yaml.SafeLoader.add_constructor("tag:yaml.org,2002:timestamp", no_timestamp_cons
             Jobnames.flowfeature_inference,
             "configs/jobs/flowregime/62_job_flowfeature_inference.yaml",
         ),
+        # Emlichheim
+        (
+            Jobnames.emlichheim_fitting,
+            "configs/jobs/emlichheim/70_job_exp_emlichheim_fitting.yaml",
+        ),
+        (
+            Jobnames.emlichheim_inference,
+            "configs/jobs/emlichheim/71_job_exp_emlichheim_inference.yaml",
+        ),
     ],
 )
 def test_job_config_validation(dagster_job: str, config_path: str):
@@ -71,7 +80,7 @@ def test_job_config_validation(dagster_job: str, config_path: str):
     Loads a job configuration from a YAML file and validates it against the provided Dagster job
     definition.
     """
-    with open(config_path) as config_file:
+    with open(config_path, encoding="utf-8") as config_file:
         run_config = yaml.safe_load(config_file)
 
     job_def = all_dagster_defs.resolve_job_def(dagster_job)

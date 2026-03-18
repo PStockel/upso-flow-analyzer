@@ -1,14 +1,17 @@
 """Utility functions for mlflow based model versioning"""
 
 import difflib
+import logging
 from os import environ
 
 import mlflow
 import yaml
 from dagster_mlflow.resources import MlflowMeta
 from mlflow.entities import Run
+from mlflow.entities.model_registry import ModelVersion
+from mlflow.exceptions import MlflowException
 
-from dagster import AssetExecutionContext, InitResourceContext
+from dagster import InitResourceContext, OpExecutionContext
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage
 from flowanalyzer.utils.storeutils import load_from_yaml
@@ -64,45 +67,72 @@ def get_model_run(
         raise ValueError("Either a valid run_id or a model_name and version have to be given")
 
 
-def get_mlflow_run_id_from_context(context: AssetExecutionContext) -> str:
-    """
-    Return the run_id from the Dagster context or current run as fallback.
+def get_mlflow_run_id_from_context(context: OpExecutionContext) -> str:
+    """Return the run_id from the Dagster context or current run as fallback.
+
+    Supports op execution contexts. When mlflow_run_id is not
+    available on the mlflow_resource, falls back to the active MLflow run.
 
     Args:
-        context: Dagster context
+        context: Dagster OpExecutionContext.
 
-    Return:
-        Run ID of current MLFlow run
+    Returns:
+        Run ID of current MLFlow run.
     """
-
-    return context.resources.mlflow_resource.mlflow_run_id or mlflow.active_run().info.run_id
+    run_id = context.resources.mlflow_resource.mlflow_run_id
+    if run_id:
+        return run_id
+    active_run = mlflow.active_run()
+    if active_run is None:
+        raise RuntimeError("No MLflow run ID available: resource has no run_id and no active run.")
+    return active_run.info.run_id
 
 
 def get_model_version(
     model_name: str,
     version: int | None = None,
     alias: str | None = None,
-):
-    """Retrieves the run associated with a registered model.
+) -> ModelVersion:
+    """Retrieves a registered model version by alias (preferred) or explicit version number.
+
+    If both alias and version are provided, alias is attempted first with
+    version as a fallback.
 
     Args:
         model_name: Name of the registered model.
-        version: Version of the registered model.
+        version: Version number of the registered model.
         alias: Alias of the registered model version.
 
     Returns:
-        mlflow.entities.Run: The MLflow run associated with the registered model.
+        mlflow.entities.model_registry.ModelVersion: The model version entity.
+
+    Raises:
+        ValueError: If neither version nor alias is provided, or if alias
+            lookup fails and no fallback version was given.
     """
+    if version is None and not alias:
+        raise ValueError("At least one of 'version' or 'alias' must be provided.")
 
     client = mlflow.tracking.MlflowClient()
+
     if alias:
         try:
-            return client.get_model_version_by_alias(model_name, alias)
-        except Exception as e:
-            print(f"Error retrieving model version by alias: {e}")
-            return client.get_model_version(model_name, str(version))
-    else:
-        return client.get_model_version(model_name, str(version))
+            return client.get_model_version_by_alias(name=model_name, alias=alias)
+        except MlflowException as error:
+            if version is None:
+                raise ValueError(
+                    f"Alias '{alias}' lookup failed for model '{model_name}' "
+                    "and no fallback version was provided."
+                ) from error
+            logging.warning(
+                "Alias '%s' lookup failed for model '%s', falling back to version %s: %s",
+                alias,
+                model_name,
+                version,
+                error,
+            )
+
+    return client.get_model_version(name=model_name, version=str(version))
 
 
 def get_run_from_registered_model(
@@ -222,13 +252,13 @@ def set_run_name(run: mlflow.ActiveRun):
 
 def get_mlflow_run_name(dagster_job_name: str, mlflow_run_id: str) -> str:
     """
-    Generates a run name for MLflow based on the Dagster job name and run ID.
-    The run name is generated from a short version of the dagster run ID and
-    formatted as "{dagster_job_name}_{short_dagster_run_id}".
+    Generates a run name for MLflow based on the Dagster job name and MLflow run ID.
+    The run name is generated from a short version of the MLflow run ID and
+    formatted as "{dagster_job_name}_{short_mlflow_run_id}".
 
     Args:
         dagster_job_name (str): The name of the Dagster job.
-        dagster_run_id (str): The ID of the Dagster run.
+        mlflow_run_id (str): The ID of the MLflow run.
 
     Returns:
         str: A formatted run name for MLflow.
@@ -246,8 +276,11 @@ def set_mlflow_run_name(
     Args:
         dagster_job_name (str): The name of the Dagster job.
     """
-    mlflow_run_id = mlflow.active_run().info.run_id
-    run_name = get_mlflow_run_name(dagster_job_name, mlflow_run_id)
+    active_run = mlflow.active_run()
+    if active_run is None:
+        raise RuntimeError("Cannot set MLflow run name: no active run.")
+    mlflow_run_id = active_run.info.run_id
+    run_name = get_mlflow_run_name(dagster_job_name=dagster_job_name, mlflow_run_id=mlflow_run_id)
     mlflow.set_tag("mlflow.runName", run_name)
 
 

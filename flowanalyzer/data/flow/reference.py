@@ -13,8 +13,8 @@ from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.preprocess_reference.configs import (
     LoadRawReferencesConfig,
 )
-from flowanalyzer.preprocess_reference.constants import PHASE_LIST
-from flowanalyzer.preprocess_reference.dataclasses import (
+from flowanalyzer.preprocess_reference.core.constants import PHASE_LIST, UNIX_TIMESTAMP_COLUMN
+from flowanalyzer.preprocess_reference.core.dataclasses import (
     ReferenceDataGroup,
     ReferenceIndicesGroup,
 )
@@ -43,6 +43,9 @@ def load_cleaned_reference_from_file(
         phase_list (list[str]): List of phases to load.
     Returns:
         dict[str, list[FlowData]]: Dictionary containing lists of FlowData objects for each phase.
+
+    Raises:
+        ValueError: If any phase has no valid timestamps or if flowrate values contain NaNs.
     """
 
     reference_files = collect_files(
@@ -66,6 +69,19 @@ def load_cleaned_reference_from_file(
     # Iterate through the filtered rows and create FlowData objects
     flow_data = {}
     for phase, separator_df in separator_dfs.items():
+        # Check for NaN flowrate values and raise error if found
+        nan_mask = separator_df["flowrate"].isna()
+        nan_count = nan_mask.sum()
+        total_count = len(separator_df)
+
+        if nan_count > 0:
+            nan_percentage = (nan_count / total_count) * 100
+            raise ValueError(
+                f"Reference data for phase '{phase}' contains {nan_count} NaN flowrate values "
+                f"({nan_percentage:.1f}% of {total_count} total). "
+                f"Please check the reference data quality or rerun the preprocessing pipeline."
+            )
+
         for _, row in separator_df.iterrows():
             segment_value = row.get("segment", -1)
             if pd.isna(segment_value):
@@ -73,7 +89,7 @@ def load_cleaned_reference_from_file(
             flow_data.setdefault(phase, []).append(
                 FlowData(
                     phase_name=phase,
-                    timestamp=float(row["unix_timestamp"]),
+                    timestamp=float(row[UNIX_TIMESTAMP_COLUMN]),
                     flowrate=float(row["flowrate"]),
                     source_file=row["source_file"],
                     segment=int(segment_value),
@@ -162,8 +178,8 @@ def get_separator_dataframe_in_timerange(
                 )
 
             df_section = separator_data_df[
-                (separator_data_df["unix_timestamp"] >= start_time)
-                & (separator_data_df["unix_timestamp"] < stop_time)
+                (separator_data_df[UNIX_TIMESTAMP_COLUMN] >= start_time)
+                & (separator_data_df[UNIX_TIMESTAMP_COLUMN] < stop_time)
             ]
             df_section["source_file"] = reference_file
 
@@ -296,7 +312,8 @@ def save_reference_data(
     """
     for data_name, data in reference_data_dict.items():
         if data.empty:
-            logger.warning(f"Skipping empty DataFrame for key: {data_name}")
+            if logger:
+                logger.warning(f"Skipping empty DataFrame for key: {data_name}")
             continue
 
         time_range_tag = get_time_range_tag(data["time"])
@@ -318,7 +335,138 @@ def save_reference_data(
             else:
                 raise ValueError(f"Unsupported file extension: {file_extension}")
 
-        logger.info(f"Reference data saved to {file_path}")
+        if logger:
+            logger.info(f"Reference data saved to {file_path}")
+
+
+def _compute_common_time_range(
+    reference_flowdata: dict[str, list[FlowData]],
+) -> tuple[float, float]:
+    """
+    Compute the overlapping time range across all phases.
+
+    Finds the maximum of all minimum timestamps and the minimum of all maximum timestamps
+    to get the time range where all phases have data.
+
+    Args:
+        reference_flowdata: Dictionary of FlowData objects indexed by phase.
+
+    Returns:
+        Tuple of (min_time, max_time) representing the common time range.
+
+    Raises:
+        ValueError: If any phase has no valid timestamps.
+    """
+    min_time = -1.0
+    max_time = np.inf
+
+    for phase, flowdata_list in reference_flowdata.items():
+        timestamps = [flowdata.timestamp for flowdata in flowdata_list]
+        if not timestamps:
+            raise ValueError(
+                f"No valid timestamps found for phase: {phase}. "
+                f"Make sure that reference data of all phases and embedding data "
+                f"overlap in time."
+            )
+        min_time = max(min_time, np.min(timestamps))
+        max_time = min(max_time, np.max(timestamps))
+
+    return min_time, max_time
+
+
+def _filter_timestamps_covered_by_all_phases(
+    common_timestamps: np.ndarray,
+    flowdata_timestamps_per_phase: dict[str, np.ndarray],
+    sampling_time: float,
+) -> np.ndarray:
+    """
+    Filter timestamps to keep only those covered by all phases.
+
+    A timestamp is considered "covered" by a phase if there is at least one data point
+    within 1.5 * sampling_time of that timestamp.
+
+    Args:
+        common_timestamps: Array of candidate timestamps.
+        flowdata_timestamps_per_phase: Dictionary mapping phase names to timestamp arrays.
+        sampling_time: The sampling time interval in seconds.
+
+    Returns:
+        Filtered array of timestamps covered by all phases.
+    """
+    coverage_threshold = 1.5 * sampling_time
+    valid_mask = np.ones(len(common_timestamps), dtype=bool)
+
+    for timestamp_idx, timestamp in enumerate(common_timestamps):
+        for phase_timestamps in flowdata_timestamps_per_phase.values():
+            if not np.any(np.abs(phase_timestamps - timestamp) < coverage_threshold):
+                valid_mask[timestamp_idx] = False
+                break
+
+    return common_timestamps[valid_mask]
+
+
+def _interpolate_flowrates(
+    reference_times: list[float],
+    reference_flowrates: np.ndarray,
+    target_timestamps: np.ndarray,
+    phase: str,
+) -> np.ndarray:
+    """
+    Interpolate flowrates to target timestamps using linear interpolation.
+
+    Uses strict bounds checking to prevent extrapolation, which could introduce NaN values.
+
+    Args:
+        reference_times: Original timestamps from the reference data.
+        reference_flowrates: Original flowrate values.
+        target_timestamps: Target timestamps to interpolate to.
+        phase: Phase name for error messages.
+
+    Returns:
+        Array of interpolated flowrate values.
+
+    Raises:
+        ValueError: If target timestamps are outside the interpolation bounds.
+    """
+    try:
+        interpolator = interpolate.interp1d(
+            x=np.squeeze(reference_times),
+            y=np.squeeze(reference_flowrates),
+            bounds_error=True,
+        )
+        return interpolator(target_timestamps)
+    except ValueError as error:
+        raise ValueError(
+            f"Interpolation failed for phase '{phase}': target timestamps are outside "
+            f"the valid data range. This indicates a gap in the reference data coverage. "
+            f"Original error: {error}"
+        ) from error
+
+
+def _interpolate_segments(
+    reference_times: list[float],
+    reference_segments: list[int | None],
+    target_timestamps: np.ndarray,
+) -> np.ndarray:
+    """
+    Interpolate segment IDs to target timestamps using nearest-neighbor interpolation.
+
+    Args:
+        reference_times: Original timestamps from the reference data.
+        reference_segments: Original segment IDs.
+        target_timestamps: Target timestamps to interpolate to.
+
+    Returns:
+        Array of interpolated segment IDs.
+    """
+    interpolator = interpolate.interp1d(
+        x=np.squeeze(reference_times),
+        y=np.squeeze(reference_segments),
+        kind="nearest",
+        bounds_error=False,
+        fill_value="extrapolate",
+    )
+    return interpolator(target_timestamps)
 
 
 def interpolate_reference_data(
@@ -328,78 +476,67 @@ def interpolate_reference_data(
     """
     Interpolate the reference data to a common time base.
 
+    This function:
+    1. Computes the overlapping time range across all phases
+    2. Generates common timestamps at the specified sampling interval
+    3. Filters out timestamps not covered by all phases
+    4. Interpolates flowrates and segments to the common time base
+
     Args:
-        reference_flowdata (dict[str, list[FlowData]]): Dictionary of FlowData objects indexed by
-                        their keys.
-        separator_sampling_time (float): The time interval for interpolation in seconds.
+        reference_flowdata: Dictionary of FlowData objects indexed by phase.
+        separator_sampling_time: The time interval for interpolation in seconds.
 
     Returns:
-        dict[str, list[FlowData]]: Dictionary of FlowData objects with interpolated timestamps and
-            flowrates indexed with phase.
-    """
+        Dictionary of FlowData objects with interpolated timestamps and flowrates
+        indexed by phase.
 
-    min_time = -1
-    max_time = np.inf
-    # get max and min time over all phases (max time range)
-    for phase, flowdata_list in reference_flowdata.items():
-        timestamps = [flowdata.timestamp for flowdata in flowdata_list]
-        try:
-            min_time = max(min_time, np.min(timestamps))
-            max_time = min(max_time, np.max(timestamps))
-        except ValueError:
-            raise ValueError(
-                f"No valid timestamps found for phase: {phase}."
-                f"Make sure that reference data of all phases and embedding data "
-                f"overlap in time."
-            )
+    Raises:
+        ValueError: If any phase has no valid timestamps or if interpolation fails.
+    """
+    # Step 1: Compute overlapping time range
+    min_time, max_time = _compute_common_time_range(reference_flowdata)
     common_reference_time = np.arange(min_time, max_time, separator_sampling_time)
 
+    # Step 2: Extract timestamps per phase for coverage checking
     flowdata_timestamps_per_phase = {
         phase: np.array([flowdata.timestamp for flowdata in flowdata_list])
         for phase, flowdata_list in reference_flowdata.items()
     }
-    # remove sections from common_reference_time that are not covered by all references
-    delete_list = []
-    for timestamp in common_reference_time:
-        check_valid = True
-        for flowdata_timestamps in flowdata_timestamps_per_phase.values():
-            check_valid = check_valid and np.any(
-                abs(flowdata_timestamps - timestamp) < 1.5 * separator_sampling_time,
-            )
-        if not check_valid:
-            delete_list.append(timestamp)
-    for timestamp in delete_list:
-        common_reference_time = np.delete(
-            common_reference_time,
-            np.where(common_reference_time == timestamp),
-        )
 
-    # interpolate reference data to common time base
+    # Step 3: Filter to timestamps covered by all phases
+    common_reference_time = _filter_timestamps_covered_by_all_phases(
+        common_timestamps=common_reference_time,
+        flowdata_timestamps_per_phase=flowdata_timestamps_per_phase,
+        sampling_time=separator_sampling_time,
+    )
+
+    # Step 4: Interpolate each phase to the common time base
     for phase, flowdata_list in reference_flowdata.items():
-        reference_time = [flowdata.timestamp for flowdata in flowdata_list]
-        reference_array = np.array([flowdata.flowrate for flowdata in flowdata_list])
+        reference_times = [flowdata.timestamp for flowdata in flowdata_list]
+        reference_flowrates = np.array([flowdata.flowrate for flowdata in flowdata_list])
         reference_segments = [flowdata.segment for flowdata in flowdata_list]
 
-        f_flow = interpolate.interp1d(
-            x=np.squeeze(reference_time),
-            y=np.squeeze(reference_array),
-            fill_value="extrapolate",
+        interpolated_flowrates = _interpolate_flowrates(
+            reference_times=reference_times,
+            reference_flowrates=reference_flowrates,
+            target_timestamps=common_reference_time,
+            phase=phase,
         )
-        reference_array = f_flow(common_reference_time)
 
-        f_segments = interpolate.interp1d(
-            x=np.squeeze(reference_time),
-            y=np.squeeze(reference_segments),
-            kind="nearest",
+        interpolated_segments = _interpolate_segments(
+            reference_times=reference_times,
+            reference_segments=reference_segments,
+            target_timestamps=common_reference_time,
         )
-        reference_segments = f_segments(common_reference_time)
 
+        # Create new FlowData objects with interpolated values
+        # Note: FlowData validator will raise ValueError if any flowrate is NaN/infinite
         reference_flowdata[phase] = [
             FlowData(
                 phase_name=phase,
                 timestamp=common_reference_time[idx],
-                flowrate=reference_array[idx],
-                segment=reference_segments[idx],
+                flowrate=interpolated_flowrates[idx],
+                segment=interpolated_segments[idx],
             )
             for idx in range(len(common_reference_time))
         ]

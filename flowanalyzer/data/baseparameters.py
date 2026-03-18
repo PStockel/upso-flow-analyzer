@@ -169,7 +169,7 @@ class BaseParameters(ABC):
             return
 
         equality_checks = [
-            are_equal(current_val, default_val)
+            are_equal(ref_vals=current_val, target_vals=default_val)
             for current_val, default_val in numeric_params.values()
         ]
 
@@ -179,7 +179,7 @@ class BaseParameters(ABC):
             non_default_params = [
                 key
                 for key, (curr, default) in numeric_params.items()
-                if not are_equal(curr, default)
+                if not are_equal(ref_vals=curr, target_vals=default)
             ]
             raise ValueError(
                 f"No data has been processed (total_data_seen == 0), "
@@ -189,7 +189,9 @@ class BaseParameters(ABC):
 
         if self.total_data_seen > 0 and all_default:
             default_params = [
-                key for key, (curr, default) in numeric_params.items() if are_equal(curr, default)
+                key
+                for key, (curr, default) in numeric_params.items()
+                if are_equal(ref_vals=curr, target_vals=default)
             ]
             raise ValueError(
                 f"When data has been processed (total_data_seen > 0), "

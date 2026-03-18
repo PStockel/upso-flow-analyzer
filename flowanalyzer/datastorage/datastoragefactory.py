@@ -47,22 +47,27 @@ def create_data_storage(path: str) -> DataStorage:
     Creates an instance of a DataStorage implementation based on the provided path.
 
     The path determines the type of storage to be accessed:
-    - Paths starting with 'az://' will create an AzureBlobDataStorage instance.
+    - Paths starting with 'az://', 'azureml://', or 'wasbs://' will create an
+        AzureBlobDataStorage instance.
     - Paths starting with '/mnt/azureml/' are recognized as Azure ML mounted datastore names
-        (based on environment variables) will create a LocalDataStorage instance pointing to
-        the mount path.
-    - All other paths will default to creating a LocalDataStorage instance with the given path as
-        the base.
+        and will create a LocalDataStorage instance pointing to the mount path.
+    - Paths starting with 'file:' or 'file://' will strip the URI prefix and create a
+        LocalDataStorage instance.
+    - Paths starting with 'mlflow-artifacts:' (MLflow proxy artifact URIs used when running
+        a local MLflow server) will be converted to the default local artifact directory
+        './mlartifacts/' and create a LocalDataStorage instance.
+    - All other paths will default to creating a LocalDataStorage instance with the given
+        path as the base.
 
     For Azure Blob Storage, authentication is attempted using the
     'AZURE_STORAGE_ACCOUNT_NAME_IN' and 'AZURE_STORAGE_ACCOUNT_NAME_OUT' environment variables
     (in which case DefaultAzureCredential is used).
 
     Args:
-        path (str): The path or identifier for the storage location.
+        path: The path or URI for the storage location.
 
     Returns:
-        DataStorage: An instance of a concrete DataStorage subclass.
+        An instance of a concrete DataStorage subclass.
 
     Raises:
         ValueError: Propagated from helper functions if the Azure Blob Storage path format is
@@ -79,6 +84,10 @@ def create_data_storage(path: str) -> DataStorage:
     elif path.startswith(("file:", "file://")):
         path = _handle_file_uri(path)
         return LocalDataStorage(base_path=path)
+    elif path.startswith("mlflow-artifacts:"):
+        local_path = path.replace("mlflow-artifacts:", "mlartifacts")
+        logging.info(f"Mlflow-proxy detected. Using local storage at: {local_path}")
+        return LocalDataStorage(base_path=local_path)
     else:
         # Fallback if no other conditions are met
         logging.info(f"Using local data storage for path: {path}")
@@ -94,10 +103,12 @@ def _handle_file_uri(uri_path: str) -> str:
     Returns:
         str: The local file path.
     """
-    if uri_path.startswith("file:"):
-        local_path = uri_path[5:]  # Remove "file:" prefix
-    elif uri_path.startswith("file://"):
+    if uri_path.startswith("file://"):
         local_path = uri_path[7:]  # Remove "file://" prefix
+    elif uri_path.startswith("file:"):
+        local_path = uri_path[5:]  # Remove "file:" prefix
+    else:
+        local_path = uri_path
     return local_path
 
 
@@ -191,17 +202,17 @@ def _setup_azure_blob_storage(container_name: str, blob_path: str = "") -> Azure
                 blob_path=blob_path,
             )
             return AzureBlobDataStorage(config=config)
-        except ImportError:
+        except ImportError as error:
             raise ImportError(
                 "The 'azure-identity' package must be installed to use Azure AD "
                 "authentication for Azure Blob Storage."
-            )
-    except ValueError as e:
+            ) from error
+    except ValueError as error:
         raise ValueError(
             f"Invalid Azure Blob Storage path format: az://{container_name}/{blob_path}. Expected "
-            f"'az://<container-name>/<blob-path>'. {e}"
-        )
-    except ImportError:
+            f"'az://<container-name>/<blob-path>'. {error}"
+        ) from error
+    except ImportError as error:
         raise ImportError(
             "The 'azure-storage-blob' package must be installed to use Azure Blob Storage."
-        )
+        ) from error

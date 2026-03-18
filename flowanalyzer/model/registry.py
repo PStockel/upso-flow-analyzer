@@ -53,8 +53,9 @@ def add_description_to_run(
     """Adds a description to an existing registered model in MLflow.
 
     Args:
-        run_id: The MLflow run ID of the model to update.
         jobname: Name of the job.
+        dagster_run_id: The Dagster run ID.
+        mlflow_run_id: The MLflow run ID.
         model: The model instance.
         run_config: Configuration dictionary for the run.
     """
@@ -80,11 +81,16 @@ def get_run_description(
     """Generates a description for the model run.
 
     Args:
-        context: Asset execution context.
+        jobname: Name of the job.
+        dagster_run_id: The Dagster run ID.
+        mlflow_run_id: The MLflow run ID.
         model: The model instance.
         run_config: Configuration dictionary for the run.
     Returns:
         A string description of the model run.
+
+    Raises:
+        ValueError: If the job type is unknown.
     """
 
     if "fingerprint" in jobname.lower():
@@ -187,8 +193,8 @@ def get_autocalibration_run_description(
     experiment_id = run_config["resources"]["output_storage"]["config"]["experiment_id"]
     description += f"Trained using data from sensor {sensor_id} and experiment {experiment_id}. \n"
 
-    start_time = run_config["ops"]["ac_embedding_files"]["config"].get("start_time", "N/A")
-    stop_time = run_config["ops"]["ac_embedding_files"]["config"].get("stop_time", "N/A")
+    start_time = run_config["ops"]["collect_embedding_files_op"]["config"].get("start_time", "N/A")
+    stop_time = run_config["ops"]["collect_embedding_files_op"]["config"].get("stop_time", "N/A")
     description += f"Trained using data from {start_time} to {stop_time}. \n \n"
 
     embedding_model_name = model.embedding_model_config["model_name"]
@@ -198,16 +204,14 @@ def get_autocalibration_run_description(
         f"Embeddings generated using model '{embedding_model_name}' "
         f"from run '{embedding_model_run_id}'. \n "
     )
-    feature_flag = run_config["ops"]["ac_load_embeddings_train"]["config"].get(
-        "use_features", False
-    )
+    feature_flag = run_config["ops"]["load_embeddings_op"]["config"].get("use_features", False)
     if feature_flag:
         description += "Using human generated features in addition to embeddings. \n \n"
     else:
         description += "Not using human generated features. \n \n"
 
     description += "Model Configuration: \n"
-    for key, value in run_config["ops"]["ac_model"]["config"].items():
+    for key, value in run_config["ops"]["train_autocalibration_model_op"]["config"].items():
         description += f"{key}: {value} \n"
 
     return description
@@ -236,11 +240,11 @@ def get_backbone_run_description(
     description = f"Model of class {type(model).__name__} trained with job {jobname}. \n"
     description += f"Dagster run ID: {dagster_run_id}, MLflow run ID: {mlflow_run_id}. \n \n"
 
-    dataset = run_config["ops"]["backbone_get_datasets_metadata"]["config"]["name"]
+    dataset = run_config["ops"]["load_datasets_metadata_op"]["config"]["name"]
     description += f"Trained using the dataset: {dataset}. \n"
 
     description += "Model Configuration: \n"
-    for key, value in run_config["ops"]["backbone_trained_model"]["config"].items():
+    for key, value in run_config["ops"]["train_backbone_model_op"]["config"].items():
         description += f"{key}: {value} \n"
 
     return description

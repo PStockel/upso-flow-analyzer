@@ -60,11 +60,11 @@ def emlichheim_job_sensor(
     current_time = datetime.now(tz=ZoneInfo("UTC"))
     run_requests = []
     for config_cnt, job_config in enumerate(job_configurations):
-        job_config["ops"]["get_sensor_files"]["config"]["stop_time"] = current_time.strftime(
+        job_config["ops"]["collect_sensor_files_op"]["config"]["stop_time"] = current_time.strftime(
             "%Y-%m-%d %H:%M:%S"
         )
         sensor_config = EmatSensorFilesConfig(
-            **job_config["ops"]["get_sensor_files"]["config"],
+            **job_config["ops"]["collect_sensor_files_op"]["config"],
         )
 
         # TODO(André): This assumes the input storage config to be EmatInputStorageConfig

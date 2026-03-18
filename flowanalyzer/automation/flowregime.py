@@ -1,5 +1,5 @@
 """
-Function for triggering fingerprint pipelines/jobs from a sensor
+Function for triggering flowfeature pipelines/jobs from a sensor
 (train and inference)
 """
 
@@ -75,12 +75,12 @@ def flowfeature_job_sensor(
     run_requests = []
 
     for config_cnt, job_config in enumerate(job_configurations):
-        job_config["ops"]["fr_datahandler_files"]["config"]["stop_time"] = current_time.strftime(
-            "%Y-%m-%d %H:%M:%S"
+        job_config["ops"]["collect_datahandler_files_op"]["config"]["stop_time"] = (
+            current_time.strftime("%Y-%m-%d %H:%M:%S")
         )
 
         sensor_files_config = EmatSensorFilesConfig(
-            **job_config["ops"]["fr_datahandler_files"]["config"],
+            **job_config["ops"]["collect_datahandler_files_op"]["config"],
         )
 
         input_storage = get_storage_from_job_config(
@@ -211,11 +211,15 @@ def get_flowfeature_run_for_date_range(
         RunRequest: The run request for the triggered pipeline.
     """
 
-    job_config["ops"]["fr_flowfeature"]["config"]["period_of_interest_min"] = period_of_interest_min
-    job_config["ops"]["fr_flowfeature"]["config"]["period_of_interest_max"] = period_of_interest_max
-    job_config["ops"]["fr_flowfeature"]["config"]["feature_keys"] = feature_keys
-    job_config["ops"]["fr_flowfeature"]["config"]["data_tag"] = data_tag
-    job_config["ops"]["fr_flowfeature"]["config"]["log_feature_plots"] = False
+    job_config["ops"]["predict_flowfeatures_op"]["config"]["period_of_interest_min"] = (
+        period_of_interest_min
+    )
+    job_config["ops"]["predict_flowfeatures_op"]["config"]["period_of_interest_max"] = (
+        period_of_interest_max
+    )
+    job_config["ops"]["predict_flowfeatures_op"]["config"]["feature_keys"] = feature_keys
+    job_config["ops"]["predict_flowfeatures_op"]["config"]["data_tag"] = data_tag
+    job_config["ops"]["predict_flowfeatures_op"]["config"]["log_feature_plots"] = False
 
     logger.info(f"Triggering {job_name} for window {start_time} - {stop_time}.")
 

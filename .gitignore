@@ -214,3 +214,4 @@ environments/**/*plan
 dagster/local/*
 !dagster/local/dagster.yaml
 .dagster/
+mlartifacts/

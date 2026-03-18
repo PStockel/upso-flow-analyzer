@@ -14,7 +14,7 @@ from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.features.ops.data import (
+from flowanalyzer.features.core.data import (
     read_result_data_feature_from_hdf5,
     read_result_data_from_hdf5,
 )
@@ -101,7 +101,7 @@ def load_features_for_embedding_file(
     feature_file = None
     if not use_emulated_features:
         feature_file = get_feature_file_for_embedding_file(
-            embedding_file, feature_files, logger=logger
+            embedding_file=embedding_file, feature_files=feature_files, logger=logger
         )
     if not feature_file:
         # get emulated feature file

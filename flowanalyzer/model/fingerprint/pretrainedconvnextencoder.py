@@ -65,10 +65,13 @@ class PretrainedConvNextAutoEncoder(BaseAutoEncoder):
             tags: Tags to associate with the training run
 
         Raises:
-            Exception: If this method is called, as training is not implemented for ConvNext.
+            NotImplementedError: If this method is called, as training is not
+                implemented for ConvNext.
         """
 
-        raise Exception("Training of ConvNext not implemented; use different model for training.")
+        raise NotImplementedError(
+            "Training of ConvNext not implemented; use different model for training."
+        )
 
     def get_channeled_bscan(self, bscan: BScan) -> BScan:
         """

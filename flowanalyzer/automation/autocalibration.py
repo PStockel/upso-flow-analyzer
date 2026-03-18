@@ -61,11 +61,11 @@ def autocalibration_job_sensor(
     run_requests = []
 
     for i, job_config in enumerate(job_configurations):
-        job_config["ops"]["ac_embedding_files"]["config"]["stop_time"] = current_time.strftime(
-            "%Y-%m-%d %H:%M:%S"
+        job_config["ops"]["collect_embedding_files_op"]["config"]["stop_time"] = (
+            current_time.strftime("%Y-%m-%d %H:%M:%S")
         )
         sensor_config = EmatSensorFilesConfig(
-            **job_config["ops"]["ac_embedding_files"]["config"],
+            **job_config["ops"]["collect_embedding_files_op"]["config"],
         )
 
         output_storage = get_storage_from_job_config(

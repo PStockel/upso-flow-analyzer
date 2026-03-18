@@ -10,7 +10,8 @@ import pandas as pd
 from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.preprocess_gaslift.configs import LoadRawGasliftConfig
-from flowanalyzer.preprocess_reference.dataclasses import (
+from flowanalyzer.preprocess_reference.core.constants import UNIX_TIMESTAMP_COLUMN
+from flowanalyzer.preprocess_reference.core.dataclasses import (
     ReferenceDataGroup,
     ReferenceIndicesGroup,
 )
@@ -96,14 +97,14 @@ def get_gaslift_data_in_timerange(
     gaslift_data = {}
     for attr, series_list in aggregated_dict.items():
         df = pd.concat(
-            [pd.DataFrame({"unix_timestamp": t, "value": v}) for t, v in series_list],
+            [pd.DataFrame({UNIX_TIMESTAMP_COLUMN: t, "value": v}) for t, v in series_list],
             ignore_index=True,
         )
-        df = df.sort_values("unix_timestamp")
-        df = df.drop_duplicates(subset="unix_timestamp", keep="last")
+        df = df.sort_values(UNIX_TIMESTAMP_COLUMN)
+        df = df.drop_duplicates(subset=UNIX_TIMESTAMP_COLUMN, keep="last")
 
         gaslift_data[attr] = (
-            df["unix_timestamp"].reset_index(drop=True),
+            df[UNIX_TIMESTAMP_COLUMN].reset_index(drop=True),
             df["value"].reset_index(drop=True),
         )
 
@@ -114,7 +115,7 @@ def read_gaslift_as_series(
     file: BinaryIO,
     time_of_first_measurement: float,
     time_of_last_measurement: float,
-    time_col: str = "unix_timestamp",
+    time_col: str = UNIX_TIMESTAMP_COLUMN,
     file_extension: str = "csv",
 ) -> dict[str, tuple[pd.Series, pd.Series]]:
     """
@@ -126,9 +127,13 @@ def read_gaslift_as_series(
         time_of_last_measurement (float): End time for filtering the data (unix).
         time_col (str): The name of the time column in the CSV or parquet file.
         file_extension (str): The file extension indicating the file type ("csv" or "parquet").
+
     Returns:
         dict[str, tuple[pd.Series, pd.Series]]: A dictionary where keys are attribute names
         and values are tuples of (timestamps, values) as pd.Series.
+
+    Raises:
+        ValueError: If the file extension is not supported or if the time column is missing.
     """
     if file_extension in {"csv", ".csv"}:
         gaslift_df = pd.read_csv(file)
@@ -147,7 +152,7 @@ def read_gaslift_as_series(
 
     result = {}
     for col in filtered_df.columns:
-        if col in (time_col, "time"):
+        if col in {time_col, "time"}:
             continue
 
         non_nan_mask = filtered_df[col].notna()

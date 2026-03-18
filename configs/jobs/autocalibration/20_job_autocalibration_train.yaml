@@ -1,5 +1,5 @@
 ops:
-  ac_aggregation_parameters:
+  fit_aggregation_parameters_op:
     config:
       add_histogram_features: false
       aligned_timestamps_between_phases: true
@@ -7,17 +7,17 @@ ops:
       hist_minmax_metric: perc
       n_hist_bins: 5
       separator_sampling_time: 900
-  ac_embedding_files:
+  collect_embedding_files_op:
     config:
       file_extension: .hdf5
       filter_string: mux_config
       start_time: '2025-10-01 00:00:00'
       stop_time: '2025-12-01 00:00:00'
-  ac_embedding_normalization_parameters:
+  fit_embedding_normalization_op:
     config:
       relative_noise_floor: 0.1
       scale_metric: std
-  ac_embedding_references:
+  load_embedding_references_op:
     config:
       apply_well_filter: true
       file_extension: .parquet
@@ -29,17 +29,17 @@ ops:
         gas: 100.0
         oil: 0.0
         water: 0.0
-  ac_embedding_references_filtered:
+  filter_embedding_references_op:
     config:
       apply_moving_average: true
       apply_outlier_removal: true
       filter_window_duration: 14400
       mad_outlier_threshold: 3.0
       max_time_diff: 1500
-  ac_flow_normalization_parameters:
+  fit_flow_normalization_op:
     config:
       scale_metric: std
-  ac_load_embeddings_train:
+  load_embeddings_op:
     config:
       add_openmeteo_temperature: false
       emat_sensor_latitude: 48.04951
@@ -49,22 +49,22 @@ ops:
       - GasVoidFraction_Dir
       include_temp_in_embedding: false
       use_features: false
-  ac_model:
+  train_autocalibration_model_op:
     config:
       model_name: ac-bayesianridge
       model_params:
         bayes_alpha_1: 0.001
         bayes_alpha_2: 0.01
-  ac_outlier_detection_model:
+  fit_outlier_detection_op:
     config:
       apply_outlier_detection: false
       n_neighbors: 20
-  ac_preprocessing:
+  fit_preprocessing_op:
     config:
       add_gramschmidt_orthogonalization: true
       apply_preprocessing: true
       number_of_selected_features: 10
-  ac_temperature_correction_model:
+  fit_temperature_correction_op:
     config:
       apply_temperature_correction: false
       polynom_degree: 3
@@ -75,10 +75,6 @@ resources:
       input_base_path: az://iothub
       sensor_id: rofm-n01-0006
       subfolder: res
-  mlflow_resource:
-    config:
-      artifact_location: wasbs://models@stflowanalyzerdevnortheu.blob.core.windows.net
-      tracking_uri: https://mlflow.dev.flow.rosen-nxt.com/
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801

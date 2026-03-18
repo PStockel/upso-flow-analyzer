@@ -108,10 +108,17 @@ def flowfeature_inference_sensor(context: SensorEvaluationContext):
     default_status=DefaultSensorStatus.STOPPED,
 )
 def emlichheim_inference_sensor(context: SensorEvaluationContext):
-    """
-    Sensor checks input_storage for files between a start time (defined in the configuration)
-    and current time.
-    If new files are found, the sensor triggers the emlichheim inference job for the new file.
+    """Sensor to trigger Emlichheim doppler extraction inference jobs.
+
+    Monitors for new EMAT sensor HDF5 files and triggers Emlichheim inference
+    jobs to process doppler signals using the noise cleaning model. Evaluates
+    every 180 seconds.
+
+    Args:
+        context: The sensor evaluation context.
+
+    Returns:
+        SensorResult with run requests and cursor.
     """
     config_storage = context.resources.configuration_storage
     job_name = Jobnames.emlichheim_inference

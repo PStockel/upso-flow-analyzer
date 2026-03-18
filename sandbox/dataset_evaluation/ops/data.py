@@ -22,7 +22,7 @@ from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.data.temperature.openmeteo_temperature import fetch_temperature_data_from_api
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.data.flow.feature import Feature, load_features_for_embedding_file
-from flowanalyzer.preprocess_reference.constants import PHASE_LIST
+from flowanalyzer.preprocess_reference.core.constants import PHASE_LIST
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
@@ -342,7 +342,7 @@ def load_reference_data(
     config: LoadReferencesConfig,
 ) -> dict[str, list[FlowData]]:
     """
-    Asset to load reference data
+    Function to load reference data
 
     Args:
         reference_storage (DataStorage): The data storage instance to load reference data from.
@@ -382,7 +382,7 @@ def load_environment_data(
     longitude: float,
 ) -> dict[str, list[FlowData]]:
     """
-    Asset to load reference data
+    Function to load environment data
 
     Args:
         data_storage (DataStorage): The data storage instance to load environment data from.

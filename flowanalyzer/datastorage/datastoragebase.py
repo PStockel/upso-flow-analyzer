@@ -277,7 +277,7 @@ class DataStorage(ABC):
             df = pl.read_delta(full_path, **self._get_delta_kwargs())
             return df
         except (TableNotFoundError, FileNotFoundError) as e:
-            raise Exception(
+            raise OSError(
                 f"Error reading Delta table from path: {path} ({self.__class__.__name__}): {e}"
             ) from e
 
@@ -330,7 +330,7 @@ class DataStorage(ABC):
                     **delta_kwargs,
                 )
             except Exception as e:
-                raise Exception(
+                raise OSError(
                     f"Error writing initial Delta table to path: {path} "
                     f"({self.__class__.__name__}): {e}"
                 ) from e
@@ -359,7 +359,7 @@ class DataStorage(ABC):
                     .execute()
                 )
             except Exception as e:
-                raise Exception(
+                raise OSError(
                     f"Error merging data into existing Delta table at path: {path} "
                     f"({self.__class__.__name__}): {e}"
                 ) from e

@@ -1,11 +1,12 @@
 """This module contains the FlowData class and functions to save flow estimations."""
 
 import logging
+import math
 from pathlib import Path
 from typing import Literal
 
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
@@ -41,6 +42,14 @@ class FlowData(BaseModel):
         None,
         description="Segment ID the flow data point belongs to, -1 if input data was not segmented",
     )
+
+    @field_validator("flowrate")
+    @classmethod
+    def validate_flowrate_is_finite(cls, value: float) -> float:
+        """Ensure flowrate is a valid finite number (not NaN or infinite)."""
+        if not math.isfinite(value):
+            raise ValueError(f"flowrate must be a finite number, got {value}")
+        return value
 
 
 def save_flowdata_to_files(

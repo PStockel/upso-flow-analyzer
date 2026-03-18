@@ -6,8 +6,8 @@ from typing import Any
 import mlflow
 from mlflow.pyfunc import PyFuncModel
 
-from flowanalyzer.emlichheim.ops.doppler_evaluation import DopplerStateData
-from flowanalyzer.emlichheim.ops.transfer_function import TransferFunctionModel
+from flowanalyzer.emlichheim.core.doppler_evaluation import DopplerStateData
+from flowanalyzer.emlichheim.core.transfer_function import TransferFunctionModel
 from flowanalyzer.model.versionedmodel import VersionedModel
 from flowanalyzer.utils.mlflowutils import get_model_run
 

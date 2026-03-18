@@ -13,7 +13,7 @@ import torch
 from torch.utils.data import Dataset, Sampler
 
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, UnknownStateError
-from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata
+from flowanalyzer.datasets.core.datasetmetadata import DatasetMetadata
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.schema import Measurements
 

@@ -9,6 +9,7 @@ import requests
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.preprocess_reference.core.constants import UNIX_TIMESTAMP_COLUMN
 
 
 def fetch_temperature_data_from_api(
@@ -55,20 +56,23 @@ def fetch_temperature_data_from_api(
         frame["time"] = pd.to_datetime(frame["time"], format=datetime_format, errors="coerce")
         frame.dropna(subset=["time"], inplace=True)
         frame.drop_duplicates(subset=["time"], inplace=True)
-        frame["unix_timestamp"] = frame["time"].apply(lambda x: x.timestamp())
-        frame.sort_values(by="unix_timestamp", inplace=True)
+        frame[UNIX_TIMESTAMP_COLUMN] = frame["time"].apply(lambda x: x.timestamp())
+        frame.sort_values(by=UNIX_TIMESTAMP_COLUMN, inplace=True)
 
         if logger:
             logger.info(
                 f"Loaded {len(frame)} temperature data points from {start_date} to {stop_date}"
             )
 
-        if frame["unix_timestamp"].min() > start_time or frame["unix_timestamp"].max() < stop_time:
+        if (
+            frame[UNIX_TIMESTAMP_COLUMN].min() > start_time
+            or frame[UNIX_TIMESTAMP_COLUMN].max() < stop_time
+        ):
             err_msg = (
                 "Temperature data does not cover the full requested time range. "
                 f"Requested: {start_time} to {stop_time}, "
-                f"Available: {frame['unix_timestamp'].min()} "
-                f"to {frame['unix_timestamp'].max()}"
+                f"Available: {frame[UNIX_TIMESTAMP_COLUMN].min()} "
+                f"to {frame[UNIX_TIMESTAMP_COLUMN].max()}"
             )
             if logger:
                 logger.error(err_msg)
@@ -77,7 +81,7 @@ def fetch_temperature_data_from_api(
         error_msg = f"Failed to load temperature data: {e}"
         if logger:
             logger.error(error_msg)
-        raise Exception(error_msg)
+        raise RuntimeError(error_msg) from e
 
     return frame
 
@@ -100,7 +104,7 @@ def add_temperature_to_bscans(
             logger.warning("No temperature data available to add to BScans.")
         return bscans
 
-    temp_timestamps = temperature_data["unix_timestamp"].values
+    temp_timestamps = temperature_data[UNIX_TIMESTAMP_COLUMN].values
     temp_values = temperature_data["temperature"].values
 
     for bscan in bscans:
@@ -131,7 +135,7 @@ def add_temperature_to_embeddings(
             logger.warning("No temperature data available to add to embeddings.")
         return embeddings
 
-    temp_timestamps = temperature_data["unix_timestamp"].values
+    temp_timestamps = temperature_data[UNIX_TIMESTAMP_COLUMN].values
     temp_values = temperature_data["temperature"].values
 
     for embedding in embeddings:

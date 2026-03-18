@@ -1,5 +1,5 @@
 ops:
-  get_sensor_files:
+  collect_sensor_files_op:
     config:
       file_extension: .hdf5
       filter_string: mux_config

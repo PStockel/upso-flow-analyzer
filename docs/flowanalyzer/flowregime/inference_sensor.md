@@ -11,7 +11,7 @@ Before activating the sensor `flowfeature_inference_sensor` job, ensure the foll
 - **(Project Setup:)**
   - Ensure you have a working project environment with Dagster installed (Define the `INPUT_DATA_LOCATION` and `OUTPUT_DATA_LOCATION` environment variables according to your setup.) or you use the rosen-nxt Upstream-Optimization instance working on the kubernetes cluster.
 - **Environment Setup:**
-  - Define the `INPUT_DATA_LOCATION`, `OUTPUT_DATA_LOCATION` and `EXPERIMENT_LOCATION` environment variables as well as the `ML_FLOW...` variables. These variables specify the base directories for input data and experiment outputs, respectively. Default values can be taken from the `sample.env` file in the project root.
+  - Define the `INPUT_DATA_LOCATION` and `OUTPUT_DATA_LOCATION` environment variables as well as the `ML_FLOW...` variables. These variables specify the base directories for input data and experiment outputs, respectively. Default values can be taken from the `sample.env` file in the project root.
 - **Parameters and Model:**
   - Run the `61_job_flowfeature_fitting` job to fit the parameters required to run the `62_job_flowfeature_inference` job. The parameters depend on the chosen features that shall be extracted with the model. Furthermore, the model must be logged and registered in MLFlow.
 

@@ -1,23 +1,27 @@
 ops:
-  fr_datahandler_files:
+  collect_datahandler_files_op:
     config:
       file_extension: .hdf5
       filter_string: mux_config
       start_time: 2025-11-01 00:00:00
       stop_time: 2026-01-01 00:00:00
-  fr_loaded_model:
+  load_flowfeature_model_op:
     config:
       run_id: ""
       registered_model_name: "fr-flowfeature-Pt06-LCU_Foster_Separator_801"
       version: 0
       alias: "champion"
-  fr_flowfeature:
+  predict_flowfeatures_op:
     config:
       period_of_interest_min: 60
       period_of_interest_max: 3600
       min_cycle_count: 3
       window: 3600
-      log_feature_plots: True
+      feature_keys:
+        - liquid_coverage
+        - flow_stability
+      data_tag: "slug_regime"
+      log_feature_plots: false
 resources:
   datahandler_input_storage:
     config:
@@ -28,3 +32,9 @@ resources:
     config:
       experiment_id: LCU_Foster_Separator_801
       sensor_id: rofm-n01-0006
+  mlflow_resource:
+    config:
+      tracking_uri: databricks
+  set_configuration:
+    config:
+      save_as_sensor_config: false

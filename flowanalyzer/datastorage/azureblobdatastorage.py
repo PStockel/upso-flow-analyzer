@@ -73,7 +73,7 @@ class AzureBlobDataStorage(DataStorage):
         Raises:
             ValueError: If neither connection string nor account URL and
                 credential are provided within the config.
-            Exception: If there is an error accessing or creating the container.
+            OSError: If there is an error accessing or creating the container.
         """
         self.config: AzureBlobConfig = config
 
@@ -118,7 +118,7 @@ class AzureBlobDataStorage(DataStorage):
                 else:
                     logging.info("Container '%s' already exists.", self.container_name)
             except Exception as error:
-                raise Exception(
+                raise OSError(
                     f"Error accessing or creating container '{self.container_name}': {error}"
                 ) from error
         return self._container_client
@@ -162,15 +162,13 @@ class AzureBlobDataStorage(DataStorage):
             bool: True if the blob exists, False otherwise.
 
         Raises:
-            Exception: If there is an error checking the existence of the blob.
+            OSError: If there is an error checking the existence of the blob.
         """
         path = self._resolve_path(path)
         try:
             return self._get_blob_client(path).exists()
         except Exception as e:
-            raise Exception(
-                f"Error checking existence of '{path}' (Azure Blob Storage): {e}"
-            ) from e
+            raise OSError(f"Error checking existence of '{path}' (Azure Blob Storage): {e}") from e
 
     def is_file(self, path: str | Path) -> bool:
         """Checks if a blob exists at the given path (Blobs are treated as files).
@@ -216,7 +214,7 @@ class AzureBlobDataStorage(DataStorage):
         except ResourceNotFoundError as e:
             raise FileNotFoundError(f"Blob not found: {path} (Azure Blob Storage)") from e
         except Exception as e:
-            raise Exception(f"Error retrieving '{path}' (Azure Blob Storage): {e}") from e
+            raise OSError(f"Error retrieving '{path}' (Azure Blob Storage): {e}") from e
 
     def put(self, path: str | Path, data: BinaryIO | bytes):
         """Saves data to a blob at the specified path.
@@ -227,14 +225,14 @@ class AzureBlobDataStorage(DataStorage):
                 file-like object (in binary read mode) or as bytes.
 
         Raises:
-            Exception: If there is an error saving the blob.
+            OSError: If there is an error saving the blob.
         """
         path = self._resolve_path(path)
         try:
             blob_client = self._get_blob_client(path)
             blob_client.upload_blob(data, overwrite=True)
         except Exception as e:
-            raise Exception(f"Error saving to '{path}' (Azure Blob Storage): {e}") from e
+            raise OSError(f"Error saving to '{path}' (Azure Blob Storage): {e}") from e
 
     def delete(self, path: str | Path, recursive: bool = False):
         """Deletes a blob or a 'directory' (prefix) with all its contents.
@@ -245,7 +243,7 @@ class AzureBlobDataStorage(DataStorage):
                 all blobs with that prefix will be deleted. Defaults to False.
 
         Raises:
-            Exception: If there is an error deleting the blob(s).
+            OSError: If there is an error deleting the blob(s).
         """
         path = self._resolve_path(path)
         try:
@@ -258,7 +256,7 @@ class AzureBlobDataStorage(DataStorage):
         except ResourceNotFoundError:
             pass  # Deleting a non-existent resource is not an error
         except Exception as e:
-            raise Exception(f"Error deleting '{path}' (Azure Blob Storage): {e}") from e
+            raise OSError(f"Error deleting '{path}' (Azure Blob Storage): {e}") from e
 
     def ls(
         self, path: str | Path = "", recursive: bool = False, logger: logging.Logger | None = None
@@ -275,7 +273,7 @@ class AzureBlobDataStorage(DataStorage):
             directly under the given path.
 
         Raises:
-            Exception: If there is an error listing the blobs.
+            OSError: If there is an error listing the blobs.
         """
         path = self._resolve_path(path)
         blob_storage_path = path + "/" if path and not path.endswith("/") else ""
@@ -287,7 +285,7 @@ class AzureBlobDataStorage(DataStorage):
                 )
                 return sorted_blobs
             except Exception as error:
-                raise Exception(
+                raise OSError(
                     f"Error recursively listing '{path}' (Azure Blob Storage): {error}"
                 ) from error
         else:
@@ -300,7 +298,7 @@ class AzureBlobDataStorage(DataStorage):
                         items.add(remainder.split("/")[0])
                 return sorted(items)
             except Exception as error:
-                raise Exception(f"Error listing '{path}' (Azure Blob Storage): {error}") from error
+                raise OSError(f"Error listing '{path}' (Azure Blob Storage): {error}") from error
 
     def mkdir(self, path: str | Path, parents: bool = True, exist_ok: bool = True):
         """Creates a 'directory' (by creating a zero-byte blob with a trailing slash).
@@ -313,7 +311,7 @@ class AzureBlobDataStorage(DataStorage):
                 'directory' already exists. Defaults to True.
 
         Raises:
-            Exception: If there is an error creating the 'directory'.
+            OSError: If there is an error creating the 'directory'.
         """
         path = self._resolve_path(path)
         try:
@@ -322,7 +320,7 @@ class AzureBlobDataStorage(DataStorage):
                 blob_client.upload_blob(b"", overwrite=exist_ok)
                 logging.info("Successfully created directory: %s", path)
         except Exception as error:
-            raise Exception(
+            raise OSError(
                 f"Error creating 'directory' '{path}' (Azure Blob Storage): {error}"
             ) from error
 
@@ -337,7 +335,7 @@ class AzureBlobDataStorage(DataStorage):
             Returns an empty dictionary if the blob is not found.
 
         Raises:
-            Exception: If there is an error retrieving the metadata.
+            OSError: If there is an error retrieving the metadata.
         """
         path = self._resolve_path(path)
         try:
@@ -347,7 +345,7 @@ class AzureBlobDataStorage(DataStorage):
         except ResourceNotFoundError:
             return {}
         except Exception as error:
-            raise Exception(
+            raise OSError(
                 f"Error retrieving metadata for '{path}' (Azure Blob Storage): {error}"
             ) from error
 
@@ -359,14 +357,14 @@ class AzureBlobDataStorage(DataStorage):
             metadata (dict[str, str]): A dictionary containing the metadata to set.
 
         Raises:
-            Exception: If there is an error setting the metadata.
+            OSError: If there is an error setting the metadata.
         """
         path = self._resolve_path(path)
         try:
             blob_client = self._get_blob_client(path)
             blob_client.set_blob_metadata(metadata)
         except Exception as error:
-            raise Exception(
+            raise OSError(
                 f"Error setting metadata for '{path}' (Azure Blob Storage): {error}"
             ) from error
 
@@ -388,7 +386,7 @@ class AzureBlobDataStorage(DataStorage):
 
         Raises:
             FileNotFoundError: If the source blob does not exist.
-            Exception: If there is an error moving the blob.
+            OSError: If there is an error moving the blob.
         """
         source_path = self._resolve_path(source_path)
         if destination_storage is None or (
@@ -412,7 +410,7 @@ class AzureBlobDataStorage(DataStorage):
                     if copy_status == "success":
                         break
                     elif copy_status in ["failed", "aborted"]:
-                        raise Exception(
+                        raise OSError(
                             f"Error copying '{source_path}' to '{destination_path}' "
                             f"(Azure Blob Storage): Copy status: {copy_status}"
                         )
@@ -425,7 +423,7 @@ class AzureBlobDataStorage(DataStorage):
                     f"Source blob not found: {source_path} (Azure Blob Storage)"
                 ) from error
             except Exception as error:
-                raise Exception(
+                raise OSError(
                     f"Error moving '{source_path}' to '{destination_path}' "
                     f"(Azure Blob Storage): {error}"
                 ) from error
@@ -436,7 +434,7 @@ class AzureBlobDataStorage(DataStorage):
                     destination_storage.put(destination_path, data)
                 self.delete(source_path)
             except Exception as error:
-                raise Exception(
+                raise OSError(
                     f"Error moving '{source_path}' to '{destination_path}' "
                     f"across storage types: {error}"
                 ) from error

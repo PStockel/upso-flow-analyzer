@@ -1,4 +1,4 @@
-"""Decorators for automatic MLflow logging in Dagster assets."""
+"""Decorators for automatic MLflow logging in Dagster ops."""
 
 import cProfile
 import functools
@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pstats import Stats
 from typing import Any
 
-from dagster import AssetExecutionContext, Output, SensorEvaluationContext
+from dagster import OpExecutionContext, Output, SensorEvaluationContext
 from flowanalyzer.data.baseauxiliarymodel import BaseAuxiliaryModel
 from flowanalyzer.data.baseparameters import BaseParameters
 from flowanalyzer.versioning.utils import save_config_to_run, save_parameter_to_run
@@ -243,20 +243,20 @@ def _log_report(report: str, context: SensorEvaluationContext | None) -> None:
 
 
 def with_mlflow_config_saving(func: Callable) -> Callable:
-    """Wraps a Dagster asset to automatically save configuration outputs to MLflow.
+    """Wraps a Dagster op to automatically save configuration outputs to MLflow.
 
-    This decorator intercepts the execution of an asset. It handles both generator-based
-    assets (using `yield`, like @multi_asset) and return-based assets (@asset).
+    This decorator intercepts the execution of an op. It handles both generator-based
+    ops (using `yield`) and return-based ops.
 
-    If the asset outputs a value where the associated name (either the explicit
-    output name or the asset name itself) contains the string "config",
+    If the op outputs a value where the associated name (either the explicit
+    output name or the op name itself) contains the string "config",
     it attempts to save that value as an artifact to the active MLflow run.
 
-    If the MLflow save operation fails, the asset execution is marked as failed by
+    If the MLflow save operation fails, the op execution is marked as failed by
     raising the exception, ensuring data consistency.
 
     Args:
-        func (Callable): The asset function to be wrapped.
+        func (Callable): The op function to be wrapped.
 
     Returns:
         Callable: The wrapped function that handles the MLflow logging logic.
@@ -264,9 +264,17 @@ def with_mlflow_config_saving(func: Callable) -> Callable:
 
     @functools.wraps(func)
     def wrapper(*args, **kwargs) -> Any:
-        """Extracts the context and processes the asset result."""
+        """Extracts the context and processes the op result.
+
+        Args:
+            *args: Positional arguments for the wrapped function.
+            **kwargs: Keyword arguments for the wrapped function.
+
+        Returns:
+            The result of the wrapped function, with MLflow logging side effects.
+        """
         context = _get_context(args, kwargs)
-        if "inference" in context.job_name:
+        if context and "inference" in context.job_name:
             context.log.info(
                 "[Decorator] with_mlflow_config_saving is skipping MLflow logging for "
                 "inference job."
@@ -279,13 +287,13 @@ def with_mlflow_config_saving(func: Callable) -> Callable:
             if "config" in name:
                 _save_artifact(context=context, obj=obj, name=name, save_func=save_config_to_run)
 
-        return _handle_asset_result(result=result, context=context, save_logic=save_logic)
+        return _handle_execution_output(result=result, context=context, save_logic=save_logic)
 
     return wrapper
 
 
 def with_mlflow_parameter_saving(func: Callable) -> Callable:
-    """Wraps a Dagster asset to automatically save parameter outputs to MLFlow.
+    """Wraps a Dagster op to automatically save parameter outputs to MLflow.
 
     This decorator filters outputs based on their name. If the name contains "parameters",
     "factor", or is exactly "result", it attempts to save the value to the active MLflow run.
@@ -293,7 +301,7 @@ def with_mlflow_parameter_saving(func: Callable) -> Callable:
     If the value is None, it logs a warning and skips saving.
 
     Args:
-        func (Callable): The asset function to be wrapped.
+        func (Callable): The op function to be wrapped.
 
     Returns:
         Callable: The wrapped function that handles the MLflow logging logic.
@@ -301,12 +309,19 @@ def with_mlflow_parameter_saving(func: Callable) -> Callable:
 
     @functools.wraps(func)
     def wrapper(*args, **kwargs) -> Any:
-        """Extracts the context and processes the asset result."""
-        context = _get_context(args=args, kwargs=kwargs)
+        """Extracts the context and processes the op result.
 
-        if "inference" in context.job_name:
+        Args:
+            *args: Positional arguments for the wrapped function.
+            **kwargs: Keyword arguments for the wrapped function.
+
+        Returns:
+            The result of the wrapped function, with MLflow logging side effects.
+        """
+        context = _get_context(args, kwargs)
+        if context and "inference" in context.job_name:
             context.log.info(
-                "[Decorator] with_mlflow_config_saving is skipping MLflow logging "
+                "[Decorator] with_mlflow_parameter_saving is skipping MLflow logging "
                 "for inference job."
             )
             return func(*args, **kwargs)
@@ -337,16 +352,15 @@ def with_mlflow_parameter_saving(func: Callable) -> Callable:
                 context=context, obj=obj, name=f"{name}", save_func=save_parameter_to_run
             )
 
-        return _handle_asset_result(result=result, context=context, save_logic=save_logic)
+        return _handle_execution_output(result=result, context=context, save_logic=save_logic)
 
     return wrapper
 
 
-# --- Helper Functions ---
-def _get_context(args: tuple, kwargs: dict) -> AssetExecutionContext | None:
-    """Extracts the Dagster AssetExecutionContext from arguments.
+def _get_context(args: tuple, kwargs: dict) -> OpExecutionContext | None:
+    """Extracts the Dagster execution context from arguments.
 
-    Iterates through positional arguments to find an instance of AssetExecutionContext.
+    Iterates through positional arguments to find an instance of OpExecutionContext.
     If not found, checks keyword arguments for 'context'.
 
     Args:
@@ -354,29 +368,32 @@ def _get_context(args: tuple, kwargs: dict) -> AssetExecutionContext | None:
         kwargs (dict): Keyword arguments passed to the decorated function.
 
     Returns:
-        AssetExecutionContext: The execution context if found, else None.
+        The execution context if found, else None.
     """
-    context = next((arg for arg in args if isinstance(arg, AssetExecutionContext)), None)
+    context = next(
+        (arg for arg in args if isinstance(arg, OpExecutionContext)),
+        None,
+    )
     if not context:
         context = kwargs.get("context")
     return context
 
 
 def _save_artifact(
-    context: AssetExecutionContext, obj: Any, name: str, save_func: Callable
+    context: OpExecutionContext | None,
+    obj: Any,
+    name: str,
+    save_func: Callable,
 ) -> None:
     """Executes the provided saving function with error handling and logging.
 
     Args:
-        context (AssetExecutionContext): The dagster execution context for logging and resource
-            access.
+        context: The Dagster execution context for logging and resource access.
         obj (Any): The object/artifact to be saved.
         name (str): The name identifier for the artifact (used for logging).
         save_func (Callable): The function responsible for the actual saving logic
             (e.g., save_config_to_run).
 
-    Raises:
-        Exception: Re-raises any exception that occurs during saving to ensure the asset fails.
     """
     if not context:
         return
@@ -392,22 +409,24 @@ def _save_artifact(
         context.log.info(f"[Decorator] Saved '{name}' to mlflow artifacts.")
     except Exception as e:
         context.log.error(f"[Decorator] Failed to save '{name}' to mlflow: {e}")
-        raise e
+        raise
 
 
-def _handle_asset_result(
-    result: Any, context: AssetExecutionContext | None, save_logic: Callable
+def _handle_execution_output(
+    result: Any,
+    context: OpExecutionContext | None,
+    save_logic: Callable,
 ) -> Any:
-    """Handles the result of the asset execution, supporting both generators and direct returns.
+    """Handles the result of the op execution, supporting both generators and direct returns.
 
     If the result is a generator (yield), it iterates through events, applies the save logic
     to Output objects, and yields the events back.
-    If the result is a direct return value, it applies the save logic using the asset name
+    If the result is a direct return value, it applies the save logic using the op name
     and returns the value.
 
     Args:
-        result (Any): The return value of the decorated asset function.
-        context (AssetExecutionContext, optional): The execution context.
+        result (Any): The return value of the decorated op function.
+        context: The OpExecutionContext.
         save_logic (Callable): A callback function (obj, name) -> None that contains the
             specific saving criteria and logic for the decorator.
 
@@ -419,7 +438,11 @@ def _handle_asset_result(
     if inspect.isgenerator(result):
 
         def generator_wrapper():
-            """Wraps the generator to apply save logic on Output events."""
+            """Wraps the generator to apply save logic on Output events.
+
+            Yields:
+                The original events from the generator, after applying save logic to Outputs.
+            """
             for event in result:
                 if isinstance(event, Output):
                     # Default to "result" if output_name is None
@@ -431,7 +454,16 @@ def _handle_asset_result(
 
     # Case B: Direct Return
     else:
+        # Check if result is a tuple/list of Output objects
+        if isinstance(result, (tuple, list)) and all(isinstance(item, Output) for item in result):
+            # Handle tuple/list of Outputs - save each one individually
+            for event in result:
+                output_name = event.output_name or "result"
+                save_logic(obj=event.value, name=output_name)
+            return result
+
+        # Handle single value return
         if context:
-            asset_name = context.asset_key.path[-1]
-            save_logic(obj=result, name=asset_name)
+            name = context.op_def.name
+            save_logic(obj=result, name=name)
         return result

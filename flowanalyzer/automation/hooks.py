@@ -1,4 +1,4 @@
-"""Module for dagster hooks to attach to assets or jobs"""
+"""Module for Dagster hooks to attach to jobs."""
 
 import logging
 from pathlib import Path

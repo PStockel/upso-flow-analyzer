@@ -11,16 +11,16 @@ from flowanalyzer.autocalibration.configs import (
     LoadEmbeddingsConfig,
     LoadModelConfig,
 )
-from flowanalyzer.autocalibration.ops.normalization_embedding import (
+from flowanalyzer.autocalibration.core.normalization_embedding import (
     EmbeddingNormalizationParams,
 )
-from flowanalyzer.autocalibration.ops.normalization_flow import FlowNormalizationParams
+from flowanalyzer.autocalibration.core.normalization_flow import FlowNormalizationParams
 from flowanalyzer.data.configs import (
     CleaningConfig,
     LoadMeasurementsConfig,
     SamplingConfig,
 )
-from flowanalyzer.fingerprint.ops.normalization import BscanNormalizationParams
+from flowanalyzer.fingerprint.core.normalization import BscanNormalizationParams
 from flowanalyzer.resources import ResourceConfig
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 from flowanalyzer.versioning.utils import get_config_path, save_config_to_run, save_parameter_to_run

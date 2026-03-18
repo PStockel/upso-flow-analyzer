@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.preprocess_reference.dataclasses import (
+from flowanalyzer.preprocess_reference.core.dataclasses import (
     ReferenceDataGroup,
     ReferenceIndicesGroup,
 )
@@ -80,11 +80,11 @@ def _load_tabular_file_to_dataframes(
             # If only one sheet → use file stem as key
             if len(sheet_names) == 1:
                 sheet_name = sheet_names[0]
-                df = _parse_single_sheet(file, sheet_name, header)
+                df = _parse_single_sheet(bio=file, sheet_name=sheet_name, header=header)
                 dataframes[group_prefix] = df
             else:
                 for sheet_name in sheet_names:
-                    df = _parse_single_sheet(file, sheet_name, header)
+                    df = _parse_single_sheet(bio=file, sheet_name=sheet_name, header=header)
                     dataframes[f"{group_prefix}_{sheet_name.lower()}"] = df
 
         elif suffix == ".csv":

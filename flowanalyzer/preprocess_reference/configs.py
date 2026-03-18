@@ -3,6 +3,7 @@
 from pydantic import Field
 
 from dagster import Config
+from flowanalyzer.preprocess_reference.core.constants import UNIX_TIMESTAMP_COLUMN
 
 
 class LoadRawReferencesConfig(Config):
@@ -109,7 +110,7 @@ class CalculateConfig(Config):
     """Configuration class for calculating flow rate per second based on volume and time."""
 
     volume_column: str | None = "volume"
-    time_column: str | None = "unix_timestamp"
+    time_column: str | None = UNIX_TIMESTAMP_COLUMN
 
 
 class InterpolateConfig(Config):

@@ -171,11 +171,6 @@ def update_processed_timestamps(
 
     except FileNotFoundError:
         logger.warning(f"Processed timestamps file not found | file_path={processed_file_path}")
-        processed_timestamps = []
-        logger.warning(
-            f"Processed timestamp file not found: {processed_file_path}. Skipping load"
-            f"and returning empty list.",
-        )
         processed_timestamps = {"default": []}
 
     if data_tag not in processed_timestamps.keys():
@@ -281,7 +276,7 @@ def load_job_configurations(
 
 
 def get_oldest_unprocessed_period(
-    input_timestamps: list[EmatSensorDataFile],
+    input_timestamps: list[datetime.datetime],
     output_storage: DataStorage,
     job_name: str,
     logger: logging.Logger,
@@ -326,7 +321,6 @@ def get_oldest_unprocessed_period(
         return None, None
 
     oldest_unprocessed_hour_start = sorted(list(unprocessed_hours))[0]
-    oldest_unprocessed_hour_stop = oldest_unprocessed_hour_start + datetime.timedelta(hours=1)
     oldest_unprocessed_hour_stop = oldest_unprocessed_hour_start + datetime.timedelta(
         seconds=timedelta_seconds
     )
@@ -381,7 +375,7 @@ def get_processed_timestamps(
         )
     except FileNotFoundError:
         logger.warning(f"Processed timestamps file not found | file_path={processed_file_path}")
-        processed_timestamps_utc = {"default": []}
+        processed_timestamps_utc = []
 
     except KeyError:
         logger.warning(
@@ -476,8 +470,8 @@ def get_run_for_date_range(
     Create a run request for a given date range.
     The given job configuration is copied and modified to set the start and stop time and then
     used to create the run request. The original job_config is not modified.
-    Job configuration is expected to have either "get_sensor_files" or
-    "ac_embedding_files" asset for setting the time window and either "output_storage" or
+    Job configuration is expected to have either "collect_sensor_files_op" or
+    "collect_embedding_files_op" op for setting the time window and either "output_storage" or
     "emat_input_storage" resource for extracting sensor and experiment IDs.
 
     Args:
@@ -493,21 +487,21 @@ def get_run_for_date_range(
     # Create a deep copy to avoid mutating the original config
     job_config = copy.deepcopy(job_config)
 
-    if "get_sensor_files" in job_config["ops"]:
-        job_config["ops"]["get_sensor_files"]["config"]["start_time"] = start_time
-        job_config["ops"]["get_sensor_files"]["config"]["stop_time"] = stop_time
-    elif "ac_embedding_files" in job_config["ops"]:
-        job_config["ops"]["ac_embedding_files"]["config"]["start_time"] = start_time
-        job_config["ops"]["ac_embedding_files"]["config"]["stop_time"] = stop_time
-    elif "fr_datahandler_files" in job_config["ops"]:
-        job_config["ops"]["fr_datahandler_files"]["config"]["start_time"] = start_time
-        job_config["ops"]["fr_datahandler_files"]["config"]["stop_time"] = stop_time
+    if "collect_sensor_files_op" in job_config["ops"]:
+        job_config["ops"]["collect_sensor_files_op"]["config"]["start_time"] = start_time
+        job_config["ops"]["collect_sensor_files_op"]["config"]["stop_time"] = stop_time
+    elif "collect_embedding_files_op" in job_config["ops"]:
+        job_config["ops"]["collect_embedding_files_op"]["config"]["start_time"] = start_time
+        job_config["ops"]["collect_embedding_files_op"]["config"]["stop_time"] = stop_time
+    elif "collect_datahandler_files_op" in job_config["ops"]:
+        job_config["ops"]["collect_datahandler_files_op"]["config"]["start_time"] = start_time
+        job_config["ops"]["collect_datahandler_files_op"]["config"]["stop_time"] = stop_time
     else:
         available_ops = list(job_config.get("ops", {}).keys())
         raise ValueError(
             f"Unknown job configuration format. Cannot set time window. "
-            f"Expected 'get_sensor_files' or 'ac_embedding_files' in ops, "
-            f"found: {available_ops}"
+            f"Expected 'collect_sensor_files_op', 'collect_embedding_files_op', "
+            f"or 'collect_datahandler_files_op' in ops, found: {available_ops}"
         )
     if "output_storage" in job_config["resources"]:
         sensor_id = job_config["resources"]["output_storage"]["config"]["sensor_id"]
