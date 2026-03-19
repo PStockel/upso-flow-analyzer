@@ -100,12 +100,13 @@ def test_emlichheim_valid_schema():
             "source_file": ["file1.h5"],
             "timestamp": [timestamp_val],
             "flow_velocity": [1.5],
+            "liquid_flowrate": [2.3],
         }
     )
 
     # Should not raise any exception
     validated_df = EmlichheimFlowDataSchema.validate(df)
-    assert validated_df.shape == (1, 9)
+    assert validated_df.shape == (1, 10)
 
 
 def test_emlichheim_invalid_schema_missing_column():
@@ -122,6 +123,7 @@ def test_emlichheim_invalid_schema_missing_column():
             # missing source_file
             "timestamp": [timestamp_val],
             "flow_velocity": [1.5],
+            "liquid_flowrate": [2.3],
         }
     )
 
@@ -143,6 +145,7 @@ def test_emlichheim_invalid_schema_wrong_type():
             "source_file": ["file1.h5"],
             "timestamp": [timestamp_val],
             "flow_velocity": ["not_a_number"],  # should be Float32
+            "liquid_flowrate": [2.3],
         }
     )
 
@@ -168,6 +171,7 @@ def test_emlichheim_schema_with_timezone_aware_timestamps():
             "source_file": ["file1.h5", "file2.h5"],
             "timestamp": [timestamp_1, timestamp_2],
             "flow_velocity": [1.5, 2.3],
+            "liquid_flowrate": [2.3, 3.1],
         }
     )
 
@@ -196,11 +200,12 @@ def test_emlichheim_schema_multiple_source_files():
             "source_file": ["file1.h5", "file1.h5", "file2.h5"],
             "timestamp": [timestamp_1, timestamp_2, timestamp_3],
             "flow_velocity": [1.5, 2.3, 3.1],
+            "liquid_flowrate": [2.3, 3.1, 4.0],
         }
     )
 
     validated_df = EmlichheimFlowDataSchema.validate(df)
-    assert validated_df.shape == (3, 9)
+    assert validated_df.shape == (3, 10)
     assert validated_df["source_file"].to_list() == ["file1.h5", "file1.h5", "file2.h5"]
 
 
@@ -218,6 +223,7 @@ def test_emlichheim_schema_column_types():
             "source_file": ["file1.h5"],
             "timestamp": [timestamp_val],
             "flow_velocity": [1.5],
+            "liquid_flowrate": [2.3],
         }
     )
 
@@ -232,6 +238,7 @@ def test_emlichheim_schema_column_types():
     assert validated_df["source_file"].dtype == pl.Utf8
     assert validated_df["timestamp"].dtype == pl.Datetime("us", "UTC")
     assert validated_df["flow_velocity"].dtype == pl.Float32
+    assert validated_df["liquid_flowrate"].dtype == pl.Float32
 
 
 def test_emlichheim_schema_hdf5_extension_validation():
@@ -250,10 +257,11 @@ def test_emlichheim_schema_hdf5_extension_validation():
             "source_file": ["data.h5"],
             "timestamp": [timestamp_val],
             "flow_velocity": [1.5],
+            "liquid_flowrate": [2.3],
         }
     )
     validated_df = EmlichheimFlowDataSchema.validate(df_h5)
-    assert validated_df.shape == (1, 9)
+    assert validated_df.shape == (1, 10)
 
     # Valid .hdf5 extension
     df_hdf5 = pl.DataFrame(
@@ -267,10 +275,11 @@ def test_emlichheim_schema_hdf5_extension_validation():
             "source_file": ["data.hdf5"],
             "timestamp": [timestamp_val],
             "flow_velocity": [1.5],
+            "liquid_flowrate": [2.3],
         }
     )
     validated_df = EmlichheimFlowDataSchema.validate(df_hdf5)
-    assert validated_df.shape == (1, 9)
+    assert validated_df.shape == (1, 10)
 
 
 def test_emlichheim_schema_invalid_file_extension():
@@ -287,6 +296,7 @@ def test_emlichheim_schema_invalid_file_extension():
             "source_file": ["data.csv"],  # invalid extension
             "timestamp": [timestamp_val],
             "flow_velocity": [1.5],
+            "liquid_flowrate": [2.3],
         }
     )
 
@@ -308,10 +318,11 @@ def test_emlichheim_schema_filters_extra_columns():
             "source_file": ["file1.h5"],
             "timestamp": [timestamp_val],
             "flow_velocity": [1.5],
+            "liquid_flowrate": [2.3],
             "extra_column": ["should be filtered"],  # extra column
         }
     )
 
     validated_df = EmlichheimFlowDataSchema.validate(df)
-    assert validated_df.shape == (1, 9)
+    assert validated_df.shape == (1, 10)
     assert "extra_column" not in validated_df.columns

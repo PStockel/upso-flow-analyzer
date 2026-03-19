@@ -82,7 +82,7 @@ class OutputStorageConfig(ResourceConfig):
 class OutputDeltaLakeStorageConfig(ResourceConfig):
     """Configuration for output data storage."""
 
-    output_base_path: str = os.getenv("OUTPUT_DELTA_LAKE_LOCATION")
+    output_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["output_delta_lake_storage"])
 
 
 class ReferenceStorageConfig(ResourceConfig):

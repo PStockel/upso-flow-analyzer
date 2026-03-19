@@ -21,3 +21,4 @@ class EmlichheimFlowDataSchema(BaseSchema):
     source_file: pl.Utf8 = pa.Field(str_matches=r".*\.hdf5$|.*\.h5$")
     timestamp: Annotated[DateTime, True, "UTC", "us"]
     flow_velocity: pl.Float32
+    liquid_flowrate: pl.Float32 = pa.Field(nullable=True)
