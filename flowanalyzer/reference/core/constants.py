@@ -16,17 +16,6 @@ STANDARD_VOLUME_COLUMN: str = "volume"
 STANDARD_RATE_COLUMN: str = "flowrate"
 
 
-STANDARD_WELLTEST_COLUMN_NAMES: dict[str, str] = {
-    "start_time": "start_time",
-    "end_time": "end_time",
-    "well_name": "well_name",
-    "oil_production": "oil_production",
-    "water_production": "water_production",
-    "gas_production1": "gas_production1",
-    "gas_production2": "gas_production2",
-}
-
-
 OUTPUT_COLUMN_ORDER: list[str] = [
     "unix_timestamp",
     "start_unix_timestamp",

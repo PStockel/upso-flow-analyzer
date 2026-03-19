@@ -20,7 +20,7 @@ from flowanalyzer.reference.configs import (
     WellFilterConfig,
 )
 from flowanalyzer.reference.core.dataclasses import ReferenceDataGroup
-from flowanalyzer.reference.ops import preprocessing
+from flowanalyzer.reference.ops import preprocess_reference
 
 # ----------------------------- Fixtures ----------------------------- #
 
@@ -122,7 +122,7 @@ def output_cfg():
 def test_load_raw_reference_op(seed_reference_files, ctx):
     """Test load_raw_reference_op loads data correctly."""
     groups_meta = seed_reference_files[1]
-    raw = preprocessing.load_raw_reference_op(
+    raw = preprocess_reference.load_raw_reference_op(
         ctx, config=LoadRawReferencesConfig(filter_string=reference_file_name)
     )
     assert set(raw.keys()) == groups_meta["expected_groups"]
@@ -131,10 +131,10 @@ def test_load_raw_reference_op(seed_reference_files, ctx):
 
 def test_align_time_reference_op(seed_reference_files, ctx, align_cfg):
     """Test align_time_reference_op adds time and unix_timestamp columns."""
-    raw = preprocessing.load_raw_reference_op(
+    raw = preprocess_reference.load_raw_reference_op(
         ctx, LoadRawReferencesConfig(filter_string=reference_file_name)
     )
-    aligned = preprocessing.align_time_reference_op(ctx, reference_raw=raw, config=align_cfg)
+    aligned = preprocess_reference.align_time_reference_op(ctx, reference_raw=raw, config=align_cfg)
 
     for g in aligned.values():
         assert "time" in g.data.columns
@@ -145,11 +145,11 @@ def test_align_time_reference_op(seed_reference_files, ctx, align_cfg):
 
 def test_standardize_reference_op(seed_reference_files, ctx, align_cfg, standardize_cfg):
     """Test standardize_reference_op standardizes column names and units."""
-    raw = preprocessing.load_raw_reference_op(
+    raw = preprocess_reference.load_raw_reference_op(
         ctx, LoadRawReferencesConfig(filter_string=reference_file_name)
     )
-    aligned = preprocessing.align_time_reference_op(ctx, reference_raw=raw, config=align_cfg)
-    standardized = preprocessing.standardize_reference_op(
+    aligned = preprocess_reference.align_time_reference_op(ctx, reference_raw=raw, config=align_cfg)
+    standardized = preprocess_reference.standardize_reference_op(
         ctx, reference_time_aligned=aligned, config=standardize_cfg
     )
 
@@ -159,14 +159,14 @@ def test_standardize_reference_op(seed_reference_files, ctx, align_cfg, standard
 
 def test_filter_reference_op(seed_reference_files, ctx, align_cfg, standardize_cfg, filter_cfg):
     """Test filter_reference_op filters data correctly."""
-    raw = preprocessing.load_raw_reference_op(
+    raw = preprocess_reference.load_raw_reference_op(
         ctx, LoadRawReferencesConfig(filter_string=reference_file_name)
     )
-    aligned = preprocessing.align_time_reference_op(ctx, reference_raw=raw, config=align_cfg)
-    standardized = preprocessing.standardize_reference_op(
+    aligned = preprocess_reference.align_time_reference_op(ctx, reference_raw=raw, config=align_cfg)
+    standardized = preprocess_reference.standardize_reference_op(
         ctx, reference_time_aligned=aligned, config=standardize_cfg
     )
-    filtered = preprocessing.filter_reference_op(
+    filtered = preprocess_reference.filter_reference_op(
         ctx, reference_standardized=standardized, config=filter_cfg
     )
 
@@ -179,17 +179,17 @@ def test_calculate_flow_op(
     seed_reference_files, ctx, align_cfg, standardize_cfg, filter_cfg, calculate_flow_cfg
 ):
     """Test calculate_flow_op calculates flow rates correctly."""
-    raw = preprocessing.load_raw_reference_op(
+    raw = preprocess_reference.load_raw_reference_op(
         ctx, LoadRawReferencesConfig(filter_string=reference_file_name)
     )
-    aligned = preprocessing.align_time_reference_op(ctx, reference_raw=raw, config=align_cfg)
-    standardized = preprocessing.standardize_reference_op(
+    aligned = preprocess_reference.align_time_reference_op(ctx, reference_raw=raw, config=align_cfg)
+    standardized = preprocess_reference.standardize_reference_op(
         ctx, reference_time_aligned=aligned, config=standardize_cfg
     )
-    filtered = preprocessing.filter_reference_op(
+    filtered = preprocess_reference.filter_reference_op(
         ctx, reference_standardized=standardized, config=filter_cfg
     )
-    flow_calc = preprocessing.calculate_flow_op(
+    flow_calc = preprocess_reference.calculate_flow_op(
         ctx, reference_filtered=filtered, config=calculate_flow_cfg
     )
 
@@ -209,20 +209,20 @@ def test_segment_reference_op(
     well_filter_cfg,
 ):
     """Test segment_reference_op segments data correctly."""
-    raw = preprocessing.load_raw_reference_op(
+    raw = preprocess_reference.load_raw_reference_op(
         ctx, LoadRawReferencesConfig(filter_string=reference_file_name)
     )
-    aligned = preprocessing.align_time_reference_op(ctx, reference_raw=raw, config=align_cfg)
-    standardized = preprocessing.standardize_reference_op(
+    aligned = preprocess_reference.align_time_reference_op(ctx, reference_raw=raw, config=align_cfg)
+    standardized = preprocess_reference.standardize_reference_op(
         ctx, reference_time_aligned=aligned, config=standardize_cfg
     )
-    filtered = preprocessing.filter_reference_op(
+    filtered = preprocess_reference.filter_reference_op(
         ctx, reference_standardized=standardized, config=filter_cfg
     )
-    flow_calc = preprocessing.calculate_flow_op(
+    flow_calc = preprocess_reference.calculate_flow_op(
         ctx, reference_filtered=filtered, config=calculate_flow_cfg
     )
-    segmented = preprocessing.segment_reference_op(
+    segmented = preprocess_reference.segment_reference_op(
         ctx, reference_flow_calculated=flow_calc, config=well_filter_cfg
     )
 
@@ -243,23 +243,25 @@ def test_save_reference_output_op(
     resources,
 ):
     """Test save_reference_output_op saves files correctly."""
-    raw = preprocessing.load_raw_reference_op(
+    raw = preprocess_reference.load_raw_reference_op(
         ctx, LoadRawReferencesConfig(filter_string=reference_file_name)
     )
-    aligned = preprocessing.align_time_reference_op(ctx, reference_raw=raw, config=align_cfg)
-    standardized = preprocessing.standardize_reference_op(
+    aligned = preprocess_reference.align_time_reference_op(ctx, reference_raw=raw, config=align_cfg)
+    standardized = preprocess_reference.standardize_reference_op(
         ctx, reference_time_aligned=aligned, config=standardize_cfg
     )
-    filtered = preprocessing.filter_reference_op(
+    filtered = preprocess_reference.filter_reference_op(
         ctx, reference_standardized=standardized, config=filter_cfg
     )
-    flow_calc = preprocessing.calculate_flow_op(
+    flow_calc = preprocess_reference.calculate_flow_op(
         ctx, reference_filtered=filtered, config=calculate_flow_cfg
     )
-    segmented = preprocessing.segment_reference_op(
+    segmented = preprocess_reference.segment_reference_op(
         ctx, reference_flow_calculated=flow_calc, config=well_filter_cfg
     )
-    preprocessing.save_reference_output_op(ctx, reference_segmented=segmented, config=output_cfg)
+    preprocess_reference.save_reference_output_op(
+        ctx, reference_segmented=segmented, config=output_cfg
+    )
 
     out_storage: LocalDataStorage = resources["reference_output_storage"]
     # When invoking op directly (not through job), job_name is empty
@@ -283,4 +285,4 @@ def test_no_files_raises(resources, tmp_path):
     context = build_op_context(resources=resources_override)
 
     with pytest.raises(FileNotFoundError):
-        preprocessing.load_raw_reference_op(context, LoadRawReferencesConfig())
+        preprocess_reference.load_raw_reference_op(context, LoadRawReferencesConfig())

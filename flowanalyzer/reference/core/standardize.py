@@ -13,7 +13,6 @@ from flowanalyzer.reference.core.constants import (
     STANDARD_RATE_COLUMN,
     STANDARD_VOLUME_COLUMN,
     STANDARD_VOLUME_UNIT,
-    STANDARD_WELLTEST_COLUMN_NAMES,
 )
 from flowanalyzer.reference.core.dataclasses import ReferenceDataGroup
 
@@ -148,6 +147,7 @@ def _standardize_column_name(
 
 def unit_conversion_welltest_data(
     reference_data: pd.DataFrame,
+    welltest_units: dict[str, str],
     standardize_config: WellTestUnitConversionConfig,
     logger: logging.Logger,
 ) -> pd.DataFrame:
@@ -157,6 +157,7 @@ def unit_conversion_welltest_data(
 
     Args:
     reference_data: The DataFrame containing the well test data with production columns.
+    welltest_units: Dictionary with well test units for oil, water, and gas.
     standardize_config: Configuration parameters for unit conversion, including input and output
         units for oil, water, and gas.
     logger: Logger for logging information during the standardization process.
@@ -165,13 +166,11 @@ def unit_conversion_welltest_data(
         DataFrame with converted units for the production columns.
     """
 
-    production_columns = [
-        name for name in STANDARD_WELLTEST_COLUMN_NAMES.values() if "production" in name
-    ]
+    production_columns = [name for name in reference_data.columns if "production" in name]
     unit_mapping = {
-        "oil": (standardize_config.input_oil_unit, standardize_config.output_oil_unit),
-        "water": (standardize_config.input_water_unit, standardize_config.output_water_unit),
-        "gas": (standardize_config.input_gas_unit, standardize_config.output_gas_unit),
+        "oil": (welltest_units.get("oil"), standardize_config.output_oil_unit),
+        "water": (welltest_units.get("water"), standardize_config.output_water_unit),
+        "gas": (welltest_units.get("gas"), standardize_config.output_gas_unit),
     }
 
     for col_name in production_columns:
@@ -204,15 +203,21 @@ def combine_meters_welltest_data(
 
     phases = PHASE_LIST
 
+    reference_data_combined = reference_data.copy()
     for phase in phases:
         phase_columns = [
             col for col in reference_data.columns if phase in col and "production" in col
         ]
 
         if len(phase_columns) > 1:
-            reference_data[f"{phase}_production"] = reference_data[phase_columns].sum(axis=1)
+            reference_data_combined = reference_data_combined.drop(
+                columns=phase_columns, errors="ignore"
+            )
+            reference_data_combined[f"{phase}_production"] = reference_data[phase_columns].sum(
+                axis=1
+            )
 
-    return reference_data
+    return reference_data_combined
 
 
 def _clean_raw_column_name(col: str) -> str:

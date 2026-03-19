@@ -1,0 +1,400 @@
+"""Modele for loading and processing well test data from files, aligning it with field mapping
+configurations, and preparing it for analysis."""
+
+import logging
+from pathlib import Path
+
+import pandas as pd
+
+from flowanalyzer.data.file import DataFile, collect_files
+from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.reference.configs import LoadRawWellTestConfig
+from flowanalyzer.reference.core.dataclasses import ReferenceDataGroup
+from flowanalyzer.reference.core.field import FieldMapping
+from flowanalyzer.utils.tabularutils import load_columns_from_tabular_file
+
+
+def load_raw_welltest_files(
+    reference_storage: DataStorage,
+    field_mapping: FieldMapping,
+    config: LoadRawWellTestConfig,
+    logger: logging.Logger,
+) -> dict[str, ReferenceDataGroup]:
+    """
+    Load raw volume data from a file path or blob storage
+    and parse the files to a pandas DataFrame dict.
+    """
+
+    reference_files = collect_files(
+        data_storage=reference_storage,
+        sub_directory="",
+        filter_str=config.filter_string,
+        file_extension=config.file_extension,
+        logger=logger,
+    )
+
+    df_dict = load_raw_welltest_data_from_files(
+        data_storage=reference_storage,
+        reference_files=reference_files,
+        field_mapping=field_mapping,
+        config=config,
+        logger=logger,
+    )
+    return df_dict
+
+
+def _align_well_names_with_field_mapping(
+    welltest_dataframe: pd.DataFrame,
+    field_mapping: FieldMapping,
+    logger: logging.Logger,
+) -> pd.DataFrame:
+    """Align the columns of the well test DataFrame with the field mapping configuration.
+
+    This function renames the well names in the DataFrame according to the field mapping
+    configuration, using partial name matching. It logs warnings for any well names that
+    cannot be matched to the field mapping.
+
+    Args:
+        welltest_dataframe: DataFrame containing the raw well test data.
+        field_mapping: Mapping of field names to identify relevant columns in the DataFrame.
+        logger: Logger for logging information during the alignment process.
+
+    Returns:
+        A DataFrame with well names aligned according to the field mapping configuration.
+    """
+    aligned_df = welltest_dataframe.copy()
+
+    # Build mapping dictionary from partial_name to standardized name
+    partial_to_standard = {}
+    for well_mapping in field_mapping.wells.values():
+        if well_mapping.partial_name:
+            partial_to_standard[well_mapping.partial_name] = well_mapping.name
+
+    # Get unique well names from the dataframe
+    unique_well_names = aligned_df["well_name"].dropna().unique()
+
+    # Track unmatched wells for logging
+    unmatched_wells = set()
+
+    # Create a mapping for renaming
+    rename_mapping = {}
+    for well_name in unique_well_names:
+        matched = False
+        # Try to find a match using partial name
+        for partial_name, standard_name in partial_to_standard.items():
+            if partial_name.lower() in str(well_name).lower():
+                rename_mapping[well_name] = standard_name
+                matched = True
+                logger.info(f"Matched well '{well_name}' to standard name '{standard_name}'")
+                break
+
+        if not matched:
+            unmatched_wells.add(well_name)
+
+    # Log warnings for unmatched wells
+    if unmatched_wells:
+        for well_name in sorted(unmatched_wells):
+            logger.warning(
+                f"Could not find matching field mapping for well: '{well_name}'. "
+                f"Available partial names: {list(partial_to_standard.keys())}"
+            )
+
+    # Apply the renaming
+    if rename_mapping:
+        aligned_df["well_name"] = aligned_df["well_name"].replace(rename_mapping)
+        logger.info(f"Aligned {len(rename_mapping)} well names with field mapping")
+
+    return aligned_df
+
+
+def _align_separator_names_with_field_mapping(
+    welltest_dataframe: pd.DataFrame,
+    field_mapping: FieldMapping,
+    logger: logging.Logger,
+) -> pd.DataFrame:
+    """Align separator names in the well test DataFrame with the field mapping configuration.
+
+    This function renames the separator names in the DataFrame according to the field mapping
+    configuration, using partial name matching. It logs warnings for any separator names that
+    cannot be matched to the field mapping.
+
+    Args:
+        welltest_dataframe: DataFrame containing the raw well test data.
+        field_mapping: Mapping of field names to identify relevant columns in the DataFrame.
+        logger: Logger for logging information during the alignment process.
+
+    Returns:
+        A DataFrame with separator names aligned according to the field mapping configuration.
+    """
+    aligned_df = welltest_dataframe.copy()
+
+    # Build mapping dictionary from partial_name to standardized name
+    partial_to_standard = {}
+    for separator_mapping in field_mapping.separators.values():
+        if separator_mapping.partial_name:
+            partial_to_standard[separator_mapping.partial_name] = separator_mapping.name
+
+    # Get unique separator names from the dataframe
+    unique_separator_names = aligned_df["separator_name"].dropna().unique()
+
+    # Track unmatched separators for logging
+    unmatched_separators = set()
+
+    # Create a mapping for renaming
+    rename_mapping = {}
+    for separator_name in unique_separator_names:
+        matched = False
+        # Try to find a match using partial name
+        for partial_name, standard_name in partial_to_standard.items():
+            if partial_name.lower() in str(separator_name).lower():
+                rename_mapping[separator_name] = standard_name
+                matched = True
+                logger.info(
+                    f"Matched separator '{separator_name}' to standard name '{standard_name}'"
+                )
+                break
+
+        if not matched:
+            unmatched_separators.add(separator_name)
+
+    # Log warnings for unmatched separators
+    if unmatched_separators:
+        for separator_name in sorted(unmatched_separators):
+            logger.warning(
+                f"Could not find matching field mapping for separator: '{separator_name}'. "
+                f"Available partial names: {list(partial_to_standard.keys())}"
+            )
+
+    # Apply the renaming
+    if rename_mapping:
+        aligned_df["separator_name"] = aligned_df["separator_name"].replace(rename_mapping)
+        logger.info(f"Aligned {len(rename_mapping)} separator names with field mapping")
+
+    return aligned_df
+
+
+def _load_existing_welltest_data(
+    data_storage: DataStorage,
+    file_path: Path,
+    file_extension: str,
+    logger: logging.Logger,
+) -> pd.DataFrame:
+    """Load existing welltest data from file if it exists.
+
+    Args:
+        data_storage: Data storage object to read from.
+        file_path: Path to the welltest file.
+        file_extension: File extension (e.g., ".csv", ".parquet").
+        logger: Logger for logging information.
+
+    Returns:
+        DataFrame containing existing data, or empty DataFrame if file doesn't exist.
+    """
+    if not data_storage.exists(file_path):
+        return pd.DataFrame()
+
+    try:
+        with data_storage.get(file_path) as file:
+            ext = file_extension.lower().lstrip(".")
+            if ext == "csv":
+                df = pd.read_csv(file)
+            elif ext == "parquet":
+                df = pd.read_parquet(file)
+            else:
+                raise ValueError(f"Unsupported file extension: {file_extension}")
+        logger.info(f"Loaded {len(df)} existing records from {file_path}")
+        return df
+    except Exception as error:
+        logger.warning(f"Could not load existing data from {file_path}: {error}")
+        return pd.DataFrame()
+
+
+def _merge_welltest_data(
+    existing_df: pd.DataFrame,
+    reference_data: pd.DataFrame,
+    logger: logging.Logger,
+) -> pd.DataFrame:
+    """Merge existing and new welltest data, updating matching records.
+
+    Records are matched by well_name, start_time, and stop_time. Matching records
+    in existing data are replaced with new data.
+
+    Args:
+        existing_df: Existing welltest data.
+        reference_data: New welltest data to merge.
+        logger: Logger for logging information.
+
+    Returns:
+        Combined DataFrame with updated and new records.
+    """
+    if existing_df.empty:
+        logger.info(f"Creating new file with {len(reference_data)} records")
+        return reference_data.copy()
+
+    # Define key columns for matching records
+    key_columns = ["well_name", "start_time", "stop_time", "separator_name"]
+
+    # Ensure key columns exist
+    missing_keys = [col for col in key_columns if col not in reference_data.columns]
+    if missing_keys:
+        raise ValueError(f"Reference data missing key columns: {missing_keys}")
+
+    # Convert time columns to datetime for consistent comparison
+    for df in [existing_df, reference_data]:
+        if "start_time" in df.columns:
+            df["start_time"] = pd.to_datetime(df["start_time"])
+        if "stop_time" in df.columns:
+            df["stop_time"] = pd.to_datetime(df["stop_time"])
+
+    # Create composite key for matching
+    existing_df["_merge_key"] = (
+        existing_df["well_name"].astype(str)
+        + "_"
+        + existing_df["start_time"].astype(str)
+        + "_"
+        + existing_df["stop_time"].astype(str)
+        + "_"
+        + existing_df["separator_name"].astype(str)
+    )
+    reference_data["_merge_key"] = (
+        reference_data["well_name"].astype(str)
+        + "_"
+        + reference_data["start_time"].astype(str)
+        + "_"
+        + reference_data["stop_time"].astype(str)
+        + "_"
+        + reference_data["separator_name"].astype(str)
+    )
+
+    # Remove existing records that will be updated
+    updated_keys = reference_data["_merge_key"].unique()
+    records_to_update = existing_df["_merge_key"].isin(updated_keys).sum()
+    existing_df = existing_df[~existing_df["_merge_key"].isin(updated_keys)]
+
+    # Combine existing (minus updated) with new data
+    combined_df = pd.concat([existing_df, reference_data], ignore_index=True)
+
+    # Remove the temporary merge key
+    combined_df = combined_df.drop(columns=["_merge_key"])
+
+    new_records = len(reference_data) - records_to_update
+    logger.info(f"Updated {records_to_update} records, added {new_records} new records")
+
+    return combined_df
+
+
+def load_raw_welltest_data_from_files(
+    data_storage: DataStorage,
+    reference_files: list[DataFile],
+    field_mapping: FieldMapping,
+    config: LoadRawWellTestConfig,
+    logger: logging.Logger,
+) -> pd.DataFrame:
+    """
+    Load raw reference data from tabular files (CSV or XLSX), optionally
+    splitting them into logical groups.
+    If an Excel file has only one sheet, the group prefix is the file stem;
+    otherwise, the sheet name is appended.
+    """
+
+    welltest_df = pd.DataFrame()
+
+    for reference_file in reference_files:
+        columns = {
+            "start_time": config.start_time_column,
+            "stop_time": config.end_time_column,
+            "well_name": config.well_name_column,
+            "separator_name": config.separator_name_column,
+            "oil_production": config.oil_production_column,
+            "water_production": config.water_production_column,
+            "gas_production1": config.gas_production_column1,
+            "gas_production2": config.gas_production_column2,
+        }
+
+        welltest_df = pd.concat(
+            [
+                welltest_df,
+                load_columns_from_tabular_file(
+                    data_storage=data_storage,
+                    file_path=reference_file.filepath,
+                    header=config.header,
+                    column_dict=columns,
+                ),
+            ],
+            ignore_index=True,
+        )
+
+    welltest_df = _align_well_names_with_field_mapping(
+        welltest_dataframe=welltest_df, field_mapping=field_mapping, logger=logger
+    )
+    welltest_df = _align_separator_names_with_field_mapping(
+        welltest_dataframe=welltest_df, field_mapping=field_mapping, logger=logger
+    )
+    return welltest_df
+
+
+def save_welltest_data(
+    data_storage: DataStorage,
+    reference_data: pd.DataFrame,
+    field_mapping: FieldMapping,
+    file_extension: str = ".csv",
+    logger: logging.Logger | None = None,
+    sub_directory: str | Path = "",
+    job_name: str | Path = "",
+):
+    """
+    Store welltest DataFrame, merging with existing data if file exists.
+
+    This function loads existing welltest data from the file if it exists, then merges it with
+    the new data. If records with matching well_name, start_time, and stop_time exist, they are
+    updated with the new data. Otherwise, new records are appended.
+
+    Output naming convention: "welltest_{field_id}.{file_extension}"
+
+    Args:
+        data_storage: Data storage object to save the files.
+        reference_data: DataFrame to save.
+        field_mapping: Field mapping configuration containing field_id.
+        file_extension: File extension for the output files (e.g., ".csv", ".parquet").
+        logger: Logger for logging information.
+        sub_directory: Subdirectory path for saving files.
+        job_name: Job name or path prefix for saving files.
+    """
+    if reference_data.empty:
+        logger.warning("Skipping empty DataFrame")
+        return
+
+    file_path = Path(
+        *[
+            job_name,
+            sub_directory,
+            f"welltest_{field_mapping.field_name}.{file_extension}",
+        ],
+    )
+
+    # Load existing data if file exists
+    existing_df = _load_existing_welltest_data(
+        data_storage=data_storage,
+        file_path=file_path,
+        file_extension=file_extension,
+        logger=logger,
+    )
+
+    # Merge existing and new data
+    combined_df = _merge_welltest_data(
+        existing_df=existing_df,
+        reference_data=reference_data,
+        logger=logger,
+    )
+
+    # Save the combined data
+    with data_storage.open_write_stream(file_path) as file:
+        ext = file_extension.lower().lstrip(".")
+        if ext == "csv":
+            combined_df.to_csv(file, index=False)
+        elif ext == "parquet":
+            combined_df.to_parquet(file, index=False)
+        else:
+            raise ValueError(f"Unsupported file extension: {file_extension}")
+
+    logger.info(f"Welltest data saved to {file_path} (total: {len(combined_df)} records)")

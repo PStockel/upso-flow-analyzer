@@ -1,0 +1,43 @@
+ops:
+  align_time_welltest_op:
+    config:
+      compute_unix_timestamp:
+        timezone: America/North_Dakota/Center
+      time_window:
+        start_time: 2020-01-01 00:00:00
+        stop_time: 2030-12-31 00:00:00
+  load_raw_welltest_op:
+    config:
+      end_time_column: 8
+      file_extension: xlsx
+      filter_string: WellTestReport
+      gas_production_column1: 12
+      gas_production_column2: 13
+      gas_unit: mcf
+      header:
+      - 0
+      oil_production_column: 10
+      oil_unit: bbl
+      separator_name_column: 3
+      start_time_column: 7
+      water_production_column: 11
+      water_unit: bbl
+      well_name_column: 0
+  save_welltest_output_op:
+    config:
+      file_extension: parquet
+  standardize_welltest_op:
+    config:
+      output_gas_unit: mcf
+      output_oil_unit: bbl
+      output_water_unit: bbl
+resources:
+  reference_output_storage:
+    config:
+      reference_out_base_path: ./data/results
+      separator_id: LCU_Foster_Separator_801
+  reference_storage:
+    config:
+      experiment_id: well_test_report
+      reference_base_path: ./data/reference
+      separator_id: LCU_Foster_Separator_801

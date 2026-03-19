@@ -9,13 +9,10 @@ import pandas as pd
 
 from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.reference.configs import LoadRawGasliftConfig
-from flowanalyzer.reference.core.dataclasses import (
-    ReferenceDataGroup,
-    ReferenceIndicesGroup,
-)
+from flowanalyzer.reference.configs import LoadRawProcessDataConfig
+from flowanalyzer.reference.core.field import FieldMapping
 from flowanalyzer.utils.filenames import Dirnames
-from flowanalyzer.utils.tabularutils import get_time_range_tag, load_and_split_tabular_file
+from flowanalyzer.utils.tabularutils import get_time_range_tag, load_tabular_file
 
 
 def load_cleaned_gaslift_from_file(
@@ -164,94 +161,87 @@ def read_gaslift_as_series(
     return result
 
 
-def load_raw_gaslift_files(
-    reference_storage: DataStorage,
-    config: LoadRawGasliftConfig,
+def load_raw_process_data_files(
+    data_storage: DataStorage,
+    mapping: FieldMapping,
+    config: LoadRawProcessDataConfig,
     logger: logging.Logger,
-) -> dict[str, ReferenceDataGroup]:
+) -> pd.DataFrame:
     """
-    Load raw gaslift data from a file path or blob storage
-    and parse the files to a pandas DataFrame dict.
+    Load the gaslift data from a files that were preprocessed by the gaslift pipeline.
 
     Args:
-        reference_storage (DataStorage): The data storage for reference files.
-        config (LoadRawGasliftConfig): The configuration for loading gaslift data.
-        logger (logging.Logger): The logger for logging information.
+        data_storage (DataStorage): Data storage object to access the files.
+        mapping (FieldMapping): FieldMapping object containing field mapping data.
+        config (LoadRawProcessDataConfig): Configuration specifying file filter, extension, headers,
+                                           time column index, and gaslift column indices.
+        logger (logging.Logger): Logger for logging information.
+
     Returns:
-        dict[str, ReferenceDataGroup]: A dictionary mapping gaslift group names
-        to their corresponding ReferenceDataGroup.
+        pd.DataFrame: A DataFrame containing the loaded and processed gaslift data.
     """
 
-    reference_files = collect_files(
-        data_storage=reference_storage,
+    process_data_files = collect_files(
+        data_storage=data_storage,
         sub_directory="",
         filter_str=config.filter_string,
         file_extension=config.file_extension,
         logger=logger,
     )
 
-    df_dict = load_raw_gaslift_data_from_files(
-        data_storage=reference_storage,
-        reference_files=reference_files,
-        config=config,
+    df = load_raw_process_data_from_files(
+        data_storage=data_storage,
+        reference_files=process_data_files,
+        header=config.header,
+        mapping=mapping,
     )
-    return df_dict
+    return df
 
 
-def load_raw_gaslift_data_from_files(
+def load_raw_process_data_from_files(
     data_storage: DataStorage,
     reference_files: list[DataFile],
-    config: LoadRawGasliftConfig,
-) -> dict[str, ReferenceDataGroup]:
+    mapping: FieldMapping,
+    header: list[int] = [0],
+) -> pd.DataFrame:
     """
-    Load raw gaslift data from tabular files (CSV or XLSX).
+    Load raw gaslift data from tabular files (CSV, PARQUET or XLSX).
     If an Excel file has only one sheet, the group prefix is the file stem;
     otherwise, the sheet name is appended.
     Args:
         data_storage (DataStorage): The data storage for reference files.
         reference_files (list[DataFile]): The list of reference files.
-        config (LoadRawGasliftConfig): The configuration for loading gaslift data.
+        mapping (FieldMapping): FieldMapping object containing field mapping data.
+        header (list[int]): List of row indices to use as headers.
     Returns:
-        dict[str, ReferenceDataGroup]: A dictionary mapping gaslift group names
-        to their corresponding ReferenceDataGroup.
+        pd.DataFrame: A DataFrame containing the loaded and processed gaslift data.
     """
 
-    ref_data_dict: dict[str, ReferenceDataGroup] = {}
-
+    ref_data_dict = pd.DataFrame()
     for reference_file in reference_files:
-        column_groups = _get_gaslift_column_conversion_dict(config)
-
-        ref_data_dict.update(
-            load_and_split_tabular_file(
-                data_storage=data_storage,
-                file_path=reference_file.filepath,
-                header=config.header,
-                column_groups=column_groups,
-            )
+        ref_data_dict = pd.concat(
+            [
+                ref_data_dict,
+                load_tabular_file(
+                    data_storage=data_storage,
+                    file_path=reference_file.filepath,
+                    header=header,
+                ),
+            ],
+            axis=0,
+            join="outer",
+            ignore_index=True,
         )
+
+    ref_data_dict.dropna(axis=1, how="all", inplace=True)
+    # Extract only columns specified in mapping (values)
+    columns_to_extract = mapping.columns
+    available_columns = [col for col in columns_to_extract if col in ref_data_dict.columns]
+
+    # Select only the available columns
+    ref_data_dict = ref_data_dict[available_columns]
+
     return ref_data_dict
-
-
-def _get_gaslift_column_conversion_dict(
-    raw_ref_config: LoadRawGasliftConfig,
-) -> dict[str, ReferenceIndicesGroup]:
-    """
-    Get column groups for loading gaslift data.
-    Args:
-        raw_ref_config (LoadRawGasliftConfig): The raw gaslift configuration.
-    Returns:
-        dict[str, ReferenceIndicesGroup]: A mapping of gaslift group names
-        to their column indices.
-    """
-
-    column_groups = {}
-
-    column_groups["gaslift"] = ReferenceIndicesGroup(
-        column_indices=(raw_ref_config.time_column, *raw_ref_config.gaslift_columns),
-        unit=None,
-    )
-
-    return column_groups
 
 
 def save_gaslift_data(

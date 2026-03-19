@@ -53,7 +53,33 @@ def load_tabular_file(
     data_storage: DataStorage,
     file_path: Path,
     header: list[int],
-    column_dict: dict[str, int],
+) -> dict[str, ReferenceDataGroup]:
+    """
+    Load and split a tabular file into multiple reference data groups.
+    Args:
+        data_storage: The data storage handler.
+        file_path: The path to the file to load.
+        header: The header row(s) for the DataFrame.
+        columns: The columns to use for splitting.
+
+    Returns:
+        A dictionary mapping group names to their corresponding DataFrames.
+    """
+    df = _load_tabular_file_to_dataframe(
+        data_storage=data_storage,
+        filepath=file_path,
+        header=header,
+    )
+    df_clean = df.dropna(axis=0, how="all")
+
+    return df_clean
+
+
+def load_columns_from_tabular_file(
+    data_storage: DataStorage,
+    file_path: Path,
+    header: list[int],
+    column_dict: dict[str, int | str],
 ) -> dict[str, ReferenceDataGroup]:
     """
     Load and split a tabular file into multiple reference data groups.
@@ -138,6 +164,45 @@ def _load_tabular_file_to_dataframes(
             raise ValueError(f"Unsupported file type: {filepath}")
 
     return dataframes
+
+
+def _load_tabular_file_to_dataframe(
+    data_storage: DataStorage,
+    filepath: Path,
+    header: list[int] | None,
+) -> pd.DataFrame:
+    """
+    Read a CSV or XLSX file from data_storage and return a DataFrame.
+
+    Args:
+        data_storage: Storage handler providing a `.get(path)` context manager.
+        filepath: Full path to the file containing suffix. e.g. "path_to_file/reference.csv"
+        header: Header row(s) for pandas read operations.
+
+    Returns:
+        Dict mapping names to pandas DataFrames.
+    """
+    suffix = filepath.suffix.lower()
+
+    with data_storage.get(filepath) as file:
+        if suffix == ".xlsx":
+            excel = pd.ExcelFile(file, engine="openpyxl")
+            sheet_names = excel.sheet_names
+
+            if not sheet_names:
+                raise ValueError(f"No sheets found in {filepath}")
+
+            sheet_name = sheet_names[0]
+            df = _parse_single_sheet(file, sheet_name, header)
+
+        elif suffix == ".csv":
+            df = pd.read_csv(file, header=header)
+        elif suffix == ".parquet":
+            df = pd.read_parquet(file)
+        else:
+            raise ValueError(f"Unsupported file type: {filepath}")
+
+    return df
 
 
 def _parse_single_sheet(

@@ -15,7 +15,7 @@ from flowanalyzer.data.configs import (
     LoadReferencesConfig,
 )
 from flowanalyzer.data.flow.flowdata import FlowData, load_flowdata_from_file
-from flowanalyzer.data.flow.gaslift import load_cleaned_gaslift_from_file
+from flowanalyzer.data.flow.process_data import load_cleaned_gaslift_from_file
 from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
 from flowanalyzer.data.sensor.embedding import Embedding, load_embeddings_from_file
 from flowanalyzer.data.sensor.file import collect_sensor_files

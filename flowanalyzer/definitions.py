@@ -33,7 +33,11 @@ from flowanalyzer.flowregime.jobs import (
     job_flowfeature_fitting,
     job_flowfeature_inference,
 )
-from flowanalyzer.reference.jobs import job_preprocess_gaslift, job_preprocess_reference
+from flowanalyzer.reference.jobs import (
+    job_generate_welltest_from_process_data,
+    job_preprocess_reference,
+    job_preprocess_welltest,
+)
 from flowanalyzer.resources import (
     MlflowTrackingWithRunName,
     configuration_storage,
@@ -59,7 +63,8 @@ def get_job_list():
         job_fingerprint_fitting,
         job_fingerprint_inference,
         job_preprocess_reference,
-        job_preprocess_gaslift,
+        job_generate_welltest_from_process_data,
+        job_preprocess_welltest,
         job_autocalibration_train,
         job_autocalibration_inference,
         job_autocalibration_test,

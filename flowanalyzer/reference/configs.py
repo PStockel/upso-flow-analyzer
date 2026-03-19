@@ -5,14 +5,12 @@ from pydantic import Field
 from dagster import Config
 
 
-class LoadRawGasliftConfig(Config):
-    """Configuration class for loading selected data from raw gaslift files."""
+class LoadRawProcessDataConfig(Config):
+    """Configuration class for loading selected data from raw process data files."""
 
     filter_string: str = "Foster"
     file_extension: str = "csv"
     header: list[int] = [0]  # noqa: RUF012
-    time_column: int = 0
-    gaslift_columns: list[int] = [4, 5, 6]  # noqa: RUF012
 
 
 class LoadRawReferencesConfig(Config):
@@ -35,22 +33,21 @@ class LoadRawReferencesConfig(Config):
 class LoadRawWellTestConfig(Config):
     """Configuration class for loading selected data from raw well test files."""
 
-    filter_string: str = "FosterCTB_2026-01-20T0000"
-    file_extension: str = "csv"
+    filter_string: str = "WellTestReport"
+    file_extension: str = "xlsx"
     header: list[int] = [0]  # noqa: RUF012
 
     start_time_column: int = 7
     end_time_column: int = 8
     well_name_column: int = 1
+    separator_name_column: int = 3
     oil_production_column: int = 10
-
+    oil_unit: str = "bbl"
+    water_unit: str = "bbl"
     water_production_column: int = 11
 
     gas_production_column1: int = 12
     gas_production_column2: int = 13
-
-    oil_unit: str = "bbl"
-    water_unit: str = "bbl"
     gas_unit: str = "mcf"
 
 
@@ -101,9 +98,6 @@ class ConvertUnitsConfig(Config):
 class WellTestUnitConversionConfig(Config):
     """Configuration class for converting units in welltest data."""
 
-    input_oil_unit: str = "bbl"
-    input_water_unit: str = "bbl"
-    input_gas_unit: str = "mcf"
     output_oil_unit: str = "bbl"
     output_water_unit: str = "bbl"
     output_gas_unit: str = "mcf"
@@ -185,3 +179,9 @@ class CleanedReferenceOutputConfig(Config):
     """
 
     file_extension: str = "parquet"
+
+
+class CalculateWellTestConfig(Config):
+    """Configuration class for calculating well test information from time-aligned process data."""
+
+    scheduling_type: str = "spidervalve"

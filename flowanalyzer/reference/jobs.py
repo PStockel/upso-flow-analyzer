@@ -6,18 +6,12 @@ calculating flow rates, segmenting, and saving reference data.
 """
 
 from dagster import job
-from flowanalyzer.reference.ops.preprocess_gaslift import (
-    align_time_gaslift_op,
-    load_raw_gaslift_op,
-    save_gaslift_output_op,
+from flowanalyzer.reference.ops.field import load_field_mapping_op
+from flowanalyzer.reference.ops.process_data import (
+    align_time_process_data_op,
+    load_raw_process_data_op,
 )
-from flowanalyzer.reference.ops.preprocess_welltest import (
-    align_time_welltest_op,
-    load_raw_welltest_op,
-    save_welltest_output_op,
-    standardize_welltest_op,
-)
-from flowanalyzer.reference.ops.preprocessing import (
+from flowanalyzer.reference.ops.reference_data import (
     align_time_reference_op,
     calculate_flow_op,
     filter_reference_op,
@@ -25,6 +19,13 @@ from flowanalyzer.reference.ops.preprocessing import (
     save_reference_output_op,
     segment_reference_op,
     standardize_reference_op,
+)
+from flowanalyzer.reference.ops.welltest import (
+    align_time_welltest_op,
+    calculate_welltest_op,
+    load_raw_welltest_op,
+    save_welltest_output_op,
+    standardize_welltest_op,
 )
 from flowanalyzer.utils.filenames import Jobnames
 
@@ -58,41 +59,51 @@ def job_preprocess_reference():
 
 
 @job(
-    name=Jobnames.preprocess_gaslift,
-    description="Job to preprocess gaslift reference data.",
-)
-def job_preprocess_gaslift():
-    """Preprocess gaslift reference data from raw files.
-
-    Pipeline steps:
-    1. Load raw gaslift data from CSV/Excel files
-    2. Align by time windowing and compute unix timestamps
-    3. Save processed data to cleaned_gaslift directory
-
-    This job supports concurrent execution with different configurations
-    since it is op-based rather than asset-based.
-    """
-    gaslift_raw = load_raw_gaslift_op()
-    gaslift_time_aligned = align_time_gaslift_op(gaslift_raw=gaslift_raw)
-    save_gaslift_output_op(gaslift_time_aligned=gaslift_time_aligned)
-
-
-@job(
-    name=Jobnames.preprocess_gaslift,
+    name=Jobnames.preprocess_welltest,
     description="Job to preprocess welltest reference data.",
 )
 def job_preprocess_welltest():
     """Preprocess welltest reference data from raw files.
 
     Pipeline steps:
-    1. Load raw gaslift data from CSV/Excel files
+    1. Load raw welltest data from CSV/Excel files
     2. Align by time windowing and compute unix timestamps
-    3. Save processed data to cleaned_gaslift directory
+    3. Standardize data (column names, units, cleaning)
+    4. Save processed data to cleaned_welltest directory
 
     This job supports concurrent execution with different configurations
     since it is op-based rather than asset-based.
     """
-    raw_data = load_raw_welltest_op()
-    time_aligned = align_time_welltest_op(reference_raw=raw_data)
-    standardized = standardize_welltest_op(reference_time_aligned=time_aligned)
-    save_welltest_output_op(reference_standardized=standardized)
+    field_mapping = load_field_mapping_op()
+    welltest, welltest_units = load_raw_welltest_op(field_mapping=field_mapping)
+    time_aligned = align_time_welltest_op(welltest=welltest)
+    standardized = standardize_welltest_op(welltest=time_aligned, welltest_units=welltest_units)
+    save_welltest_output_op(welltest_standardized=standardized, field_mapping=field_mapping)
+
+
+@job(
+    name=Jobnames.generate_welltest,
+    description="Job to generate welltest reference data.",
+)
+def job_generate_welltest_from_process_data():
+    """Generate welltest reference data from incoming process data files (DA70)
+
+    Pipeline steps:
+    1. Load raw welltest data from CSV/Excel files
+    2. Align by time windowing and compute unix timestamps
+    3. Standardize data (column names, units, cleaning)
+    4. Save processed data to cleaned_welltest directory
+
+    This job supports concurrent execution with different configurations
+    since it is op-based rather than asset-based.
+    """
+    field_mapping = load_field_mapping_op()
+    raw_data = load_raw_process_data_op(field_mapping=field_mapping)
+    time_aligned = align_time_process_data_op(
+        process_data_raw=raw_data, field_mapping=field_mapping
+    )
+    welltest, welltest_units = calculate_welltest_op(
+        timealigned_process_data=time_aligned, field_mapping=field_mapping
+    )
+    standardized = standardize_welltest_op(welltest=welltest, welltest_units=welltest_units)
+    save_welltest_output_op(welltest_standardized=standardized, field_mapping=field_mapping)
