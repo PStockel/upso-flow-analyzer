@@ -8,7 +8,7 @@ from dagster import Config
 class TrainModelConfig(Config):
     """Configuration for training the backbone model."""
 
-    epochs: int = 50
+    epochs: int = 25
     learning_rate: float = 0.001
     batch_size: int = 32
     model_name: str = "bb-ematresnet"  # Name for the trained model
