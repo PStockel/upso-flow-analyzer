@@ -1,7 +1,5 @@
 """This module defines configuration classes for preprocessing reference data."""
 
-from pydantic import Field
-
 from dagster import Config
 
 
@@ -13,23 +11,6 @@ class LoadRawProcessDataConfig(Config):
     header: list[int] = [0]  # noqa: RUF012
 
 
-class LoadRawReferencesConfig(Config):
-    """Configuration class for loading selected data from raw reference files."""
-
-    filter_string: str = "FosterCTB_2026-01-20T0000"
-    file_extension: str = "csv"
-    header: list[int] = [0]  # noqa: RUF012
-    water_data_column: int = 3
-    water_time_column: int = 0
-    water_unit: str = "bbl"
-    oil_data_column: int = 1
-    oil_time_column: int = 0
-    oil_unit: str = "bbl"
-    gas_data_column: int = 2
-    gas_time_column: int = 0
-    gas_unit: str = "mscf"
-
-
 class LoadRawWellTestConfig(Config):
     """Configuration class for loading selected data from raw well test files."""
 
@@ -37,17 +18,15 @@ class LoadRawWellTestConfig(Config):
     file_extension: str = "xlsx"
     header: list[int] = [0]  # noqa: RUF012
 
-    start_time_column: int = 7
-    end_time_column: int = 8
-    well_name_column: int = 1
-    separator_name_column: int = 3
-    oil_production_column: int = 10
+    start_time_column: int = 6
+    end_time_column: int = 7
+    well_name_column: int = 0
+    separator_name_column: int = 4
+    oil_production_column: int = 9
     oil_unit: str = "bbl"
     water_unit: str = "bbl"
-    water_production_column: int = 11
-
-    gas_production_column1: int = 12
-    gas_production_column2: int = 13
+    water_production_column: int = 10
+    gas_production_column: int = 11
     gas_unit: str = "mcf"
 
 
@@ -73,101 +52,30 @@ class AlignTimeConfig(Config):
     compute_unix_timestamp: ComputeUnixTimestampConfig
 
 
-class StandardizeColumnNamesConfig(Config):
-    """Configuration class for standardizing column names in a DataFrame."""
-
-    index_mappings: dict[int, str] | None = None
-    replacements: dict[str, str] = Field(
-        default_factory=lambda: {
-            "(": "",
-            ")": "",
-            "[": "",
-            "]": "",
-            "{": "",
-            "}": "",
-        }
-    )
-
-
-class ConvertUnitsConfig(Config):
-    """Configuration class for converting units in a DataFrame."""
-
-    unit_map: dict[str, dict[str, str]] = Field(default_factory=dict)
-
-
-class WellTestUnitConversionConfig(Config):
-    """Configuration class for converting units in welltest data."""
-
-    output_oil_unit: str = "bbl"
-    output_water_unit: str = "bbl"
-    output_gas_unit: str = "mcf"
-
-
-class ReplaceCharactersConfig(Config):
-    """Configuration class for replacing characters in specified columns of a DataFrame."""
-
-    columns: list[str]
-    characters_to_replace: dict[str, str]
-
-
-class StandardizeConfig(Config):
-    """Configuration class for standardizing data except for the time column of the DataFrame."""
-
-    standardize_column_names: StandardizeColumnNamesConfig = Field(
-        default_factory=StandardizeColumnNamesConfig
-    )
-    clean_redundant_columns: bool = True
-    clean_redundant_rows: bool = True
-    convert_units: ConvertUnitsConfig = Field(default_factory=ConvertUnitsConfig)
-    replace_characters: ReplaceCharactersConfig | None = None
-
-
-class FilterByColumnsConfig(Config):
-    """Configuration class for removing specified columns from a DataFrame."""
-
-    columns_to_remove: list[str]
-
-
-class FilterByAttributesConfig(Config):
-    """Configuration class for filtering a DataFrame by attributes."""
-
-    required_non_null: list[str]
-    invalid_values_per_col: dict[str, list]
-
-
-class FilterConfig(Config):
-    """Configuration class for filtering a DataFrame based on various criteria."""
-
-    filter_by_columns: FilterByColumnsConfig | None = None
-    filter_by_attributes: FilterByAttributesConfig | None = None
-
-
-class CalculateConfig(Config):
-    """Configuration class for calculating flow rate per second based on volume and time."""
-
-    volume_column: str | None = "volume"
-    time_column: str | None = "unix_timestamp"
-
-
-class InterpolateConfig(Config):
-    """Configuration class for interpolating missing values in a DataFrame."""
-
-    frequency: str | None = None
-    method: str | None = None
-
-
 class CalculateFlowConfig(Config):
-    """Configuration class for flow calculation and interpolation (placeholder) of volume data."""
+    """Configuration class for calculating flow rates from volume data in reference data."""
 
-    calculate_flow_rate: CalculateConfig = Field(default_factory=CalculateConfig)
-    interpolate: InterpolateConfig | None = None
+    min_interval_seconds: int = 1
+    max_interval_seconds: int = 24 * 3600  # 24 hours in seconds
 
 
-class WellFilterConfig(Config):
-    """Configuration class for filtering wells based on minimum data points."""
+class StandardizationConfig(Config):
+    """
+    Configuration class for standardizing reference data.
 
-    timestamp_maxdiff: int = 6 * 3600  # 6 hours
-    timestamp_clusterdiff: int = 3600  # 1 hour
+    remove_redundant_volume_rows: Whether to remove rows where all non-time columns have
+    zero change, which can occur due to higher sampling of the mod bus device compared to
+    actual sensor sampling. If True, such redundant rows will be removed to reduce noise
+    in flow rate calculations.
+
+    max_time_seconds_for_redundant_rows: Maximum time (in seconds) between kept rows when removing
+    redundant volume rows. Even if values are stable, a row will be kept after this interval to
+    preserve temporal information. Default: 900s (15 minutes).
+    """
+
+    remove_redundant_volume_rows: bool = True
+    remove_duplicate_timestamp_rows: bool = True
+    apply_gas_standardization: bool = False
 
 
 class CleanedReferenceOutputConfig(Config):

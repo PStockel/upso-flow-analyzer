@@ -5,6 +5,7 @@ from pathlib import Path
 import pandas as pd
 import pyarrow.parquet as pq
 import pytest
+from flowanalyzer.reference.core.dataclasses import ReferenceDataGroup
 
 from dagster import build_op_context
 from flowanalyzer.datastorage.localdatastorage import LocalDataStorage
@@ -19,7 +20,6 @@ from flowanalyzer.reference.configs import (
     TimeWindowConfig,
     WellFilterConfig,
 )
-from flowanalyzer.reference.core.dataclasses import ReferenceDataGroup
 from flowanalyzer.reference.ops import preprocess_reference
 
 # ----------------------------- Fixtures ----------------------------- #

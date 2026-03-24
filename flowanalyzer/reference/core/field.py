@@ -3,7 +3,13 @@ separator mappings."""
 
 import logging
 
-from flowanalyzer.reference.core.constants import PHASE_LIST
+from flowanalyzer.reference.core.schema import (
+    FIELD_ID_COLUMN,
+    FIELD_NAME_COLUMN,
+    PHASE_LIST,
+    TENANT_ID_COLUMN,
+    WELL_PRESSURES,
+)
 
 
 class WellMapping:
@@ -24,7 +30,11 @@ class WellMapping:
     single_line: bool = False
     separator_scheduling: list[dict[str, str]]
     pressure_columns: dict[str, str]
-    temperature_columns: dict[str, str]
+    pressure_units: dict[str, str]
+    injection_rate_column: dict[str, str]
+    injection_rate_unit: dict[str, str]
+    injection_volume_column: dict[str, str]
+    injection_volume_unit: dict[str, str]
 
     def __init__(self, mapping: dict[str, any]):
         """Initialize WellMapping from configuration dictionary.
@@ -37,11 +47,19 @@ class WellMapping:
         self.units = {key: unit for key, unit in mapping.items() if key.endswith("_unit")}
         self.separator_scheduling = mapping.get("separator_scheduling", [])
         self.pressure_columns = {
-            key: column for key, column in mapping.items() if key.endswith("_press_column")
+            key: column
+            for key, column in mapping.items()
+            if key in WELL_PRESSURES and key.endswith("_column")
         }
-        self.temperature_columns = {
-            key: column for key, column in mapping.items() if key.endswith("_temp_column")
+        self.pressure_units = {
+            key: unit
+            for key, unit in mapping.items()
+            if key in WELL_PRESSURES and key.endswith("_unit")
         }
+        self.injection_rate_column = mapping.get("injection_rate_column", "")
+        self.injection_rate_unit = mapping.get("injection_rate_unit", "")
+        self.injection_volume_column = mapping.get("injection_volume_column", "")
+        self.injection_volume_unit = mapping.get("injection_volume_unit", "")
         self.columns = [column for key, column in mapping.items() if key.endswith("_column")]
         for sep_dict in self.separator_scheduling:
             if sep_dict.get("scheduling_column"):
@@ -61,13 +79,11 @@ class SeparatorMapping:
 
     name: str
     partial_name: str
-    oil_column: str
-    gas_column: str
-    water_column: str
+    production_columns: dict[str, str]
     columns: list[str]
     units: dict[str, str]
-    pressure_columns: dict[str, str]
-    temperature_columns: dict[str, str]
+    gas_pressure_column: str
+    gas_temperature_column: str
 
     def __init__(self, mapping: dict[str, any]):
         """Initialize SeparatorMapping from configuration dictionary.
@@ -79,15 +95,13 @@ class SeparatorMapping:
         self.partial_name = mapping.get("partial_name", "")
         self.units = {key: unit for key, unit in mapping.items() if key.endswith("_unit")}
         self.columns = [column for key, column in mapping.items() if key.endswith("_column")]
-        self.oil_column = mapping.get("oil_column", "")
-        self.gas_column = mapping.get("gas_column", "")
-        self.water_column = mapping.get("water_column", "")
-        self.pressure_columns = {
-            key: column for key, column in mapping.items() if key.endswith("_press_column")
+        self.production_columns = {
+            phase: mapping.get(f"{phase}_column", "") for phase in PHASE_LIST
         }
-        self.temperature_columns = {
-            key: column for key, column in mapping.items() if key.endswith("_temp_column")
-        }
+        self.gas_pressure_column = mapping.get("gas_press_column")
+        self.gas_pressure_unit = mapping.get("gas_press_unit")
+        self.gas_temperature_column = mapping.get("gas_temp_column")
+        self.gas_temperature_unit = mapping.get("gas_temp_unit")
 
 
 class FieldMapping:
@@ -118,9 +132,9 @@ class FieldMapping:
         Args:
             mapping: Configuration dictionary containing field properties.
         """
-        self.tenant_id = mapping.get("tenant_id", "")
-        self.field_name = mapping.get("field_name", "")
-        self.field_id = mapping.get("field_id", "")
+        self.tenant_id = mapping.get(TENANT_ID_COLUMN, "")
+        self.field_name = mapping.get(FIELD_NAME_COLUMN, "")
+        self.field_id = mapping.get(FIELD_ID_COLUMN, "")
         self.timestamps_column = mapping.get("timestamps_column", "")
         self.wells = {
             well_dict["name"]: WellMapping(well_dict) for well_dict in mapping.get("wells", [])

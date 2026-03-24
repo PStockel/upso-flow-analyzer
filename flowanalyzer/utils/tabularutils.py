@@ -8,52 +8,13 @@ from pathlib import Path
 import pandas as pd
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.reference.core.dataclasses import (
-    ReferenceDataGroup,
-    ReferenceIndicesGroup,
-)
-
-
-def load_and_split_tabular_file(
-    data_storage: DataStorage,
-    file_path: Path,
-    header: list[int],
-    column_groups: dict[str, ReferenceIndicesGroup],
-) -> dict[str, ReferenceDataGroup]:
-    """
-    Load and split a tabular file into multiple reference data groups.
-    Args:
-        data_storage: The data storage handler.
-        file_path: The path to the file to load.
-        header: The header row(s) for the DataFrame.
-        column_groups: The column groups to use for splitting.
-
-    Returns:
-        A dictionary mapping group names to their corresponding DataFrames.
-    """
-    dataframes = _load_tabular_file_to_dataframes(
-        data_storage=data_storage,
-        filepath=file_path,
-        header=header,
-    )
-
-    split_dict = {}
-    for name, df in dataframes.items():
-        split_dict.update(
-            _split_dataframe_by_column_group(
-                df=df,
-                group_prefix=name,
-                column_groups=column_groups,
-            ),
-        )
-    return split_dict
 
 
 def load_tabular_file(
     data_storage: DataStorage,
     file_path: Path,
     header: list[int],
-) -> dict[str, ReferenceDataGroup]:
+) -> pd.DataFrame:
     """
     Load and split a tabular file into multiple reference data groups.
     Args:
@@ -80,7 +41,7 @@ def load_columns_from_tabular_file(
     file_path: Path,
     header: list[int],
     column_dict: dict[str, int | str],
-) -> dict[str, ReferenceDataGroup]:
+) -> pd.DataFrame:
     """
     Load and split a tabular file into multiple reference data groups.
     Args:
@@ -265,48 +226,6 @@ def _auto_detect_header_rows(
             break  # stop at first data-like row
 
     return header_rows
-
-
-def _split_dataframe_by_column_group(
-    df: pd.DataFrame,
-    group_prefix: str,
-    column_groups: dict[str, ReferenceIndicesGroup],
-) -> dict[str, ReferenceDataGroup]:
-    """
-    Split a DataFrame into multiple DataFrames based on specified column groups.
-    Args:
-        df (pd.DataFrame): The input DataFrame to split.
-        group_prefix (str): The prefix to use for naming the output groups.
-        column_groups (dict[str, ReferenceIndicesGroup]): The column groups to use for splitting.
-    Returns:
-        dict[str, ReferenceDataGroup]: A mapping of group names to their corresponding DataFrames.
-    """
-    data_per_group = {}
-
-    if column_groups:
-        for group_name, group_vals in column_groups.items():
-            valid_indices = [i for i in group_vals.column_indices if i < len(df.columns)]
-
-            if not valid_indices:
-                continue
-
-            df_group = df.iloc[:, valid_indices].copy()
-
-            if group_name == "gaslift":
-                df_clean = df_group.dropna(how="all", subset=df_group.columns[1:])
-            else:
-                df_clean = df_group.dropna()
-
-            data_per_group[f"{group_prefix}_{group_name}"] = ReferenceDataGroup(
-                data=df_clean,
-                unit=group_vals.unit,
-            )
-    else:
-        data_per_group[group_prefix] = ReferenceDataGroup(
-            data=df,
-        )
-
-    return data_per_group
 
 
 def get_time_range_tag(time_col: pd.Series) -> str:

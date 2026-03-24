@@ -9,9 +9,16 @@ import pandas as pd
 from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.reference.configs import LoadRawWellTestConfig
-from flowanalyzer.reference.core.dataclasses import ReferenceDataGroup
 from flowanalyzer.reference.core.field import FieldMapping
-from flowanalyzer.utils.tabularutils import load_columns_from_tabular_file
+from flowanalyzer.reference.core.schema import (
+    PRODUCTION_COLUMNS,
+    SEPARATOR_NAME_COLUMN,
+    WELL_NAME_COLUMN,
+    WELLTEST_START_TIME_COLUMN,
+    WELLTEST_STOP_TIME_COLUMN,
+)
+from flowanalyzer.utils.filenames import Dirnames
+from flowanalyzer.utils.tabularutils import load_columns_from_tabular_file, load_tabular_file
 
 
 def load_raw_welltest_files(
@@ -19,10 +26,10 @@ def load_raw_welltest_files(
     field_mapping: FieldMapping,
     config: LoadRawWellTestConfig,
     logger: logging.Logger,
-) -> dict[str, ReferenceDataGroup]:
+) -> pd.DataFrame:
     """
     Load raw volume data from a file path or blob storage
-    and parse the files to a pandas DataFrame dict.
+    and parse the files to a pandas DataFrame.
     """
 
     reference_files = collect_files(
@@ -33,14 +40,87 @@ def load_raw_welltest_files(
         logger=logger,
     )
 
-    df_dict = load_raw_welltest_data_from_files(
+    df = load_raw_welltest_data_from_files(
         data_storage=reference_storage,
         reference_files=reference_files,
         field_mapping=field_mapping,
         config=config,
         logger=logger,
     )
-    return df_dict
+    return df
+
+
+def load_welltest_files(
+    reference_storage: DataStorage,
+    field_mapping: FieldMapping,
+    logger: logging.Logger | None = None,
+) -> tuple[pd.DataFrame, dict[str, str]]:
+    """
+    Load welltest data from tabular files (PARQUET)
+
+    Args:
+        reference_storage: Data storage object to read from.
+        field_mapping: Mapping of field names to identify relevant columns in the DataFrame.
+        logger: Logger for logging information.
+    Returns:
+        tuple containing:
+            - pandas DataFrame with the well test data
+            - dictionary with well test units for oil, water, and gas
+    """
+
+    welltest_files = collect_files(
+        data_storage=reference_storage,
+        sub_directory=Dirnames.cleaned_welltest,
+        filter_str="welltest",
+        file_extension=".parquet",
+        logger=logger,
+    )
+
+    if welltest_files:
+        if logger:
+            logger.info(f"Found welltest report with filename {welltest_files[0]} ")
+    else:
+        if logger:
+            logger.warning(
+                "No existing welltest report found. Returning empty DataFrame and units."
+            )
+        return pd.DataFrame(), {}
+    if len(welltest_files) > 1:
+        logger.warning(
+            f"Multiple welltest files found ({len(welltest_files)}). "
+            "Only the first file will be loaded."
+        )
+
+    df = load_welltest_data_from_files(
+        data_storage=reference_storage,
+        welltest_files=welltest_files,
+        logger=logger,
+    )
+
+    if logger:
+        logger.info(f"Loaded {len(df)} records from welltest data files")
+
+    units = get_units_from_welltest_df(welltest_df=df)
+    return df, units
+
+
+def get_units_from_welltest_df(welltest_df: pd.DataFrame) -> dict[str, str]:
+    """
+    Extract units for oil, water, and gas production from the welltest DataFrame.
+    This function assumes that the units are specified in the column names or metadata.
+    """
+
+    # Placeholder implementation - replace with actual logic to extract units
+    production_columns = [col for col in welltest_df.columns if "production" in col.lower()]
+    units = {}
+    for col in production_columns:
+        if "oil" in col.lower():
+            units["oil"] = col.strip().split("_")[-1]
+        elif "water" in col.lower():
+            units["water"] = col.strip().split("_")[-1]
+        elif "gas" in col.lower():
+            units["gas"] = col.strip().split("_")[-1]
+    return units
 
 
 def _align_well_names_with_field_mapping(
@@ -71,7 +151,7 @@ def _align_well_names_with_field_mapping(
             partial_to_standard[well_mapping.partial_name] = well_mapping.name
 
     # Get unique well names from the dataframe
-    unique_well_names = aligned_df["well_name"].dropna().unique()
+    unique_well_names = aligned_df[WELL_NAME_COLUMN].dropna().unique()
 
     # Track unmatched wells for logging
     unmatched_wells = set()
@@ -101,7 +181,7 @@ def _align_well_names_with_field_mapping(
 
     # Apply the renaming
     if rename_mapping:
-        aligned_df["well_name"] = aligned_df["well_name"].replace(rename_mapping)
+        aligned_df[WELL_NAME_COLUMN] = aligned_df[WELL_NAME_COLUMN].replace(rename_mapping)
         logger.info(f"Aligned {len(rename_mapping)} well names with field mapping")
 
     return aligned_df
@@ -135,7 +215,7 @@ def _align_separator_names_with_field_mapping(
             partial_to_standard[separator_mapping.partial_name] = separator_mapping.name
 
     # Get unique separator names from the dataframe
-    unique_separator_names = aligned_df["separator_name"].dropna().unique()
+    unique_separator_names = aligned_df[SEPARATOR_NAME_COLUMN].dropna().unique()
 
     # Track unmatched separators for logging
     unmatched_separators = set()
@@ -167,7 +247,9 @@ def _align_separator_names_with_field_mapping(
 
     # Apply the renaming
     if rename_mapping:
-        aligned_df["separator_name"] = aligned_df["separator_name"].replace(rename_mapping)
+        aligned_df[SEPARATOR_NAME_COLUMN] = aligned_df[SEPARATOR_NAME_COLUMN].replace(
+            rename_mapping
+        )
         logger.info(f"Aligned {len(rename_mapping)} separator names with field mapping")
 
     return aligned_df
@@ -232,7 +314,12 @@ def _merge_welltest_data(
         return reference_data.copy()
 
     # Define key columns for matching records
-    key_columns = ["well_name", "start_time", "stop_time", "separator_name"]
+    key_columns = [
+        WELL_NAME_COLUMN,
+        WELLTEST_START_TIME_COLUMN,
+        WELLTEST_STOP_TIME_COLUMN,
+        SEPARATOR_NAME_COLUMN,
+    ]
 
     # Ensure key columns exist
     missing_keys = [col for col in key_columns if col not in reference_data.columns]
@@ -241,29 +328,29 @@ def _merge_welltest_data(
 
     # Convert time columns to datetime for consistent comparison
     for df in [existing_df, reference_data]:
-        if "start_time" in df.columns:
-            df["start_time"] = pd.to_datetime(df["start_time"])
-        if "stop_time" in df.columns:
-            df["stop_time"] = pd.to_datetime(df["stop_time"])
+        if WELLTEST_START_TIME_COLUMN in df.columns:
+            df[WELLTEST_START_TIME_COLUMN] = pd.to_datetime(df[WELLTEST_START_TIME_COLUMN])
+        if WELLTEST_STOP_TIME_COLUMN in df.columns:
+            df[WELLTEST_STOP_TIME_COLUMN] = pd.to_datetime(df[WELLTEST_STOP_TIME_COLUMN])
 
     # Create composite key for matching
     existing_df["_merge_key"] = (
-        existing_df["well_name"].astype(str)
+        existing_df[WELL_NAME_COLUMN].astype(str)
         + "_"
-        + existing_df["start_time"].astype(str)
+        + existing_df[WELLTEST_START_TIME_COLUMN].astype(str)
         + "_"
-        + existing_df["stop_time"].astype(str)
+        + existing_df[WELLTEST_STOP_TIME_COLUMN].astype(str)
         + "_"
-        + existing_df["separator_name"].astype(str)
+        + existing_df[SEPARATOR_NAME_COLUMN].astype(str)
     )
     reference_data["_merge_key"] = (
-        reference_data["well_name"].astype(str)
+        reference_data[WELL_NAME_COLUMN].astype(str)
         + "_"
-        + reference_data["start_time"].astype(str)
+        + reference_data[WELLTEST_START_TIME_COLUMN].astype(str)
         + "_"
-        + reference_data["stop_time"].astype(str)
+        + reference_data[WELLTEST_STOP_TIME_COLUMN].astype(str)
         + "_"
-        + reference_data["separator_name"].astype(str)
+        + reference_data[SEPARATOR_NAME_COLUMN].astype(str)
     )
 
     # Remove existing records that will be updated
@@ -301,14 +388,13 @@ def load_raw_welltest_data_from_files(
 
     for reference_file in reference_files:
         columns = {
-            "start_time": config.start_time_column,
-            "stop_time": config.end_time_column,
-            "well_name": config.well_name_column,
-            "separator_name": config.separator_name_column,
-            "oil_production": config.oil_production_column,
-            "water_production": config.water_production_column,
-            "gas_production1": config.gas_production_column1,
-            "gas_production2": config.gas_production_column2,
+            WELLTEST_START_TIME_COLUMN: config.start_time_column,
+            WELLTEST_STOP_TIME_COLUMN: config.end_time_column,
+            WELL_NAME_COLUMN: config.well_name_column,
+            SEPARATOR_NAME_COLUMN: config.separator_name_column,
+            PRODUCTION_COLUMNS["oil"]: config.oil_production_column,
+            PRODUCTION_COLUMNS["water"]: config.water_production_column,
+            PRODUCTION_COLUMNS["gas"]: config.gas_production_column,
         }
 
         welltest_df = pd.concat(
@@ -333,6 +419,33 @@ def load_raw_welltest_data_from_files(
     return welltest_df
 
 
+def load_welltest_data_from_files(
+    data_storage: DataStorage,
+    welltest_files: list[DataFile],
+    logger: logging.Logger,
+) -> pd.DataFrame:
+    """
+    Load welltest data from tabular files (PARQUET)
+    """
+
+    welltest_df = pd.DataFrame()
+
+    for welltest_file in welltest_files:
+        welltest_df = pd.concat(
+            [
+                welltest_df,
+                load_tabular_file(
+                    data_storage=data_storage,
+                    file_path=welltest_file.filepath,
+                    header=[0],
+                ),
+            ],
+            ignore_index=True,
+        )
+
+    return welltest_df
+
+
 def save_welltest_data(
     data_storage: DataStorage,
     reference_data: pd.DataFrame,
@@ -340,7 +453,6 @@ def save_welltest_data(
     file_extension: str = ".csv",
     logger: logging.Logger | None = None,
     sub_directory: str | Path = "",
-    job_name: str | Path = "",
 ):
     """
     Store welltest DataFrame, merging with existing data if file exists.
@@ -366,7 +478,6 @@ def save_welltest_data(
 
     file_path = Path(
         *[
-            job_name,
             sub_directory,
             f"welltest_{field_mapping.field_name}.{file_extension}",
         ],

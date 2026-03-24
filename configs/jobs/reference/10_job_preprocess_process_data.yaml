@@ -1,5 +1,5 @@
 ops:
-  align_time_reference_op:
+  align_time_process_data_op:
     config:
       compute_unix_timestamp:
         timezone: America/North_Dakota/Center
@@ -8,42 +8,35 @@ ops:
         stop_time: 2030-12-31 00:00:00
   calculate_flow_op:
     config:
-      calculate_flow_rate:
-        time_column: unix_timestamp
-        volume_column: volume
-  load_raw_reference_op:
+      max_interval_seconds: 86400
+      min_interval_seconds: 1
+  load_raw_process_data_op:
     config:
       file_extension: csv
       filter_string: FosterCTB_2026-01-20T0000
-      gas_data_column: 2
-      gas_time_column: 0
-      gas_unit: mscf
       header:
       - 0
-      oil_data_column: 1
-      oil_time_column: 0
-      oil_unit: bbl
-      water_data_column: 3
-      water_time_column: 0
-      water_unit: bbl
+  save_gaslift_output_op:
+    config:
+      file_extension: parquet
   save_reference_output_op:
     config:
       file_extension: parquet
-  segment_reference_op:
+  standardize_gaslift_op:
     config:
-      timestamp_clusterdiff: 3600
-      timestamp_maxdiff: 21600
+      remove_duplicate_timestamp_rows: true
+      remove_redundant_volume_rows: true
   standardize_reference_op:
     config:
-      clean_redundant_columns: true
-      clean_redundant_rows: true
+      remove_duplicate_timestamp_rows: true
+      remove_redundant_volume_rows: true
 resources:
   reference_output_storage:
     config:
-      reference_out_base_path: az://results
+      reference_out_base_path: ./data/results
       separator_id: LCU_Foster_Separator_801
   reference_storage:
     config:
       experiment_id: manual_export
-      reference_base_path: az://reference
+      reference_base_path: ./data/reference
       separator_id: LCU_Foster_Separator_801

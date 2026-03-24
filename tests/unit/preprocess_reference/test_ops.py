@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 import pandas as pd
 import pyarrow.parquet as pq
 import pytest
+from flowanalyzer.reference.core.dataclasses import ReferenceDataGroup
 from flowanalyzer.reference.ops.preprocess_reference import (
     align_time_reference_op,
     calculate_flow_op,
@@ -24,7 +25,6 @@ from flowanalyzer.reference.configs import (
     LoadRawReferencesConfig,
     TimeWindowConfig,
 )
-from flowanalyzer.reference.core.dataclasses import ReferenceDataGroup
 
 reference_file_name = "reference"
 

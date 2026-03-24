@@ -10,17 +10,9 @@ from scipy import interpolate
 from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.reference.configs import (
-    LoadRawReferencesConfig,
-)
-from flowanalyzer.reference.core.constants import PHASE_LIST
-from flowanalyzer.reference.core.dataclasses import (
-    ReferenceDataGroup,
-    ReferenceIndicesGroup,
-)
+from flowanalyzer.reference.core.schema import PHASE_LIST, TIME_COLUMN
 from flowanalyzer.utils.tabularutils import (
     get_time_range_tag,
-    load_and_split_tabular_file,
 )
 
 
@@ -197,103 +189,6 @@ def get_separator_dataframe_in_timerange(
     return filtered_df
 
 
-def load_raw_reference_files(
-    reference_storage: DataStorage,
-    config: LoadRawReferencesConfig,
-    logger: logging.Logger,
-) -> dict[str, ReferenceDataGroup]:
-    """
-    Load raw volume data from a file path or blob storage
-    and parse the files to a pandas DataFrame dict.
-    """
-
-    reference_files = collect_files(
-        data_storage=reference_storage,
-        sub_directory="",
-        filter_str=config.filter_string,
-        file_extension=config.file_extension,
-        logger=logger,
-    )
-
-    df_dict = load_raw_reference_data_from_files(
-        data_storage=reference_storage,
-        reference_files=reference_files,
-        config=config,
-    )
-    return df_dict
-
-
-def load_raw_reference_data_from_files(
-    data_storage: DataStorage,
-    reference_files: list[DataFile],
-    config: LoadRawReferencesConfig,
-) -> dict[str, ReferenceDataGroup]:
-    """
-    Load raw reference data from tabular files (CSV or XLSX), optionally
-    splitting them into logical groups.
-    If an Excel file has only one sheet, the group prefix is the file stem;
-    otherwise, the sheet name is appended.
-    """
-
-    ref_data_dict: dict[str, ReferenceDataGroup] = {}
-
-    for reference_file in reference_files:
-        column_groups = _get_volume_column_conversion_dict(config)
-
-        ref_data_dict.update(
-            load_and_split_tabular_file(
-                data_storage=data_storage,
-                file_path=reference_file.filepath,
-                header=config.header,
-                column_groups=column_groups,
-            )
-        )
-    return ref_data_dict
-
-
-def _get_volume_column_conversion_dict(
-    raw_ref_config: LoadRawReferencesConfig,
-) -> dict[str, ReferenceIndicesGroup]:
-    """
-    Get column groups and unit conversions for loading reference data.
-    Args:
-        raw_ref_config (LoadRawReferencesConfig): The raw reference configuration.
-    Returns:
-        dict[str, ReferenceIndicesGroup]: A mapping of reference group names
-        to their column indices and units.
-    """
-
-    column_groups: dict[str, ReferenceIndicesGroup] = {}
-
-    specs = {
-        "water": (
-            raw_ref_config.water_unit.lower(),
-            raw_ref_config.water_time_column,
-            raw_ref_config.water_data_column,
-        ),
-        "oil": (
-            raw_ref_config.oil_unit.lower(),
-            raw_ref_config.oil_time_column,
-            raw_ref_config.oil_data_column,
-        ),
-        "gas": (
-            raw_ref_config.gas_unit.lower(),
-            raw_ref_config.gas_time_column,
-            raw_ref_config.gas_data_column,
-        ),
-    }
-
-    for group_name, (unit_raw, t_col, d_col) in specs.items():
-        unit = (unit_raw or "").lower()
-
-        column_groups[group_name] = ReferenceIndicesGroup(
-            column_indices=(t_col, d_col),
-            unit=unit,
-        )
-
-    return column_groups
-
-
 def save_reference_data(
     data_storage: DataStorage,
     reference_data_dict: dict[str, pd.DataFrame],
@@ -318,7 +213,7 @@ def save_reference_data(
             logger.warning(f"Skipping empty DataFrame for key: {data_name}")
             continue
 
-        time_range_tag = get_time_range_tag(data["time"])
+        time_range_tag = get_time_range_tag(data[TIME_COLUMN])
         file_path = Path(
             *[
                 job_name,

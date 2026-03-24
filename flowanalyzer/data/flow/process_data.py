@@ -217,11 +217,11 @@ def load_raw_process_data_from_files(
         pd.DataFrame: A DataFrame containing the loaded and processed gaslift data.
     """
 
-    ref_data_dict = pd.DataFrame()
+    process_data = pd.DataFrame()
     for reference_file in reference_files:
-        ref_data_dict = pd.concat(
+        process_data = pd.concat(
             [
-                ref_data_dict,
+                process_data,
                 load_tabular_file(
                     data_storage=data_storage,
                     file_path=reference_file.filepath,
@@ -233,15 +233,15 @@ def load_raw_process_data_from_files(
             ignore_index=True,
         )
 
-    ref_data_dict.dropna(axis=1, how="all", inplace=True)
+    process_data.dropna(axis=1, how="all", inplace=True)
     # Extract only columns specified in mapping (values)
     columns_to_extract = mapping.columns
-    available_columns = [col for col in columns_to_extract if col in ref_data_dict.columns]
+    available_columns = [col for col in columns_to_extract if col in process_data.columns]
 
     # Select only the available columns
-    ref_data_dict = ref_data_dict[available_columns]
+    process_data = process_data[available_columns]
 
-    return ref_data_dict
+    return process_data
 
 
 def save_gaslift_data(

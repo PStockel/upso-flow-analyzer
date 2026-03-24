@@ -9,11 +9,11 @@ preprocessing workflow.
 """
 
 import pandas as pd
-from dagster._core.errors import DagsterInvalidPropertyError
 
 from dagster import OpExecutionContext, Out, Output, op
 from flowanalyzer.data.flow.welltest import (
     load_raw_welltest_files,
+    load_welltest_files,
     save_welltest_data,
 )
 from flowanalyzer.reference.configs import (
@@ -21,13 +21,14 @@ from flowanalyzer.reference.configs import (
     CalculateWellTestConfig,
     CleanedReferenceOutputConfig,
     LoadRawWellTestConfig,
-    WellTestUnitConversionConfig,
 )
 from flowanalyzer.reference.core.aligntime import align_time_dataframe
+from flowanalyzer.reference.core.constants import STANDARD_VOLUME_UNITS
 from flowanalyzer.reference.core.field import FieldMapping
+from flowanalyzer.reference.core.schema import WELLTEST_START_TIME_COLUMN, WELLTEST_STOP_TIME_COLUMN
 from flowanalyzer.reference.core.standardize import (
     combine_meters_welltest_data,
-    unit_conversion_welltest_data,
+    convert_welltest_data_units,
 )
 from flowanalyzer.reference.core.welltest import calculate_welltest
 from flowanalyzer.utils.filenames import Dirnames
@@ -103,7 +104,7 @@ def align_time_welltest_op(
     welltest_time_aligned = align_time_dataframe(
         dataframe=welltest,
         align_time_config=config,
-        time_columns=["start_time", "end_time"],
+        time_columns=[WELLTEST_START_TIME_COLUMN, WELLTEST_STOP_TIME_COLUMN],
         logger=context.log,
     )
     return welltest_time_aligned
@@ -149,7 +150,6 @@ def standardize_welltest_op(
     context: OpExecutionContext,
     welltest: pd.DataFrame,
     welltest_units: dict[str, str],
-    config: WellTestUnitConversionConfig,
 ) -> pd.DataFrame:
     """Standardize reference data (column names, units, cleaning).
 
@@ -160,16 +160,18 @@ def standardize_welltest_op(
         context: Dagster op execution context providing logging.
         reference_time_aligned: DataFrame of time-aligned well test data.
         welltest_units: Dictionary with well test units for oil, water, and gas.
-        config: Configuration for standardization operations.
 
     Returns:
         DataFrame of standardized well test data.
     """
-    context.log.info(f"Standardizing reference data with parameters: {config}")
-    reference_standardized_data = unit_conversion_welltest_data(
+    context.log.info(
+        f"Convert volume units to standard units "
+        f"(oil: {STANDARD_VOLUME_UNITS['oil']}, water: "
+        f"{STANDARD_VOLUME_UNITS['water']}, gas: {STANDARD_VOLUME_UNITS['gas']})"
+    )
+    reference_standardized_data = convert_welltest_data_units(
         reference_data=welltest,
         welltest_units=welltest_units,
-        standardize_config=config,
         logger=context.log,
     )
 
@@ -200,12 +202,6 @@ def save_welltest_output_op(
     """
     context.log.info(f"Saving welltest data to storage with parameters: {config}")
 
-    # Get job_name if available (not available during direct op invocation in tests)
-    try:
-        job_name = context.job_name
-    except DagsterInvalidPropertyError:
-        job_name = ""
-
     save_welltest_data(
         data_storage=context.resources.reference_output_storage,
         reference_data=welltest_standardized,
@@ -213,6 +209,39 @@ def save_welltest_output_op(
         file_extension=config.file_extension,
         logger=context.log,
         sub_directory=Dirnames.cleaned_welltest,
-        job_name=job_name,
     )
     context.log.info("Reference data saved successfully.")
+
+
+@op(
+    required_resource_keys={"reference_output_storage"},
+    out={
+        "welltest": Out(),
+        "welltest_units": Out(),
+    },
+)
+def load_welltest_op(
+    context: OpExecutionContext,
+    field_mapping: FieldMapping,
+) -> tuple[Output[pd.DataFrame], Output[dict]]:
+    """Load raw well test data from storage.
+
+    Wraps the load_welltest_files() function to load well test data from CSV,
+    Excel, or other file formats into a pandas DataFrame.
+
+    Args:
+        context: Dagster op execution context providing resources and logging.
+        field_mapping: Mapping of field names to identify relevant columns in the DataFrame.
+
+    Returns:
+        tuple containing:
+            - pandas DataFrame with the raw well test data
+            - dictionary with well test units for oil, water, and gas
+    """
+    welltest_data, welltest_units = load_welltest_files(
+        reference_storage=context.resources.reference_output_storage,
+        field_mapping=field_mapping,
+        logger=context.log,
+    )
+
+    return (Output(welltest_data, "welltest"), Output(welltest_units, "welltest_units"))

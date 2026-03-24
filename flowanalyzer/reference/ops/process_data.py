@@ -14,7 +14,7 @@ from flowanalyzer.reference.configs import (
     AlignTimeConfig,
     LoadRawProcessDataConfig,
 )
-from flowanalyzer.reference.core.aligntime import align_time_dataframe
+from flowanalyzer.reference.core.aligntime import align_time_dataframe, rename_time_columns
 from flowanalyzer.reference.core.field import FieldMapping
 
 
@@ -83,5 +83,7 @@ def align_time_process_data_op(
         time_columns=[field_mapping.timestamps_column],
         logger=context.log,
     )
+
+    df = rename_time_columns(dataframe=df, timestamp_column=field_mapping.timestamps_column)
 
     return df

@@ -35,7 +35,7 @@ from flowanalyzer.flowregime.jobs import (
 )
 from flowanalyzer.reference.jobs import (
     job_generate_welltest_from_process_data,
-    job_preprocess_reference,
+    job_preprocess_process_data,
     job_preprocess_welltest,
 )
 from flowanalyzer.resources import (
@@ -62,7 +62,7 @@ def get_job_list():
         job_backbone_training,
         job_fingerprint_fitting,
         job_fingerprint_inference,
-        job_preprocess_reference,
+        job_preprocess_process_data,
         job_generate_welltest_from_process_data,
         job_preprocess_welltest,
         job_autocalibration_train,

@@ -3,6 +3,15 @@
 import pandas as pd
 
 from flowanalyzer.reference.core.field import FieldMapping, SeparatorMapping
+from flowanalyzer.reference.core.schema import (
+    PRODUCTION_COLUMNS,
+    SEPARATOR_NAME_COLUMN,
+    WELL_NAME_COLUMN,
+    WELLTEST_START_TIME_COLUMN,
+    WELLTEST_STOP_TIME_COLUMN,
+    WELLTEST_UNIX_START_TIME_COLUMN,
+    WELLTEST_UNIX_STOP_TIME_COLUMN,
+)
 
 
 def calculate_welltest(
@@ -34,7 +43,7 @@ def calculate_welltest(
         well_name = well_mapping.name
 
         for well_separator in well_mapping.separator_scheduling:
-            separator_name = well_separator.get("separator_name")
+            separator_name = well_separator.get(SEPARATOR_NAME_COLUMN)
             scheduling_column = well_separator.get("scheduling_column")
 
             separator_mapping = field_mapping.separators[separator_name]
@@ -106,8 +115,8 @@ def _get_welltest_production_for_intervals(
     separator_names = []
     # Process each well test interval
     for _, row in well_test_dataframe.iterrows():
-        start_time = row["start_time"]
-        stop_time = row["stop_time"]
+        start_time = row[WELLTEST_START_TIME_COLUMN]
+        stop_time = row[WELLTEST_STOP_TIME_COLUMN]
 
         # Skip intervals with missing stop times
         if pd.isna(stop_time):
@@ -162,10 +171,10 @@ def _get_welltest_production_for_intervals(
 
     # Add production columns to well test dataframe
     result_df = well_test_dataframe.copy()
-    result_df["separator_name"] = separator_names
-    result_df["oil_production"] = oil_production
-    result_df["water_production"] = water_production
-    result_df["gas_production"] = gas_production
+    result_df[SEPARATOR_NAME_COLUMN] = separator_names
+    result_df[PRODUCTION_COLUMNS["oil"]] = oil_production
+    result_df[PRODUCTION_COLUMNS["water"]] = water_production
+    result_df[PRODUCTION_COLUMNS["gas"]] = gas_production
 
     return result_df
 
@@ -234,11 +243,15 @@ def _get_welltest_intervals_for_spidervalve(
             start_unix_times = [scheduling_df[unix_time_column].iloc[0], *start_unix_times]
 
     # Create result DataFrame with start and stop times
-    result_dict = {"start_time": start_times, "stop_time": stop_times, "well_name": well_name}
+    result_dict = {
+        WELLTEST_START_TIME_COLUMN: start_times,
+        WELLTEST_STOP_TIME_COLUMN: stop_times,
+        WELL_NAME_COLUMN: well_name,
+    }
 
     if unix_time_column in dataframe.columns:
-        result_dict["unix_start_time"] = start_unix_times
-        result_dict["unix_stop_time"] = stop_unix_times
+        result_dict[WELLTEST_UNIX_START_TIME_COLUMN] = start_unix_times
+        result_dict[WELLTEST_UNIX_STOP_TIME_COLUMN] = stop_unix_times
 
     result_df = pd.DataFrame(result_dict)
 
@@ -267,14 +280,18 @@ def _get_welltest_intervals_for_single_line(
     unix_time_column = f"unix_{time_column}"
 
     # Create result DataFrame with start and stop times
-    result_dict = {"start_time": start_time, "stop_time": stop_time, "well_name": well_name}
+    result_dict = {
+        WELLTEST_START_TIME_COLUMN: start_time,
+        WELLTEST_STOP_TIME_COLUMN: stop_time,
+        WELL_NAME_COLUMN: well_name,
+    }
 
     # Add unix timestamps if available
     if unix_time_column in dataframe.columns:
         start_unix_time = [dataframe[unix_time_column].iloc[0]]
         stop_unix_time = [dataframe[unix_time_column].iloc[-1]]
-        result_dict["unix_start_time"] = start_unix_time
-        result_dict["unix_stop_time"] = stop_unix_time
+        result_dict[WELLTEST_UNIX_START_TIME_COLUMN] = start_unix_time
+        result_dict[WELLTEST_UNIX_STOP_TIME_COLUMN] = stop_unix_time
 
     result_df = pd.DataFrame(result_dict)
 

@@ -10,58 +10,67 @@ import pandas as pd
 
 from flowanalyzer.reference.configs import CalculateFlowConfig
 from flowanalyzer.reference.core.constants import (
-    OUTPUT_COLUMN_ORDER,
-    VALID_INTERVAL_SECONDS,
-    VOLUME_UNITS,
+    STANDARD_FLOWRATE_UNIT,
+    STANDARD_VOLUME_UNITS,
+    TIME_CONVERTERS,
 )
-from flowanalyzer.reference.core.dataclasses import ReferenceDataGroup
+from flowanalyzer.reference.core.schema import UNIX_TIME_COLUMN
+from flowanalyzer.reference.core.standardize import _convert_volume_unit
 
 
 def calculate_flow(
-    reference_group: ReferenceDataGroup,
-    calculate_flow_config: CalculateFlowConfig,
-    logger: logging.Logger,
-) -> pd.DataFrame:
+    reference_data: dict[str, pd.DataFrame],
+    config: CalculateFlowConfig,
+    logger: logging.Logger | None = None,
+) -> dict[str, pd.DataFrame]:
     """
     Enrich the reference DataFrame by calculating flow rates and interpolating missing time values.
     Args:
-        reference_group: The data group containing the DataFrame and its unit.
-        calculate_flow_config: Configuration parameters for flow calculation operations.
-            - calculate_flow_rate: Configuration for calculating flow rates.
-            - interpolate: Configuration for interpolating missing values.
+        reference_data: A dictionary containing DataFrames for each phase and their units.
+        config: Configuration for flow calculation, including parameters for valid time intervals.
         logger: Logger for logging information during the flow calculation process.
     Returns:
-        A DataFrame with calculated flow rates and interpolated values (pending) as specified.
+        A dictionary with DataFrames containing calculated flow rates and interpolated values
+            (pending) as specified.
     """
-    reference_data = reference_group.data.copy()
-    unit = reference_group.unit
 
-    if unit in VOLUME_UNITS:
-        logger.info("Calculating flow rate based on volume data")
-        reference_data = calculate_flow_rate(
-            reference_data=reference_data,
-            volume_column=calculate_flow_config.calculate_flow_rate.volume_column,
-            time_column=calculate_flow_config.calculate_flow_rate.time_column,
-        )
-    if calculate_flow_config.interpolate:
-        logger.info("Applying interpolation")
-        reference_data = interpolate(
-            reference_data=reference_data,
-            frequency=calculate_flow_config.interpolate.frequency,
-            method=calculate_flow_config.interpolate.method,
-            logger=logger,
-        )
-
-    # Reorder columns
-    order = [col for col in OUTPUT_COLUMN_ORDER if col in reference_data.columns]
-    reference_data = reference_data[order]
+    for phase, phase_data in reference_data.items():
+        volume_unit = STANDARD_VOLUME_UNITS.get(phase)
+        volume_column = f"volume_{STANDARD_VOLUME_UNITS[phase]}"
+        if volume_column in phase_data.columns:
+            reference_data[phase] = calculate_flow_rate(
+                reference_data=phase_data.copy(),
+                volume_column=volume_column,
+                volume_unit=volume_unit,
+                time_column=UNIX_TIME_COLUMN,
+                min_interval_seconds=config.min_interval_seconds,
+                max_interval_seconds=config.max_interval_seconds,
+                logger=logger,
+            )
+            if logger:
+                logger.info(
+                    f"Calculated flow rate for {phase} phase using volume column "
+                    f"'{volume_column}' and time column '{UNIX_TIME_COLUMN}'."
+                )
+        elif logger:
+            logger.warning(
+                f"Volume column for phase '{phase}' not found in reference data. "
+                f"Expected column name: '{volume_column}'. "
+                f"Skipping flow rate calculation for this phase."
+            )
 
     return reference_data
 
 
 ### Utility functions for flow calculation operations ###
 def calculate_flow_rate(
-    reference_data: pd.DataFrame, volume_column: str, time_column: str
+    reference_data: pd.DataFrame,
+    volume_column: str,
+    volume_unit: str,
+    time_column: str,
+    min_interval_seconds: int = 0,
+    max_interval_seconds: int = 1,  # 24 hours in seconds
+    logger: logging.Logger | None = None,
 ) -> pd.DataFrame:
     """
     Compute per-interval flowrate from cumulative volume and unix-second timestamps.
@@ -76,18 +85,23 @@ def calculate_flow_rate(
     Args:
         reference_data: The DataFrame with volume and time columns.
         volume_column: The name of the column containing cumulative volume data.
+        volume_unit: The unit of the volume data.
         time_column: The name of the column containing unix-second timestamp data.
 
     Returns:
-        A DataFrame with an additional 'flowrate' column.
+        A DataFrame with an additional 'flowrate' column and an additional 'start_unix_timestamp'
+            column representing the start of each interval.
     """
+
     ref_df = reference_data.copy()
+    flowrate_unit = STANDARD_FLOWRATE_UNIT
+    output_volume_unit, time_unit = flowrate_unit.split("/")
 
     if volume_column not in ref_df.columns or time_column not in ref_df.columns:
-        raise ValueError("DataFrame must contain specified time columns")
+        raise ValueError("DataFrame must contain volume and timestamp columns")
 
     # Add start_unix_timestamp column as time shifted by 1
-    ref_df["start_unix_timestamp"] = ref_df[time_column].shift(1).fillna(0).astype(int)
+    ref_df[f"start_{UNIX_TIME_COLUMN}"] = ref_df[time_column].shift(1).fillna(0).astype(int)
 
     # Ensure numeric types (coerce bad/missing values to NaN, then drop them)
     # Sort by time to get correct consecutive differences
@@ -99,46 +113,27 @@ def calculate_flow_rate(
     ref_df["unix_timestamp_diff"] = ref_df[time_column].diff()
     ref_df["volume_diff"] = ref_df[volume_column].diff()
 
-    mask = (ref_df["unix_timestamp_diff"] >= VALID_INTERVAL_SECONDS[0]) & (
-        ref_df["unix_timestamp_diff"] <= VALID_INTERVAL_SECONDS[1]
+    if output_volume_unit != volume_unit:
+        ref_df["volume_diff"] = _convert_volume_unit(
+            series=ref_df["volume_diff"],
+            old_unit=volume_unit,
+            new_unit=output_volume_unit,
+        )
+    flowrate_column = f"flowrate_{output_volume_unit}/{time_unit}"
+
+    mask = (ref_df["unix_timestamp_diff"] >= min_interval_seconds) & (
+        ref_df["unix_timestamp_diff"] <= max_interval_seconds
     )
     ref_df = ref_df.loc[mask].copy()
 
-    ref_df["flowrate"] = ref_df["volume_diff"] / ref_df["unix_timestamp_diff"] * 3600
+    ref_df[flowrate_column] = ref_df["volume_diff"] / TIME_CONVERTERS[("s", time_unit)](
+        ref_df["unix_timestamp_diff"]
+    )
 
     # Remove rows with NaN or infinite flowrate values
-    initial_count = len(ref_df)
-    valid_flowrate_mask = ref_df["flowrate"].notna() & np.isfinite(ref_df["flowrate"])
+    valid_flowrate_mask = ref_df[flowrate_column].notna() & np.isfinite(ref_df[flowrate_column])
     ref_df = ref_df[valid_flowrate_mask]
-    removed_count = initial_count - len(ref_df)
-    if removed_count > 0:
-        logging.warning(
-            f"Removed {removed_count} rows with NaN or infinite flowrate values "
-            f"({removed_count / initial_count * 100:.1f}% of calculated flowrates)."
-        )
 
     ref_df = ref_df.drop(columns=["volume_diff", "unix_timestamp_diff"], errors="ignore")
 
     return ref_df.reset_index(drop=True)
-
-
-def interpolate(
-    reference_data: pd.DataFrame,
-    frequency: str,
-    method: str,
-    logger: logging.Logger,
-) -> pd.DataFrame:
-    """Interpolate the reference DataFrame based on the provided parameters."""
-    ref_df = reference_data.copy()
-
-    logger.info("Interpolating is not yet implemented, returning original DataFrame")
-
-    if frequency and method:
-        ref_df = interpolate_by_freq(ref_df, frequency, method)
-
-    return ref_df
-
-
-def interpolate_by_freq(ref_df: pd.DataFrame, freq: str, method: str) -> pd.DataFrame:
-    """Resample the DataFrame by time and interpolate missing values."""
-    pass
