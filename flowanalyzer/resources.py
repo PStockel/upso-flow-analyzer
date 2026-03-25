@@ -53,6 +53,13 @@ class DatasetStorageConfig(ResourceConfig):
     dataset_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["dataset_storage"])
 
 
+class CameraReferenceStorageConfig(ResourceConfig):
+    """Configuration for camera storage."""
+
+    reference_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["reference_storage"])
+    experiment_id: str = "test_data"
+
+
 class EmatInputStorageConfig(ResourceConfig):
     """Configuration for input data storage."""
 
@@ -83,6 +90,12 @@ class OutputDeltaLakeStorageConfig(ResourceConfig):
     """Configuration for output data storage."""
 
     output_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["output_delta_lake_storage"])
+
+
+class MpfloopReferenceStorageConfig(ResourceConfig):
+    """Configuration for mpfloop reference data storage."""
+
+    reference_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["reference_storage"])
 
 
 class ReferenceStorageConfig(ResourceConfig):
@@ -187,6 +200,15 @@ def reference_storage(context: InitResourceContext) -> DataStorage:
     return storage
 
 
+@resource(config_schema=MpfloopReferenceStorageConfig.to_config_schema())
+def mpfloop_storage(context: InitResourceContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the mpfloop reference data path."""
+    config = MpfloopReferenceStorageConfig.from_context(context)
+    data_path = get_joined_path(config.reference_base_path, [Dirnames.mpfloop_subdir])
+    storage = create_data_storage(data_path)
+    return storage
+
+
 @resource(config_schema=ReferenceOutputStorageConfig.to_config_schema())
 def reference_output_storage(context: InitResourceContext) -> DataStorage:
     """Resource to create a data storage instance pointing to the reference output data path."""
@@ -206,6 +228,17 @@ def dataset_storage(context: InitResourceContext) -> DataStorage:
     """Resource to create a data storage instance pointing to the dataset data path."""
     config = DatasetStorageConfig.from_context(context)
     storage = create_data_storage(config.dataset_base_path)
+    return storage
+
+
+@resource(config_schema=CameraReferenceStorageConfig.to_config_schema())
+def camera_storage(context: InitResourceContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the camera reference data path."""
+    config = CameraReferenceStorageConfig.from_context(context)
+    data_path = get_joined_path(
+        config.reference_base_path, [Dirnames.camera_subdir, config.experiment_id]
+    )
+    storage = create_data_storage(data_path)
     return storage
 
 

@@ -10,6 +10,7 @@ def test_storage_env_var_by_key_contains_expected_keys():
         "reference_storage",
         "reference_output_storage",
         "dataset_storage",
+        "camera_storage",
         "export_model_storage",
         "output_delta_lake_storage",
     }

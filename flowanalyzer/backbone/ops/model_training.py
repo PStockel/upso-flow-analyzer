@@ -1,6 +1,7 @@
 """Ops for backbone model training."""
 
 import numpy as np
+import pandas as pd
 from torch.utils.data import DataLoader
 
 from dagster import OpExecutionContext, op
@@ -29,6 +30,10 @@ def train_backbone_model_op(
     train_metadata: DatasetMetadata,
     val_files: list[EmatSensorDataFile],
     val_metadata: DatasetMetadata,
+    train_mpfloop_reference: pd.DataFrame | None,
+    val_mpfloop_reference: pd.DataFrame | None,
+    train_camera_reference: pd.DataFrame | None,
+    val_camera_reference: pd.DataFrame | None,
     config: TrainModelConfig,
 ) -> BaseAutoEncoder:
     """Train the backbone model for fingerprint calculation.
@@ -39,6 +44,10 @@ def train_backbone_model_op(
         train_metadata: Training dataset metadata.
         val_files: List of validation data files.
         val_metadata: Validation dataset metadata.
+        train_mpfloop_reference: Dictionary with reference data from the MPF loop
+        val_mpfloop_reference: Dictionary with reference data from the MPF loop
+        train_camera_reference: List of file paths for camera data
+        val_camera_reference: List of file paths for camera data
         config: Training configuration with model params and hyperparameters.
 
     Returns:
@@ -85,6 +94,8 @@ def train_backbone_model_op(
         dataset_metadata=train_metadata,
         files=train_files,
         measurements_to_load=measurements_to_load,
+        mpfloop_reference=train_mpfloop_reference,
+        camera_reference=train_camera_reference,
         shuffle=True,
     )
     train_sampler = BscanSampler(dataset=train_dataset, fraction=config.train_sampling)
@@ -100,6 +111,8 @@ def train_backbone_model_op(
         dataset_metadata=val_metadata,
         files=val_files,
         measurements_to_load=measurements_to_load,
+        mpfloop_reference=val_mpfloop_reference,
+        camera_reference=val_camera_reference,
         shuffle=False,
     )
     val_sampler = BscanSampler(dataset=val_dataset, fraction=config.val_sampling)
@@ -133,6 +146,8 @@ def evaluate_backbone_model_op(
     test_files: list[EmatSensorDataFile],
     test_metadata: DatasetMetadata,
     trained_model: BaseAutoEncoder,
+    test_mpfloop_reference: pd.DataFrame | None,
+    test_camera_reference: pd.DataFrame | None,
     config: EvaluateModelConfig,
 ) -> BaseAutoEncoder:
     """Evaluate the trained backbone model on test dataset.
@@ -142,6 +157,8 @@ def evaluate_backbone_model_op(
         test_files: List of test data files.
         test_metadata: Test dataset metadata.
         trained_model: Trained autoencoder model to evaluate.
+        test_mpfloop_reference: Dictionary with reference data from the MPF loop
+        test_camera_reference: List of file paths for camera data
         config: Evaluation configuration.
 
     Returns:
@@ -160,6 +177,8 @@ def evaluate_backbone_model_op(
         dataset_metadata=test_metadata,
         measurements_to_load=measurements_to_load,
         files=test_files,
+        mpfloop_reference=test_mpfloop_reference,
+        camera_reference=test_camera_reference,
         shuffle=False,
     )
     test_sampler = BscanSampler(dataset=test_dataset, fraction=config.test_sampling)
@@ -198,7 +217,7 @@ def evaluate_backbone_model_op(
             time_of_last_measurement=embeddings[-1].timestamp,
             logger=context.log,
         )
-    except FileNotFoundError as error:
+    except (FileNotFoundError, NotADirectoryError) as error:
         context.log.warning(
             f"Reference data could not be loaded for time domain {embeddings[0].timestamp} "
             f"to {embeddings[-1].timestamp}. Evaluation is skipped: {error}"

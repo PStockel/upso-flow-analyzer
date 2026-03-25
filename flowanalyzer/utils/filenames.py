@@ -40,6 +40,8 @@ class Filenames:
     onnx_reconstructed_bscan_differences_histogram: str = (
         "reconstructed_bscan_differences_histogram.png"
     )
+    mpf_loop_references: str = "mpfloop_reference.csv"
+    camera_references: str = "camera_reference.csv"
 
 
 class Dirnames:
@@ -74,6 +76,9 @@ class Dirnames:
     decoder_benchmark: str = "decoder"
     onnx_embedding_validation: str = "embedding_validation"
     onnx_reconstructed_bscan_validation: str = "reconstructed_bscan_validation"
+    laboratory_reference: str = "laboratory_reference"
+    camera_subdir: str = "camera"
+    mpfloop_subdir: str = "mpfloop"
 
     @staticmethod
     def temp_run(run_id: str) -> str:

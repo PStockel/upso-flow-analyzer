@@ -139,7 +139,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             running_loss = 0.0
             input_samples = 0
 
-            for _, batch in enumerate(train_dataloader):
+            for batch in train_dataloader:
                 n_samples = batch["input_tensor"].shape[0]
                 loss = self._get_batch_loss(batch)
 

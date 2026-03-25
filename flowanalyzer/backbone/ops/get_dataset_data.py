@@ -1,13 +1,18 @@
 """Ops to load dataset metadata and files for backbone model training and evaluation."""
 
+from pathlib import Path
+
+import pandas as pd
+
 from dagster import OpExecutionContext, Out, Output, op
+from flowanalyzer.constants import MPFLOOP_REFERENCE_ENCODING
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, collect_all_sensor_files
 from flowanalyzer.datasets.configs import LoadDatasetConfig
 from flowanalyzer.datasets.core.datasetmetadata import (
     DatasetMetadata,
     load_dataset_metadata,
 )
-from flowanalyzer.utils.filenames import Dirnames
+from flowanalyzer.utils.filenames import Dirnames, Filenames
 
 
 @op(required_resource_keys={"dataset_storage"})
@@ -54,7 +59,7 @@ def get_dataset_files_op(
         "val_metadata": Out(dagster_type=DatasetMetadata),
     },
 )
-def load_datasets_metadata_op(
+def load_dataset_metadata_op(
     context: OpExecutionContext,
     config: LoadDatasetConfig,
 ):
@@ -102,3 +107,90 @@ def load_datasets_metadata_op(
     yield Output(metadata_train, output_name="train_metadata")
     yield Output(metadata_test, output_name="test_metadata")
     yield Output(metadata_val, output_name="val_metadata")
+
+
+@op(
+    required_resource_keys={"dataset_storage"},
+)
+def load_mpfloop_reference_op(
+    context: OpExecutionContext,
+    metadata: DatasetMetadata,
+) -> pd.DataFrame | None:
+    """
+    Op to load the MPF loop reference data from the dataset. If no reference
+    data is found, None will be returned.
+
+    Args:
+        context: Dagster OpsExecutionContext of current run
+        metadata: Metadata of dataset from which the reference data is loaded.
+
+    Returns:
+        DataFrame with MPF loop reference data (or None)
+    """
+
+    base_path = context.resources.dataset_storage.base_path
+    path = Path(
+        *[
+            base_path,
+            metadata.versioned_data_path(),
+            Dirnames.laboratory_reference,
+            Filenames.mpf_loop_references,
+        ]
+    )
+
+    try:
+        mpfloop_reference = pd.read_csv(path, encoding=MPFLOOP_REFERENCE_ENCODING)
+        mpfloop_reference["Time"] = pd.to_datetime(mpfloop_reference["Time"])
+
+    except Exception as e:
+        mpfloop_reference = None
+        context.log.warning(
+            f"No MPF loop reference data found in dataset {metadata.name}; the following "
+            f"exception: '{e}' was returned. Returning 'None'."
+        )
+
+    return mpfloop_reference
+
+
+@op(
+    required_resource_keys={"dataset_storage"},
+)
+def load_camera_reference_op(
+    context: OpExecutionContext,
+    metadata: DatasetMetadata,
+) -> pd.DataFrame | None:
+    """
+    Op to load the camera reference data from the dataset. If no reference
+    data is found, None will be returned.
+
+    Args:
+        context: Dagster OpsExecutionContext of current run
+        metadata: Metadata of dataset from which the camera reference data
+            is loaded.
+
+    Returns:
+        DataFrame with camera reference data (or None)
+    """
+
+    base_path = context.resources.dataset_storage.base_path
+    path = Path(
+        *[
+            base_path,
+            metadata.versioned_data_path(),
+            Dirnames.laboratory_reference,
+            Filenames.camera_references,
+        ]
+    )
+
+    try:
+        camera_reference = pd.read_csv(path)
+        camera_reference["Time"] = pd.to_datetime(camera_reference["Time"])
+
+    except Exception as e:
+        camera_reference = None
+        context.log.warning(
+            f"No camera reference data found in dataset {metadata.name}; the following "
+            f"exception: '{e}' was returned. Returning 'None'."
+        )
+
+    return camera_reference

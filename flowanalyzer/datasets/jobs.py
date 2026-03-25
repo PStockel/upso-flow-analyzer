@@ -9,7 +9,7 @@ from flowanalyzer.datasets.ops.normalization import (
     compute_normalization_parameters_op,
 )
 from flowanalyzer.datasets.ops.preprocessing import preprocess_dataset_op
-from flowanalyzer.datasets.ops.reference import load_test_references_op
+from flowanalyzer.datasets.ops.reference import load_mpfloop_reference_op, load_test_references_op
 from flowanalyzer.utils.filenames import Jobnames
 
 
@@ -30,3 +30,4 @@ def job_generate_dataset():
         sensor_files=sensor_files, dataset_normalization_parameters=normalization_params
     )
     load_test_references_op(dataset_preprocessed=dataset_metadata)
+    load_mpfloop_reference_op(sensor_files=sensor_files, dataset_preprocessed=dataset_metadata)

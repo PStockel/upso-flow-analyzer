@@ -195,7 +195,7 @@ class TestComposeBscansToTensor:
             ascan_sampling_time=1.0,
             source_file=dummy_file,
         )
-        batch = [bscan_1, bscan_2]
+        batch = [(bscan_1, {}, []), (bscan_2, {}, [])]
         result = compose_bscans_to_tensor(batch)
         assert "timestamps" in result and "input_tensor" in result
         assert isinstance(result["timestamps"], np.ndarray)
@@ -223,7 +223,7 @@ class TestComposeBscansToTensor:
             source_file=dummy_file,
         )
         with pytest.raises(ValueError):
-            compose_bscans_to_tensor([bscan_1, bscan_2])
+            compose_bscans_to_tensor([(bscan_1, {}, []), (bscan_2, {}, [])])
 
 
 class TestCalculateCorrelation:

@@ -95,10 +95,22 @@ def compose_bscans_to_tensor(batch: list[BScan]) -> dict:
     real_list = []
     imag_list = []
 
-    for _, bscan in enumerate(batch):
+    # The reference data must either be a list (single reference) or a dictionary of
+    # lists (multiple references).
+    mpfloop_reference_list = {} if batch and isinstance(batch[0][1], dict) else []
+    camera_reference_list = []
+
+    for _, (bscan, mpfloop_reference, camera_reference) in enumerate(batch):
         timestamps_list.append(bscan.timestamp)
         real_list.append(bscan.scan_data.real)
         imag_list.append(bscan.scan_data.imag)
+        camera_reference_list.append(camera_reference)
+
+        if isinstance(mpfloop_reference, dict):
+            for key, item in mpfloop_reference.items():
+                mpfloop_reference_list.setdefault(key, []).append(item)
+        else:
+            mpfloop_reference_list.append(mpfloop_reference)
 
     timestamps = np.array(timestamps_list)
     real = np.stack(real_list)
@@ -111,6 +123,8 @@ def compose_bscans_to_tensor(batch: list[BScan]) -> dict:
     out = {
         "timestamps": timestamps,
         "input_tensor": torch.from_numpy(combined).float(),
+        "mpfloop_reference": mpfloop_reference_list,
+        "camera_reference": camera_reference_list,
     }
 
     return out

@@ -91,3 +91,13 @@ class DatasetGenerationConfig(Config):
     sensor_files: EmatSensorFilesConfig
     batch: BatchDatasetConfig
     test_references: TestReferenceConfig
+
+
+class MPFloopReferenceConfig(Config):
+    """Configuration for MPF loop data."""
+
+    laboratory_run: bool = True  # Flag whether current data acquisition was done on MPFloop
+    mpfloop_filter_str: str = ""
+    mpfloop_file_extension: str = ".csv"
+    camera_filter_str: str = ""
+    camera_file_extension: str = ".hdf5"

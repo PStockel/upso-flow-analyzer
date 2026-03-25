@@ -2,14 +2,14 @@ ops:
   evaluate_backbone_model_op:
     config:
       test_sampling: 1.0
-  load_datasets_metadata_op:
+  load_dataset_metadata_op:
     config:
-      name: backbone_dataset
+      name: backbone_dataset_local_data
       version: 0
   train_backbone_model_op:
     config:
       batch_size: 32
-      epochs: 50
+      epochs: 5
       learning_rate: 0.001
       model_name: bb-ematresnet
       model_params:

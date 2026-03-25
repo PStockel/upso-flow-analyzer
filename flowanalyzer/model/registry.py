@@ -240,7 +240,7 @@ def get_backbone_run_description(
     description = f"Model of class {type(model).__name__} trained with job {jobname}. \n"
     description += f"Dagster run ID: {dagster_run_id}, MLflow run ID: {mlflow_run_id}. \n \n"
 
-    dataset = run_config["ops"]["load_datasets_metadata_op"]["config"]["name"]
+    dataset = run_config["ops"]["load_dataset_metadata_op"]["config"]["name"]
     description += f"Trained using the dataset: {dataset}. \n"
 
     description += "Model Configuration: \n"
