@@ -8,7 +8,7 @@ The ops are designed to be chained together in a Dagster job to create an end-to
 preprocessing workflow.
 """
 
-import pandas as pd
+import polars as pl
 
 from dagster import OpExecutionContext, Out, Output, op
 from flowanalyzer.data.flow.welltest import (
@@ -45,7 +45,7 @@ def load_raw_welltest_op(
     context: OpExecutionContext,
     field_mapping: FieldMapping,
     config: LoadRawWellTestConfig,
-) -> tuple[Output[pd.DataFrame], Output[dict[str, str]]]:
+) -> tuple[Output[pl.DataFrame], Output[dict[str, str]]]:
     """Load raw well test data from storage.
 
     Wraps the load_raw_welltest_files() function to load well test data from CSV,
@@ -84,9 +84,9 @@ def load_raw_welltest_op(
 @op
 def align_time_welltest_op(
     context: OpExecutionContext,
-    welltest: pd.DataFrame,
+    welltest: pl.DataFrame,
     config: AlignTimeConfig,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """Align raw well test data by time windowing and unix timestamp calculation.
 
     Wraps the align_time_welltest_data() function to apply time windowing and
@@ -118,10 +118,10 @@ def align_time_welltest_op(
 )
 def calculate_welltest_op(
     context: OpExecutionContext,
-    timealigned_process_data: pd.DataFrame,
+    timealigned_process_data: pl.DataFrame,
     field_mapping: FieldMapping,
     config: CalculateWellTestConfig,
-) -> tuple[Output[pd.DataFrame], Output[dict[str, str]]]:
+) -> tuple[Output[pl.DataFrame], Output[dict[str, str]]]:
     """Calculate well test information from time-aligned process data.
 
     Args:
@@ -148,9 +148,9 @@ def calculate_welltest_op(
 @op
 def standardize_welltest_op(
     context: OpExecutionContext,
-    welltest: pd.DataFrame,
+    welltest: pl.DataFrame,
     welltest_units: dict[str, str],
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """Standardize reference data (column names, units, cleaning).
 
     Wraps the standardize_reference_data() function to standardize column names,
@@ -185,7 +185,7 @@ def standardize_welltest_op(
 @op(required_resource_keys={"reference_output_storage"})
 def save_welltest_output_op(
     context: OpExecutionContext,
-    welltest_standardized: pd.DataFrame,
+    welltest_standardized: pl.DataFrame,
     field_mapping: FieldMapping,
     config: CleanedReferenceOutputConfig,
 ) -> None:
@@ -223,7 +223,7 @@ def save_welltest_output_op(
 def load_welltest_op(
     context: OpExecutionContext,
     field_mapping: FieldMapping,
-) -> tuple[Output[pd.DataFrame], Output[dict]]:
+) -> tuple[Output[pl.DataFrame], Output[dict]]:
     """Load raw well test data from storage.
 
     Wraps the load_welltest_files() function to load well test data from CSV,

@@ -28,3 +28,6 @@ WELLTEST_START_TIME_COLUMN: str = "start_time"
 WELLTEST_STOP_TIME_COLUMN: str = "stop_time"
 WELLTEST_UNIX_START_TIME_COLUMN: str = "unix_start_time"
 WELLTEST_UNIX_STOP_TIME_COLUMN: str = "unix_stop_time"
+
+FIXED_SCHEDULE_COLUMN = "fixed_schedule"
+WELL_SCHEDULING_COLUMN = "scheduling_column"

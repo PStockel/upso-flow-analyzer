@@ -6,7 +6,7 @@ The pipeline loads raw gaslift data, aligns it by time, and saves the processed 
 
 from pathlib import Path
 
-import pandas as pd
+import polars as pl
 
 from dagster import OpExecutionContext, op
 from flowanalyzer.data.flow.process_data import load_raw_process_data_files
@@ -23,7 +23,7 @@ def load_raw_process_data_op(
     context: OpExecutionContext,
     field_mapping: FieldMapping,
     config: LoadRawProcessDataConfig,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """Load raw field process data from CSV/Excel files.
 
     Collects files matching the filter string and loads them into
@@ -57,10 +57,10 @@ def load_raw_process_data_op(
 @op
 def align_time_process_data_op(
     context: OpExecutionContext,
-    process_data_raw: pd.DataFrame,
+    process_data_raw: pl.DataFrame,
     field_mapping: FieldMapping,
     config: AlignTimeConfig,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """Align raw gaslift data by time windowing and unix timestamp calculation.
 
     Applies time window filtering and computes unix timestamps for the raw process data based

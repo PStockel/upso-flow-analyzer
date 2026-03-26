@@ -3,22 +3,24 @@ This module provides functions to align time in reference data.
 """
 
 import logging
+from datetime import datetime
 
-import pandas as pd
+import polars as pl
 
 from flowanalyzer.reference.configs import AlignTimeConfig
 from flowanalyzer.reference.core.constants import (
     STANDARD_TIMEZONE,
+    TIME_PATTERNS,
 )
 from flowanalyzer.reference.core.schema import TIME_COLUMN, UNIX_TIME_COLUMN
 
 
 def align_time_dataframe(
-    dataframe: pd.DataFrame,
+    dataframe: pl.DataFrame,
     align_time_config: AlignTimeConfig,
     time_columns: list[str] = [TIME_COLUMN],
     logger: logging.Logger | None = None,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Prepare regularized time column for the reference group.
     This includes selecting data within a time window, and computing Unix timestamps.
@@ -45,11 +47,18 @@ def align_time_dataframe(
         if logger:
             logger.info("Selecting data within time window")
         if len(time_columns) == 1:
-            start_time_column = f"unix_{time_columns[0]}"
-            end_time_column = f"unix_{time_columns[0]}"
+            # Use UNIX_TIME_COLUMN constant for the primary time column
+            start_time_column = (
+                UNIX_TIME_COLUMN if time_columns[0] == TIME_COLUMN else f"unix_{time_columns[0]}"
+            )
+            end_time_column = start_time_column
         else:
-            start_time_column = f"unix_{time_columns[0]}"
-            end_time_column = f"unix_{time_columns[1]}"
+            start_time_column = (
+                UNIX_TIME_COLUMN if time_columns[0] == TIME_COLUMN else f"unix_{time_columns[0]}"
+            )
+            end_time_column = (
+                UNIX_TIME_COLUMN if time_columns[1] == TIME_COLUMN else f"unix_{time_columns[1]}"
+            )
         df = get_time_windowed_data(
             dataframe=df,
             start_time=align_time_config.time_window.start_time,
@@ -61,7 +70,7 @@ def align_time_dataframe(
     return df
 
 
-def rename_time_columns(dataframe: pd.DataFrame, timestamp_column: str) -> pd.DataFrame:
+def rename_time_columns(dataframe: pl.DataFrame, timestamp_column: str) -> pl.DataFrame:
     """
     Rename time columns to standard names for consistency across reference groups.
     Args:
@@ -70,22 +79,25 @@ def rename_time_columns(dataframe: pd.DataFrame, timestamp_column: str) -> pd.Da
     Returns:
         A DataFrame with renamed time columns.
     """
-    df = dataframe.copy()
+    df = dataframe.clone()
+    rename_map = {}
     if timestamp_column in df.columns:
-        df = df.rename(columns={timestamp_column: TIME_COLUMN})
+        rename_map[timestamp_column] = TIME_COLUMN
     if f"unix_{timestamp_column}" in df.columns:
-        df = df.rename(columns={f"unix_{timestamp_column}": UNIX_TIME_COLUMN})
+        rename_map[f"unix_{timestamp_column}"] = UNIX_TIME_COLUMN
+    if rename_map:
+        df = df.rename(rename_map)
     return df
 
 
 ### Utility functions for time alignment ###
 def get_time_windowed_data(
-    dataframe: pd.DataFrame,
+    dataframe: pl.DataFrame,
     start_time: str,
     end_time: str,
     start_time_column: str = UNIX_TIME_COLUMN,
     end_time_column: str = UNIX_TIME_COLUMN,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Select reference data by a time window.
     Args:
@@ -98,20 +110,22 @@ def get_time_windowed_data(
         A DataFrame filtered by the specified time window.
     """
     # Identify time column and rename it to 'time' for consistency
+    df = dataframe
 
     if start_time:
-        start_ts = pd.to_datetime(start_time).timestamp()
-        dataframe = dataframe[dataframe[start_time_column].astype("int64") >= start_ts]
+        # Convert string to datetime and then to Unix timestamp
+        start_ts = pl.lit(start_time).str.strptime(pl.Datetime).dt.epoch("s").item()
+        df = df.filter(pl.col(start_time_column).cast(pl.Int64) >= start_ts)
     if end_time:
-        end_ts = pd.to_datetime(end_time).timestamp()
-        dataframe = dataframe[dataframe[end_time_column].astype("int64") <= end_ts]
+        end_ts = pl.lit(end_time).str.strptime(pl.Datetime).dt.epoch("s").item()
+        df = df.filter(pl.col(end_time_column).cast(pl.Int64) <= end_ts)
 
-    return dataframe
+    return df
 
 
 def compute_unix_timestamp(
-    dataframe: pd.DataFrame, source_tz: str, time_columns: list[str] = [TIME_COLUMN]
-) -> pd.DataFrame:
+    dataframe: pl.DataFrame, source_tz: str, time_columns: list[str] = [TIME_COLUMN]
+) -> pl.DataFrame:
     """
     Standardize timestamp columns by converting them to a consistent timezone and format.
     Args:
@@ -120,29 +134,87 @@ def compute_unix_timestamp(
     Returns:
         A DataFrame with an additional 'unix_timestamp' column converted from the 'time' column.
     """
-    df = dataframe.copy()
+    df = dataframe.clone()
 
     for time_column in time_columns:
         if time_column not in df.columns:
             raise ValueError(f"Time column '{time_column}' not found in DataFrame.")
-        if not pd.api.types.is_datetime64_any_dtype(df[time_column]):
-            df[time_column] = pd.to_datetime(df[time_column], errors="coerce")
+
+        # Convert to datetime if not already
+        if df[time_column].dtype != pl.Datetime:
+            time_format = detect_datetime_formats_from_column(df, time_column)
+            df = df.with_columns(
+                pl.col(time_column).str.strptime(pl.Datetime, format=time_format, strict=False)
+            )
 
         # Drop completely unparsable rows up front
-        df = df.dropna(subset=[time_column])
+        df = df.drop_nulls(subset=[time_column])
 
-        if df[time_column].dt.tz is None:
-            if source_tz is None:
-                raise ValueError("Source timezone must be specified for naive datetime data.")
-            df[time_column] = df[time_column].dt.tz_localize(source_tz, ambiguous="NaT")
-        df[time_column] = df[time_column].dt.tz_convert(STANDARD_TIMEZONE)
+        # Handle timezone: polars uses .dt.replace_time_zone() and .dt.convert_time_zone()
+        if source_tz is None:
+            raise ValueError("Source timezone must be specified for naive datetime data.")
 
-        # Drop any NaT created by DST ambiguity before integer conversion
-        df = df.dropna(subset=[time_column])
+        # Replace time zone (localize) then convert to standard timezone
+        df = df.with_columns(
+            pl.col(time_column)
+            .dt.replace_time_zone(source_tz, ambiguous="earliest")
+            .dt.convert_time_zone(STANDARD_TIMEZONE)
+        )
 
+        # Drop any null values created by timezone issues
+        df = df.drop_nulls(subset=[time_column])
+
+        # Convert to Unix timestamp (seconds since epoch)
         if time_column == TIME_COLUMN:
-            df[UNIX_TIME_COLUMN] = df[time_column].astype("int64") // 10**9
+            df = df.with_columns(pl.col(time_column).dt.epoch("s").alias(UNIX_TIME_COLUMN))
         else:
-            df[f"unix_{time_column}"] = df[time_column].astype("int64") // 10**9
+            df = df.with_columns(pl.col(time_column).dt.epoch("s").alias(f"unix_{time_column}"))
 
     return df
+
+
+def detect_datetime_formats_from_column(
+    df: pl.DataFrame,
+    column: str,
+    sample_size: int = 100,
+) -> str:
+    """
+    Inspect a Polars string column and detect which datetime formats are present.
+
+    Returns a DetectedFormat with:
+    - formats: list of all matched strftime patterns
+    - primary_format: most frequent matched pattern (or None)
+    - examples: pattern -> example raw string
+    """
+
+    # Get sample of non-null strings
+    sample_series = df.select(pl.col(column).drop_nulls()).get_column(column).head(sample_size)
+
+    # Count matches per pattern
+    counts: dict[str, int] = {p: 0 for p in TIME_PATTERNS}
+
+    for v in sample_series.to_list():
+        if not isinstance(v, str):
+            continue
+        value = v.strip()
+        if not value:
+            continue
+        for fmt in TIME_PATTERNS:
+            try:
+                datetime.strptime(value, fmt)
+                counts[fmt] += 1
+                break  # one format is enough for this sample
+            except ValueError:
+                continue
+
+    # Filter out patterns that never matched
+    counts = {fmt: c for fmt, c in counts.items() if c > 0}
+
+    if not counts:
+        raise ValueError(
+            f"Could not detect a datetime format for column '{column}' from the provided patterns"
+        )
+
+    # Return the pattern with the highest match count
+    best_format = max(counts.items(), key=lambda kv: kv[1])[0]
+    return best_format

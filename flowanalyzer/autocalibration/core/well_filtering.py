@@ -2,46 +2,48 @@
 
 from functools import reduce
 
-import pandas as pd
+import polars as pl
 
 
 def filter_for_wells(
-    reference_data: dict[str, pd.DataFrame],
+    reference_data: dict[str, pl.DataFrame],
     min_flowrate_per_phase: dict[str, float],
     max_flowrate_per_phase: dict[str, float],
-) -> dict[str, pd.DataFrame]:
+) -> dict[str, pl.DataFrame]:
     """
     Filter reference data groups based on minimum and maximum flowrate per phase.
 
     Args:
-        reference_data (dict[str, pd.DataFrame]): Dictionary of reference data per phase.
+        reference_data (dict[str, pl.DataFrame]): Dictionary of reference data per phase.
         min_flowrate_per_phase (dict[str, float]): Minimum flowrate per phase.
         max_flowrate_per_phase (dict[str, float]): Maximum flowrate per phase.
     Returns:
-        dict[str, pd.DataFrame]: Filtered reference data per phase.
+        dict[str, pl.DataFrame]: Filtered reference data per phase.
     """
     phase_valid_segments = {}
     for phase, df in reference_data.items():
-        segment_stats = df.groupby(["segment"], as_index=False).agg(
-            mean_value=("flowrate", "mean"),
-            n_points=("flowrate", "size"),
-            start_time=("unix_timestamp", "min"),
-            end_time=("unix_timestamp", "max"),
+        segment_stats = df.group_by("segment", maintain_order=False).agg(
+            [
+                pl.col("flowrate").mean().alias("mean_value"),
+                pl.col("flowrate").len().alias("n_points"),
+                pl.col("unix_timestamp").min().alias("start_time"),
+                pl.col("unix_timestamp").max().alias("end_time"),
+            ]
         )
 
-        phase_valid_segments[phase] = segment_stats.loc[
-            (segment_stats["mean_value"] >= min_flowrate_per_phase[phase])
-            & (segment_stats["mean_value"] <= max_flowrate_per_phase[phase]),
-            ["segment"],
-        ]
+        phase_valid_segments[phase] = segment_stats.filter(
+            (pl.col("mean_value") >= min_flowrate_per_phase[phase])
+            & (pl.col("mean_value") <= max_flowrate_per_phase[phase])
+        ).select("segment")
 
+    # Inner join all valid segments from all phases
     valid_segments = reduce(
-        lambda a, b: a.merge(b, how="inner", on="segment"), phase_valid_segments.values()
+        lambda a, b: a.join(b, on="segment", how="inner"), phase_valid_segments.values()
     )
 
     filtered_reference_data = {}
     for phase, df in reference_data.items():
-        df_filtered = df.merge(valid_segments, on=["segment"], how="inner")
+        df_filtered = df.join(valid_segments, on="segment", how="inner")
         filtered_reference_data[phase] = df_filtered
 
     return filtered_reference_data

@@ -16,6 +16,11 @@ import typer
 import yaml
 
 from flowanalyzer.reference.core.field import FieldMapping, create_visualization
+from flowanalyzer.reference.core.schema import (
+    FIXED_SCHEDULE_COLUMN,
+    SEPARATOR_NAME_COLUMN,
+    WELL_SCHEDULING_COLUMN,
+)
 
 app = typer.Typer(help="Initialize field mapping YAML configuration template.")
 
@@ -37,16 +42,16 @@ def create_empty_well(well_number: int) -> dict:
 
     separator_scheduling.append(
         {
-            "separator_name": "",
-            "scheduling_column": "",
+            SEPARATOR_NAME_COLUMN: "",
+            WELL_SCHEDULING_COLUMN: "",
         }
     )
 
     # Always add Bulk_Separator with fixed scheduling
     separator_scheduling.append(
         {
-            "separator_name": "Bulk_Separator",
-            "fixed_scheduling": "True",
+            SEPARATOR_NAME_COLUMN: "Bulk_Separator",
+            FIXED_SCHEDULE_COLUMN: "True",
         }
     )
 

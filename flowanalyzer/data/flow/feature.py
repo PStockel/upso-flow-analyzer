@@ -5,7 +5,7 @@ from logging import Logger
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
+import polars as pl
 from common.data_types import ResultData
 from common.ids.mpf_result_id import MpfResultId
 from scipy.interpolate import interp1d
@@ -255,7 +255,7 @@ def save_features_to_parquet(
     timestamps = [feature.timestamp for feature in features]
     feature_data = [feature.feature_dict[feature_key] for feature in features]
 
-    df = pd.DataFrame(
+    df = pl.DataFrame(
         {
             "timestamps": timestamps,
             "amplitudes": feature_data,
@@ -263,7 +263,7 @@ def save_features_to_parquet(
     )
 
     with data_storage.open_write_stream(filepath) as file:
-        df.to_parquet(file, index=False)
+        df.write_parquet(file)
 
     logger.info(f"Successfully saved feature objects to {filepath}")
 

@@ -2,7 +2,7 @@
 from os.path import join
 
 import numpy as np
-import pandas as pd
+import polars as pl
 import pytest
 
 from flowanalyzer.data.file import DataFile
@@ -28,21 +28,21 @@ def mock_data_setup(local_storage):
     file1_path = join("data", "file1.csv")
     file2_path = join("data", "file2.csv")
 
-    mock_csv1 = pd.DataFrame(
+    mock_csv1 = pl.DataFrame(
         {
             "unix_timestamp": [100.0, 101.0, 102.0, 103.0],
             "flowrate": [10.0, 20.0, 30.0, 40.0],
             "segment": [1, 1, 1, 1],
         }
-    ).to_csv(index=False)
+    ).write_csv()
 
-    mock_csv2 = pd.DataFrame(
+    mock_csv2 = pl.DataFrame(
         {
             "unix_timestamp": [104.0, 105.0, 106.0],
             "flowrate": [50.0, 60.0, 70.0],
             "segment": [1, 1, 1],
         }
-    ).to_csv(index=False)
+    ).write_csv()
 
     file1 = DataFile(filepath=file1_path, storage=local_storage)
     file2 = DataFile(filepath=file2_path, storage=local_storage)
@@ -121,8 +121,8 @@ def test_get_separator_dataframe_in_timerange(
     # If the list is not empty, check the details
     if expected_count > 0:
         # Check timestamps and flowrates
-        actual_timestamps = result["unix_timestamp"].tolist()
-        actual_flowrates = result["flowrate"].tolist()
+        actual_timestamps = result["unix_timestamp"].to_list()
+        actual_flowrates = result["flowrate"].to_list()
 
         assert actual_timestamps == expected_timestamps
         assert actual_flowrates == expected_flowrates

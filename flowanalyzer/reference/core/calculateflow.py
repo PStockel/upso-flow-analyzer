@@ -1,12 +1,11 @@
 """
 This module provides functions to calculate flow rates and
-interpolate reference data in a pandas DataFrame.
+interpolate reference data in a polars DataFrame.
 """
 
 import logging
 
-import numpy as np
-import pandas as pd
+import polars as pl
 
 from flowanalyzer.reference.configs import CalculateFlowConfig
 from flowanalyzer.reference.core.constants import (
@@ -19,10 +18,10 @@ from flowanalyzer.reference.core.standardize import _convert_volume_unit
 
 
 def calculate_flow(
-    reference_data: dict[str, pd.DataFrame],
+    reference_data: dict[str, pl.DataFrame],
     config: CalculateFlowConfig,
     logger: logging.Logger | None = None,
-) -> dict[str, pd.DataFrame]:
+) -> dict[str, pl.DataFrame]:
     """
     Enrich the reference DataFrame by calculating flow rates and interpolating missing time values.
     Args:
@@ -39,7 +38,7 @@ def calculate_flow(
         volume_column = f"volume_{STANDARD_VOLUME_UNITS[phase]}"
         if volume_column in phase_data.columns:
             reference_data[phase] = calculate_flow_rate(
-                reference_data=phase_data.copy(),
+                reference_data=phase_data.clone(),
                 volume_column=volume_column,
                 volume_unit=volume_unit,
                 time_column=UNIX_TIME_COLUMN,
@@ -64,14 +63,14 @@ def calculate_flow(
 
 ### Utility functions for flow calculation operations ###
 def calculate_flow_rate(
-    reference_data: pd.DataFrame,
+    reference_data: pl.DataFrame,
     volume_column: str,
     volume_unit: str,
     time_column: str,
     min_interval_seconds: int = 0,
     max_interval_seconds: int = 1,  # 24 hours in seconds
     logger: logging.Logger | None = None,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Compute per-interval flowrate from cumulative volume and unix-second timestamps.
 
@@ -93,7 +92,7 @@ def calculate_flow_rate(
             column representing the start of each interval.
     """
 
-    ref_df = reference_data.copy()
+    ref_df = reference_data.clone()
     flowrate_unit = STANDARD_FLOWRATE_UNIT
     output_volume_unit, time_unit = flowrate_unit.split("/")
 
@@ -101,39 +100,56 @@ def calculate_flow_rate(
         raise ValueError("DataFrame must contain volume and timestamp columns")
 
     # Add start_unix_timestamp column as time shifted by 1
-    ref_df[f"start_{UNIX_TIME_COLUMN}"] = ref_df[time_column].shift(1).fillna(0).astype(int)
+    ref_df = ref_df.with_columns(
+        pl.col(time_column).shift(1).fill_null(0).cast(pl.Int64).alias(f"start_{UNIX_TIME_COLUMN}")
+    )
 
-    # Ensure numeric types (coerce bad/missing values to NaN, then drop them)
+    # Ensure numeric types (cast with strict=False to coerce bad values to null)
     # Sort by time to get correct consecutive differences
-    ref_df[time_column] = pd.to_numeric(ref_df[time_column], errors="coerce")
-    ref_df[volume_column] = pd.to_numeric(ref_df[volume_column], errors="coerce")
-    ref_df = ref_df.dropna(subset=[time_column, volume_column])
-    ref_df = ref_df.sort_values(time_column)
+    ref_df = ref_df.with_columns(
+        [
+            pl.col(time_column).cast(pl.Float64, strict=False),
+            pl.col(volume_column).cast(pl.Float64, strict=False),
+        ]
+    )
+    ref_df = ref_df.drop_nulls(subset=[time_column, volume_column])
+    ref_df = ref_df.sort(time_column)
 
-    ref_df["unix_timestamp_diff"] = ref_df[time_column].diff()
-    ref_df["volume_diff"] = ref_df[volume_column].diff()
+    ref_df = ref_df.with_columns(
+        [
+            pl.col(time_column).diff().alias("unix_timestamp_diff"),
+            pl.col(volume_column).diff().alias("volume_diff"),
+        ]
+    )
 
     if output_volume_unit != volume_unit:
-        ref_df["volume_diff"] = _convert_volume_unit(
+        converted_volume = _convert_volume_unit(
             series=ref_df["volume_diff"],
             old_unit=volume_unit,
             new_unit=output_volume_unit,
         )
+        ref_df = ref_df.with_columns(converted_volume.alias("volume_diff"))
+
     flowrate_column = f"flowrate_{output_volume_unit}/{time_unit}"
 
-    mask = (ref_df["unix_timestamp_diff"] >= min_interval_seconds) & (
-        ref_df["unix_timestamp_diff"] <= max_interval_seconds
+    mask = (pl.col("unix_timestamp_diff") >= min_interval_seconds) & (
+        pl.col("unix_timestamp_diff") <= max_interval_seconds
     )
-    ref_df = ref_df.loc[mask].copy()
+    ref_df = ref_df.filter(mask)
 
-    ref_df[flowrate_column] = ref_df["volume_diff"] / TIME_CONVERTERS[("s", time_unit)](
-        ref_df["unix_timestamp_diff"]
+    # Calculate flowrate
+    time_converter = TIME_CONVERTERS[("s", time_unit)]
+    ref_df = ref_df.with_columns(
+        (pl.col("volume_diff") / time_converter(pl.col("unix_timestamp_diff"))).alias(
+            flowrate_column
+        )
     )
 
-    # Remove rows with NaN or infinite flowrate values
-    valid_flowrate_mask = ref_df[flowrate_column].notna() & np.isfinite(ref_df[flowrate_column])
-    ref_df = ref_df[valid_flowrate_mask]
+    # Remove rows with null or infinite flowrate values
+    ref_df = ref_df.filter(
+        pl.col(flowrate_column).is_not_null() & pl.col(flowrate_column).is_finite()
+    )
 
-    ref_df = ref_df.drop(columns=["volume_diff", "unix_timestamp_diff"], errors="ignore")
+    ref_df = ref_df.drop(["volume_diff", "unix_timestamp_diff"])
 
-    return ref_df.reset_index(drop=True)
+    return ref_df

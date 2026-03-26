@@ -8,7 +8,7 @@ The ops are designed to be chained together in a Dagster job to create an end-to
 preprocessing workflow.
 """
 
-import pandas as pd
+import polars as pl
 
 from dagster import OpExecutionContext, op
 from flowanalyzer.data.flow.gaslift import save_gaslift_data
@@ -24,9 +24,9 @@ from flowanalyzer.utils.filenames import Dirnames
 @op
 def extract_gaslift_op(
     context: OpExecutionContext,
-    process_data: pd.DataFrame,
+    process_data: pl.DataFrame,
     field_mapping: FieldMapping,
-) -> dict[str, pd.DataFrame]:
+) -> dict[str, pl.DataFrame]:
     """Preprocess gaslift data by extracting the relevant columns.
 
     return gaslift_standardized_data
@@ -43,10 +43,10 @@ def extract_gaslift_op(
 @op
 def standardize_gaslift_op(
     context: OpExecutionContext,
-    gaslift_data: dict[str, pd.DataFrame],
+    gaslift_data: dict[str, pl.DataFrame],
     field_mapping: FieldMapping,
     config: StandardizationConfig,
-) -> dict[str, pd.DataFrame]:
+) -> dict[str, pl.DataFrame]:
     """Standardize gaslift data (column names, units, cleaning).
 
     Wraps the standardize_gaslift_data() function to standardize column names,
@@ -77,7 +77,7 @@ def standardize_gaslift_op(
 @op(required_resource_keys={"reference_output_storage"})
 def save_gaslift_output_op(
     context: OpExecutionContext,
-    gaslift_data: dict[str, pd.DataFrame],
+    gaslift_data: dict[str, pl.DataFrame],
     field_mapping: FieldMapping,
     config: CleanedReferenceOutputConfig,
 ) -> None:

@@ -3,7 +3,7 @@ separation, and standardization."""
 
 import logging
 
-import pandas as pd
+import polars as pl
 
 from flowanalyzer.reference.configs import StandardizationConfig
 from flowanalyzer.reference.core.field import FieldMapping, SeparatorMapping
@@ -16,10 +16,10 @@ from flowanalyzer.reference.core.standardize import (
 
 
 def extract_reference_data(
-    process_data: pd.DataFrame,
+    process_data: pl.DataFrame,
     field_mapping: FieldMapping,
     logger: logging.Logger | None = None,
-) -> dict[str, pd.DataFrame]:
+) -> dict[str, pl.DataFrame]:
     """Extract reference data by selecting relevant columns based on field mapping.
 
     Args:
@@ -37,16 +37,18 @@ def extract_reference_data(
         columns_to_extract.extend([TIME_COLUMN, UNIX_TIME_COLUMN])
         available_columns = [col for col in columns_to_extract if col in process_data.columns]
 
-        reference_data_per_separator[separator_name] = process_data[available_columns].copy()
+        reference_data_per_separator[separator_name] = process_data.select(
+            available_columns
+        ).clone()
 
     return reference_data_per_separator
 
 
 def separate_phases(
-    reference_data: dict[str, pd.DataFrame],
+    reference_data: dict[str, pl.DataFrame],
     field_mapping: FieldMapping,
     logger: logging.Logger | None = None,
-) -> dict[str, dict[str, pd.DataFrame]]:
+) -> dict[str, dict[str, pl.DataFrame]]:
     """Separate reference data into different phases based on field mapping configuration.
 
     Args:
@@ -61,7 +63,7 @@ def separate_phases(
     reference_data_separated = {}
     for separator_name, ref_df in reference_data.items():
         separator_mapping = field_mapping.separators[separator_name]
-        ref_df_separated = ref_df.copy()
+        ref_df_separated = ref_df.clone()
         ref_df_phases = {}
 
         for phase in PHASE_LIST:
@@ -74,8 +76,7 @@ def separate_phases(
                 columns.append(separator_mapping.gas_pressure_column)
                 columns.append(separator_mapping.gas_temperature_column)
             available_columns = [col for col in columns if col in ref_df_separated.columns]
-            ref_df_per_phase = ref_df_separated[available_columns].copy()
-            ref_df_per_phase.dropna(inplace=True)
+            ref_df_per_phase = ref_df_separated.select(available_columns).drop_nulls()
             ref_df_phases[phase] = ref_df_per_phase
 
         reference_data_separated[separator_name] = ref_df_phases
@@ -83,11 +84,11 @@ def separate_phases(
 
 
 def standardize_reference_data(
-    reference_data: dict[str, pd.DataFrame],
+    reference_data: dict[str, pl.DataFrame],
     separator_mapping: SeparatorMapping,
     logger: logging.Logger,
     config: StandardizationConfig,
-) -> dict[str, pd.DataFrame]:
+) -> dict[str, pl.DataFrame]:
     """
     Standardize the reference DataFrame, such as renaming data columns, converting units,
     and cleaning data, according to the specified configuration parameters.

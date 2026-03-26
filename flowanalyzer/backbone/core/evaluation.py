@@ -5,7 +5,7 @@ from logging import Logger
 import matplotlib
 import mlflow
 import numpy as np
-import pandas as pd
+import polars as pl
 from joblib import parallel_backend
 from matplotlib import pyplot as plt
 from scipy.stats import pearsonr
@@ -90,20 +90,23 @@ def log_metrics(
         if phase != "embedding":
             metric_dict[f"{phase}_clusters"] = n_clusters
 
-    metric_dataframe = pd.DataFrame([metric_dict])
+    metric_dataframe = pl.DataFrame([metric_dict])
 
-    correlation_dataframe = pd.DataFrame(
-        [(phase, np.abs(correlation_dict[phase]["corr"])) for phase in correlation_dict]
+    correlation_dataframe = pl.DataFrame(
+        [(phase, np.abs(correlation_dict[phase]["corr"])) for phase in correlation_dict],
+        schema=["phase", "correlation"],
     )
 
     # Max correlation
-    max_correlation_dataframe = pd.DataFrame(
-        [(phase, np.max(np.abs(correlation_dict[phase]["corr"]))) for phase in correlation_dict]
+    max_correlation_dataframe = pl.DataFrame(
+        [(phase, np.max(np.abs(correlation_dict[phase]["corr"]))) for phase in correlation_dict],
+        schema=["phase", "max_correlation"],
     )
 
     # Mean correlation
-    mean_correlation_dataframe = pd.DataFrame(
-        [(phase, np.mean(np.abs(correlation_dict[phase]["corr"]))) for phase in correlation_dict]
+    mean_correlation_dataframe = pl.DataFrame(
+        [(phase, np.mean(np.abs(correlation_dict[phase]["corr"]))) for phase in correlation_dict],
+        schema=["phase", "mean_correlation"],
     )
 
     mlflow.log_table(data=metric_dataframe, artifact_file="metrics.json")

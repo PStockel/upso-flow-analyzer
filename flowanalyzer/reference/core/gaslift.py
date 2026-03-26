@@ -2,7 +2,7 @@
 
 import logging
 
-import pandas as pd
+import polars as pl
 
 from flowanalyzer.reference.configs import StandardizationConfig
 from flowanalyzer.reference.core.field import FieldMapping, WellMapping
@@ -15,10 +15,10 @@ from flowanalyzer.reference.core.standardize import (
 
 
 def extract_gaslift_data(
-    process_data: pd.DataFrame,
+    process_data: pl.DataFrame,
     field_mapping: FieldMapping,
     logger: logging.Logger | None = None,
-) -> dict[str, pd.DataFrame]:
+) -> dict[str, pl.DataFrame]:
     """Extract gaslift data by selecting relevant columns based on field mapping.
 
     Args:
@@ -37,17 +37,17 @@ def extract_gaslift_data(
 
         available_columns = [col for col in columns_to_extract if col in process_data.columns]
 
-        gaslift_data_per_well[well_name] = process_data[available_columns].copy()
+        gaslift_data_per_well[well_name] = process_data.select(available_columns).clone()
 
     return gaslift_data_per_well
 
 
 def standardize_gaslift_data(
-    gaslift_data: pd.DataFrame,
+    gaslift_data: pl.DataFrame,
     well_mapping: WellMapping,
     logger: logging.Logger,
     config: StandardizationConfig,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Standardize the gaslift DataFrame, such as renaming data columns, converting units,
     and cleaning data, according to the specified configuration parameters.
@@ -63,7 +63,7 @@ def standardize_gaslift_data(
 
     """
 
-    df = gaslift_data.copy()
+    df = gaslift_data.clone()
     logger.info(f"Standardizing gaslift data with {len(df)} rows.")
     df = convert_gaslift_units(
         gaslift_data=df,

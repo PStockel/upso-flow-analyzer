@@ -1,6 +1,6 @@
 """Tests for well_filtering module."""
 
-import pandas as pd
+import polars as pl
 
 from flowanalyzer.autocalibration.core.well_filtering import filter_for_wells
 
@@ -11,14 +11,14 @@ def test_filter_for_wells_basic():
     """
     # Create mock reference data with segments that meet criteria
     reference_data = {
-        "oil": pd.DataFrame(
+        "oil": pl.DataFrame(
             {
                 "segment": [1, 1, 1, 2, 2, 2, 3, 3, 3],
                 "flowrate": [100, 105, 95, 200, 210, 190, 150, 155, 145],
                 "unix_timestamp": [0, 60, 120, 180, 240, 300, 360, 420, 480],
             }
         ),
-        "water": pd.DataFrame(
+        "water": pl.DataFrame(
             {
                 "segment": [1, 1, 1, 2, 2, 2, 3, 3, 3],
                 "flowrate": [50, 55, 45, 80, 85, 75, 60, 65, 55],
@@ -46,14 +46,14 @@ def test_filter_for_wells_filters_low_flow():
     Test that segments with mean flowrate below minimum are filtered out.
     """
     reference_data = {
-        "oil": pd.DataFrame(
+        "oil": pl.DataFrame(
             {
                 "segment": [1, 1, 1, 2, 2, 2],
                 "flowrate": [100, 105, 95, 20, 25, 15],  # Segment 2 too low
                 "unix_timestamp": [0, 60, 120, 180, 240, 300],
             }
         ),
-        "water": pd.DataFrame(
+        "water": pl.DataFrame(
             {
                 "segment": [1, 1, 1, 2, 2, 2],
                 "flowrate": [50, 55, 45, 60, 65, 55],
@@ -79,14 +79,14 @@ def test_filter_for_wells_filters_high_flow():
     Test that segments with mean flowrate above maximum are filtered out.
     """
     reference_data = {
-        "oil": pd.DataFrame(
+        "oil": pl.DataFrame(
             {
                 "segment": [1, 1, 1, 2, 2, 2],
                 "flowrate": [100, 105, 95, 300, 310, 290],  # Segment 2 too high
                 "unix_timestamp": [0, 60, 120, 180, 240, 300],
             }
         ),
-        "water": pd.DataFrame(
+        "water": pl.DataFrame(
             {
                 "segment": [1, 1, 1, 2, 2, 2],
                 "flowrate": [50, 55, 45, 60, 65, 55],
@@ -112,14 +112,14 @@ def test_filter_for_wells_multiple_phases_intersection():
     Test that only segments valid for ALL phases are kept.
     """
     reference_data = {
-        "oil": pd.DataFrame(
+        "oil": pl.DataFrame(
             {
                 "segment": [1, 1, 1, 2, 2, 2, 3, 3, 3],
                 "flowrate": [100, 105, 95, 150, 155, 145, 180, 185, 175],
                 "unix_timestamp": [0, 60, 120, 180, 240, 300, 360, 420, 480],
             }
         ),
-        "water": pd.DataFrame(
+        "water": pl.DataFrame(
             {
                 "segment": [1, 1, 1, 2, 2, 2, 3, 3, 3],
                 "flowrate": [50, 55, 45, 30, 35, 25, 60, 65, 55],  # Segment 2 too low
@@ -145,14 +145,14 @@ def test_filter_for_wells_empty_result():
     Test scenario where no segments meet the criteria.
     """
     reference_data = {
-        "oil": pd.DataFrame(
+        "oil": pl.DataFrame(
             {
                 "segment": [1, 1, 1],
                 "flowrate": [10, 15, 5],  # Too low
                 "unix_timestamp": [0, 60, 120],
             }
         ),
-        "water": pd.DataFrame(
+        "water": pl.DataFrame(
             {
                 "segment": [1, 1, 1],
                 "flowrate": [5, 8, 3],  # Too low

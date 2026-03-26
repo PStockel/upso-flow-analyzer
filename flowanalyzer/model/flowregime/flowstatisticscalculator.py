@@ -2,7 +2,7 @@
 
 import logging
 
-import pandas as pd
+import polars as pl
 
 from flowanalyzer.data.flow.feature import (
     Feature,
@@ -67,34 +67,72 @@ class FlowStatisticsCalculator(AbstractFeatureCalculator):
         ds_amplitudes = data["ds_amplitudes"]
         window = data["window"]
 
-        # Convert timestamps to datetime
-        df_times = pd.to_datetime(ds_times, unit="s")
+        # Create DataFrame with timestamp column
+        df = pl.DataFrame(ds_amplitudes)
+        df = df.with_columns(pl.Series("timestamp", ds_times))
 
-        # Create DataFrame
-        df = pd.DataFrame(ds_amplitudes, index=df_times)
+        # Convert timestamp to datetime for rolling operations
+        df = df.with_columns(
+            pl.from_epoch(pl.col("timestamp"), time_unit="s").alias("dt_timestamp")
+        )
 
-        # Compute rolling window statistics
-        rolling = df.rolling(f"{window}s")
+        # Sort by datetime for rolling window operations
+        df = df.sort("dt_timestamp")
 
+        # Convert window to string format
+        window_str = f"{int(window)}s"
+
+        # Get all amplitude column names (all except timestamp and dt_timestamp)
+        amplitude_cols = [col for col in df.columns if col not in ["timestamp", "dt_timestamp"]]
+
+        # Compute rolling window statistics for all amplitude columns
         if self.statistics == "roll_mean_of_ds":
-            rolling_statistics = rolling.mean()
+            rolling_statistics = df.select(
+                [
+                    pl.col(col).rolling_mean_by("dt_timestamp", window_size=window_str)
+                    for col in amplitude_cols
+                ]
+                + ["timestamp"]
+            )
         elif self.statistics == "roll_min_of_ds":
-            rolling_statistics = rolling.min()
+            rolling_statistics = df.select(
+                [
+                    pl.col(col).rolling_min_by("dt_timestamp", window_size=window_str)
+                    for col in amplitude_cols
+                ]
+                + ["timestamp"]
+            )
         elif self.statistics == "roll_max_of_ds":
-            rolling_statistics = rolling.max()
+            rolling_statistics = df.select(
+                [
+                    pl.col(col).rolling_max_by("dt_timestamp", window_size=window_str)
+                    for col in amplitude_cols
+                ]
+                + ["timestamp"]
+            )
         elif self.statistics == "roll_std_of_ds":
-            rolling_statistics = rolling.std()
+            rolling_statistics = df.select(
+                [
+                    pl.col(col).rolling_std_by("dt_timestamp", window_size=window_str)
+                    for col in amplitude_cols
+                ]
+                + ["timestamp"]
+            )
         else:
             raise ValueError(f"Invalid statistics. Got {self.statistics=}.")
 
+        # Convert to numpy arrays for feature dict
+        stats_array = rolling_statistics.select(amplitude_cols).to_numpy()
+        timestamps = rolling_statistics["timestamp"].to_numpy()
+
         feature_list = [
             Feature(
-                timestamp=ds_times[feature_idx],
+                timestamp=timestamps[feature_idx],
                 feature_dict={
-                    self.statistics: rolling_statistics.to_numpy()[feature_idx],
+                    self.statistics: stats_array[feature_idx],
                 },
             )
-            for feature_idx in range(rolling_statistics.shape[0])
+            for feature_idx in range(stats_array.shape[0])
         ]
 
         return feature_list

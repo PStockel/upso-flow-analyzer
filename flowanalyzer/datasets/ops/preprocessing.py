@@ -3,7 +3,7 @@
 import logging
 from pathlib import Path
 
-import pandas as pd
+import polars as pl
 
 from dagster import OpExecutionContext, op
 from flowanalyzer.data.configs import CleaningConfig, LoadMeasurementsConfig, SamplingConfig
@@ -36,7 +36,7 @@ def preprocess_sensor_files(
     sampling_config: SamplingConfig,
     dataset_normalization_parameters: BscanNormalizationParams,
     output_storage: DataStorage,
-    temperature_data: pd.DataFrame | None = None,
+    temperature_data: pl.DataFrame | None = None,
     sub_folder: str | None = None,
     logger: logging.Logger | None = None,
 ):
@@ -51,7 +51,7 @@ def preprocess_sensor_files(
         sampling_config (SamplingConfig): Configuration for sampling the data.
         dataset_normalization_parameters (BscanNormalizationParams): Normalization parameters.
         output_storage (DataStorage): Data storage to save the preprocessed data.
-        temperature_data (pd.DataFrame, optional): Temperature data for correction.
+        temperature_data (pl.DataFrame, optional): Temperature data for correction.
             Defaults to None.
         sub_folder (str, optional): Subfolder to save the data in. Defaults to None.
         logger (logging.Logger, optional): Logger for logging messages. Defaults to None.
@@ -194,9 +194,9 @@ def preprocess_dataset_op(
             sub_folder=config.sub_folder,
             logger=context.log,
         )
-        processed_bscans = pd.concat(
-            [pd.DataFrame([bscan.to_dict() for bscan in batch_bscans])],
-            ignore_index=True,
+        processed_bscans = pl.concat(
+            [pl.DataFrame([bscan.to_dict() for bscan in batch_bscans])],
+            how="vertical",
         )
 
         metadata.update(

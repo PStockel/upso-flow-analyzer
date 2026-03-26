@@ -1,8 +1,9 @@
-"""This module provides functions to standardize reference data in a pandas DataFrame."""
+"""This module provides functions to standardize reference data in a polars DataFrame."""
 
 import logging
 
 import pandas as pd
+import polars as pl
 
 from flowanalyzer.reference.configs import StandardizationConfig
 from flowanalyzer.reference.core.constants import (
@@ -25,10 +26,10 @@ from flowanalyzer.reference.core.schema import PHASE_LIST, TIME_COLUMN, UNIX_TIM
 
 
 def convert_gaslift_units(
-    gaslift_data: pd.DataFrame,
+    gaslift_data: pl.DataFrame,
     well_mapping: WellMapping,
     logger: logging.Logger,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Convert the unit of the specified columns based on the provided mapping.
 
@@ -40,35 +41,39 @@ def convert_gaslift_units(
     Returns:
         DataFrame with units converted according to the provided mapping.
     """
-    df = gaslift_data.copy()
+    df = gaslift_data.clone()
 
     for press_col in well_mapping.pressure_columns.values():
         if press_col in df.columns:
-            df[press_col] = _convert_pressure_unit(
-                series=df[press_col],
-                old_unit=well_mapping.units.get(f"{press_col}_unit", ""),
-                new_unit=STANDARD_PRESSURE_UNIT,
-                logger=logger,
+            df = df.with_columns(
+                _convert_pressure_unit(
+                    series=df[press_col],
+                    old_unit=well_mapping.units.get(f"{press_col}_unit", ""),
+                    new_unit=STANDARD_PRESSURE_UNIT,
+                    logger=logger,
+                ).alias(press_col)
             )
 
     if well_mapping.injection_rate_column in df.columns:
-        df[well_mapping.injection_rate_column] = _convert_rate_unit(
-            series=df[well_mapping.injection_rate_column],
-            old_unit=well_mapping.units.get("injection_rate_unit", ""),
-            new_unit=STANDARD_FLOWRATE_UNIT,
-            logger=logger,
+        df = df.with_columns(
+            _convert_rate_unit(
+                series=df[well_mapping.injection_rate_column],
+                old_unit=well_mapping.units.get("injection_rate_unit", ""),
+                new_unit=STANDARD_FLOWRATE_UNIT,
+                logger=logger,
+            ).alias(well_mapping.injection_rate_column)
         )
 
     return df
 
 
 def convert_reference_data_units(
-    reference_data: pd.DataFrame,
+    reference_data: pl.DataFrame,
     phase: str,
     separator_mapping: SeparatorMapping,
     standardize_gas: bool = False,
     logger: logging.Logger | None = None,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Convert the unit of the specified columns based on the provided mapping.
 
@@ -81,7 +86,7 @@ def convert_reference_data_units(
     Returns:
         DataFrame with units converted according to the provided mapping.
     """
-    ref_df = reference_data.copy()
+    ref_df = reference_data.clone()
 
     if standardize_gas and phase == "gas":
         ref_df = _standardize_gas_volume(
@@ -107,8 +112,10 @@ def convert_reference_data_units(
         return ref_df
     col = separator_mapping.production_columns[phase]
     if col in ref_df.columns:
-        ref_df[col] = _convert_volume_unit(
-            series=ref_df[col], old_unit=unit, new_unit=standard_unit, logger=logger
+        ref_df = ref_df.with_columns(
+            _convert_volume_unit(
+                series=ref_df[col], old_unit=unit, new_unit=standard_unit, logger=logger
+            ).alias(col)
         )
     logger.info(f"Converted {col} from {unit} to {standard_unit} for phase {phase}.")
 
@@ -116,10 +123,10 @@ def convert_reference_data_units(
 
 
 def standardize_well_column_names(
-    gaslift_data: pd.DataFrame,
+    gaslift_data: pl.DataFrame,
     well_mapping: WellMapping,
     logger: logging.Logger,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Standardize column names in the gaslift DataFrame based on the provided well mapping.
     This includes renaming columns to a consistent
@@ -134,12 +141,12 @@ def standardize_well_column_names(
     Returns:
         DataFrame with standardized column names.
     """
-    df = gaslift_data.copy()
+    df = gaslift_data.clone()
 
     for key, col in well_mapping.pressure_columns.items():
         if col and col in df.columns:
             standard_col = f"{key}_pressure_{STANDARD_PRESSURE_UNIT}"
-            df.rename(columns={col: standard_col}, inplace=True)
+            df = df.rename({col: standard_col})
             logger.info(f"Renamed column '{col}' to '{standard_col}' for pressure.")
         else:
             logger.warning(
@@ -150,7 +157,7 @@ def standardize_well_column_names(
     col = well_mapping.injection_rate_column
     if col and col in df.columns:
         standard_col = f"injection_rate_{STANDARD_FLOWRATE_UNIT}"
-        df.rename(columns={col: standard_col}, inplace=True)
+        df = df.rename({col: standard_col})
         logger.info(f"Renamed column '{col}' to '{standard_col}' for injection rate.")
     else:
         logger.warning(
@@ -161,7 +168,7 @@ def standardize_well_column_names(
     col = well_mapping.injection_volume_column
     if col and col in df.columns:
         standard_col = f"injection_volume_{STANDARD_FLOWRATE_UNIT}"
-        df.rename(columns={col: standard_col}, inplace=True)
+        df = df.rename({col: standard_col})
         logger.info(f"Renamed column '{col}' to '{standard_col}' for injection volume.")
     else:
         logger.warning(
@@ -172,11 +179,11 @@ def standardize_well_column_names(
 
 
 def standardize_separator_column_names(
-    reference_data: pd.DataFrame,
+    reference_data: pl.DataFrame,
     phase: str,
     separator_mapping: SeparatorMapping,
     logger: logging.Logger,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Standardize column names in the reference DataFrame based on the provided separator mapping.
     This includes renaming columns to a consistent
@@ -191,12 +198,12 @@ def standardize_separator_column_names(
     Returns:
         DataFrame with standardized column names.
     """
-    ref_df = reference_data.copy()
+    ref_df = reference_data.clone()
 
     col = separator_mapping.production_columns.get(phase)
     if col and col in ref_df.columns:
         standard_col = f"volume_{STANDARD_VOLUME_UNITS[phase]}"
-        ref_df.rename(columns={col: standard_col}, inplace=True)
+        ref_df = ref_df.rename({col: standard_col})
         logger.info(f"Renamed column '{col}' to '{standard_col}' for phase '{phase}'.")
     else:
         logger.warning(
@@ -205,22 +212,22 @@ def standardize_separator_column_names(
         )
 
     if phase == "gas":
-        ref_df.drop(
-            columns=[
-                separator_mapping.gas_pressure_column,
-                separator_mapping.gas_temperature_column,
-            ],
-            errors="ignore",
-            inplace=True,
-        )
+        columns_to_drop = [
+            separator_mapping.gas_pressure_column,
+            separator_mapping.gas_temperature_column,
+        ]
+        # Drop only columns that exist in the DataFrame
+        existing_columns_to_drop = [col for col in columns_to_drop if col in ref_df.columns]
+        if existing_columns_to_drop:
+            ref_df = ref_df.drop(existing_columns_to_drop)
     return ref_df
 
 
 def convert_welltest_data_units(
-    reference_data: pd.DataFrame,
+    reference_data: pl.DataFrame,
     welltest_units: dict[str, str],
     logger: logging.Logger,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Convert the units of the production columns in the well test data according to the provided
     configuration.
@@ -241,24 +248,39 @@ def convert_welltest_data_units(
         "gas": (welltest_units.get("gas"), STANDARD_VOLUME_UNITS["gas"]),
     }
 
+    # Build rename mapping for all relevant columns
+    converted_columns = []
+    new_columns = {}
+
     for col_name in production_columns:
         if col_name not in reference_data.columns:
             continue
         phase = col_name.split("_")[0]
 
         mapping = unit_mapping.get(phase)
-        reference_data[(col_name + mapping[1])] = _convert_volume_unit(
-            series=reference_data[col_name], old_unit=mapping[0], new_unit=mapping[1], logger=logger
+        if mapping:
+            old_unit, new_unit = mapping
+            converted_series = _convert_volume_unit(
+                series=reference_data[col_name], old_unit=old_unit, new_unit=new_unit, logger=logger
+            )
+            new_col_name = f"{col_name}_{new_unit}"
+            new_columns[new_col_name] = converted_series
+            converted_columns.append(new_col_name)
+
+    # Add new converted columns and remove old ones
+    reference_data = reference_data.with_columns([s.alias(name) for name, s in new_columns.items()])
+    if converted_columns:
+        reference_data = reference_data.drop(
+            [col for col in production_columns if col in converted_columns]
         )
-        reference_data.rename(columns={col_name: f"{col_name}_{mapping[1]}"}, inplace=True)
 
     return reference_data
 
 
 def combine_meters_welltest_data(
-    reference_data: pd.DataFrame,
+    reference_data: pl.DataFrame,
     logger: logging.Logger,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Combine multiple production columns for the same phase into a single column.
 
@@ -272,29 +294,29 @@ def combine_meters_welltest_data(
 
     phases = PHASE_LIST
 
-    reference_data_combined = reference_data.copy()
+    reference_data_combined = reference_data.clone()
     for phase in phases:
         phase_columns = [
             col for col in reference_data.columns if phase in col and "production" in col
         ]
 
         if len(phase_columns) > 1:
-            reference_data_combined = reference_data_combined.drop(
-                columns=phase_columns, errors="ignore"
-            )
-            reference_data_combined[f"{phase}_production"] = reference_data[phase_columns].sum(
-                axis=1
+            reference_data_combined = reference_data_combined.drop(phase_columns, strict=False)
+            # Sum horizontally across phase columns
+            combined_series = pl.sum_horizontal([reference_data[col] for col in phase_columns])
+            reference_data_combined = reference_data_combined.with_columns(
+                combined_series.alias(f"{phase}_production")
             )
 
     return reference_data_combined
 
 
 def clean_redundant_rows(
-    dataframe: pd.DataFrame,
+    dataframe: pl.DataFrame,
     data_columns: list[str],
     config: StandardizationConfig,
     logger: logging.Logger,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Remove duplicate rows based on specified criteria.
     Currently, it merges the rows with the same Unix timestamp.
@@ -307,7 +329,7 @@ def clean_redundant_rows(
     Returns:
         DataFrame with duplicate rows removed.
     """
-    df = dataframe.loc[~dataframe.duplicated()]
+    df = dataframe.filter(~dataframe.is_duplicated())
     if config.remove_redundant_volume_rows:
         df = _remove_redundant_volume_rows(
             data_columns=data_columns,
@@ -321,14 +343,14 @@ def clean_redundant_rows(
 
 
 def _standardize_gas_volume(
-    df: pd.DataFrame,
+    df: pl.DataFrame,
     gas_column: str,
     press_column: str,
     press_unit: str,
     temp_column: str,
     temp_unit: str,
     logger: logging.Logger | None = None,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """Standardize gas volume to standard conditions using the Ideal Gas Law.
 
     Args:
@@ -371,24 +393,36 @@ def _standardize_gas_volume(
             new_unit=MSCF_STANDARDIZATION_TEMP_UNIT,
             logger=logger,
         )
-        # Create temporary DataFrame with time index for rolling window
-        temp_df = pd.DataFrame(
-            {"gas_press": gas_press, "gas_temp": gas_temp, "time": df[TIME_COLUMN]}
+
+        # Apply 24-hour rolling average using time-based rolling window
+        # Sort by TIME_COLUMN to ensure correct order for rolling operations
+        df = df.sort(TIME_COLUMN)
+        df = df.with_columns([gas_press.alias("gas_press_temp"), gas_temp.alias("gas_temp_temp")])
+
+        # Use rolling mean over time duration (24 hours = 86400 seconds)
+        df = df.with_columns(
+            [
+                pl.col("gas_press_temp")
+                .rolling_mean_by(TIME_COLUMN, window_size="24h")
+                .alias("gas_press_avg"),
+                pl.col("gas_temp_temp")
+                .rolling_mean_by(TIME_COLUMN, window_size="24h")
+                .alias("gas_temp_avg"),
+            ]
         )
 
-        # Apply 24-hour rolling average
-        gas_press = temp_df["gas_press"].rolling(window=24 * 3600, min_periods=1).mean()
-        gas_temp = temp_df["gas_temp"].rolling(window=24 * 3600, min_periods=1).mean()
-
-        # Restore original index order
-        gas_press = gas_press.reindex(temp_df.index).reset_index(drop=True)
-        gas_temp = gas_temp.reindex(temp_df.index).reset_index(drop=True)
-
-        df[gas_column] = (
-            df[gas_column].astype(float)
-            * (gas_press.astype(float) / STANDARD_GAS_PRESSURE)
-            * ((STANDARD_GAS_TEMP + 459.67) / (gas_temp.astype(float) + 459.67))
+        # Update gas_column with standardized volume
+        df = df.with_columns(
+            (
+                df[gas_column].cast(pl.Float64)
+                * (df["gas_press_avg"].cast(pl.Float64) / STANDARD_GAS_PRESSURE)
+                * ((STANDARD_GAS_TEMP + 459.67) / (df["gas_temp_avg"].cast(pl.Float64) + 459.67))
+            ).alias(gas_column)
         )
+
+        # Clean up temporary columns
+        df = df.drop(["gas_press_temp", "gas_temp_temp", "gas_press_avg", "gas_temp_avg"])
+
     elif logger:
         logger.info(
             "Gas pressure or temperature column not found in reference data. "
@@ -399,10 +433,10 @@ def _standardize_gas_volume(
 
 
 def _remove_redundant_volume_rows(
-    ref_df: pd.DataFrame,
+    ref_df: pl.DataFrame,
     data_columns: list[str] | None = None,
     logger: logging.Logger | None = None,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Remove rows generated due to higher modbus sampling compared to actual sensor sampling rate.
 
@@ -421,7 +455,6 @@ def _remove_redundant_volume_rows(
     Returns:
         DataFrame with redundant rows removed.
     """
-    ref_df = ref_df.copy()
 
     if not data_columns:
         if logger:
@@ -433,38 +466,49 @@ def _remove_redundant_volume_rows(
     initial_count = len(ref_df)
 
     available_data_columns = [col for col in data_columns if col in ref_df.columns]
-
+    if not available_data_columns:
+        if logger:
+            logger.warning(
+                "None of the specified data columns for change detection are present in "
+                "the DataFrame. Skipping redundant row removal."
+            )
+        return ref_df
     # Calculate differences for all non-time columns
-    diff_df = ref_df[available_data_columns].diff()
+    diff_exprs = [
+        (pl.col(col).diff().abs() > 0).alias(f"{col}_changed") for col in available_data_columns
+    ]
+
+    # Add diff columns to identify changes
+    ref_df_with_diff = ref_df.with_columns(diff_exprs)
 
     # A row has changes if any non-time column has a non-zero difference
-    has_change = (diff_df != 0).any(axis=1)
+    change_cols = [f"{col}_changed" for col in available_data_columns]
+    has_change = pl.any_horizontal(change_cols)
 
-    # Create mask for rows to keep
-    keep_mask = pd.Series([False] * len(ref_df), index=ref_df.index)
+    # Add change detection column
+    ref_df_with_diff = ref_df_with_diff.with_columns(has_change.alias("has_change"))
 
-    # Always keep the first row
-    keep_mask.iloc[0] = True
+    # Always keep the first row, plus any rows with changes
+    ref_df_with_diff = ref_df_with_diff.with_row_index("row_idx")
+    ref_df_filtered = ref_df_with_diff.filter((pl.col("row_idx") == 0) | pl.col("has_change"))
 
-    # No time-based filtering, just keep rows with changes
-    keep_mask = keep_mask | has_change
+    # Drop temporary columns
+    temp_cols = [*change_cols, "has_change", "row_idx"]
+    ref_df_filtered = ref_df_filtered.drop([c for c in temp_cols if c in ref_df_filtered.columns])
 
-    # Filter the dataframe to keep only selected rows
-    ref_df = ref_df[keep_mask].reset_index(drop=True)
-
-    rows_removed = initial_count - len(ref_df)
+    rows_removed = initial_count - len(ref_df_filtered)
     if rows_removed > 0 and logger:
         logger.info(
             f"Removed {rows_removed} redundant rows where all non-time columns "
             f"had zero change."
             f" ({rows_removed / initial_count * 100:.1f}% of rows)."
-            f" Remaining rows: {len(ref_df)}."
+            f" Remaining rows: {len(ref_df_filtered)}."
         )
 
-    return ref_df
+    return ref_df_filtered
 
 
-def _dedup_by_unix_time(ref_df: pd.DataFrame, time_col: str = UNIX_TIME_COLUMN) -> pd.DataFrame:
+def _dedup_by_unix_time(ref_df: pl.DataFrame, time_col: str = UNIX_TIME_COLUMN) -> pl.DataFrame:
     """
     Given two rows A and B where unix_timestamp(A) == unix_timestamp(B):
         1. If row B has the same missing values as A → remove A (keep later row).
@@ -478,25 +522,34 @@ def _dedup_by_unix_time(ref_df: pd.DataFrame, time_col: str = UNIX_TIME_COLUMN) 
     Returns:
         DataFrame with duplicate rows (based on Unix timestamp) removed according to the criteria.
     """
-    # TODO: this does not work if the time_col is not in the DataFrame, which is the case
-    # at this point in the pipeline.
-    ref_df = ref_df.copy()
-    ref_df.sort_values(by=[time_col], inplace=True)  # sort to keep later row
-    grouped = ref_df.groupby(time_col)
+    # Sort by time_col to keep later rows in case of duplicates
+    ref_df = ref_df.sort(time_col)
 
-    rows_to_keep = []
+    # For groups with single timestamp, keep them
+    # For groups with multiple timestamps, apply deduplication logic
+    ref_df = ref_df.with_row_index("_original_index")
 
-    for _, group in grouped:
-        if len(group) == 1:
-            rows_to_keep.append(group.index[0])
+    # Group by time column
+    grouped = ref_df.group_by(time_col, maintain_order=True)
+
+    # For each group, determine which rows to keep
+    rows_to_keep_indices = []
+
+    for (time_value,), group_df in grouped:
+        if len(group_df) == 1:
+            rows_to_keep_indices.extend(group_df["_original_index"].to_list())
             continue
 
-        group_reset = group.reset_index()
+        # Complex logic for multiple rows - convert to pandas temporarily for easier manipulation
+        group_pd = group_df.to_pandas()
         keep_indices = []
-        for i, row_a in group_reset.iterrows():
+
+        for i in range(len(group_pd)):
+            row_a = group_pd.iloc[i]
             redundant = False
-            for j in range(i + 1, len(group_reset)):
-                row_b = group_reset.loc[j]
+
+            for j in range(i + 1, len(group_pd)):
+                row_b = group_pd.iloc[j]
 
                 # Compare NaN patterns
                 nan_mask_a = row_a.isna()
@@ -507,22 +560,28 @@ def _dedup_by_unix_time(ref_df: pd.DataFrame, time_col: str = UNIX_TIME_COLUMN) 
 
                 # If B has fewer NaNs
                 if nan_mask_b.sum() < nan_mask_a.sum():
-                    compare_cols = [col for col in ref_df.columns if col != time_col]
+                    compare_cols = [
+                        col for col in group_pd.columns if col not in (time_col, "_original_index")
+                    ]
                     if all(pd.isna(row_a[col]) or row_a[col] == row_b[col] for col in compare_cols):
                         redundant = True
                         break
 
             if not redundant:
-                keep_indices.append(group_reset.loc[i, "index"])
+                keep_indices.append(row_a["_original_index"])
 
-        rows_to_keep.extend(keep_indices)
+        rows_to_keep_indices.extend(keep_indices)
 
-    return ref_df.loc[rows_to_keep].sort_index().reset_index(drop=True)
+    # Filter to keep only selected rows and sort back by original order
+    ref_df = ref_df.filter(pl.col("_original_index").is_in(rows_to_keep_indices))
+    ref_df = ref_df.sort("_original_index").drop("_original_index")
+
+    return ref_df
 
 
 def _convert_pressure_unit(
-    series: pd.Series, old_unit: str, new_unit: str, logger: logging.Logger
-) -> pd.Series:
+    series: pl.Series, old_unit: str, new_unit: str, logger: logging.Logger
+) -> pl.Series:
     """Convert pressure units using the PRESSURE_CONVERTERS mapping."""
     ou, nu = old_unit.lower(), new_unit.lower()
     if ou == nu:
@@ -536,8 +595,8 @@ def _convert_pressure_unit(
 
 
 def _convert_temperature_unit(
-    series: pd.Series, old_unit: str, new_unit: str, logger: logging.Logger
-) -> pd.Series:
+    series: pl.Series, old_unit: str, new_unit: str, logger: logging.Logger
+) -> pl.Series:
     """Convert temperature units using the TEMPERATURE_CONVERTERS mapping."""
     ou, nu = old_unit.lower(), new_unit.lower()
     if ou == nu:
@@ -551,19 +610,19 @@ def _convert_temperature_unit(
 
 
 def _convert_volume_unit(
-    series: pd.Series, old_unit: str, new_unit: str, logger: logging.Logger | None = None
-) -> pd.Series:
+    series: pl.Series, old_unit: str, new_unit: str, logger: logging.Logger | None = None
+) -> pl.Series:
     """Apply a conversion to a numeric series for volume units (e.g., 'bbl', 'm3'), using the
     VOLUME_CONVERTERS mapping. For gas volume conversions that require pressure and temperature,
 
     Args:
-        series: The pandas Series to convert.
+        series: The polars Series to convert.
         old_unit: The current unit of the data (e.g., 'bbl', 'bbl/day').
         new_unit: The desired unit to convert to (e.g., 'm3', 'm3/day').
         logger: Optional logger for logging information during conversion.
 
     Returns:
-        The converted pandas Series.
+        The converted polars Series.
     Raises:
         ValueError: If the old or new unit is unsupported.
         NotImplementedError: If the conversion involves rate units, if the conversion is not
@@ -600,19 +659,19 @@ def _convert_volume_unit(
 
 
 def _convert_rate_unit(
-    series: pd.Series, old_unit: str, new_unit: str, logger: logging.Logger | None = None
-) -> pd.Series:
+    series: pl.Series, old_unit: str, new_unit: str, logger: logging.Logger | None = None
+) -> pl.Series:
     """Apply a conversion to a numeric series for rate units (e.g., 'bbl/day'),
     using the '_convert_volume_unit' and 'TIME_CONVERTERS'.
 
     Args:
-        series: The pandas Series to convert.
+        series: The polars Series to convert.
         old_unit: The current unit of the data (e.g., 'bbl', 'bbl/day').
         new_unit: The desired unit to convert to (e.g., 'm3', 'm3/day').
         logger: Optional logger for logging information during conversion.
 
     Returns:
-        The converted pandas Series.
+        The converted polars Series.
     Raises:
         ValueError: If the old or new unit is unsupported.
         NotImplementedError: If the conversion involves rate units, if the conversion is not

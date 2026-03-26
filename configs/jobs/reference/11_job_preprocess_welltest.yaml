@@ -8,19 +8,18 @@ ops:
         stop_time: 2030-12-31 00:00:00
   load_raw_welltest_op:
     config:
-      end_time_column: 8
+      end_time_column: 7
       file_extension: xlsx
       filter_string: WellTestReport
-      gas_production_column1: 12
-      gas_production_column2: 13
+      gas_production_column: 12
       gas_unit: mcf
       header:
       - 0
-      oil_production_column: 10
+      oil_production_column: 9
       oil_unit: bbl
-      separator_name_column: 3
-      start_time_column: 7
-      water_production_column: 11
+      separator_name_column: 4
+      start_time_column: 6
+      water_production_column: 10
       water_unit: bbl
       well_name_column: 0
   save_welltest_output_op:

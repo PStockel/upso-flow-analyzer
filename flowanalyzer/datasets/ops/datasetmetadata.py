@@ -3,7 +3,7 @@
 from logging import Logger
 from pathlib import Path
 
-import pandas as pd
+import polars as pl
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.configutils import are_configs_compatible
@@ -15,7 +15,7 @@ class DatasetMetadata:
     """Metadata for a dataset."""
 
     name: str
-    logged_bscans: pd.DataFrame
+    logged_bscans: pl.DataFrame
     contained_runs: set[str]
     config: dict
     sub_dir: str
@@ -25,7 +25,7 @@ class DatasetMetadata:
         name: str,
         config: dict,
         sub_dir: str,
-        logged_bscans: pd.DataFrame = pd.DataFrame(),
+        logged_bscans: pl.DataFrame = pl.DataFrame(),
         contained_runs: set[str] | None = None,
     ):
         """Initialize the DatasetMetadata object."""
@@ -49,7 +49,7 @@ class DatasetMetadata:
         return {
             "name": self.name,
             "sub_dir": self.sub_dir if not minimal else "",
-            "logged_bscans": self.logged_bscans.to_dict(orient="records") if not minimal else [],
+            "logged_bscans": self.logged_bscans.to_dicts() if not minimal else [],
             "contained_runs": list(self.contained_runs) if not minimal else [],
             "config": self.config,
         }
@@ -66,17 +66,17 @@ class DatasetMetadata:
             name=metadata_dict["name"],
             config=metadata_dict["config"],
             sub_dir=metadata_dict["sub_dir"],
-            logged_bscans=pd.DataFrame(metadata_dict["logged_bscans"]),
+            logged_bscans=pl.DataFrame(metadata_dict["logged_bscans"]),
             contained_runs=set(metadata_dict["contained_runs"]),
         )
 
-    def update(self, logged_bscans: pd.DataFrame, run_id: str):
+    def update(self, logged_bscans: pl.DataFrame, run_id: str):
         """Update the DatasetMetadata with a new run and the corresponding bscans.
         Args:
             logged_bscans: DataFrame with the logged bscans of the new run.
             run_id: ID of the new run.
         """
-        self.logged_bscans = pd.concat([self.logged_bscans, logged_bscans])
+        self.logged_bscans = pl.concat([self.logged_bscans, logged_bscans], how="diagonal")
         self.contained_runs.add(run_id)
 
     def log_dataset(self, dataset_storage: DataStorage):

@@ -4,14 +4,14 @@ import logging
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
+import polars as pl
 from scipy import interpolate
 
 from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.reference.core.schema import PHASE_LIST, TIME_COLUMN
-from flowanalyzer.utils.tabularutils import (
+from flowanalyzer.utils.polarsutils import (
     get_time_range_tag,
 )
 
@@ -64,30 +64,38 @@ def load_cleaned_reference_from_file(
     # Iterate through the filtered rows and create FlowData objects
     flow_data = {}
     for phase, separator_df in separator_dfs.items():
-        # Check for NaN flowrate values and raise error if found
-        nan_mask = separator_df["flowrate"].isna()
-        nan_count = nan_mask.sum()
+        # Check for null flowrate values and raise error if found
+        null_mask = separator_df["flowrate"].is_null()
+        null_count = null_mask.sum()
         total_count = len(separator_df)
 
-        if nan_count > 0:
-            nan_percentage = (nan_count / total_count) * 100
+        if null_count > 0:
+            null_percentage = (null_count / total_count) * 100
             raise ValueError(
-                f"Reference data for phase '{phase}' contains {nan_count} NaN flowrate values "
-                f"({nan_percentage:.1f}% of {total_count} total). "
+                f"Reference data for phase '{phase}' contains {null_count} null flowrate values "
+                f"({null_percentage:.1f}% of {total_count} total). "
                 f"Please check the reference data quality or rerun the preprocessing pipeline."
             )
 
-        for _, row in separator_df.iterrows():
-            segment_value = row.get("segment", -1)
-            if pd.isna(segment_value):
-                segment_value = -1
+        # Vectorized approach: extract columns and create FlowData objects
+        timestamps = separator_df["unix_timestamp"].to_list()
+        flowrates = separator_df["flowrate"].to_list()
+        source_files = separator_df["source_file"].to_list()
+
+        # Handle segment column with default value
+        if "segment" in separator_df.columns:
+            segments = separator_df["segment"].fill_null(-1).to_list()
+        else:
+            segments = [-1] * len(separator_df)
+
+        for i in range(len(timestamps)):
             flow_data.setdefault(phase, []).append(
                 FlowData(
                     phase_name=phase,
-                    timestamp=float(row["unix_timestamp"]),
-                    flowrate=float(row["flowrate"]),
-                    source_file=row["source_file"],
-                    segment=int(segment_value),
+                    timestamp=float(timestamps[i]),
+                    flowrate=float(flowrates[i]),
+                    source_file=source_files[i],
+                    segment=int(segments[i]),
                 )
             )
 
@@ -102,7 +110,7 @@ def load_cleaned_reference_dataframe_from_file(
     file_extension: str = ".csv",
     sub_directory: str | Path = "",
     logger: logging.Logger | None = None,
-) -> dict[str, pd.DataFrame]:
+) -> dict[str, pl.DataFrame]:
     """
     Load the reference data from a files that were preprocessed by the reference pipeline.
 
@@ -115,7 +123,7 @@ def load_cleaned_reference_dataframe_from_file(
         logger (logging.Logger): Logger for logging information.
 
     Returns:
-        dict[str, pd.DataFrame]: Dictionary containing DataFrames for each phase.
+        dict[str, pl.DataFrame]: Dictionary containing DataFrames for each phase.
             The keys are the phase names (e.g., "water", "gas").
     """
 
@@ -144,7 +152,7 @@ def get_separator_dataframe_in_timerange(
     reference_files: list[DataFile],
     start_time: float,
     stop_time: float,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Get the reference phase data in a specified time range.
     This function reads the reference files and extracts the flow data for the given phase
@@ -159,31 +167,32 @@ def get_separator_dataframe_in_timerange(
     Returns:
         list[FlowData]: List FlowData objects for given phase.
     """
-    filtered_df = pd.DataFrame()
+    filtered_df = pl.DataFrame()
     for reference_file in reference_files:
         with reference_file.get() as file:
             if reference_file.filepath.suffix in {".csv", "csv"}:
-                separator_data_df = pd.read_csv(file)
+                separator_data_df = pl.read_csv(file)
             elif reference_file.filepath.suffix in {".parquet", "parquet"}:
-                separator_data_df = pd.read_parquet(file)
+                separator_data_df = pl.read_parquet(file)
             else:
                 raise ValueError(
                     f"{reference_file.filepath.suffix=} not supported. "
                     "Use 'parquet' or 'csv' instead."
                 )
 
-            df_section = separator_data_df[
-                (separator_data_df["unix_timestamp"] >= start_time)
-                & (separator_data_df["unix_timestamp"] < stop_time)
-            ]
-            df_section["source_file"] = reference_file
+            df_section = separator_data_df.filter(
+                (pl.col("unix_timestamp") >= start_time) & (pl.col("unix_timestamp") < stop_time)
+            )
+            df_section = df_section.with_columns(
+                pl.lit(str(reference_file.filepath)).alias("source_file")
+            )
 
-            filtered_df = pd.concat(
+            filtered_df = pl.concat(
                 [
                     filtered_df,
                     df_section,
                 ],
-                ignore_index=True,
+                rechunk=True,
             )
 
     return filtered_df
@@ -191,7 +200,7 @@ def get_separator_dataframe_in_timerange(
 
 def save_reference_data(
     data_storage: DataStorage,
-    reference_data_dict: dict[str, pd.DataFrame],
+    reference_data_dict: dict[str, pl.DataFrame],
     file_extension: str = ".csv",
     logger: logging.Logger | None = None,
     sub_directory: str | Path = "",
@@ -203,13 +212,13 @@ def save_reference_data(
 
     Args:
         data_storage (DataStorage): Data storage object to save the files.
-        reference_data_dict (dict[str, pd.DataFrame]): Dictionary of DataFrames to save.
+        reference_data_dict (dict[str, pl.DataFrame]): Dictionary of DataFrames to save.
         file_extension (str): File extension for the output files (e.g., ".csv", ".parquet").
         logger (logging.Logger): Logger for logging information.
         job_name (str | Path): Job name or path prefix for saving files.
     """
     for data_name, data in reference_data_dict.items():
-        if data.empty:
+        if data.is_empty():
             logger.warning(f"Skipping empty DataFrame for key: {data_name}")
             continue
 
@@ -226,9 +235,9 @@ def save_reference_data(
             # Save DataFrame to the specified format
             ext = file_extension.lower().lstrip(".")
             if ext == "csv":
-                data.to_csv(file, index=False)
+                data.write_csv(file)
             elif ext == "parquet":
-                data.to_parquet(file, index=False)
+                data.write_parquet(file)
             else:
                 raise ValueError(f"Unsupported file extension: {file_extension}")
 

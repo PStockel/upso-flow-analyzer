@@ -3,18 +3,18 @@
 import logging
 from pathlib import Path
 
-import pandas as pd
+import polars as pl
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.reference.core.schema import TIME_COLUMN
-from flowanalyzer.utils.tabularutils import (
+from flowanalyzer.utils.polarsutils import (
     get_time_range_tag,
 )
 
 
 def save_gaslift_data(
     data_storage: DataStorage,
-    gaslift_data: pd.DataFrame,
+    gaslift_data: pl.DataFrame,
     file_extension: str = ".csv",
     logger: logging.Logger | None = None,
     sub_directory: str | Path = "",
@@ -26,13 +26,13 @@ def save_gaslift_data(
 
     Args:
         data_storage (DataStorage): Data storage object to save the files.
-        gaslift_data (pd.DataFrame): DataFrame containing gaslift data to save.
+        gaslift_data (pl.DataFrame): DataFrame containing gaslift data to save.
         file_extension (str): File extension for the output files (e.g., ".csv", ".parquet").
         logger (logging.Logger): Logger for logging information.
         job_name (str | Path): Job name or path prefix for saving files.
     """
 
-    if gaslift_data.empty:
+    if gaslift_data.is_empty():
         logger.warning("Gaslift data is empty. No file will be saved.")
     else:
         time_range_tag = get_time_range_tag(gaslift_data[TIME_COLUMN])
@@ -48,9 +48,9 @@ def save_gaslift_data(
             # Save DataFrame to the specified format
             ext = file_extension.lower().lstrip(".")
             if ext == "csv":
-                gaslift_data.to_csv(file, index=False)
+                gaslift_data.write_csv(file)
             elif ext == "parquet":
-                gaslift_data.to_parquet(file, index=False)
+                gaslift_data.write_parquet(file)
             else:
                 raise ValueError(f"Unsupported file extension: {file_extension}")
 

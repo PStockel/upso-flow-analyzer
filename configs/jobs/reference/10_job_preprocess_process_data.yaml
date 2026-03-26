@@ -12,8 +12,8 @@ ops:
       min_interval_seconds: 1
   load_raw_process_data_op:
     config:
-      file_extension: csv
-      filter_string: FosterCTB_2026-01-20T0000
+      file_extension: parquet
+      filter_string: decoded
       header:
       - 0
   save_gaslift_output_op:
@@ -34,9 +34,9 @@ resources:
   reference_output_storage:
     config:
       reference_out_base_path: ./data/results
-      separator_id: LCU_Foster_Separator_801
+      separator_id: XTO_Muller
   reference_storage:
     config:
-      experiment_id: manual_export
+      experiment_id: raw
       reference_base_path: ./data/reference
-      separator_id: LCU_Foster_Separator_801
+      separator_id: XTO_Muller_DA70

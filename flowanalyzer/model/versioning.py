@@ -3,7 +3,7 @@
 from typing import Any
 
 import mlflow
-import pandas as pd
+import polars as pl
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
@@ -109,45 +109,39 @@ def log_sensor_data(
 
     if isinstance(first_object, BScan):
         # Process BScan objects (original logic)
-        df = pd.DataFrame([bscan.to_dict() for bscan in input_list])
-        df_reduced = (
-            df.groupby("filepath")
-            .agg(
-                storage_base_path=("storage_base_path", "first"),
-                filename=("filename", "first"),
-                number_BScans=("filepath", "count"),
-                start_timestamp=("timestamp", "min"),
-                end_timestamp=("timestamp", "max"),
-                measurement_names=("measurement_names", "first"),
-            )
-            .reset_index()
+        df = pl.DataFrame([bscan.to_dict() for bscan in input_list])
+        df_reduced = df.group_by("filepath", maintain_order=True).agg(
+            [
+                pl.col("storage_base_path").first(),
+                pl.col("filename").first(),
+                pl.col("filepath").len().alias("number_BScans"),
+                pl.col("timestamp").min().alias("start_timestamp"),
+                pl.col("timestamp").max().alias("end_timestamp"),
+                pl.col("measurement_names").first(),
+            ]
         )
     if isinstance(first_object, EmatSensorDataFile):
-        df = pd.DataFrame([file.to_dict() for file in input_list])
-        df_reduced = (
-            df.groupby("filepath")
-            .agg(
-                storage_base_path=("storage_base_path", "first"),
-                filename=("filename", "first"),
-                start_timestamp=("timestamp", "min"),
-                end_timestamp=("timestamp", "max"),
-            )
-            .reset_index()
+        df = pl.DataFrame([file.to_dict() for file in input_list])
+        df_reduced = df.group_by("filepath", maintain_order=True).agg(
+            [
+                pl.col("storage_base_path").first(),
+                pl.col("filename").first(),
+                pl.col("timestamp").min().alias("start_timestamp"),
+                pl.col("timestamp").max().alias("end_timestamp"),
+            ]
         )
     elif isinstance(first_object, Embedding):
         # Process Embedding objects
-        df = pd.DataFrame([embedding.to_dict() for embedding in input_list])
+        df = pl.DataFrame([embedding.to_dict() for embedding in input_list])
         # Embeddings might have different aggregation logic
-        df_reduced = (
-            df.groupby("filepath")
-            .agg(
-                storage_base_path=("storage_base_path", "first"),
-                filename=("filename", "first"),
-                number_embeddings=("filepath", "count"),
-                start_timestamp=("timestamp", "min"),
-                end_timestamp=("timestamp", "max"),
-            )
-            .reset_index()
+        df_reduced = df.group_by("filepath", maintain_order=True).agg(
+            [
+                pl.col("storage_base_path").first(),
+                pl.col("filename").first(),
+                pl.col("filepath").len().alias("number_embeddings"),
+                pl.col("timestamp").min().alias("start_timestamp"),
+                pl.col("timestamp").max().alias("end_timestamp"),
+            ]
         )
     else:
         raise TypeError(

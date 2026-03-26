@@ -5,14 +5,14 @@ from collections import defaultdict
 from pathlib import Path
 from typing import BinaryIO
 
-import pandas as pd
+import polars as pl
 
 from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.reference.configs import LoadRawProcessDataConfig
 from flowanalyzer.reference.core.field import FieldMapping
 from flowanalyzer.utils.filenames import Dirnames
-from flowanalyzer.utils.tabularutils import get_time_range_tag, load_tabular_file
+from flowanalyzer.utils.polarsutils import get_time_range_tag, load_tabular_file
 
 
 def load_cleaned_gaslift_from_file(
@@ -23,7 +23,7 @@ def load_cleaned_gaslift_from_file(
     file_extension: str = ".csv",
     sub_directory: str | Path = "",
     logger: logging.Logger | None = None,
-) -> dict[str, tuple[pd.Series, pd.Series]]:
+) -> dict[str, tuple[pl.Series, pl.Series]]:
     """
     Load the gaslift data from a files that were preprocessed by the gaslift pipeline.
 
@@ -36,7 +36,7 @@ def load_cleaned_gaslift_from_file(
         logger (logging.Logger): Logger for logging information.
 
     Returns:
-        dict[str, tuple[pd.Series, pd.Series]]: Dictionary containing (timestamps, values)
+        dict[str, tuple[pl.Series, pl.Series]]: Dictionary containing (timestamps, values)
         for each gaslift attribute.
     """
 
@@ -65,7 +65,7 @@ def get_gaslift_data_in_timerange(
     time_of_first_measurement: float,
     time_of_last_measurement: float,
     file_extension: str = ".csv",
-) -> dict[str, tuple[pd.Series, pd.Series]]:
+) -> dict[str, tuple[pl.Series, pl.Series]]:
     """
     Load and aggregate cleaned gaslift data from multiple files within the specified time range.
     Args:
@@ -74,8 +74,8 @@ def get_gaslift_data_in_timerange(
         time_of_first_measurement (float): Start time for filtering the data (unix).
         time_of_last_measurement (float): End time for filtering the data (unix).
     Returns:
-        dict[str, tuple[pd.Series, pd.Series]]: A dictionary where keys are attribute names
-        and values are tuples of (timestamps, values) as pd.Series.
+        dict[str, tuple[pl.Series, pl.Series]]: A dictionary where keys are attribute names
+        and values are tuples of (timestamps, values) as pl.Series.
     """
     aggregated_dict = defaultdict(list)
     for gaslift_file in gaslift_files:
@@ -92,16 +92,16 @@ def get_gaslift_data_in_timerange(
 
     gaslift_data = {}
     for attr, series_list in aggregated_dict.items():
-        df = pd.concat(
-            [pd.DataFrame({"unix_timestamp": t, "value": v}) for t, v in series_list],
-            ignore_index=True,
+        df = pl.concat(
+            [pl.DataFrame({"unix_timestamp": t, "value": v}) for t, v in series_list],
+            rechunk=True,
         )
-        df = df.sort_values("unix_timestamp")
-        df = df.drop_duplicates(subset="unix_timestamp", keep="last")
+        df = df.sort("unix_timestamp")
+        df = df.unique(subset="unix_timestamp", keep="last", maintain_order=True)
 
         gaslift_data[attr] = (
-            df["unix_timestamp"].reset_index(drop=True),
-            df["value"].reset_index(drop=True),
+            df["unix_timestamp"],
+            df["value"],
         )
 
     return gaslift_data
@@ -113,9 +113,9 @@ def read_gaslift_as_series(
     time_of_last_measurement: float,
     time_col: str = "unix_timestamp",
     file_extension: str = "csv",
-) -> dict[str, tuple[pd.Series, pd.Series]]:
+) -> dict[str, tuple[pl.Series, pl.Series]]:
     """
-    Read single gaslift CSV or parquet file and return data as a dict of pd.Series
+    Read single gaslift CSV or parquet file and return data as a dict of pl.Series
     within the specified time range.
     Args:
         file (BinaryIO): The CSV or parquet file object to read.
@@ -125,37 +125,37 @@ def read_gaslift_as_series(
         file_extension (str): The file extension indicating the file type ("csv" or "parquet").
 
     Returns:
-        dict[str, tuple[pd.Series, pd.Series]]: A dictionary where keys are attribute names
-        and values are tuples of (timestamps, values) as pd.Series.
+        dict[str, tuple[pl.Series, pl.Series]]: A dictionary where keys are attribute names
+        and values are tuples of (timestamps, values) as pl.Series.
 
     Raises:
         ValueError: If the file extension is not supported or if the time column is missing.
     """
     if file_extension in {"csv", ".csv"}:
-        gaslift_df = pd.read_csv(file)
+        gaslift_df = pl.read_csv(file)
     elif file_extension in {"parquet", ".parquet"}:
-        gaslift_df = pd.read_parquet(file)
+        gaslift_df = pl.read_parquet(file)
     else:
         raise ValueError(f"{file_extension=} not supported. Use 'parquet' or 'csv' instead.")
 
     if time_col not in gaslift_df.columns:
         raise ValueError(f"Missing time column '{time_col}' in gaslift data.")
 
-    filtered_df = gaslift_df[
-        (gaslift_df[time_col] >= time_of_first_measurement)
-        & (gaslift_df[time_col] < time_of_last_measurement)
-    ]
+    filtered_df = gaslift_df.filter(
+        (pl.col(time_col) >= time_of_first_measurement)
+        & (pl.col(time_col) < time_of_last_measurement)
+    )
 
     result = {}
     for col in filtered_df.columns:
         if col in {time_col, "time"}:
             continue
 
-        non_nan_mask = filtered_df[col].notna()
-        if non_nan_mask.any():
+        non_null_mask = filtered_df[col].is_not_null()
+        if non_null_mask.any():
             result[col] = (
-                filtered_df[time_col][non_nan_mask],
-                filtered_df[col][non_nan_mask].tolist(),
+                filtered_df.filter(non_null_mask)[time_col],
+                filtered_df.filter(non_null_mask)[col].to_list(),
             )
 
     return result
@@ -166,7 +166,7 @@ def load_raw_process_data_files(
     mapping: FieldMapping,
     config: LoadRawProcessDataConfig,
     logger: logging.Logger,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Load the gaslift data from a files that were preprocessed by the gaslift pipeline.
 
@@ -178,7 +178,7 @@ def load_raw_process_data_files(
         logger (logging.Logger): Logger for logging information.
 
     Returns:
-        pd.DataFrame: A DataFrame containing the loaded and processed gaslift data.
+        pl.DataFrame: A DataFrame containing the loaded and processed gaslift data.
     """
 
     process_data_files = collect_files(
@@ -203,7 +203,7 @@ def load_raw_process_data_from_files(
     reference_files: list[DataFile],
     mapping: FieldMapping,
     header: list[int] = [0],
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Load raw gaslift data from tabular files (CSV, PARQUET or XLSX).
     If an Excel file has only one sheet, the group prefix is the file stem;
@@ -214,12 +214,12 @@ def load_raw_process_data_from_files(
         mapping (FieldMapping): FieldMapping object containing field mapping data.
         header (list[int]): List of row indices to use as headers.
     Returns:
-        pd.DataFrame: A DataFrame containing the loaded and processed gaslift data.
+        pl.DataFrame: A DataFrame containing the loaded and processed gaslift data.
     """
 
-    process_data = pd.DataFrame()
+    process_data = pl.DataFrame()
     for reference_file in reference_files:
-        process_data = pd.concat(
+        process_data = pl.concat(
             [
                 process_data,
                 load_tabular_file(
@@ -228,25 +228,27 @@ def load_raw_process_data_from_files(
                     header=header,
                 ),
             ],
-            axis=0,
-            join="outer",
-            ignore_index=True,
+            how="diagonal",  # Equivalent to pandas join='outer'
+            rechunk=True,
         )
 
-    process_data.dropna(axis=1, how="all", inplace=True)
+    # Drop columns that are entirely null
+    null_cols = [col for col in process_data.columns if process_data[col].is_null().all()]
+    process_data = process_data.drop(null_cols)
+
     # Extract only columns specified in mapping (values)
     columns_to_extract = mapping.columns
     available_columns = [col for col in columns_to_extract if col in process_data.columns]
 
     # Select only the available columns
-    process_data = process_data[available_columns]
+    process_data = process_data.select(available_columns)
 
     return process_data
 
 
 def save_gaslift_data(
     data_storage: DataStorage,
-    gaslift_data_dict: dict[str, pd.DataFrame],
+    gaslift_data_dict: dict[str, pl.DataFrame],
     file_extension: str = ".csv",
     logger: logging.Logger | None = None,
     job_name: str | Path = "",
@@ -257,13 +259,13 @@ def save_gaslift_data(
 
     Args:
         data_storage (DataStorage): Data storage object to save the files.
-        gaslift_data_dict (dict[str, pd.DataFrame]): Dictionary of DataFrames to save.
+        gaslift_data_dict (dict[str, pl.DataFrame]): Dictionary of DataFrames to save.
         file_extension (str): File extension for the output files (e.g., ".csv", ".parquet").
         logger (logging.Logger): Logger for logging information.
         job_name (str | Path): Job name or path prefix for saving files.
     """
     for data_name, data in gaslift_data_dict.items():
-        if data.empty:
+        if data.is_empty():
             logger.warning(f"Skipping empty DataFrame for key: {data_name}")
             continue
 
@@ -280,9 +282,9 @@ def save_gaslift_data(
             # Save DataFrame to the specified format
             ext = file_extension.lower().lstrip(".")
             if ext == "csv":
-                data.to_csv(file, index=False)
+                data.write_csv(file)
             elif ext == "parquet":
-                data.to_parquet(file, index=False)
+                data.write_parquet(file)
             else:
                 raise ValueError(f"Unsupported file extension: {file_extension}")
 

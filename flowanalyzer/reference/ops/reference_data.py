@@ -8,7 +8,7 @@ The ops are designed to be chained together in a Dagster job to create an end-to
 preprocessing workflow.
 """
 
-import pandas as pd
+import polars as pl
 
 from dagster import OpExecutionContext, op
 from flowanalyzer.data.flow.reference import save_reference_data
@@ -31,9 +31,9 @@ from flowanalyzer.utils.filenames import Dirnames
 @op
 def extract_reference_op(
     context: OpExecutionContext,
-    process_data: pd.DataFrame,
+    process_data: pl.DataFrame,
     field_mapping: FieldMapping,
-) -> dict[str, dict[str, pd.DataFrame]]:
+) -> dict[str, dict[str, pl.DataFrame]]:
     """Preprocess reference data by extracting the relevant columns.
 
     return reference_standardized_data
@@ -54,10 +54,10 @@ def extract_reference_op(
 @op
 def standardize_reference_op(
     context: OpExecutionContext,
-    reference_data: dict[str, dict[str, pd.DataFrame]],
+    reference_data: dict[str, dict[str, pl.DataFrame]],
     field_mapping: FieldMapping,
     config: StandardizationConfig,
-) -> dict[str, dict[str, pd.DataFrame]]:
+) -> dict[str, dict[str, pl.DataFrame]]:
     """Standardize reference data (column names, units, cleaning).
 
     Wraps the standardize_reference_data() function to standardize column names,
@@ -87,9 +87,9 @@ def standardize_reference_op(
 @op
 def calculate_flow_op(
     context: OpExecutionContext,
-    reference_data: dict[str, dict[str, pd.DataFrame]],
+    reference_data: dict[str, dict[str, pl.DataFrame]],
     config: CalculateFlowConfig,
-) -> dict[str, dict[str, pd.DataFrame]]:
+) -> dict[str, dict[str, pl.DataFrame]]:
     """Calculate flow rate from volume data and interpolate missing values.
 
     Wraps the calculate_flow() function to compute flow rates from cumulative
@@ -113,10 +113,10 @@ def calculate_flow_op(
 @op
 def assign_wells_to_reference_op(
     context: OpExecutionContext,
-    reference_data: dict[str, dict[str, pd.DataFrame]],
+    reference_data: dict[str, dict[str, pl.DataFrame]],
     field_mapping: FieldMapping,
-    welltest: pd.DataFrame,
-) -> dict[str, dict[str, pd.DataFrame]]:
+    welltest: pl.DataFrame,
+) -> dict[str, dict[str, pl.DataFrame]]:
     """Assign wells to reference data based on well test information.
 
     Wraps the assign_wells_to_reference() function to enrich the reference data with
@@ -148,7 +148,7 @@ def assign_wells_to_reference_op(
 @op(required_resource_keys={"reference_output_storage"})
 def save_reference_output_op(
     context: OpExecutionContext,
-    reference_data: dict[str, dict[str, pd.DataFrame]],
+    reference_data: dict[str, dict[str, pl.DataFrame]],
     field_mapping: FieldMapping,
     config: CleanedReferenceOutputConfig,
 ) -> None:

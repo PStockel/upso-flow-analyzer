@@ -4,7 +4,7 @@ from datetime import datetime
 from logging import Logger
 
 import numpy as np
-import pandas as pd
+import polars as pl
 import requests
 
 from flowanalyzer.data.sensor.bscan import BScan
@@ -17,7 +17,7 @@ def fetch_temperature_data_from_api(
     latitude: float,
     longitude: float,
     logger: Logger | None = None,
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """Fetch temperature data from the Open-Meteo archive API.
 
     Args:
@@ -47,16 +47,30 @@ def fetch_temperature_data_from_api(
         data = response.json()
 
         hourly = data["hourly"]
-        frame = pd.DataFrame(hourly)
+        frame = pl.DataFrame(hourly)
 
         datetime_format = "%Y-%m-%dT%H:%M"
-        frame = frame.rename(columns={"temperature_2m": "temperature"})
-        frame["temperature"] = pd.to_numeric(frame["temperature"], errors="coerce")
-        frame["time"] = pd.to_datetime(frame["time"], format=datetime_format, errors="coerce")
-        frame.dropna(subset=["time"], inplace=True)
-        frame.drop_duplicates(subset=["time"], inplace=True)
-        frame["unix_timestamp"] = frame["time"].apply(lambda x: x.timestamp())
-        frame.sort_values(by="unix_timestamp", inplace=True)
+        frame = frame.rename({"temperature_2m": "temperature"})
+
+        # Convert temperature to numeric (cast to Float64)
+        frame = frame.with_columns(pl.col("temperature").cast(pl.Float64, strict=False))
+
+        # Convert time to datetime
+        frame = frame.with_columns(
+            pl.col("time").str.strptime(pl.Datetime, format=datetime_format, strict=False)
+        )
+
+        # Drop rows where time is null
+        frame = frame.drop_nulls(subset=["time"])
+
+        # Drop duplicates based on time column
+        frame = frame.unique(subset=["time"], keep="first")
+
+        # Calculate unix_timestamp
+        frame = frame.with_columns(pl.col("time").dt.epoch(time_unit="s").alias("unix_timestamp"))
+
+        # Sort by unix_timestamp
+        frame = frame.sort("unix_timestamp")
 
         if logger:
             logger.info(
@@ -83,7 +97,7 @@ def fetch_temperature_data_from_api(
 
 
 def add_temperature_to_bscans(
-    bscans: list[BScan], temperature_data: pd.DataFrame, logger: Logger | None = None
+    bscans: list[BScan], temperature_data: pl.DataFrame, logger: Logger | None = None
 ) -> list[BScan]:
     """Add temperature data to BScans based on their timestamps.
 
@@ -95,13 +109,13 @@ def add_temperature_to_bscans(
     Returns:
         list[BScan]: List of BScans with added temperature data.
     """
-    if temperature_data is None or temperature_data.empty:
+    if temperature_data is None or temperature_data.is_empty():
         if logger:
             logger.warning("No temperature data available to add to BScans.")
         return bscans
 
-    temp_timestamps = temperature_data["unix_timestamp"].values
-    temp_values = temperature_data["temperature"].values
+    temp_timestamps = temperature_data["unix_timestamp"].to_numpy()
+    temp_values = temperature_data["temperature"].to_numpy()
 
     for bscan in bscans:
         bscan.temperature = np.interp(bscan.timestamp, temp_timestamps, temp_values)
@@ -110,7 +124,7 @@ def add_temperature_to_bscans(
 
 def add_temperature_to_embeddings(
     embeddings: list[Embedding],
-    temperature_data: pd.DataFrame,
+    temperature_data: pl.DataFrame,
     include_in_embedding: bool = False,
     logger: Logger | None = None,
 ) -> list[Embedding]:
@@ -126,13 +140,13 @@ def add_temperature_to_embeddings(
     Returns:
         list[Embedding]: List of Embeddings with added temperature data.
     """
-    if temperature_data is None or temperature_data.empty:
+    if temperature_data is None or temperature_data.is_empty():
         if logger:
             logger.warning("No temperature data available to add to embeddings.")
         return embeddings
 
-    temp_timestamps = temperature_data["unix_timestamp"].values
-    temp_values = temperature_data["temperature"].values
+    temp_timestamps = temperature_data["unix_timestamp"].to_numpy()
+    temp_values = temperature_data["temperature"].to_numpy()
 
     for embedding in embeddings:
         embedding.temperature = np.interp(embedding.timestamp, temp_timestamps, temp_values)

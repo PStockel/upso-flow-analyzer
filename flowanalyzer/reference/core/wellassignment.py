@@ -2,7 +2,7 @@
 
 import logging
 
-import pandas as pd
+import polars as pl
 
 from flowanalyzer.reference.core.schema import (
     SEPARATOR_NAME_COLUMN,
@@ -14,12 +14,12 @@ from flowanalyzer.reference.core.schema import (
 
 
 def assign_wells_to_reference(
-    reference_data: dict[str, pd.DataFrame],
+    reference_data: dict[str, pl.DataFrame],
     field_mapping: dict[str, str],
     separator_name: str,
-    welltest: pd.DataFrame,
+    welltest: pl.DataFrame,
     logger: logging.Logger | None = None,
-) -> dict[str, pd.DataFrame]:
+) -> dict[str, pl.DataFrame]:
     """Assign wells to reference data based on well test information.
 
     Args:
@@ -34,22 +34,31 @@ def assign_wells_to_reference(
         assigned wells.
     """
 
-    welltest_per_separator = welltest[welltest[SEPARATOR_NAME_COLUMN] == separator_name]
+    welltest_per_separator = welltest.filter(pl.col(SEPARATOR_NAME_COLUMN) == separator_name)
     well_names = welltest_per_separator[WELL_NAME_COLUMN].unique()
 
     for well_name in well_names:
-        well_rows = welltest_per_separator[welltest_per_separator[WELL_NAME_COLUMN] == well_name]
-        start_times = well_rows[WELLTEST_UNIX_START_TIME_COLUMN]
-        end_times = well_rows[WELLTEST_UNIX_STOP_TIME_COLUMN]
+        well_rows = welltest_per_separator.filter(pl.col(WELL_NAME_COLUMN) == well_name)
+        start_times = well_rows[WELLTEST_UNIX_START_TIME_COLUMN].to_list()
+        end_times = well_rows[WELLTEST_UNIX_STOP_TIME_COLUMN].to_list()
+
         for start_time, end_time in zip(start_times, end_times):
-            for phase, phase_data in reference_data.items():
-                reference_data[phase][WELL_NAME_COLUMN] = (
-                    None  # Initialize well_name column with None or NaN
+            for phase in reference_data.keys():  # noqa PLC0206
+                # Initialize well_name column with None if it doesn't exist
+                if WELL_NAME_COLUMN not in reference_data[phase].columns:
+                    reference_data[phase] = reference_data[phase].with_columns(
+                        pl.lit(None).cast(pl.Utf8).alias(WELL_NAME_COLUMN)
+                    )
+
+                # Update well_name for rows in the time range
+                reference_data[phase] = reference_data[phase].with_columns(
+                    pl.when(
+                        (pl.col(UNIX_TIME_COLUMN) >= start_time)
+                        & (pl.col(UNIX_TIME_COLUMN) <= end_time)
+                    )
+                    .then(pl.lit(well_name))
+                    .otherwise(pl.col(WELL_NAME_COLUMN))
+                    .alias(WELL_NAME_COLUMN)
                 )
-                reference_data[phase].loc[
-                    (reference_data[phase][UNIX_TIME_COLUMN] >= start_time)
-                    & (reference_data[phase][UNIX_TIME_COLUMN] <= end_time),
-                    WELL_NAME_COLUMN,
-                ] = well_name
 
     return reference_data

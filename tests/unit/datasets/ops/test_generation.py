@@ -6,7 +6,7 @@ don't test actual behavior. This file now contains only behavioral tests.
 
 from unittest.mock import MagicMock
 
-import pandas as pd
+import polars as pl
 import pytest
 
 from dagster import build_op_context
@@ -69,7 +69,7 @@ def test_load_test_references_op_skips_non_test_dataset(tmp_output_storage):
         name="test_dataset",
         config={},
         sub_dir=Dirnames.train_dataset,
-        logged_bscans=pd.DataFrame({"timestamp": [1234567890]}),
+        logged_bscans=pl.DataFrame({"timestamp": [1234567890]}),
     )
     config = TestReferenceConfig()
     context = build_op_context(
@@ -90,7 +90,7 @@ def test_load_test_references_op_empty_dataframe(tmp_output_storage):
         name="test_dataset",
         config={},
         sub_dir=Dirnames.test_dataset,
-        logged_bscans=pd.DataFrame(),
+        logged_bscans=pl.DataFrame(),
     )
     config = TestReferenceConfig()
     context = build_op_context(

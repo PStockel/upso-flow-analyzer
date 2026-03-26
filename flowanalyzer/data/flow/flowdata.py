@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 from typing import Literal
 
-import pandas as pd
+import polars as pl
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from flowanalyzer.data.file import DataFile
@@ -72,7 +72,7 @@ def save_flowdata_to_files(
     for phase, flowdata_list in multiphase_flowdata.items():
         filepath = Path(*[job_name, Dirnames.flows, f"{phase}_{filename}"]).with_suffix(".parquet")
 
-        df = pd.DataFrame(
+        df = pl.DataFrame(
             {
                 "timestamp": [flowdata.timestamp for flowdata in flowdata_list],
                 "flowrate": [flowdata.flowrate for flowdata in flowdata_list],
@@ -80,7 +80,7 @@ def save_flowdata_to_files(
             }
         )
         with data_storage.open_write_stream(filepath) as file:
-            df.to_parquet(file, index=False)
+            df.write_parquet(file)
 
         logger.info(f"Saving Flowdata objects to {filepath}")
 
@@ -105,11 +105,16 @@ def load_flowdata_from_file(
     phase = flowdata_file.filename.split("_")[0]
 
     with data_storage.get(flowdata_file.filepath) as file:
-        df = pd.read_parquet(file)
+        df = pl.read_parquet(file)
         timestamps = df["timestamp"].to_numpy()
         flowrates = df["flowrate"].to_numpy()
         outlier_scores = df["outlier_score"].to_numpy()
-        segment_ids = df.get("segment", pd.Series([-1] * len(df))).to_numpy()
+
+        # Get segment column if it exists, otherwise use -1 as default
+        if "segment" in df.columns:
+            segment_ids = df["segment"].to_numpy()
+        else:
+            segment_ids = [-1] * len(df)
 
         flowdata = [
             FlowData(
@@ -128,9 +133,9 @@ def load_flowdata_from_file(
 
 def load_flowregime_data_from_storage(
     metric: str, regime: str, output_storage: DataStorage
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
-    Load the flowregime data from .parquet files and returns a pandas dataframe.
+    Load the flowregime data from .parquet files and returns a polars dataframe.
 
     Args:
         metric: String that describes the metric. Can either be 'flow_stability',
@@ -141,7 +146,7 @@ def load_flowregime_data_from_storage(
         output_storage: DataStorage instance where flow regimes parquet files are stored
 
     returns:
-        Flowregime data as pandas dataframe
+        Flowregime data as polars dataframe
     """
 
     file_list = output_storage.ls(recursive=True)
@@ -156,6 +161,6 @@ def load_flowregime_data_from_storage(
     dfs = []
     for file in file_list:
         with output_storage.get(file) as f:
-            dfs.append(pd.read_parquet(f))
+            dfs.append(pl.read_parquet(f))
 
-    return pd.concat(dfs, ignore_index=True)
+    return pl.concat(dfs, rechunk=True)

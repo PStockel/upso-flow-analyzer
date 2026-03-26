@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-import pandas as pd
+import polars as pl
 
 from dagster import OpExecutionContext, op
 from flowanalyzer.data.flow.reference import (
@@ -19,7 +19,7 @@ def load_test_references_op(
     context: OpExecutionContext,
     dataset_preprocessed: DatasetMetadata,
     config: TestReferenceConfig,
-) -> dict[str, pd.DataFrame] | None:
+) -> dict[str, pl.DataFrame] | None:
     """Load reference data and store it in the test dataset.
 
     This op loads reference data for test datasets based on the time range
@@ -37,7 +37,7 @@ def load_test_references_op(
         context.log.info("Skipping loading references for non-test dataset")
         return None
 
-    if dataset_preprocessed.logged_bscans.empty:
+    if dataset_preprocessed.logged_bscans.is_empty():
         context.log.warning("Cannot load references: no BScans in preprocessed dataset")
         return None
 

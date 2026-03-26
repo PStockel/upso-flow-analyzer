@@ -3,7 +3,7 @@
 from logging import Logger
 
 import numpy as np
-import pandas as pd
+import polars as pl
 
 from flowanalyzer.data.flow.flowdata import FlowData
 
@@ -196,41 +196,60 @@ def segmentwise_timebased_moving_average(
     timestamp_arrays = np.array([flowdata.timestamp for flowdata in flowdata_list])
     segment_ids = np.array([flowdata.segment for flowdata in flowdata_list])
 
-    df = pd.DataFrame(
+    df = pl.DataFrame(
         {"flowrate": flowrate_arrays, "timestamp": timestamp_arrays, "segment": segment_ids}
     )
 
-    df = df.sort_values(["segment", "timestamp"])
+    df = df.sort(["segment", "timestamp"])
 
     threshold_factor = 0.5  # This factor was tuned based on the expected noise level in the data
 
     result_frames = []
-    for _, segment_group in df.groupby("segment", sort=False):
-        segment_group_ = segment_group.copy()
+    for segment_id, segment_group in df.group_by("segment", maintain_order=False):
+        segment_group_ = segment_group.clone()
 
-        segment_group_["dt_timestamp"] = pd.to_datetime(
-            segment_group_["timestamp"], unit="s", utc=True
+        # Convert timestamp to datetime for rolling window
+        segment_group_ = segment_group_.with_columns(
+            pl.from_epoch(pl.col("timestamp"), time_unit="s").alias("dt_timestamp")
         )
-        flowrates = segment_group_.set_index("dt_timestamp")["flowrate"]
-        residual_threshold = flowrates.mean() * threshold_factor
 
-        # timebased moving average
-        moving_average = flowrates.rolling(
-            window=pd.Timedelta(seconds=filter_window_duration),
-            min_periods=1,
-            center=True,
-            # win_type="hamming"
-        ).mean()
-        residuals = flowrates - moving_average
+        # Sort by datetime for rolling operations
+        segment_group_ = segment_group_.sort("dt_timestamp")
 
-        if residuals.abs().mean() < residual_threshold:
-            segment_group_["moving_avg"] = moving_average.values
+        # Calculate mean flowrate for residual threshold
+        flowrates_mean = segment_group_["flowrate"].mean()
+        residual_threshold = flowrates_mean * threshold_factor
+
+        # Time-based moving average using rolling window
+        # Convert window duration to string format (e.g., "300s" for 300 seconds)
+        window_str = f"{int(filter_window_duration)}s"
+
+        segment_group_ = segment_group_.with_columns(
+            pl.col("flowrate")
+            .rolling_mean_by("dt_timestamp", window_size=window_str, closed="both")
+            .alias("moving_avg_temp")
+        )
+
+        # Calculate residuals
+        segment_group_ = segment_group_.with_columns(
+            (pl.col("flowrate") - pl.col("moving_avg_temp")).alias("residual")
+        )
+
+        # Check if residuals are within threshold
+        residuals_mean = segment_group_["residual"].abs().mean()
+
+        if residuals_mean < residual_threshold:
+            segment_group_ = segment_group_.with_columns(
+                pl.col("moving_avg_temp").alias("moving_avg")
+            )
         else:
-            segment_group_["moving_avg"] = flowrates.values
-        result_frames.append(segment_group_.reset_index())
+            segment_group_ = segment_group_.with_columns(pl.col("flowrate").alias("moving_avg"))
 
-    filtered_df = pd.concat(result_frames, ignore_index=True)
+        result_frames.append(segment_group_.drop(["moving_avg_temp", "residual"]))
 
+    filtered_df = pl.concat(result_frames, how="diagonal")
+
+    # Create filtered flowdata list
     filtered_flowdata = [
         FlowData(
             phase_name=phase,
@@ -238,6 +257,6 @@ def segmentwise_timebased_moving_average(
             timestamp=row["timestamp"],
             segment=row["segment"],
         )
-        for _, row in filtered_df.iterrows()
+        for row in filtered_df.to_dicts()
     ]
     return filtered_flowdata

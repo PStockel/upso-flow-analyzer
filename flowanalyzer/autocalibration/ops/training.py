@@ -108,7 +108,7 @@ def load_embedding_references_op(
     # Convert to FlowData objects
     flow_data = {}
     for phase, filtered_reference_df in reference_dfs.items():
-        for _, row in filtered_reference_df.iterrows():
+        for row in filtered_reference_df.iter_rows(named=True):
             flow_data.setdefault(phase, []).append(
                 FlowData(
                     phase_name=phase,
