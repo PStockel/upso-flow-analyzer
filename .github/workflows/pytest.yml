@@ -35,7 +35,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: 🔐 Login to Azure
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -87,14 +87,14 @@ jobs:
 
       - name: 💬 Post Coverage Comment
         if: github.event_name == 'pull_request' && matrix.python-version == '3.13' && matrix.os == 'ubuntu-latest'
-        uses: marocchino/sticky-pull-request-comment@v2
+        uses: marocchino/sticky-pull-request-comment@v3
         with:
           header: coverage-report
           path: coverage-summary.md
 
       - name: 📤 Upload Coverage Data (Reference)
         if: matrix.python-version == '3.13' && matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-data
           path: results/coverage.json
@@ -103,7 +103,7 @@ jobs:
 
       - name: 📤 Upload HTML Report
         if: matrix.python-version == '3.13' && matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-html-report
           path: htmlcov/
