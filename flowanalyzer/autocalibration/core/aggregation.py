@@ -268,7 +268,6 @@ class AggregationParams(BaseParameters):
         for phase, phase_reference_item in reference_flowdata.items():
             reference_time = np.array([item.timestamp for item in phase_reference_item])
             reference_array = np.array([item.flowrate for item in phase_reference_item])
-            segment_ids = np.array([item.segment for item in phase_reference_item])
 
             estimation_time = np.array([item.timestamp for item in data[phase]])
             estimation_array = np.array([item.flowrate for item in data[phase]])
@@ -278,7 +277,6 @@ class AggregationParams(BaseParameters):
             timestamps_aggregated = []
             reference_aggregated = []
             outlier_scores_aggregated = []
-            segments_aggregated = []
 
             last_timestamp = reference_time[0] - self.separator_sampling_time
             for reference_idx, timestamp in enumerate(reference_time.reshape(-1)):
@@ -302,7 +300,6 @@ class AggregationParams(BaseParameters):
                         outlier_scores_aggregated.append(np.mean(outliers_section, axis=0))
                         timestamps_aggregated.append(timestamp)
                         reference_aggregated.append(reference_array[reference_idx])
-                        segments_aggregated.append(segment_ids[reference_idx])
 
                 last_timestamp = timestamp
 
@@ -311,7 +308,6 @@ class AggregationParams(BaseParameters):
                     phase_name=phase,
                     timestamp=timestamps_aggregated[idx],
                     flowrate=reference_aggregated[idx],
-                    segment=segments_aggregated[idx],
                 )
                 for idx in range(len(timestamps_aggregated))
             ]

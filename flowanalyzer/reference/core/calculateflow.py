@@ -13,7 +13,7 @@ from flowanalyzer.reference.core.constants import (
     STANDARD_VOLUME_UNITS,
     TIME_CONVERTERS,
 )
-from flowanalyzer.reference.core.schema import UNIX_TIME_COLUMN
+from flowanalyzer.reference.core.schema import FLOWRATE_COLUMN, UNIX_TIME_COLUMN, VOLUME_COLUMN
 from flowanalyzer.reference.core.standardize import _convert_volume_unit
 
 
@@ -35,7 +35,7 @@ def calculate_flow(
 
     for phase, phase_data in reference_data.items():
         volume_unit = STANDARD_VOLUME_UNITS.get(phase)
-        volume_column = f"volume_{STANDARD_VOLUME_UNITS[phase]}"
+        volume_column = f"{VOLUME_COLUMN}_{STANDARD_VOLUME_UNITS[phase]}"
         if volume_column in phase_data.columns:
             reference_data[phase] = calculate_flow_rate(
                 reference_data=phase_data.clone(),
@@ -130,7 +130,7 @@ def calculate_flow_rate(
         )
         ref_df = ref_df.with_columns(converted_volume.alias("volume_diff"))
 
-    flowrate_column = f"flowrate_{output_volume_unit}/{time_unit}"
+    flowrate_column = f"{FLOWRATE_COLUMN}_{output_volume_unit}/{time_unit}"
 
     mask = (pl.col("unix_timestamp_diff") >= min_interval_seconds) & (
         pl.col("unix_timestamp_diff") <= max_interval_seconds

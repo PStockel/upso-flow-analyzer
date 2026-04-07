@@ -4,6 +4,8 @@ from collections.abc import Callable
 
 import polars as pl
 
+NULL_VALUES = ["null", "NULL", "Null", "nan", "NaN", "NAN", "NA", "N/A", "n/a", ""]
+
 STANDARD_TIMEZONE: str = "utc"
 
 STANDARD_VOLUME_UNITS: dict[str, str] = {"gas": "mcf", "oil": "bbl", "water": "bbl"}

@@ -29,15 +29,16 @@ from sandbox.evaluation_andrey.config_params import (
     SEPARATOR_SAMPLING_INTERVAL_MAX,
 )
 
-def load_data_interval(reference_path, reference_id, sensor_data_path, sensor_id,
+def load_data_interval(reference_path, field_id, separator_id, well_id, sensor_data_path, sensor_id,
                 experiment_id, start_time, stop_time):
 
 
     
-    data_path = get_joined_path(reference_path, [reference_id])
+    data_path = get_joined_path(reference_path, [field_id, "separators", separator_id])
     reference_storage = create_data_storage(data_path)
     reference_config = LoadReferencesConfig(
-        reference_file_pattern="Foster",
+        file_extension=".parquet",
+        separator_id=separator_id
     )
 
     data_path = get_joined_path(sensor_data_path, [sensor_id, experiment_id])
@@ -104,69 +105,7 @@ def load_data_interval(reference_path, reference_id, sensor_data_path, sensor_id
     return emb_timestamps, emb,oil_flow, water_flow, gas_flow
 
 
-def load_dataset(data_folder, emb_file, ref_file) :
 
-
-    # Create data storage
-    benchmark_storage = create_data_storage(data_folder)
-
-
-
-    print("\n" + "="*70)
-    print("LOADING EMBEDDINGS")
-    print("="*70)
-
-    emb_timestamps, emb= load_embeddings_fa(benchmark_storage, emb_file)
-
-
-    # Calculate flowmeter measurement interval
-    time_diffs = np.diff(emb_timestamps)
-    outlier_threshold = np.mean(time_diffs) + np.std(time_diffs)
-    outlier_indices = np.where(time_diffs > outlier_threshold)[0]
-    cleaned_time_diffs = np.delete(time_diffs, outlier_indices)
-    flowmeter_interval = (stats.mode(cleaned_time_diffs, keepdims=True).mode[0] 
-                        if len(cleaned_time_diffs) > 0 else 1.0)
-    print(f"\nFlowmeter measurement interval: {flowmeter_interval:.2f} s")
-
-    print("\n" + "="*70)
-    print("LOADING AND FILTERING FLOW DATA")
-    print("="*70)
-    print(f"Separator sampling interval filter: {SEPARATOR_SAMPLING_INTERVAL_MIN}s "
-        f"- {SEPARATOR_SAMPLING_INTERVAL_MAX}s")
-
-    # Load raw oil and water data first
-        # Apply time correction from config
-    print("\nLoading raw phase data...")
-    oil_timestamps, oil_flow = load_reference_dataset(benchmark_storage, 
-                                                                    ref_file, 'oil') 
-    water_timestamps, water_flow = load_reference_dataset(benchmark_storage, 
-                                                                        ref_file, 'water')
-    gas_timestamps, gas_flow = load_reference_dataset(benchmark_storage, 
-                                                                    ref_file, 'gas')
-
-    oil_flow = preprocess_reference_data(
-        oil_timestamps, oil_flow, emb_timestamps, flowmeter_interval,
-        time_correction=SEPARATOR_TIME_CORRECTION_OIL,
-        interval_min=SEPARATOR_SAMPLING_INTERVAL_MIN,
-        interval_max=SEPARATOR_SAMPLING_INTERVAL_MAX,
-        time_shift_seconds=0,
-    )
-    water_flow = preprocess_reference_data(
-        water_timestamps, water_flow, emb_timestamps, flowmeter_interval,
-        time_correction=SEPARATOR_TIME_CORRECTION_WATER,
-        interval_min=SEPARATOR_SAMPLING_INTERVAL_MIN,
-        interval_max=SEPARATOR_SAMPLING_INTERVAL_MAX,
-        time_shift_seconds=0)
-    gas_flow = preprocess_reference_data(
-        gas_timestamps, gas_flow, emb_timestamps, flowmeter_interval,
-        time_correction=SEPARATOR_TIME_CORRECTION_GAS,
-        interval_min=SEPARATOR_SAMPLING_INTERVAL_MIN,
-        interval_max=SEPARATOR_SAMPLING_INTERVAL_MAX,
-        time_shift_seconds=0)
-    
-    
-
-    return emb_timestamps, emb, oil_flow, water_flow, gas_flow
 
 def load_flowdata_from_hdf5_file(
     flowdata_file: DataFile

@@ -37,7 +37,7 @@ class ReferencePreprocessingConfig(Config):
     max_time_diff: float = 25 * 60  # in seconds
     mad_outlier_threshold: float = 3.0  # Deviation threshold in MAD units to classify a outlier.
     apply_moving_average: bool = True
-    filter_window_duration: int = 4 * 60 * 60  # in seconds
+    moving_average_duration: int = 4 * 60 * 60  # in seconds
 
 
 class AggregationConfig(Config):

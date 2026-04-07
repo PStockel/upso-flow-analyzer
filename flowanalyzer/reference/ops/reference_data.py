@@ -131,6 +131,7 @@ def assign_wells_to_reference_op(
     Returns:
         Dictionary of reference data groups enriched with well assignments.
     """
+
     context.log.info("Assigning wells to reference data based on well test information.")
     reference_well_assigned = {
         separator_name: assign_wells_to_reference(

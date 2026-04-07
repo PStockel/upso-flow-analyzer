@@ -62,6 +62,38 @@ def detect_temporal_outliers(time: list | np.ndarray, threshold: float = 25 * 60
     return outliers
 
 
+def _get_segments(well_ids: list | np.ndarray) -> np.ndarray:
+    """
+    Assign segment IDs to consecutive runs of the same value (including None).
+
+    Each time a value changes from the previous element, a new segment begins
+    with an incremented integer ID.
+
+    Args:
+        well_ids: List of well IDs or None values to segment.
+
+    Returns:
+        Array of integer segment IDs, same length as input.
+
+    Example:
+        _get_segments(['A', 'A', None, None, 'B', 'B', 'A'])
+        array([0, 0, 1, 1, 2, 2, 3])
+    """
+    if not well_ids:
+        return np.array([], dtype=int)
+
+    # Create a series to detect changes
+    series = pl.Series(well_ids)
+
+    # Detect where value changes from previous row
+    changes = series != series.shift(1)
+
+    # Cumulative sum of changes gives segment IDs
+    segment_ids = changes.cum_sum() - 1
+
+    return segment_ids.to_numpy().astype(int)
+
+
 def remove_outliers_from_reference(
     flowdata_list: list[FlowData],
     max_time_diff: float,
@@ -83,18 +115,11 @@ def remove_outliers_from_reference(
         list[FlowData]: List of Flow data without flow or time outliers
     """
 
-    segment_ids = [flowdata.segment for flowdata in flowdata_list]
-    if np.any(None in segment_ids or -1 in segment_ids):
-        if logger:
-            logger.warning(
-                "Some reference FlowData objects do not have valid segment IDs assigned. "
-                "Skipping outlier detection."
-            )
-        return flowdata_list
-
     flowrate_arrays = np.array([flowdata.flowrate for flowdata in flowdata_list])
     timestamp_arrays = np.array([flowdata.timestamp for flowdata in flowdata_list])
-    segment_ids = np.array([flowdata.segment for flowdata in flowdata_list])
+    well_ids = [flowdata.well_id for flowdata in flowdata_list]
+
+    segment_ids = _get_segments(well_ids)
 
     average_time_diff = np.median(np.diff(np.sort(timestamp_arrays)))
     if max_time_diff < average_time_diff:
@@ -127,7 +152,7 @@ def filter_reference(
     max_time_diff: float,
     mad_outlier_threshold: float,
     apply_moving_average: bool,
-    filter_window_duration: float,
+    moving_average_duration: float,
     logger: Logger | None,
 ) -> list[FlowData]:
     """
@@ -144,7 +169,7 @@ def filter_reference(
             outlier.
         apply_moving_average (bool): Whether to apply a segment-wise time-based moving average
             filter.
-        filter_window_duration (float): Duration of the window for segment-wise low-pass filtering
+        moving_average_duration (float): Duration of the window for segment-wise low-pass filtering
             in seconds.
         logger (Logger | None): Logger for warning messages.
     Returns:
@@ -163,9 +188,12 @@ def filter_reference(
     if apply_moving_average:
         flowdata_list = segmentwise_timebased_moving_average(
             flowdata_list=flowdata_list,
-            filter_window_duration=filter_window_duration,
+            filter_window_duration=moving_average_duration,
             logger=logger,
         )
+
+    if not flowdata_list:
+        raise ValueError("All reference data points were filtered out as outliers.")
 
     return flowdata_list
 
@@ -194,10 +222,16 @@ def segmentwise_timebased_moving_average(
 
     flowrate_arrays = np.array([flowdata.flowrate for flowdata in flowdata_list])
     timestamp_arrays = np.array([flowdata.timestamp for flowdata in flowdata_list])
-    segment_ids = np.array([flowdata.segment for flowdata in flowdata_list])
+    well_ids = [flowdata.well_id for flowdata in flowdata_list]
+    segment_ids = _get_segments(well_ids)
 
     df = pl.DataFrame(
-        {"flowrate": flowrate_arrays, "timestamp": timestamp_arrays, "segment": segment_ids}
+        {
+            "flowrate": flowrate_arrays,
+            "timestamp": timestamp_arrays,
+            "well_id": well_ids,
+            "segment": segment_ids,
+        }
     )
 
     df = df.sort(["segment", "timestamp"])
@@ -255,7 +289,7 @@ def segmentwise_timebased_moving_average(
             phase_name=phase,
             flowrate=row["moving_avg"],
             timestamp=row["timestamp"],
-            segment=row["segment"],
+            well_id=row["well_id"],
         )
         for row in filtered_df.to_dicts()
     ]

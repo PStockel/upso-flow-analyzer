@@ -33,7 +33,6 @@ from flowanalyzer.autocalibration.core.reference_filtering import filter_referen
 from flowanalyzer.autocalibration.core.temperature_correction import (
     TemperatureCorrectionModel,
 )
-from flowanalyzer.autocalibration.core.well_filtering import filter_for_wells
 from flowanalyzer.automation.decorators import (
     with_mlflow_config_saving,
     with_mlflow_parameter_saving,
@@ -54,8 +53,9 @@ from flowanalyzer.model.versioning import (
     log_abstract_model,
     log_dagster_run_config,
 )
+from flowanalyzer.reference.core.schema import FLOWRATE_WITH_UNIT_COLUMN, UNIX_TIME_COLUMN
 from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
-from flowanalyzer.utils.filenames import Dirnames, Jobnames
+from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.mlflowutils import get_measurement_names_from_embedding_model_run_id
 
 
@@ -86,24 +86,18 @@ def load_embedding_references_op(
     start_time = min(timestamps) - 10 * 60  # 10 min buffer
     stop_time = max(timestamps) + 10 * 60  # 10 min buffer
 
-    sub_directory = Path(*[Jobnames.preprocess_reference, Dirnames.cleaned_reference])
+    sub_directory = Path(*["separators", config.separator_id, Dirnames.cleaned_reference])
 
     reference_dfs = load_cleaned_reference_dataframe_from_file(
         data_storage=context.resources.reference_output_storage,
         sub_directory=sub_directory,
         file_pattern=config.filter_str,
         file_extension=config.file_extension,
+        well_id=config.well_id,
         time_of_first_measurement=start_time,
         time_of_last_measurement=stop_time,
         logger=context.log,
     )
-
-    if config.apply_well_filter:
-        reference_dfs = filter_for_wells(
-            reference_data=reference_dfs,
-            min_flowrate_per_phase=config.min_flowrate_per_phase,
-            max_flowrate_per_phase=config.max_flowrate_per_phase,
-        )
 
     # Convert to FlowData objects
     flow_data = {}
@@ -112,9 +106,8 @@ def load_embedding_references_op(
             flow_data.setdefault(phase, []).append(
                 FlowData(
                     phase_name=phase,
-                    timestamp=float(row["unix_timestamp"]),
-                    flowrate=float(row["flowrate"]),
-                    segment=int(row.get("segment", -1)),
+                    timestamp=float(row[UNIX_TIME_COLUMN]),
+                    flowrate=float(row[FLOWRATE_WITH_UNIT_COLUMN]),
                 )
             )
 
@@ -131,7 +124,7 @@ def filter_embedding_references_op(
     embedding_references: dict[str, list[FlowData]],
     config: ReferencePreprocessingConfig,
 ) -> dict[str, list[FlowData]]:
-    """Filter reference data by removing outliers and applying moving average.
+    """Filter reference data by removing outliers.
 
     Args:
         context: Dagster op execution context.
@@ -150,7 +143,7 @@ def filter_embedding_references_op(
             max_time_diff=config.max_time_diff,
             mad_outlier_threshold=config.mad_outlier_threshold,
             apply_moving_average=config.apply_moving_average,
-            filter_window_duration=config.filter_window_duration,
+            moving_average_duration=config.moving_average_duration,
             logger=context.log,
         )
 

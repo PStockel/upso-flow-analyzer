@@ -2,10 +2,15 @@
 This module defines fixed output column names used in the process data processing.
 """
 
+from flowanalyzer.reference.core.constants import STANDARD_FLOWRATE_UNIT
+
 PHASE_LIST: list[str] = ["water", "oil", "gas"]
 
 WELL_PRESSURES: list[str] = ["casing_press", "tubing_press", "downhole_press", "flowline_press"]
 
+FLOWRATE_COLUMN: str = "flowrate"
+VOLUME_COLUMN: str = "volume"
+FLOWRATE_WITH_UNIT_COLUMN: str = f"{FLOWRATE_COLUMN}_{STANDARD_FLOWRATE_UNIT}"
 
 PRODUCTION_COLUMNS: dict[str, str] = {
     "oil": "oil_production",
@@ -23,6 +28,8 @@ SEPARATOR_NAME_COLUMN: str = "separator_name"
 TIME_COLUMN: str = "time"
 UNIX_TIME_COLUMN: str = "unix_timestamp"
 TIME_COLUMNS: list[str] = [TIME_COLUMN, UNIX_TIME_COLUMN]
+
+SOURCE_FILE_COLUMN: str = "source_file"
 
 WELLTEST_START_TIME_COLUMN: str = "start_time"
 WELLTEST_STOP_TIME_COLUMN: str = "stop_time"

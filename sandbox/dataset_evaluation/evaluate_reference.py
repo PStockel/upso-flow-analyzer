@@ -5,7 +5,6 @@ Script to evaluate dataset with embeddings and separator reference data.
 import os
 from datetime import datetime, timezone
 
-import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -17,27 +16,23 @@ from sandbox.dataset_evaluation.ops.data import (
     load_reference_data,
 )
 from sandbox.dataset_evaluation.ops.utils import get_datetime
-
-
+import matplotlib.dates as mdates
 
 if __name__ == "__main__":
-    sensor_id = "rofm-n01-0006"
-    experiment_id = "LCU_Foster_Separator_801"  # "LCU_Foster_2_28H"
-    separator_id = "LCU_Foster_Separator_801"
 
-    input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
+    field_id = "LCU_Foster"
+    separator_name = "LCU_Foster_Separator_801"
+
     reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
 
     filtered_reference = True
 
-    start_time = "2025-10-01 00:00:00"
-    stop_time = "2025-12-01 00:00:00"
+    start_time = "2026-02-01 00:00:00"
+    stop_time = "2026-04-06 00:00:00"
 
-    data_path = get_joined_path(reference_output_base_path, [separator_id])
+    data_path = get_joined_path(reference_output_base_path, [field_id,"separators", separator_name])
     reference_storage = create_data_storage(data_path)
-    reference_config = LoadReferencesConfig(
-        filter_str="Foster",
-    )
+    reference_config = LoadReferencesConfig()
 
     start_time = (
         datetime.strptime(start_time, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).timestamp()

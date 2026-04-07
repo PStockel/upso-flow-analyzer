@@ -10,12 +10,21 @@ from scipy import interpolate
 from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.reference.core.schema import PHASE_LIST, TIME_COLUMN
+from flowanalyzer.reference.core.constants import STANDARD_FLOWRATE_UNIT
+from flowanalyzer.reference.core.schema import (
+    FLOWRATE_COLUMN,
+    PHASE_LIST,
+    SOURCE_FILE_COLUMN,
+    TIME_COLUMN,
+    UNIX_TIME_COLUMN,
+    WELL_NAME_COLUMN,
+)
 from flowanalyzer.utils.polarsutils import (
     get_time_range_tag,
 )
 
 
+# TODO: Load data for single well
 def load_cleaned_reference_from_file(
     data_storage: DataStorage,
     file_pattern: str,
@@ -65,7 +74,7 @@ def load_cleaned_reference_from_file(
     flow_data = {}
     for phase, separator_df in separator_dfs.items():
         # Check for null flowrate values and raise error if found
-        null_mask = separator_df["flowrate"].is_null()
+        null_mask = separator_df[f"{FLOWRATE_COLUMN}_{STANDARD_FLOWRATE_UNIT}"].is_null()
         null_count = null_mask.sum()
         total_count = len(separator_df)
 
@@ -78,15 +87,14 @@ def load_cleaned_reference_from_file(
             )
 
         # Vectorized approach: extract columns and create FlowData objects
-        timestamps = separator_df["unix_timestamp"].to_list()
-        flowrates = separator_df["flowrate"].to_list()
-        source_files = separator_df["source_file"].to_list()
-
-        # Handle segment column with default value
-        if "segment" in separator_df.columns:
-            segments = separator_df["segment"].fill_null(-1).to_list()
-        else:
-            segments = [-1] * len(separator_df)
+        timestamps = separator_df[UNIX_TIME_COLUMN].to_list()
+        flowrates = separator_df[f"{FLOWRATE_COLUMN}_{STANDARD_FLOWRATE_UNIT}"].to_list()
+        source_files = separator_df[SOURCE_FILE_COLUMN].to_list()
+        well_ids = (
+            separator_df[WELL_NAME_COLUMN].to_list()
+            if WELL_NAME_COLUMN in separator_df.columns
+            else [None] * len(separator_df)
+        )
 
         for i in range(len(timestamps)):
             flow_data.setdefault(phase, []).append(
@@ -94,8 +102,8 @@ def load_cleaned_reference_from_file(
                     phase_name=phase,
                     timestamp=float(timestamps[i]),
                     flowrate=float(flowrates[i]),
-                    source_file=source_files[i],
-                    segment=int(segments[i]),
+                    source_file=DataFile(storage=data_storage, filepath=source_files[i]),
+                    well_id=well_ids[i],
                 )
             )
 
@@ -107,6 +115,7 @@ def load_cleaned_reference_dataframe_from_file(
     file_pattern: str,
     time_of_first_measurement: float,
     time_of_last_measurement: float,
+    well_id: str | None = None,
     file_extension: str = ".csv",
     sub_directory: str | Path = "",
     logger: logging.Logger | None = None,
@@ -121,7 +130,7 @@ def load_cleaned_reference_dataframe_from_file(
         time_of_first_measurement (float): Start time for filtering the data (unix).
         time_of_last_measurement (float): End time for filtering the data (unix).
         logger (logging.Logger): Logger for logging information.
-
+        well_id (str | None): Well ID for filtering the data.
     Returns:
         dict[str, pl.DataFrame]: Dictionary containing DataFrames for each phase.
             The keys are the phase names (e.g., "water", "gas").
@@ -143,6 +152,7 @@ def load_cleaned_reference_dataframe_from_file(
                 reference_files=phase_file_list,
                 start_time=time_of_first_measurement,
                 stop_time=time_of_last_measurement,
+                well_id=well_id,
             )
 
     return separator_dfs
@@ -152,6 +162,7 @@ def get_separator_dataframe_in_timerange(
     reference_files: list[DataFile],
     start_time: float,
     stop_time: float,
+    well_id: str | None = None,
 ) -> pl.DataFrame:
     """
     Get the reference phase data in a specified time range.
@@ -163,6 +174,7 @@ def get_separator_dataframe_in_timerange(
         reference_files (List[DataFile]): List of reference files to read.
         start_time (float): Start time for filtering the data (unix).
         stop_time (float): End time for filtering the data (unix).
+        well_id (str | None): Well ID for filtering the data.
 
     Returns:
         list[FlowData]: List FlowData objects for given phase.
@@ -181,10 +193,14 @@ def get_separator_dataframe_in_timerange(
                 )
 
             df_section = separator_data_df.filter(
-                (pl.col("unix_timestamp") >= start_time) & (pl.col("unix_timestamp") < stop_time)
+                (pl.col(UNIX_TIME_COLUMN) >= start_time) & (pl.col(UNIX_TIME_COLUMN) < stop_time)
             )
             df_section = df_section.with_columns(
-                pl.lit(str(reference_file.filepath)).alias("source_file")
+                pl.lit(str(reference_file.filepath)).alias(SOURCE_FILE_COLUMN)
+            )
+
+            df_section = (
+                df_section.filter(pl.col(WELL_NAME_COLUMN) == well_id) if well_id else df_section
             )
 
             filtered_df = pl.concat(
@@ -348,32 +364,6 @@ def _interpolate_flowrates(
         ) from error
 
 
-def _interpolate_segments(
-    reference_times: list[float],
-    reference_segments: list[int | None],
-    target_timestamps: np.ndarray,
-) -> np.ndarray:
-    """
-    Interpolate segment IDs to target timestamps using nearest-neighbor interpolation.
-
-    Args:
-        reference_times: Original timestamps from the reference data.
-        reference_segments: Original segment IDs.
-        target_timestamps: Target timestamps to interpolate to.
-
-    Returns:
-        Array of interpolated segment IDs.
-    """
-    interpolator = interpolate.interp1d(
-        x=np.squeeze(reference_times),
-        y=np.squeeze(reference_segments),
-        kind="nearest",
-        bounds_error=False,
-        fill_value="extrapolate",
-    )
-    return interpolator(target_timestamps)
-
-
 def interpolate_reference_data(
     reference_flowdata: dict[str, list[FlowData]],
     separator_sampling_time: float,
@@ -385,7 +375,7 @@ def interpolate_reference_data(
     1. Computes the overlapping time range across all phases
     2. Generates common timestamps at the specified sampling interval
     3. Filters out timestamps not covered by all phases
-    4. Interpolates flowrates and segments to the common time base
+    4. Interpolates flowrates to the common time base
 
     Args:
         reference_flowdata: Dictionary of FlowData objects indexed by phase.
@@ -419,19 +409,12 @@ def interpolate_reference_data(
     for phase, flowdata_list in reference_flowdata.items():
         reference_times = [flowdata.timestamp for flowdata in flowdata_list]
         reference_flowrates = np.array([flowdata.flowrate for flowdata in flowdata_list])
-        reference_segments = [flowdata.segment for flowdata in flowdata_list]
 
         interpolated_flowrates = _interpolate_flowrates(
             reference_times=reference_times,
             reference_flowrates=reference_flowrates,
             target_timestamps=common_reference_time,
             phase=phase,
-        )
-
-        interpolated_segments = _interpolate_segments(
-            reference_times=reference_times,
-            reference_segments=reference_segments,
-            target_timestamps=common_reference_time,
         )
 
         # Create new FlowData objects with interpolated values
@@ -441,7 +424,6 @@ def interpolate_reference_data(
                 phase_name=phase,
                 timestamp=common_reference_time[idx],
                 flowrate=interpolated_flowrates[idx],
-                segment=interpolated_segments[idx],
             )
             for idx in range(len(common_reference_time))
         ]

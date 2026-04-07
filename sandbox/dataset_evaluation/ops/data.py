@@ -22,7 +22,7 @@ from flowanalyzer.data.sensor.file import collect_sensor_files
 from flowanalyzer.data.temperature.openmeteo_temperature import fetch_temperature_data_from_api
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.data.flow.feature import Feature, load_features_for_embedding_file
-from flowanalyzer.reference.core.constants import PHASE_LIST
+from flowanalyzer.reference.core.schema import PHASE_LIST
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
@@ -354,7 +354,7 @@ def load_reference_data(
         dict[str, list[FlowData]]: The loaded reference data.
     """
 
-    directory = Path(*[Jobnames.preprocess_reference, Dirnames.cleaned_reference])
+    directory = Path(*[ Dirnames.cleaned_reference])
 
     phase_reference = load_cleaned_reference_from_file(
         data_storage=reference_storage,
@@ -370,6 +370,16 @@ def load_reference_data(
         f"{Path(*[reference_storage.base_path, directory])!s} "
         f"with file pattern {config.filter_str!r}."
     )
+
+    if config.well_id:
+        phase_reference = {
+            phase: [ref for ref in refs if ref.well_id == config.well_id]
+            for phase, refs in phase_reference.items()
+        }
+        print(
+            f"Filtered reference data for well_id {config.well_id!r}. "
+            f"Remaining reference data count: {sum(len(refs) for refs in phase_reference.values())}."
+        )
     return phase_reference
 
 

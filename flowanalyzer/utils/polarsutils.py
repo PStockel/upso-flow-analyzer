@@ -10,6 +10,7 @@ import pandas as pd
 import polars as pl
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.reference.core.constants import NULL_VALUES
 
 
 def load_tabular_file(
@@ -166,11 +167,16 @@ def _load_tabular_file_to_dataframe(
                 raise ValueError(f"No sheets found in {filepath}")
 
             sheet_name = sheet_names[0]
-            df_pandas = _parse_single_sheet(file, sheet_name, header)
+            df_pandas = _parse_single_sheet(file, sheet_name, header, na_values=NULL_VALUES)
             df = pl.from_pandas(df_pandas)
 
         elif suffix == ".csv":
-            df = pl.read_csv(file, has_header=True, skip_rows=header[0] if header else 0)
+            df = pl.read_csv(
+                file,
+                has_header=True,
+                skip_rows=header[0] if header else 0,
+                null_values=NULL_VALUES,
+            )
 
         elif suffix == ".parquet":
             df = pl.read_parquet(file)
@@ -185,6 +191,7 @@ def _parse_single_sheet(
     bio: io.BytesIO,
     sheet_name: str,
     header: list[int] | None,
+    na_values: list[str] | None = None,
 ) -> pd.DataFrame:
     """
     Reads a specific sheet from an Excel file with header detection if header is not provided.
@@ -195,6 +202,7 @@ def _parse_single_sheet(
         bio: BytesIO buffer containing Excel file.
         sheet_name: Name of the sheet to read.
         header: Header row indices, or None for auto-detection.
+        na_values: List of strings to recognize as null values.
 
     Returns:
         A pandas DataFrame.
@@ -203,14 +211,28 @@ def _parse_single_sheet(
     bio.seek(0)
 
     if header is not None:
-        df = pd.read_excel(bio, sheet_name=sheet_name, header=header, engine="openpyxl")
+        df = pd.read_excel(
+            bio,
+            sheet_name=sheet_name,
+            header=header,
+            engine="openpyxl",
+            na_values=na_values,
+            keep_default_na=True,
+        )
     else:
         raw_df = pd.read_excel(bio, sheet_name=sheet_name, header=None, engine="openpyxl")
         detected = _auto_detect_header_rows(raw_df)
 
         if detected:
             bio.seek(0)
-            df = pd.read_excel(bio, sheet_name=sheet_name, header=detected, engine="openpyxl")
+            df = pd.read_excel(
+                bio,
+                sheet_name=sheet_name,
+                header=detected,
+                engine="openpyxl",
+                na_values=na_values,
+                keep_default_na=True,
+            )
         else:
             df = raw_df
 

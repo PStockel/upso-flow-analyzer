@@ -13,7 +13,6 @@ from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.flow.reference import interpolate_reference_data
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.reference.core.constants import CONVERTERS, SCALAR_FACTORS
 
 
 def moving_std(signal: np.ndarray, window_length: int) -> np.ndarray:
@@ -236,46 +235,6 @@ def save_data_to_csv(data_storage: DataStorage, file_path: str, data: dict[str, 
             data_storage.put(file_path, buffer)
     print(f"Data saved to {data_storage.base_path}/{file_path}")
 
-
-def convert_unit(array: np.ndarray, old_unit: str, new_unit: str) -> np.ndarray:
-    """Apply a conversion to a numeric series, using scalar or custom converters."""
-    ou, nu = old_unit.lower(), new_unit.lower()
-
-    series = pd.Series(array)
-    if ou == nu:
-        return series.to_numpy()
-
-    key = (ou, nu)
-    if key in CONVERTERS:
-        return CONVERTERS[key](series)
-
-    factor = SCALAR_FACTORS.get(key)
-    if factor is not None:
-        return (series.astype(float) * factor).to_numpy()
-
-    # Handle simple rate conversions like 'bbl/day' -> 'm3/day' by splitting volume part
-    if "/" in ou and "/" in nu:
-        vol_old, per_old = ou.split("/", 1)
-        vol_new, per_new = nu.split("/", 1)
-        key = (vol_old, vol_new)
-        if key in CONVERTERS:
-            series = CONVERTERS[key](series)
-        elif key in SCALAR_FACTORS:
-            f = SCALAR_FACTORS.get((vol_old, vol_new))
-            if f is not None:
-                series = series.astype(float) * f
-
-        if per_old == "d" and per_new == "h":
-            return (series.astype(float) * 24).to_numpy()
-        elif per_old == "h" and per_new == "d":
-            return (series.astype(float) / 24).to_numpy()
-        elif per_old == per_new:
-            return series.astype(float).to_numpy()
-        
-
-
-
-    return series.to_numpy()
 
 def combine_to_liquid(
     reference_data: dict[str, list[FlowData]], separator_sampling_time: int = 900

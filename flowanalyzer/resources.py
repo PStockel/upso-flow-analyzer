@@ -97,7 +97,7 @@ class ReferenceOutputStorageConfig(ResourceConfig):
     """Configuration for reference data storage."""
 
     reference_out_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["reference_output_storage"])
-    separator_id: str = "LCU_Foster_Separator_801"
+    field_id: str = "LCU_Foster"
 
 
 class ExportStorageConfig(ResourceConfig):
@@ -194,7 +194,7 @@ def reference_output_storage(context: InitResourceContext) -> DataStorage:
     data_path = get_joined_path(
         config.reference_out_base_path,
         [
-            config.separator_id,
+            config.field_id,
         ],
     )
     storage = create_data_storage(data_path)

@@ -67,24 +67,24 @@ def load_welltest_files(
             - polars DataFrame with the well test data
             - dictionary with well test units for oil, water, and gas
     """
-
-    welltest_files = collect_files(
-        data_storage=reference_storage,
-        sub_directory=Dirnames.cleaned_welltest,
-        filter_str="welltest",
-        file_extension=".parquet",
-        logger=logger,
-    )
-
-    if welltest_files:
-        if logger:
-            logger.info(f"Found welltest report with filename {welltest_files[0]} ")
-    else:
+    try:
+        welltest_files = collect_files(
+            data_storage=reference_storage,
+            sub_directory=Dirnames.cleaned_welltest,
+            filter_str="welltest",
+            file_extension=".parquet",
+            logger=logger,
+        )
+    except FileNotFoundError:
         if logger:
             logger.warning(
                 "No existing welltest report found. Returning empty DataFrame and units."
             )
         return pl.DataFrame(), {}
+
+    if logger:
+        logger.info(f"Found welltest report with filename {welltest_files[0]} ")
+
     if len(welltest_files) > 1:
         logger.warning(
             f"Multiple welltest files found ({len(welltest_files)}). "
@@ -239,11 +239,17 @@ def _align_separator_names_with_field_mapping(
 
     # Log warnings for unmatched separators
     if unmatched_separators:
+        rows_before = len(aligned_df)
         for separator_name in sorted(unmatched_separators):
             logger.warning(
                 f"Could not find matching field mapping for separator: '{separator_name}'. "
-                f"Available partial names: {list(partial_to_standard.keys())}"
+                f"Available partial names: {list(partial_to_standard.keys())}. "
+                f"Removing rows with this separator."
             )
+        # Filter out rows with unmatched separator names
+        aligned_df = aligned_df.filter(~pl.col(SEPARATOR_NAME_COLUMN).is_in(unmatched_separators))
+        rows_removed = rows_before - len(aligned_df)
+        logger.info(f"Removed {rows_removed} rows with unmatched separator names")
 
     # Apply the renaming
     if rename_mapping:

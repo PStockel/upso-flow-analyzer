@@ -31,16 +31,18 @@ class FlowData(BaseModel):
     source_file: DataFile | None = Field(
         None, description="DataFile object representing the source file"
     )
+    well_id: str | None = Field(
+        None, description="Well ID associated with the flow data, if available"
+    )
+    segment_id: int | None = Field(
+        None, description="Segment ID for the flow data point, if applicable"
+    )
     outlier_score: float = Field(
         0.0,
         description=(
             "Outlier flag for the flow rate."
             " Smaller than 0 if embedding was not represented in training set"
         ),
-    )
-    segment: int | None = Field(
-        None,
-        description="Segment ID the flow data point belongs to, -1 if input data was not segmented",
     )
 
     @field_validator("flowrate")
@@ -110,12 +112,6 @@ def load_flowdata_from_file(
         flowrates = df["flowrate"].to_numpy()
         outlier_scores = df["outlier_score"].to_numpy()
 
-        # Get segment column if it exists, otherwise use -1 as default
-        if "segment" in df.columns:
-            segment_ids = df["segment"].to_numpy()
-        else:
-            segment_ids = [-1] * len(df)
-
         flowdata = [
             FlowData(
                 phase_name=phase,
@@ -123,7 +119,6 @@ def load_flowdata_from_file(
                 flowrate=flowrates[idx],
                 source_file=flowdata_file,
                 outlier_score=outlier_scores[idx],
-                segment=segment_ids[idx],
             )
             for idx in range(len(timestamps))
         ]

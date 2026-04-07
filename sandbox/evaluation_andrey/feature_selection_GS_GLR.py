@@ -20,7 +20,6 @@ from sklearn.manifold import TSNE
 from sandbox.evaluation_andrey.utils_common import (
     integrate_embeddings,
     load_data_interval,
-    load_dataset, 
     pair_oil_water_measurements,
     print_section_header
 )
@@ -33,31 +32,20 @@ from sandbox.evaluation_andrey.config_params import N_GS_COMPONENTS
 
 SAVE_FEATURES = False  # Set to True to save reduced features and model
 SAVE_FIGURE = False  # Set to True to save the comparison figure
-LOAD_DATASET = False  # Set to True to load composed dataset; False to load data interval 
 
-# Data folder
-DATA_FOLDER = './data/benchmark_datasets/benchmark_july25'
-# Load embeddings for both train and test
-emb_train_file = 'train_embeddings.hdf5'
-emb_test_file = 'test_embeddings.hdf5'
-reference_train_file = 'train_reference_data.hdf5'
-reference_test_file = 'test_reference_data.hdf5'
 
 # Define sensor, separator IDs and interval for which data should be loaded
 sensor_id = "rofm-n01-0006"
+field_id = "LCU_Foster"
 separator_id = "LCU_Foster_Separator_801"
-reference_id = "LCU_Foster_Separator_801"
+well_id = ""
 input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
 input_base_path = "az://results"
 reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
-start_time_train = "2025-10-01 00:00:00"
-stop_time_train = "2025-11-01 00:00:00"
-start_time_test = "2025-11-01 00:00:00"
-stop_time_test = "2025-12-01 00:00:00"
-
-
-
-
+start_time_train = "2026-01-20 00:00:00"
+stop_time_train = "2026-01-29 00:00:00"
+start_time_test = "2026-01-29 00:00:00"
+stop_time_test = "2026-04-06 00:00:00"
 
 
 # ============================================================================
@@ -68,34 +56,30 @@ print("\n" + "="*70)
 print("GRAM-SCHMIDT FEATURE REDUCTION FOR FLOW ANALYSIS")
 print("="*70)
 
-if LOAD_DATASET == True:
-    emb_train_timestamps, emb_train, oil_train, water_train, gas_train = load_dataset(
-        data_folder=DATA_FOLDER,
-        emb_file=emb_train_file,
-        ref_file=reference_train_file)
-    emb_test_timestamps, emb_test, oil_test, water_test, gas_test = load_dataset(
-        data_folder=DATA_FOLDER,
-        emb_file=emb_test_file,
-        ref_file=reference_test_file)
-else:
-    emb_train_timestamps, emb_train, oil_train, water_train, gas_train = load_data_interval(
-        reference_path=reference_output_base_path,
-        reference_id=reference_id,
-        sensor_data_path=input_base_path,
-        sensor_id=sensor_id,
-        experiment_id=separator_id,
-        start_time=start_time_train,
-        stop_time=stop_time_train
-    )
-    emb_test_timestamps, emb_test, oil_test, water_test, gas_test = load_data_interval(
-        reference_path=reference_output_base_path,
-        reference_id=reference_id,
-        sensor_data_path=input_base_path,
-        sensor_id=sensor_id,
-        experiment_id=separator_id,
-        start_time=start_time_test,
-        stop_time=stop_time_test
-    )
+
+emb_train_timestamps, emb_train, oil_train, water_train, gas_train = load_data_interval(
+    reference_path=reference_output_base_path,
+    field_id=field_id,
+    separator_id=separator_id,
+    well_id= well_id,
+    sensor_data_path=input_base_path,
+    sensor_id=sensor_id,
+    experiment_id=separator_id,
+    start_time=start_time_train,
+    stop_time=stop_time_train
+)
+emb_test_timestamps, emb_test, oil_test, water_test, gas_test = load_data_interval(
+    reference_path=reference_output_base_path,
+    field_id=field_id,
+    separator_id=separator_id,
+    well_id= well_id,
+    sensor_data_path=input_base_path,
+    sensor_id=sensor_id,
+    experiment_id=separator_id,
+    start_time=start_time_test,
+    stop_time=stop_time_test
+)
+
 # Pair oil and water to create liquid and ratio
 print("\nPairing oil and water measurements...")
 print("Train set:")
@@ -154,12 +138,6 @@ for phase in phases:
 # ANALYZE ORIGINAL FEATURE CORRELATIONS WITH FLOW
 # ============================================================================
 
-print("\n" + "="*70)
-print("ORIGINAL FEATURE CORRELATIONS WITH FLOW (TOP 10 PER PHASE)")
-print("="*70)
-print("NOTE: Correlations calculated on TRAINING DATA ONLY")
-print("="*70)
-
 original_correlations = {}
 
 for phase in phases:
@@ -168,11 +146,6 @@ for phase in phases:
     features = integrated_features_combined[phase][:train_size]
     flow_values = flow_values_combined[phase][:train_size]
     n_features = features.shape[1]
-    
-    print(f"\n{phase.upper()}:")
-    print("-" * 50)
-    print(f"{'Rank':<6} {'Feature Index':<15} {'Correlation':<20}")
-    print("-" * 50)
     
     # Calculate correlation for all features
     correlations = []
@@ -188,31 +161,14 @@ for phase in phases:
     
     # Store top 10
     original_correlations[phase] = correlations[:10]
-    
-    # Print top 10
-    for rank, (feat_idx, corr) in enumerate(correlations[:10], 1):
-        print(f"{rank:<6} {feat_idx:<15} {corr:+.6f}")
-    
-    print("-" * 50)
-    print(f"Total features analyzed: {len(correlations)}")
 
 # ============================================================================
 # APPLY GRAM-SCHMIDT FEATURE SELECTION TO EACH PHASE
 # ============================================================================
 
-print("\n" + "="*70)
-print("APPLYING GRAM-SCHMIDT FEATURE SELECTION")
-print("="*70)
-print(f"Configuration:")
-print(f"  Target components: {N_GS_COMPONENTS}")
-
 gs_results = {}
 
 for phase in phases:
-    print(f"\n{'='*70}")
-    print(f"Processing {phase.upper()}")
-    print(f"{'='*70}")
-    
     # Get train data only for feature selection
     train_size = train_sizes[phase]
     features_train = integrated_features_combined[phase][:train_size]
@@ -248,7 +204,7 @@ for phase in phases:
         'train_reduced': reduced_features_train,
         'test_reduced': reduced_features_test if len(features_test) > 0 else None
     }
-    
+
 # ============================================================================
 # SUMMARY - ORIGINAL vs GRAM-SCHMIDT FEATURES COMPARISON
 # ============================================================================
@@ -413,19 +369,16 @@ for phase in phases:
     # Calculate correlation of correlations (stability measure)
     if len(train_correlations) > 1:
         corr_of_corrs = np.corrcoef(
-            [abs(c) for c in train_correlations], 
-            [abs(c) for c in test_correlations]
+            [c for c in train_correlations], 
+            [c for c in test_correlations]
         )[0, 1]
-        print(f"Correlation stability (corr of |correlations|): {corr_of_corrs:.6f}")
-# ============================================================================
-# SAVE GRAM-SCHMIDT MODELS AND REDUCED FEATURES
-# ============================================================================
+        print(f"Correlation stability (corr of correlations): {corr_of_corrs:.6f}")
 
-if SAVE_FEATURES == True:
-
-    print("\n" + "="*70)
-    print("SAVING GRAM-SCHMIDT MODELS AND REDUCED FEATURES")
-    print("="*70)
+        
+if SAVE_FEATURES:
+    # ============================================================================
+    # SAVE GRAM-SCHMIDT MODELS AND REDUCED FEATURES
+    # ============================================================================
 
     for phase in phases:
         # Save Gram-Schmidt transformation data
@@ -435,7 +388,6 @@ if SAVE_FEATURES == True:
                 'transformation_data': gs_results[phase]['transformation_data'],
                 'n_components': N_GS_COMPONENTS
             }, f)
-        print(f"Saved Gram-Schmidt model: {model_filename}")
         
         # Save reduced features
         features_filename = f'gs_features_{phase}.npz'
@@ -446,69 +398,6 @@ if SAVE_FEATURES == True:
             flow_times=flow_times_combined[phase],
             train_size=train_sizes[phase]
         )
-        print(f"Saved reduced features: {features_filename}")
-
-# ============================================================================
-# SUMMARY - ORIGINAL vs GRAM-SCHMIDT FEATURES COMPARISON
-# ============================================================================
-
-print("\n" + "="*70)
-print("SUMMARY - ORIGINAL vs GRAM-SCHMIDT FEATURES COMPARISON")
-print("="*70)
-print("NOTE: Correlations calculated on TRAINING DATA ONLY")
-print("="*70)
-
-for phase in phases:
-    print(f"\n{phase.upper()}:")
-    print("=" * 70)
-    
-    # Get training data only for fair comparison
-    train_size = train_sizes[phase]
-    
-    # Calculate actual number of GS components
-    n_gs_components = gs_results[phase]['train_reduced'].shape[1]
-    
-    # Get original top 10 correlations for display
-    orig_top_10 = original_correlations[phase][:10]
-    
-    # Use TRAINING reduced features and flow values
-    reduced_features = gs_results[phase]['train_reduced']
-    flow_values = flow_values_combined[phase][:train_size]
-    
-    # Take first N GS components (up to 10)
-    gs_first_n = []
-    n_to_show = min(10, n_gs_components)
-    for i in range(n_to_show):
-        gs_values = reduced_features[:, i]
-        if np.std(gs_values) > 1e-10:
-            corr = np.corrcoef(flow_values, gs_values)[0, 1]
-            if not np.isnan(corr):
-                gs_first_n.append((i, corr))
-    
-    # Print table (top 10 original features vs first N GS components)
-    print(f"\n{'Rank':<6} {'Feature Index':<15} {'Correlation':<18} {'GS Index':<12} "
-          f"{'Correlation':<18}")
-    print("-" * 70)
-    
-    max_rows = max(len(orig_top_10), len(gs_first_n))
-    for i in range(max_rows):
-        rank = i + 1
-        
-        # Original features data
-        if i < len(orig_top_10):
-            feat_idx, corr = orig_top_10[i]
-            feat_str = f"{feat_idx:<15} {corr:+.6f}"
-        else:
-            feat_str = f"{'-':<15} {'N/A':<18}"
-        
-        # GS features data (first N in order)
-        if i < len(gs_first_n):
-            gs_idx, gs_corr = gs_first_n[i]
-            gs_str = f"{gs_idx:<12} {gs_corr:+.6f}"
-        else:
-            gs_str = f"{'-':<12} {'N/A':<18}"
-        
-        print(f"{rank:<6} {feat_str:<33} {gs_str}")
 
 # ============================================================================
 # t-SNE VISUALIZATION - ORIGINAL vs GRAM-SCHMIDT FEATURES (TRAIN DATASET)
@@ -521,7 +410,7 @@ print("="*70)
 # Create figure with 4 rows x 2 columns with improved spacing
 fig, axes = plt.subplots(4, 2, figsize=(18, 24))
 fig.subplots_adjust(top=0.96)  # Add more space at top for title
-colors_map = {'gas': 'red', 'liquid': 'green', 'ratio': 'blue'}
+colors_map = {'gas': 'red', 'oil': 'green', 'water': 'blue'}
 
 # Store embeddings for 4th row (time-colored plots)
 all_embeddings_orig = []
@@ -627,12 +516,10 @@ plt.tight_layout(rect=[0, 0, 1, 0.96])
 
 fig.suptitle('t-SNE Projections - Original vs Gram-Schmidt Features (Training Dataset)', 
              fontsize=16, fontweight='bold', y=0.985)
-
-
-if SAVE_FIGURE == True:
+if SAVE_FIGURE:
     # Save in the same directory as this script
     script_dir = os.path.dirname(os.path.abspath(__file__))
-    output_file = os.path.join(script_dir, 'tsne_original_vs_gs_GLR_train.png')
+    output_file = os.path.join(script_dir, 'tsne_original_vs_gs_GOW_train.png')
     plt.savefig(output_file, dpi=200, bbox_inches='tight', facecolor='white')
     print(f"\nSaved: {output_file}")
     plt.close(fig)

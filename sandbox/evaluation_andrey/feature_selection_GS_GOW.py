@@ -30,7 +30,6 @@ from sklearn.manifold import TSNE
 from sandbox.evaluation_andrey.utils_common import (
     integrate_embeddings,
     load_data_interval,
-    load_dataset, 
     print_section_header
 )
 from sandbox.evaluation_andrey.gramschmidt import (
@@ -42,25 +41,20 @@ from sandbox.evaluation_andrey.config_params import N_GS_COMPONENTS
 
 SAVE_FEATURES = False  # Set to True to save reduced features and model
 SAVE_FIGURE = False  # Set to True to save the comparison figure
-LOAD_DATASET = False  # Set to True to load dataset; False to skip loading
 
-# Data folder
-DATA_FOLDER = './data/benchmark_datasets/benchmark_july25'
-# Load embeddings for both train and test
-emb_train_file = 'train_embeddings.hdf5'
-emb_test_file = 'test_embeddings.hdf5'
-reference_train_file = 'train_reference_data.hdf5'
-reference_test_file = 'test_reference_data.hdf5'
-
+# Define sensor, separator IDs and interval for which data should be loaded
 sensor_id = "rofm-n01-0006"
-experiment_id = "LCU_Foster_Separator_801_ematresnet_260212"
-reference_id = "LCU_Foster_Separator_801"
+field_id = "LCU_Foster"
+separator_id = "LCU_Foster_Separator_801"
+well_id = ""
 input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
+input_base_path = "az://results"
 reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
-start_time_train = "2025-10-01 00:00:00"
-stop_time_train = "2025-12-01 00:00:00"
-start_time_test = "2025-12-01 00:00:00"
-stop_time_test = "2026-01-01 00:00:00"
+start_time_train = "2026-01-20 00:00:00"
+stop_time_train = "2026-01-28 00:00:00"
+start_time_test = "2026-01-28 00:00:00"
+stop_time_test = "2026-02-04 00:00:00"
+
 
 
 # ============================================================================
@@ -71,34 +65,29 @@ print("\n" + "="*70)
 print("GRAM-SCHMIDT FEATURE REDUCTION FOR FLOW ANALYSIS")
 print("="*70)
 
-if LOAD_DATASET == True:
-    emb_train_timestamps, emb_train, oil_train, water_train, gas_train = load_dataset(
-        data_folder=DATA_FOLDER,
-        emb_file=emb_train_file,
-        ref_file=reference_train_file)
-    emb_test_timestamps, emb_test, oil_test, water_test, gas_test = load_dataset(
-        data_folder=DATA_FOLDER,
-        emb_file=emb_test_file,
-        ref_file=reference_test_file)
-else:
-    emb_train_timestamps, emb_train, oil_train, water_train, gas_train = load_data_interval(
-        reference_path=reference_output_base_path,
-        reference_id=reference_id,
-        sensor_data_path=input_base_path,
-        sensor_id=sensor_id,
-        experiment_id=experiment_id,
-        start_time=start_time_train,
-        stop_time=stop_time_train
-    )
-    emb_test_timestamps, emb_test, oil_test, water_test, gas_test = load_data_interval(
-        reference_path=reference_output_base_path,
-        reference_id=reference_id,
-        sensor_data_path=input_base_path,
-        sensor_id=sensor_id,
-        experiment_id=experiment_id,
-        start_time=start_time_test,
-        stop_time=stop_time_test
-    )
+
+emb_train_timestamps, emb_train, oil_train, water_train, gas_train = load_data_interval(
+    reference_path=reference_output_base_path,
+    field_id=field_id,
+    separator_id=separator_id,
+    well_id= well_id,
+    sensor_data_path=input_base_path,
+    sensor_id=sensor_id,
+    experiment_id=separator_id,
+    start_time=start_time_train,
+    stop_time=stop_time_train
+)
+emb_test_timestamps, emb_test, oil_test, water_test, gas_test = load_data_interval(
+    reference_path=reference_output_base_path,
+    field_id=field_id,
+    separator_id=separator_id,
+    well_id= well_id,
+    sensor_data_path=input_base_path,
+    sensor_id=sensor_id,
+    experiment_id=separator_id,
+    start_time=start_time_test,
+    stop_time=stop_time_test
+)
 
 # Define new phases
 phases = ['gas', 'oil', 'water']
@@ -382,10 +371,10 @@ for phase in phases:
     # Calculate correlation of correlations (stability measure)
     if len(train_correlations) > 1:
         corr_of_corrs = np.corrcoef(
-            [abs(c) for c in train_correlations], 
-            [abs(c) for c in test_correlations]
+            [c for c in train_correlations], 
+            [c for c in test_correlations]
         )[0, 1]
-        print(f"Correlation stability (corr of |correlations|): {corr_of_corrs:.6f}")
+        print(f"Correlation stability (corr of correlations): {corr_of_corrs:.6f}")
 
         
 if SAVE_FEATURES:

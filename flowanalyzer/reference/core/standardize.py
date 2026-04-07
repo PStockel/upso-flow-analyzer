@@ -473,10 +473,18 @@ def _remove_redundant_volume_rows(
                 "the DataFrame. Skipping redundant row removal."
             )
         return ref_df
+
     # Calculate differences for all non-time columns
-    diff_exprs = [
-        (pl.col(col).diff().abs() > 0).alias(f"{col}_changed") for col in available_data_columns
-    ]
+    diff_exprs = []
+    for col in available_data_columns:
+        col_dtype = ref_df[col].dtype
+
+        # For numeric columns, use diff().abs() > 0
+        if col_dtype.is_numeric():
+            diff_exprs.append((pl.col(col).diff().abs() > 0).alias(f"{col}_changed"))
+        # For string and other types, check if value differs from previous row
+        else:
+            diff_exprs.append((pl.col(col) != pl.col(col).shift(1)).alias(f"{col}_changed"))
 
     # Add diff columns to identify changes
     ref_df_with_diff = ref_df.with_columns(diff_exprs)
