@@ -112,20 +112,20 @@ def load_dataset_metadata_op(
 @op(
     required_resource_keys={"dataset_storage"},
 )
-def load_mpfloop_reference_op(
+def read_mpfloop_reference_op(
     context: OpExecutionContext,
     metadata: DatasetMetadata,
 ) -> pd.DataFrame | None:
-    """
-    Op to load the MPF loop reference data from the dataset. If no reference
-    data is found, None will be returned.
+    """Read MPF loop reference data from a pre-stored CSV in the dataset.
+
+    If no reference data is found, None will be returned.
 
     Args:
-        context: Dagster OpsExecutionContext of current run
-        metadata: Metadata of dataset from which the reference data is loaded.
+        context: Dagster op execution context providing resources and logging.
+        metadata: Metadata of dataset from which the reference data is read.
 
     Returns:
-        DataFrame with MPF loop reference data (or None)
+        DataFrame with MPF loop reference data, or None if not found.
     """
 
     base_path = context.resources.dataset_storage.base_path
@@ -155,21 +155,20 @@ def load_mpfloop_reference_op(
 @op(
     required_resource_keys={"dataset_storage"},
 )
-def load_camera_reference_op(
+def read_camera_reference_op(
     context: OpExecutionContext,
     metadata: DatasetMetadata,
 ) -> pd.DataFrame | None:
-    """
-    Op to load the camera reference data from the dataset. If no reference
-    data is found, None will be returned.
+    """Read camera reference data from a pre-stored CSV in the dataset.
+
+    If no reference data is found, None will be returned.
 
     Args:
-        context: Dagster OpsExecutionContext of current run
-        metadata: Metadata of dataset from which the camera reference data
-            is loaded.
+        context: Dagster op execution context providing resources and logging.
+        metadata: Metadata of dataset from which the camera reference data is read.
 
     Returns:
-        DataFrame with camera reference data (or None)
+        DataFrame with camera reference data, or None if not found.
     """
 
     base_path = context.resources.dataset_storage.base_path
