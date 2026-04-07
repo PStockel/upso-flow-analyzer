@@ -22,13 +22,14 @@ def register_pretrained_backbone_op(
 
     Args:
         context: Dagster execution context providing resources and logging.
-        config: Configuration containing model name.
+        config: Configuration containing model name and optional model constructor parameters.
 
     Returns:
         MLflow run ID where the model was registered.
     """
     encoder: BaseAutoEncoder = get_model_from_class(
         model_name=config.model_name,
+        **config.model_params,
     )
 
     encoder.log_model(

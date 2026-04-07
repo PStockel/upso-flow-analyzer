@@ -1,4 +1,6 @@
 ops:
   register_pretrained_backbone_op:
     config:
+      model_params:
+        resnet_type: resnet18
       model_name: bb-pretrainedresnet
