@@ -1,22 +1,20 @@
-name: 🔄 Auto-Fix Code Style
+name: 🔍 Pre-Commit Code Style Check
 
 on:
   workflow_call:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  autofix:
+  pre-commit-check:
     runs-on: ubuntu-latest
-    name: 🪄 Format Code with Pre-Commit
+    name: 🧹 Check Code Style with Pre-Commit
 
     steps:
       - name: ⬇️ Checkout repository
         uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.pull_request.head.ref }}
 
       - name: 📦 Install uv
         uses: astral-sh/setup-uv@v7
@@ -30,30 +28,13 @@ jobs:
       - name: 🔍 Run Pre-Commit Hooks
         id: run_hooks
         run: |
-          pre-commit run --all-files || true
-
-      - name: 💾 Commit and Push Fixes
-        run: |
-          if [[ $(git status --porcelain | wc -l) -gt 0 ]]; then
-            echo "::notice::Changes introduced by precommit. Committing and pushing..."
-
-            git config --global user.name 'GitHub Action'
-            git config --global user.email 'action@github.com'
-
-            git add .
-
-            git commit -m "style: pre-commit auto-fix"
-
-            git push
-
-            echo "::notice::Code style was automatically fixed and pushed."
-
-          else
-            echo "::notice::No changes detected by pre-commit. No action needed."
-            echo "pushed=false" >> $GITHUB_OUTPUT
-          fi
-
-      - name: 🛑 Final Pre-Commit Check
-        run: |
-          echo "::notice::Run final pre-commit check to ensure all code style issues are resolved."
+          echo "::notice::Running pre-commit hooks to check code style..."
           pre-commit run --all-files
+
+      - name: ✅ Check Results
+        if: steps.run_hooks.outcome == 'failure'
+        run: |
+          echo "::error::Pre-commit hooks found code style issues that need to be fixed."
+          echo "::error::Please run 'pre-commit run --all-files' locally and fix the issues."
+          echo "::error::Then commit and push your changes."
+          exit 1

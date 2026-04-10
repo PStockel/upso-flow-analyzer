@@ -1,10 +1,23 @@
 name: 🧪 pytest
 
 on:
-  push:
-    branches: [ "main", "develop" ]
   workflow_call:
+    inputs:
+      environment:
+        description: 'Environment to run tests in (dev/prod)'
+        required: false
+        type: string
+        default: 'dev'
   workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to run tests in (dev/prod)'
+        required: false
+        type: choice
+        options:
+          - dev
+          - prod
+        default: 'dev'
 
 permissions:
   contents: read
@@ -14,6 +27,7 @@ permissions:
 
 jobs:
   test:
+    environment: ${{ inputs.environment || 'dev' }}
     strategy:
       fail-fast: false
       matrix:
@@ -21,7 +35,7 @@ jobs:
         os: [ ubuntu-latest, windows-latest ]
     runs-on:  ${{ matrix.os }}
     timeout-minutes: 30
-    name: 🧪 Run pytests
+    name: 🧪 Run pytests (${{ matrix.python-version }}, ${{ matrix.os }})
 
     steps:
       - name: ⬇️ Checkout repository
