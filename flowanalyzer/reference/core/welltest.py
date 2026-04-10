@@ -2,8 +2,10 @@
 
 import polars as pl
 
-from flowanalyzer.reference.core.field import FieldMapping, SeparatorMapping
+from flowanalyzer.reference.core.field import FieldMapping
 from flowanalyzer.reference.core.schema import (
+    AVERAGE_CASING_PRESS_COLUMNS,
+    AVERAGE_TUBING_PRESS_COLUMNS,
     FIXED_SCHEDULE_COLUMN,
     PRODUCTION_COLUMNS,
     SEPARATOR_NAME_COLUMN,
@@ -46,40 +48,45 @@ def calculate_welltest(
         well_name = well_mapping.name
 
         for well_separator in well_mapping.separator_scheduling:
-            separator_name = well_separator.get(SEPARATOR_NAME_COLUMN)
             scheduling_column = well_separator.get("scheduling_column")
-
-            separator_mapping = field_mapping.separators[separator_name]
+            separator_name = well_separator.get("separator_name", None)
 
             if scheduling_type == "spidervalve":
                 if not well_separator.get(FIXED_SCHEDULE_COLUMN, False):
                     welltest_df = _get_welltest_intervals_for_spidervalve(
                         dataframe=dataframe,
                         well_name=well_name,
+                        separator_name=separator_name,
                         scheduling_column=scheduling_column,
                     )
                 else:
                     welltest_df = _get_welltest_intervals_for_single_line(
                         dataframe=dataframe,
+                        separator_name=separator_name,
                         well_name=well_name,
                     )
-
-            welltest_df = _get_welltest_production_for_intervals(
-                well_test_dataframe=welltest_df,
-                process_dataframe=dataframe,
-                separator_mapping=separator_mapping,
-            )
 
             if not welltest_df.is_empty():
                 field_welltest_df = pl.concat([field_welltest_df, welltest_df], how="diagonal")
 
+    field_welltest_df = _get_welltest_production_for_intervals(
+        well_test_dataframe=field_welltest_df,
+        process_dataframe=dataframe,
+        field_mapping=field_mapping,
+    )
+
+    field_welltest_df = _get_welltest_als_for_intervals(
+        well_test_dataframe=field_welltest_df,
+        process_dataframe=dataframe,
+        field_mapping=field_mapping,
+    )
     return field_welltest_df
 
 
 def _get_welltest_production_for_intervals(
     well_test_dataframe: pl.DataFrame,
     process_dataframe: pl.DataFrame,
-    separator_mapping: SeparatorMapping,
+    field_mapping: FieldMapping,
 ) -> pl.DataFrame:
     """Calculate well production information for the given well test intervals.
 
@@ -92,22 +99,11 @@ def _get_welltest_production_for_intervals(
         well_test_dataframe: DataFrame containing start and stop times for well tests
         process_dataframe: DataFrame containing time-aligned process data
         time_column: Name of the column containing timestamps in the process DataFrame
-        separator_mapping: Configuration mapping for the separator related to production data
+        field_mapping: Configuration mapping for the field related to production data
 
     Returns:
         DataFrame containing aggregated production information for each well test interval.
     """
-
-    production_columns = {}
-    for col_name in separator_mapping.columns:
-        # Identify which columns are oil, water, or gas based on naming or mapping attributes
-        # This assumes the mapping dict has keys like "oil_production_column", etc.
-        if "oil" in col_name.lower():
-            production_columns["oil"] = col_name
-        elif "water" in col_name.lower():
-            production_columns["water"] = col_name
-        elif "gas" in col_name.lower():
-            production_columns["gas"] = col_name
 
     # Initialize lists to store aggregated production for each interval
     oil_production = []
@@ -122,6 +118,9 @@ def _get_welltest_production_for_intervals(
     for row in well_test_rows:
         start_time = row[WELLTEST_START_TIME_COLUMN]
         stop_time = row[WELLTEST_STOP_TIME_COLUMN]
+
+        separator_name = row[SEPARATOR_NAME_COLUMN]
+        separator_mapping = field_mapping.separators[separator_name]
 
         # Skip intervals with missing stop times
         if stop_time is None:
@@ -159,10 +158,98 @@ def _get_welltest_production_for_intervals(
     # Add production columns to well test dataframe
     result_df = well_test_dataframe.with_columns(
         [
-            pl.Series(SEPARATOR_NAME_COLUMN, separator_names),
-            pl.Series(PRODUCTION_COLUMNS["oil"], oil_production),
-            pl.Series(PRODUCTION_COLUMNS["water"], water_production),
-            pl.Series(PRODUCTION_COLUMNS["gas"], gas_production),
+            pl.Series(
+                f"{PRODUCTION_COLUMNS['oil']}_{separator_mapping.units['oil_unit']}", oil_production
+            ),
+            pl.Series(
+                f"{PRODUCTION_COLUMNS['water']}_{separator_mapping.units['water_unit']}",
+                water_production,
+            ),
+            pl.Series(
+                f"{PRODUCTION_COLUMNS['gas']}_{separator_mapping.units['gas_unit']}", gas_production
+            ),
+        ]
+    )
+
+    return result_df
+
+
+def _get_welltest_als_for_intervals(
+    well_test_dataframe: pl.DataFrame,
+    process_dataframe: pl.DataFrame,
+    field_mapping: FieldMapping,
+) -> pl.DataFrame:
+    """Calculate well ALS (Artificial Lift System) information for the given well test intervals.
+
+    This function processes the specified time intervals in the well test DataFrame and extracts
+    relevant ALS information from the process DataFrame based on the configuration defined
+    in the field mapping.
+
+    Args:
+        well_test_dataframe: DataFrame containing start and stop times for well tests
+        process_dataframe: DataFrame containing time-aligned process data
+        field_mapping: Configuration mapping for the field related to ALS data
+
+    Returns:
+        DataFrame containing aggregated ALS information for each well test interval.
+    """
+
+    # Convert to dict for iteration
+    well_test_rows = well_test_dataframe.to_dicts()
+
+    casing_pressures = []
+    tubing_pressures = []
+
+    # Process each well test interval
+    for row in well_test_rows:
+        start_time = row[WELLTEST_START_TIME_COLUMN]
+        stop_time = row[WELLTEST_STOP_TIME_COLUMN]
+
+        well_name = row[WELL_NAME_COLUMN]
+
+        well_mapping = field_mapping.wells[well_name]
+
+        casing_press_column = well_mapping.pressure_columns.get("casing_press_column", None)
+        tubing_press_column = well_mapping.pressure_columns.get("tubing_press_column", None)
+
+        tubing_press_unit = well_mapping.pressure_units.get("tubing_press_unit", "")
+        casing_press_unit = well_mapping.pressure_units.get("casing_press_unit", "")
+
+        # Skip intervals with missing stop times
+        if stop_time is None:
+            casing_pressures.append(None)
+            tubing_pressures.append(None)
+            continue
+
+        # Filter process data for this time interval
+        interval_data = process_dataframe.filter(
+            (pl.col(TIME_COLUMN) >= start_time) & (pl.col(TIME_COLUMN) <= stop_time)
+        )
+
+        if casing_press_column:
+            casing_press = (
+                interval_data[casing_press_column].mean()
+                if casing_press_column in interval_data.columns
+                else None
+            )
+            casing_pressures.append(casing_press)
+        else:
+            casing_pressures.append(None)
+        if tubing_press_column:
+            tubing_press = (
+                interval_data[tubing_press_column].mean()
+                if tubing_press_column in interval_data.columns
+                else None
+            )
+            tubing_pressures.append(tubing_press)
+        else:
+            tubing_pressures.append(None)
+
+    # Add ALS columns to well test dataframe
+    result_df = well_test_dataframe.with_columns(
+        [
+            pl.Series(f"{AVERAGE_CASING_PRESS_COLUMNS}_{casing_press_unit}", casing_pressures),
+            pl.Series(f"{AVERAGE_TUBING_PRESS_COLUMNS}_{tubing_press_unit}", tubing_pressures),
         ]
     )
 
@@ -172,6 +259,7 @@ def _get_welltest_production_for_intervals(
 def _get_welltest_intervals_for_spidervalve(
     dataframe: pl.DataFrame,
     well_name: str,
+    separator_name: str,
     scheduling_column: str,
 ) -> pl.DataFrame:
     """Calculate well scheduling information for spidervalve scheduling type.
@@ -182,8 +270,9 @@ def _get_welltest_intervals_for_spidervalve(
 
     Args:
         dataframe: DataFrame containing time-aligned process data
+        well_name: Name of the well for which to extract scheduling information
         scheduling_column: Name of the column containing spidervalve scheduling information
-        separator_mapping: Configuration mapping for the separator related to spidervalve scheduling
+        separator_name: Name of the separator for which to extract scheduling information
 
     Returns:
         DataFrame containing extracted well scheduling information for spidervalve scheduling type.
@@ -239,6 +328,7 @@ def _get_welltest_intervals_for_spidervalve(
         WELLTEST_START_TIME_COLUMN: start_times,
         WELLTEST_STOP_TIME_COLUMN: stop_times,
         WELL_NAME_COLUMN: well_name,
+        SEPARATOR_NAME_COLUMN: separator_name,
     }
 
     if unix_time_column in dataframe.columns:
@@ -253,12 +343,14 @@ def _get_welltest_intervals_for_spidervalve(
 def _get_welltest_intervals_for_single_line(
     dataframe: pl.DataFrame,
     well_name: str,
+    separator_name: str,
 ) -> pl.DataFrame:
     """Calculate well scheduling information for single line scheduling type.
 
     Args:
         dataframe: DataFrame containing time-aligned process data
         well_name: Name of the well for which to extract scheduling information
+        separator_name: Name of the separator for which to extract scheduling information
         time_column: Name of the column containing time information
 
     Returns:
@@ -273,6 +365,7 @@ def _get_welltest_intervals_for_single_line(
         WELLTEST_START_TIME_COLUMN: start_time,
         WELLTEST_STOP_TIME_COLUMN: stop_time,
         WELL_NAME_COLUMN: well_name,
+        SEPARATOR_NAME_COLUMN: separator_name,
     }
 
     # Add unix timestamps if available

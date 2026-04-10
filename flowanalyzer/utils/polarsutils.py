@@ -67,7 +67,7 @@ def load_columns_from_tabular_file(
     for df in dataframes.values():
         # Get valid column indices
         valid_indices = [
-            i for i in column_dict.values() if isinstance(i, int) and i < len(df.columns)
+            i for i in column_dict.values() if i >= 0 and isinstance(i, int) and i < len(df.columns)
         ]
 
         if not valid_indices:

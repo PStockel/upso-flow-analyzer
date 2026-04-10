@@ -28,6 +28,10 @@ class LoadRawWellTestConfig(Config):
     water_production_column: int = 10
     gas_production_column: int = 11
     gas_unit: str = "mcf"
+    casing_pressure_column: int = -1
+    casing_pressure_unit: str = "psig"
+    tubing_pressure_column: int = -1
+    tubing_pressure_unit: str = "psig"
 
 
 class TimeWindowConfig(Config):

@@ -95,9 +95,9 @@ def job_preprocess_welltest():
     since it is op-based rather than asset-based.
     """
     field_mapping = load_field_mapping_op()
-    welltest, welltest_units = load_raw_welltest_op(field_mapping=field_mapping)
+    welltest = load_raw_welltest_op(field_mapping=field_mapping)
     time_aligned = align_time_welltest_op(welltest=welltest)
-    standardized = standardize_welltest_op(welltest=time_aligned, welltest_units=welltest_units)
+    standardized = standardize_welltest_op(welltest=time_aligned)
     save_welltest_output_op(welltest_standardized=standardized, field_mapping=field_mapping)
 
 
@@ -122,8 +122,8 @@ def job_generate_welltest_from_process_data():
     time_aligned = align_time_process_data_op(
         process_data_raw=raw_data, field_mapping=field_mapping
     )
-    welltest, welltest_units = calculate_welltest_op(
+    welltest = calculate_welltest_op(
         timealigned_process_data=time_aligned, field_mapping=field_mapping
     )
-    standardized = standardize_welltest_op(welltest=welltest, welltest_units=welltest_units)
+    standardized = standardize_welltest_op(welltest=welltest)
     save_welltest_output_op(welltest_standardized=standardized, field_mapping=field_mapping)

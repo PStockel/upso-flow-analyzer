@@ -268,6 +268,8 @@ class AggregationParams(BaseParameters):
         for phase, phase_reference_item in reference_flowdata.items():
             reference_time = np.array([item.timestamp for item in phase_reference_item])
             reference_array = np.array([item.flowrate for item in phase_reference_item])
+            well_ids = [item.well_id for item in phase_reference_item]
+            segment_ids = [item.segment for item in phase_reference_item]
 
             estimation_time = np.array([item.timestamp for item in data[phase]])
             estimation_array = np.array([item.flowrate for item in data[phase]])
@@ -277,6 +279,8 @@ class AggregationParams(BaseParameters):
             timestamps_aggregated = []
             reference_aggregated = []
             outlier_scores_aggregated = []
+            well_ids_aggregated = []
+            segment_ids_aggregated = []
 
             last_timestamp = reference_time[0] - self.separator_sampling_time
             for reference_idx, timestamp in enumerate(reference_time.reshape(-1)):
@@ -300,6 +304,8 @@ class AggregationParams(BaseParameters):
                         outlier_scores_aggregated.append(np.mean(outliers_section, axis=0))
                         timestamps_aggregated.append(timestamp)
                         reference_aggregated.append(reference_array[reference_idx])
+                        well_ids_aggregated.append(well_ids[reference_idx])
+                        segment_ids_aggregated.append(segment_ids[reference_idx])
 
                 last_timestamp = timestamp
 
@@ -308,6 +314,8 @@ class AggregationParams(BaseParameters):
                     phase_name=phase,
                     timestamp=timestamps_aggregated[idx],
                     flowrate=reference_aggregated[idx],
+                    well_id=well_ids_aggregated[idx],
+                    segment=segment_ids_aggregated[idx],
                 )
                 for idx in range(len(timestamps_aggregated))
             ]
@@ -656,6 +664,7 @@ def prepare_reference_data(
                     timestamp=reference_flowdata["water"][idx].timestamp,
                     flowrate=reference_flowdata["water"][idx].flowrate
                     + reference_flowdata["oil"][idx].flowrate,
+                    well_id=reference_flowdata["water"][idx].well_id,
                 )
                 for idx in range(len(reference_flowdata["water"]))
             ]

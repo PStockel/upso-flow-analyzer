@@ -4,6 +4,14 @@ Visualize oil field setup showing well-to-separator connections using ASCII grap
 
 Wells are displayed on the left side, separators on the right side, with connecting
 lines showing the relationships defined in the mapping configuration.
+
+
+uv run python scripts/field_mapping/visualize_field_mapping.py <path to yaml> --width 200
+uv run python scripts/field_mapping/visualize_field_mapping.py data/results/XTO_muller/mapping.yaml
+                                    --width 200
+
+
+
 """
 
 from pathlib import Path

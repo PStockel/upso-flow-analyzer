@@ -123,7 +123,7 @@ def evaluate_autocalibration_op(
         f"{config.train_test_separation_date}"
     )
 
-    evaluated_estimations_train, evaluated_estimations_test = evaluate_estimations(
+    evaluate_estimations(
         flowdata_estimations=evaluation_flows,
         flowdata_references=evaluation_references,
         train_test_separation_date=config.train_test_separation_date,
@@ -133,8 +133,6 @@ def evaluate_autocalibration_op(
     save_evaluation_results(
         flowdata_estimations=evaluation_flows,
         flowdata_references=evaluation_references,
-        evaluation_results_train=evaluated_estimations_train,
-        evaluation_results_test=evaluated_estimations_test,
         data_storage=context.resources.output_storage,
         jobname=context.run.job_name,
         logger=context.log,

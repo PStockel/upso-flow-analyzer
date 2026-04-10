@@ -19,6 +19,7 @@ from flowanalyzer.reference.core.schema import (
     UNIX_TIME_COLUMN,
     WELL_NAME_COLUMN,
 )
+from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.polarsutils import (
     get_time_range_tag,
 )
@@ -115,9 +116,9 @@ def load_cleaned_reference_dataframe_from_file(
     file_pattern: str,
     time_of_first_measurement: float,
     time_of_last_measurement: float,
+    separator_id: str | None = None,
     well_id: str | None = None,
-    file_extension: str = ".csv",
-    sub_directory: str | Path = "",
+    file_extension: str = ".parquet",
     logger: logging.Logger | None = None,
 ) -> dict[str, pl.DataFrame]:
     """
@@ -125,24 +126,45 @@ def load_cleaned_reference_dataframe_from_file(
 
     Args:
         data_storage (DataStorage): Data storage object to access the files.
-        sub_directory (str): Subdirectory where the reference files are stored.
         file_pattern (str): Pattern to match the reference files.
         time_of_first_measurement (float): Start time for filtering the data (unix).
         time_of_last_measurement (float): End time for filtering the data (unix).
-        logger (logging.Logger): Logger for logging information.
+        separator_id (str | None): Separator ID for filtering the data.
         well_id (str | None): Well ID for filtering the data.
+        logger (logging.Logger | None): Logger for logging information.
     Returns:
         dict[str, pl.DataFrame]: Dictionary containing DataFrames for each phase.
             The keys are the phase names (e.g., "water", "gas").
     """
 
-    reference_files = collect_files(
-        data_storage=data_storage,
-        sub_directory=sub_directory,
-        filter_str=file_pattern,
-        file_extension=file_extension,
-        logger=logger,
-    )
+    if separator_id:
+        sub_directory = Path(*["separators", separator_id, Dirnames.cleaned_reference])
+        reference_files = collect_files(
+            data_storage=data_storage,
+            sub_directory=sub_directory,
+            filter_str=file_pattern,
+            file_extension=file_extension,
+            logger=logger,
+        )
+    elif well_id:
+        sub_directories = data_storage.ls(path=Path("separators"))  # List all separators
+        reference_files = []
+        for sub_dir in sub_directories:
+            try:
+                files_in_subdir = collect_files(
+                    data_storage=data_storage,
+                    sub_directory=Path(*["separators", sub_dir, Dirnames.cleaned_reference]),
+                    filter_str=file_pattern,
+                    file_extension=file_extension,
+                    logger=logger,
+                )
+            except Exception as e:
+                if logger:
+                    logger.info(f"Could not collect files from {sub_dir}: {e}")
+                continue
+            reference_files.extend(files_in_subdir)
+    else:
+        raise ValueError("Either separator_id or well_id must be provided to load reference data.")
 
     separator_dfs = {}
     for phase in PHASE_LIST:
@@ -364,6 +386,118 @@ def _interpolate_flowrates(
         ) from error
 
 
+def _interpolate_segments(
+    reference_times: list[float],
+    reference_segments: list[int | None],
+    target_timestamps: np.ndarray,
+    phase: str,
+    time_threshold: float = 3600.0,
+) -> list[str | None]:
+    """
+    Interpolate well IDs to target timestamps using nearest-neighbor matching.
+
+    This function finds the closest reference timestamp for each target timestamp
+    and assigns the corresponding well ID. If the time difference exceeds the threshold,
+    the well ID is set to None.
+
+    Args:
+        reference_times: Original timestamps from the reference data.
+        reference_segments: Original segment values corresponding to the reference times.
+        target_timestamps: Target timestamps to assign segments to.
+        phase: Phase name for error messages.
+        time_threshold: Maximum time difference (in seconds) for segment assignment.
+            If the closest reference time is farther than this, segment is set to None.
+            Default is 3600.0 seconds (1 hour).
+
+    Returns:
+        List of segments corresponding to the target timestamps. Values are None
+        if no reference time is within the threshold.
+
+    Raises:
+        ValueError: If no reference times are provided.
+    """
+    if not reference_times:
+        raise ValueError(f"No reference times provided for phase '{phase}'.")
+
+    # Create a mapping of reference times to segments
+    time_to_segment = dict(zip(reference_times, reference_segments))
+
+    # Convert to numpy array for vectorized operations
+    reference_times_array = np.array(sorted(reference_times))
+
+    interpolated_segments = []
+    for timestamp in target_timestamps:
+        # Find the closest reference time
+        time_diffs = np.abs(reference_times_array - timestamp)
+        closest_idx = np.argmin(time_diffs)
+        closest_time = reference_times_array[closest_idx]
+        min_diff = time_diffs[closest_idx]
+
+        # Assign segment if within threshold, otherwise None
+        if min_diff <= time_threshold:
+            interpolated_segments.append(time_to_segment[closest_time])
+        else:
+            interpolated_segments.append(None)
+
+    return interpolated_segments
+
+
+def _interpolate_well_ids(
+    reference_times: list[float],
+    reference_well_ids: list[str | None],
+    target_timestamps: np.ndarray,
+    phase: str,
+    time_threshold: float = 3600.0,
+) -> list[str | None]:
+    """
+    Interpolate well IDs to target timestamps using nearest-neighbor matching.
+
+    This function finds the closest reference timestamp for each target timestamp
+    and assigns the corresponding well ID. If the time difference exceeds the threshold,
+    the well ID is set to None.
+
+    Args:
+        reference_times: Original timestamps from the reference data.
+        reference_well_ids: Original well ID values corresponding to the reference times.
+        target_timestamps: Target timestamps to assign well IDs to.
+        phase: Phase name for error messages.
+        time_threshold: Maximum time difference (in seconds) for well ID assignment.
+            If the closest reference time is farther than this, well ID is set to None.
+            Default is 3600.0 seconds (1 hour).
+
+    Returns:
+        List of well IDs corresponding to the target timestamps. Values are None
+        if no reference time is within the threshold.
+
+    Raises:
+        ValueError: If no reference times are provided.
+    """
+    if not reference_times:
+        raise ValueError(f"No reference times provided for phase '{phase}'.")
+
+    # Create a mapping of reference times to well IDs
+    time_to_well_id = dict(zip(reference_times, reference_well_ids))
+
+    # Convert to numpy array for vectorized operations
+    reference_times_array = np.array(sorted(reference_times))
+
+    interpolated_well_ids = []
+    for timestamp in target_timestamps:
+        # Find the closest reference time
+        time_diffs = np.abs(reference_times_array - timestamp)
+        closest_idx = np.argmin(time_diffs)
+        closest_time = reference_times_array[closest_idx]
+        min_diff = time_diffs[closest_idx]
+
+        # Assign well ID if within threshold, otherwise None
+        if min_diff <= time_threshold:
+            interpolated_well_ids.append(time_to_well_id[closest_time])
+        else:
+            interpolated_well_ids.append(None)
+
+    return interpolated_well_ids
+
+
 def interpolate_reference_data(
     reference_flowdata: dict[str, list[FlowData]],
     separator_sampling_time: float,
@@ -409,10 +543,26 @@ def interpolate_reference_data(
     for phase, flowdata_list in reference_flowdata.items():
         reference_times = [flowdata.timestamp for flowdata in flowdata_list]
         reference_flowrates = np.array([flowdata.flowrate for flowdata in flowdata_list])
+        reference_well_ids = [flowdata.well_id for flowdata in flowdata_list]
+        reference_segment_ids = [flowdata.segment for flowdata in flowdata_list]
 
         interpolated_flowrates = _interpolate_flowrates(
             reference_times=reference_times,
             reference_flowrates=reference_flowrates,
+            target_timestamps=common_reference_time,
+            phase=phase,
+        )
+
+        interpolated_segment_ids = _interpolate_segments(
+            reference_times=reference_times,
+            reference_segments=reference_segment_ids,
+            target_timestamps=common_reference_time,
+            phase=phase,
+        )
+
+        interpolated_well_ids = _interpolate_well_ids(
+            reference_times=reference_times,
+            reference_well_ids=reference_well_ids,
             target_timestamps=common_reference_time,
             phase=phase,
         )
@@ -424,6 +574,8 @@ def interpolate_reference_data(
                 phase_name=phase,
                 timestamp=common_reference_time[idx],
                 flowrate=interpolated_flowrates[idx],
+                well_id=interpolated_well_ids[idx],
+                segment=interpolated_segment_ids[idx],
             )
             for idx in range(len(common_reference_time))
         ]

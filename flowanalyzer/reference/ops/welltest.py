@@ -27,8 +27,10 @@ from flowanalyzer.reference.core.constants import STANDARD_VOLUME_UNITS
 from flowanalyzer.reference.core.field import FieldMapping
 from flowanalyzer.reference.core.schema import WELLTEST_START_TIME_COLUMN, WELLTEST_STOP_TIME_COLUMN
 from flowanalyzer.reference.core.standardize import (
-    combine_meters_welltest_data,
-    convert_welltest_data_units,
+    calculate_welltest_rates,
+    convert_welltest_als_units,
+    convert_welltest_production_units,
+    standardize_production_data,
 )
 from flowanalyzer.reference.core.welltest import calculate_welltest
 from flowanalyzer.utils.filenames import Dirnames
@@ -38,14 +40,13 @@ from flowanalyzer.utils.filenames import Dirnames
     required_resource_keys={"reference_storage"},
     out={
         "welltest": Out(),
-        "welltest_units": Out(),
     },
 )
 def load_raw_welltest_op(
     context: OpExecutionContext,
     field_mapping: FieldMapping,
     config: LoadRawWellTestConfig,
-) -> tuple[Output[pl.DataFrame], Output[dict[str, str]]]:
+) -> Output[pl.DataFrame]:
     """Load raw well test data from storage.
 
     Wraps the load_raw_welltest_files() function to load well test data from CSV,
@@ -57,9 +58,8 @@ def load_raw_welltest_op(
         config: Configuration for loading raw well test files (filter, columns, etc.).
 
     Returns:
-        tuple containing:
+        Output containing:
             - pandas DataFrame with the raw well test data
-            - dictionary with well test units for oil, water, and gas
     """
     welltest_data = load_raw_welltest_files(
         reference_storage=context.resources.reference_storage,
@@ -73,12 +73,7 @@ def load_raw_welltest_op(
         f"with filter string '{config.filter_string}'"
     )
 
-    welltest_units = {
-        "oil": config.oil_unit,
-        "water": config.water_unit,
-        "gas": config.gas_unit,
-    }
-    return (Output(welltest_data, "welltest"), Output(welltest_units, "welltest_units"))
+    return Output(welltest_data, "welltest")
 
 
 @op
@@ -113,7 +108,6 @@ def align_time_welltest_op(
 @op(
     out={
         "welltest": Out(),
-        "welltest_units": Out(),
     },
 )
 def calculate_welltest_op(
@@ -121,7 +115,7 @@ def calculate_welltest_op(
     timealigned_process_data: pl.DataFrame,
     field_mapping: FieldMapping,
     config: CalculateWellTestConfig,
-) -> tuple[Output[pl.DataFrame], Output[dict[str, str]]]:
+) -> Output[pl.DataFrame]:
     """Calculate well test information from time-aligned process data.
 
     Args:
@@ -140,16 +134,13 @@ def calculate_welltest_op(
         scheduling_type=config.scheduling_type,
     )
 
-    welltest_units = field_mapping.get_production_units(logger=context.log)
-
-    return (Output(welltest_df, "welltest"), Output(welltest_units, "welltest_units"))
+    return Output(welltest_df, "welltest")
 
 
 @op
 def standardize_welltest_op(
     context: OpExecutionContext,
     welltest: pl.DataFrame,
-    welltest_units: dict[str, str],
 ) -> pl.DataFrame:
     """Standardize reference data (column names, units, cleaning).
 
@@ -169,14 +160,26 @@ def standardize_welltest_op(
         f"(oil: {STANDARD_VOLUME_UNITS['oil']}, water: "
         f"{STANDARD_VOLUME_UNITS['water']}, gas: {STANDARD_VOLUME_UNITS['gas']})"
     )
-    reference_standardized_data = convert_welltest_data_units(
+
+    reference_standardized_data = standardize_production_data(
         reference_data=welltest,
-        welltest_units=welltest_units,
+        logger=context.log,
+    )
+    reference_standardized_data = convert_welltest_production_units(
+        reference_data=welltest,
         logger=context.log,
     )
 
-    reference_standardized_data = combine_meters_welltest_data(
-        reference_data=reference_standardized_data, logger=context.log
+    reference_standardized_data = convert_welltest_als_units(
+        reference_data=reference_standardized_data,
+        logger=context.log,
+    )
+
+    context.log.info("Calculating flow rates per day from volume and time data for well test data")
+
+    reference_standardized_data = calculate_welltest_rates(
+        reference_data=reference_standardized_data,
+        logger=context.log,
     )
 
     return reference_standardized_data

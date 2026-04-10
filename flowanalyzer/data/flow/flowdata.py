@@ -34,7 +34,7 @@ class FlowData(BaseModel):
     well_id: str | None = Field(
         None, description="Well ID associated with the flow data, if available"
     )
-    segment_id: int | None = Field(
+    segment: int | None = Field(
         None, description="Segment ID for the flow data point, if applicable"
     )
     outlier_score: float = Field(

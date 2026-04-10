@@ -22,7 +22,18 @@ from flowanalyzer.reference.core.constants import (
     VOLUME_UNITS,
 )
 from flowanalyzer.reference.core.field import SeparatorMapping, WellMapping
-from flowanalyzer.reference.core.schema import PHASE_LIST, TIME_COLUMN, UNIX_TIME_COLUMN
+from flowanalyzer.reference.core.schema import (
+    PHASE_LIST,
+    PRODUCTION_COLUMNS,
+    PRODUCTION_RATE_COLUMNS,
+    TIME_COLUMN,
+    UNIX_TIME_COLUMN,
+    VOLUME_COLUMN,
+    WELLTEST_START_TIME_COLUMN,
+    WELLTEST_STOP_TIME_COLUMN,
+    WELLTEST_UNIX_START_TIME_COLUMN,
+    WELLTEST_UNIX_STOP_TIME_COLUMN,
+)
 
 
 def convert_gaslift_units(
@@ -145,7 +156,7 @@ def standardize_well_column_names(
 
     for key, col in well_mapping.pressure_columns.items():
         if col and col in df.columns:
-            standard_col = f"{key}_pressure_{STANDARD_PRESSURE_UNIT}"
+            standard_col = f"{key.split('_')[0]}_pressure_{STANDARD_PRESSURE_UNIT}"
             df = df.rename({col: standard_col})
             logger.info(f"Renamed column '{col}' to '{standard_col}' for pressure.")
         else:
@@ -202,7 +213,7 @@ def standardize_separator_column_names(
 
     col = separator_mapping.production_columns.get(phase)
     if col and col in ref_df.columns:
-        standard_col = f"volume_{STANDARD_VOLUME_UNITS[phase]}"
+        standard_col = f"{VOLUME_COLUMN}_{STANDARD_VOLUME_UNITS[phase]}"
         ref_df = ref_df.rename({col: standard_col})
         logger.info(f"Renamed column '{col}' to '{standard_col}' for phase '{phase}'.")
     else:
@@ -223,9 +234,48 @@ def standardize_separator_column_names(
     return ref_df
 
 
-def convert_welltest_data_units(
+def standardize_production_data(
     reference_data: pl.DataFrame,
-    welltest_units: dict[str, str],
+    logger: logging.Logger,
+) -> pl.DataFrame:
+    """
+    Checks for flow rate columns in the reference data and converts them back to cummulative
+    production columns if necessary. This is done by multiplying the flow rate with the time
+    difference between the start and stop time of the well test.
+    """
+
+    production_columns = [name for name in reference_data.columns if "production" in name]
+
+    for col in production_columns:
+        unit = col.split("_")[-1]
+        phase = col.split("_")[0]
+        if "/" in unit:
+            logger.info(
+                f"Detected flow rate column for {phase} with unit '{unit}'. "
+                f"Converting to standard flow rate unit '{STANDARD_FLOWRATE_UNIT}'."
+            )
+
+            volume_unit = unit.split("/")[0]
+            time_unit = unit.split("/")[1]
+
+            time_diff = (
+                reference_data[WELLTEST_STOP_TIME_COLUMN]
+                - reference_data[WELLTEST_START_TIME_COLUMN]
+            ).dt.seconds()
+
+            time_diff_converted = TIME_CONVERTERS.get(("s", time_unit), lambda x: x)(time_diff)
+
+            new_col_name = f"{PRODUCTION_RATE_COLUMNS[phase]}_{volume_unit}"
+
+            reference_data = reference_data.with_columns(
+                [(reference_data[col] * time_diff_converted).alias(new_col_name)]
+            )
+            reference_data = reference_data.drop(col)
+    return reference_data
+
+
+def convert_welltest_production_units(
+    reference_data: pl.DataFrame,
     logger: logging.Logger,
 ) -> pl.DataFrame:
     """
@@ -234,7 +284,6 @@ def convert_welltest_data_units(
 
     Args:
     reference_data: The DataFrame containing the well test data with production columns.
-    welltest_units: Dictionary with well test units for oil, water, and gas.
     logger: Logger for logging information during the standardization process.
 
     Returns:
@@ -242,10 +291,15 @@ def convert_welltest_data_units(
     """
 
     production_columns = [name for name in reference_data.columns if "production" in name]
+
+    production_units = {
+        col_name.split("_")[0]: col_name.split("_")[-1] for col_name in production_columns
+    }
+
     unit_mapping = {
-        "oil": (welltest_units.get("oil"), STANDARD_VOLUME_UNITS["oil"]),
-        "water": (welltest_units.get("water"), STANDARD_VOLUME_UNITS["water"]),
-        "gas": (welltest_units.get("gas"), STANDARD_VOLUME_UNITS["gas"]),
+        "oil": (production_units.get("oil"), STANDARD_VOLUME_UNITS["oil"]),
+        "water": (production_units.get("water"), STANDARD_VOLUME_UNITS["water"]),
+        "gas": (production_units.get("gas"), STANDARD_VOLUME_UNITS["gas"]),
     }
 
     # Build rename mapping for all relevant columns
@@ -258,14 +312,14 @@ def convert_welltest_data_units(
         phase = col_name.split("_")[0]
 
         mapping = unit_mapping.get(phase)
-        if mapping:
+        if mapping[0] != mapping[1]:
             old_unit, new_unit = mapping
             converted_series = _convert_volume_unit(
                 series=reference_data[col_name], old_unit=old_unit, new_unit=new_unit, logger=logger
             )
-            new_col_name = f"{col_name}_{new_unit}"
+            new_col_name = f"{PRODUCTION_COLUMNS[phase]}_{new_unit}"
             new_columns[new_col_name] = converted_series
-            converted_columns.append(new_col_name)
+            converted_columns.append(col_name)
 
     # Add new converted columns and remove old ones
     reference_data = reference_data.with_columns([s.alias(name) for name, s in new_columns.items()])
@@ -277,38 +331,85 @@ def convert_welltest_data_units(
     return reference_data
 
 
-def combine_meters_welltest_data(
+def convert_welltest_als_units(
     reference_data: pl.DataFrame,
     logger: logging.Logger,
 ) -> pl.DataFrame:
     """
-    Combine multiple production columns for the same phase into a single column.
+    Convert the units of the ALS (Artificial Lift System) columns in the well test data according
+    to the provided configuration.
 
     Args:
-    reference_data: The DataFrame containing the well test data with production columns.
+    reference_data: The DataFrame containing the well test data with ALS columns.
     logger: Logger for logging information during the standardization process.
 
     Returns:
-        DataFrame with combined production columns for each phase.
+        DataFrame with converted units for the ALS columns.
     """
 
-    phases = PHASE_LIST
+    als_columns = [name for name in reference_data.columns if "press" in name]
 
-    reference_data_combined = reference_data.clone()
-    for phase in phases:
-        phase_columns = [
-            col for col in reference_data.columns if phase in col and "production" in col
-        ]
+    # Build rename mapping for all relevant columns
+    converted_columns = []
+    new_columns = {}
 
-        if len(phase_columns) > 1:
-            reference_data_combined = reference_data_combined.drop(phase_columns, strict=False)
-            # Sum horizontally across phase columns
-            combined_series = pl.sum_horizontal([reference_data[col] for col in phase_columns])
-            reference_data_combined = reference_data_combined.with_columns(
-                combined_series.alias(f"{phase}_production")
+    for col_name in als_columns:
+        if col_name not in reference_data.columns:
+            continue
+        pressure_type = ("_").join(col_name.split("_")[:-1])
+        unit = col_name.split("_")[-1]
+
+        converted_series = _convert_pressure_unit(
+            series=reference_data[col_name],
+            old_unit=unit,
+            new_unit=STANDARD_PRESSURE_UNIT,
+            logger=logger,
+        )
+        new_col_name = f"{pressure_type}_{STANDARD_PRESSURE_UNIT}"
+        new_columns[new_col_name] = converted_series
+        converted_columns.append(col_name)
+
+    # Add new converted columns and remove old ones
+    reference_data = reference_data.with_columns([s.alias(name) for name, s in new_columns.items()])
+    if converted_columns:
+        reference_data = reference_data.drop(
+            [col for col in als_columns if col in converted_columns]
+        )
+
+    return reference_data
+
+
+def calculate_welltest_rates(
+    reference_data: pl.DataFrame,
+    logger: logging.Logger,
+) -> pl.DataFrame:
+    """
+    Calculate flow rates for the well test data based on the production volumes and time intervals.
+
+    Args:
+        reference_data: The DataFrame containing the well test data with production columns.
+        logger: Logger for logging information during the standardization process.
+
+    Returns:
+        DataFrame with calculated flow rates for each phase.
+    """
+    for phase in PHASE_LIST:
+        volume_column = f"{PRODUCTION_COLUMNS[phase]}_{STANDARD_VOLUME_UNITS[phase]}"
+        if volume_column in reference_data.columns:
+            time_diff = (
+                reference_data[WELLTEST_UNIX_STOP_TIME_COLUMN]
+                - reference_data[WELLTEST_UNIX_START_TIME_COLUMN]
             )
-
-    return reference_data_combined
+            flow_rate_column = f"{PRODUCTION_RATE_COLUMNS[phase]}_{STANDARD_VOLUME_UNITS[phase]}/d"
+            reference_data = reference_data.with_columns(
+                _convert_rate_unit(
+                    series=reference_data[volume_column] / time_diff,
+                    old_unit=f"{STANDARD_VOLUME_UNITS[phase]}/s",
+                    new_unit=f"{STANDARD_VOLUME_UNITS[phase]}/d",
+                    logger=logger,
+                ).alias(flow_rate_column)
+            )
+    return reference_data
 
 
 def clean_redundant_rows(
@@ -709,7 +810,7 @@ def _convert_rate_unit(
                 raise NotImplementedError(
                     f"Time unit conversion from {ou_time} to {nu_time} is not implemented."
                 )
-            series_converted = TIME_CONVERTERS[(ou_time, nu_time)](series_converted)
+            series_converted = TIME_CONVERTERS[(nu_time, ou_time)](series_converted)
             return series_converted
     else:
         raise ValueError(

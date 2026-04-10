@@ -26,10 +26,10 @@ def _(load_dotenv):
 def _(datetime, os, zoneinfo):
     STORAGE_ACCOUNT = os.getenv("AZURE_STORAGE_ACCOUNT_NAME_OUT")
 
-    START_DATE = datetime(2026, 1, 1, 0, tzinfo=zoneinfo.ZoneInfo("UTC"))
+    START_DATE = datetime(2025, 11, 1, 0, tzinfo=zoneinfo.ZoneInfo("UTC"))
     END_DATE = datetime(2026, 4, 6, 23, tzinfo=zoneinfo.ZoneInfo("UTC"))
 
-    Phase = "gas"
+    Phase = "water"
 
     PARQUET_PATH = f"./data/results/LCU_FOSTER/separators/LCU_Foster_Separator_801/cleaned_reference/{Phase}*.parquet"
     return END_DATE, PARQUET_PATH, Phase, START_DATE, STORAGE_ACCOUNT
@@ -63,7 +63,6 @@ def _(END_DATE, START_DATE, df, pl):
         )
         .collect()
     )
-
 
 
 

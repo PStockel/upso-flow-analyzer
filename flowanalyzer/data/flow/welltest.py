@@ -11,6 +11,8 @@ from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.reference.configs import LoadRawWellTestConfig
 from flowanalyzer.reference.core.field import FieldMapping
 from flowanalyzer.reference.core.schema import (
+    AVERAGE_CASING_PRESS_COLUMNS,
+    AVERAGE_TUBING_PRESS_COLUMNS,
     PRODUCTION_COLUMNS,
     SEPARATOR_NAME_COLUMN,
     WELL_NAME_COLUMN,
@@ -325,10 +327,22 @@ def _merge_welltest_data(
         SEPARATOR_NAME_COLUMN,
     ]
 
-    # Ensure key columns exist
-    missing_keys = [col for col in key_columns if col not in reference_data.columns]
-    if missing_keys:
-        raise ValueError(f"Reference data missing key columns: {missing_keys}")
+    # Ensure key columns exist in reference data
+    missing_keys_ref = [col for col in key_columns if col not in reference_data.columns]
+    if missing_keys_ref:
+        raise ValueError(f"Reference data missing key columns: {missing_keys_ref}")
+
+    # Check if key columns exist in existing data
+    missing_keys_existing = [col for col in key_columns if col not in existing_df.columns]
+    if missing_keys_existing:
+        logger.warning(
+            f"Existing data missing key columns: {missing_keys_existing}. "
+            "Cannot merge by keys, will append all records."
+        )
+        # Use diagonal concat to combine dataframes with different schemas
+        combined_df = pl.concat([existing_df, reference_data], how="diagonal", rechunk=True)
+        logger.info(f"Appended {len(reference_data)} new records (total: {len(combined_df)})")
+        return combined_df
 
     # Convert time columns to datetime for consistent comparison
     if WELLTEST_START_TIME_COLUMN in existing_df.columns:
@@ -376,7 +390,8 @@ def _merge_welltest_data(
     existing_df = existing_df.filter(~pl.col("_merge_key").is_in(updated_keys))
 
     # Combine existing (minus updated) with new data
-    combined_df = pl.concat([existing_df, reference_data], rechunk=True)
+    # Use diagonal concat to handle dataframes with different columns
+    combined_df = pl.concat([existing_df, reference_data], how="diagonal", rechunk=True)
 
     # Remove the temporary merge key
     combined_df = combined_df.drop("_merge_key")
@@ -409,9 +424,15 @@ def load_raw_welltest_data_from_files(
             WELLTEST_STOP_TIME_COLUMN: config.end_time_column,
             WELL_NAME_COLUMN: config.well_name_column,
             SEPARATOR_NAME_COLUMN: config.separator_name_column,
-            PRODUCTION_COLUMNS["oil"]: config.oil_production_column,
-            PRODUCTION_COLUMNS["water"]: config.water_production_column,
-            PRODUCTION_COLUMNS["gas"]: config.gas_production_column,
+            f"{PRODUCTION_COLUMNS['oil']}_{config.oil_unit}": config.oil_production_column,
+            f"{PRODUCTION_COLUMNS['water']}_{config.water_unit}": config.water_production_column,
+            f"{PRODUCTION_COLUMNS['gas']}_{config.gas_unit}": config.gas_production_column,
+            f"{AVERAGE_CASING_PRESS_COLUMNS}_{
+                config.casing_pressure_unit
+            }": config.casing_pressure_column,
+            f"{AVERAGE_TUBING_PRESS_COLUMNS}_{
+                config.tubing_pressure_unit
+            }": config.tubing_pressure_column,
         }
 
         welltest_df = pl.concat(

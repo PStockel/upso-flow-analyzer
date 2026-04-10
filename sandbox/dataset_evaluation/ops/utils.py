@@ -138,50 +138,6 @@ def extract_direct_signal_features(
     return features
 
 
-def detect_well_changes(timestamps, signals):
-    """
-    Detect well changes based on time gaps and signal changes.
-    Args:
-        timestamps (np.ndarray): Array of timestamps in seconds.
-        signals (list[np.ndarray]): List of signal arrays.
-    Returns:
-        well_change_idx (np.ndarray): Indices where well changes are detected.
-    """
-    time_change_threshold = 35 * 60  # 35 minutes
-    signal_change_threshold = 0.1
-    window_length = 5
-
-    well_change_idx = []
-    for signal in signals:
-        signal_moving_mean = moving_mean(signal, window_length)
-        signal_moving_std = moving_std(signal, window_length)
-        for i in range(1, len(timestamps)):
-            if (
-                (timestamps[i] - timestamps[i - 1] > time_change_threshold)
-                or (
-                    i > window_length
-                    and (signal_moving_mean[i] - signal_moving_mean[i - window_length])
-                    / signal_moving_mean[i]
-                    > signal_change_threshold
-                )
-                or (
-                    i > window_length
-                    and (signal_moving_std[i] - signal_moving_std[i - window_length])
-                    / signal_moving_std[i]
-                    > signal_change_threshold
-                )
-            ):
-                well_change_idx.append(i)
-
-    well_change_idx = np.insert(well_change_idx, 0, 0)
-
-    well_change_idx = np.sort(well_change_idx)
-    min_well_time = 12 * 3600  # 12 hours
-    well_change_idx = np.array(well_change_idx)[
-        np.diff(timestamps[well_change_idx], prepend=0) > min_well_time
-    ]
-
-    return well_change_idx
 
 
 def timebased_movmean(

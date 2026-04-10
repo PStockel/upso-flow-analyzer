@@ -48,12 +48,11 @@ field_id = "LCU_Foster"
 separator_id = "LCU_Foster_Separator_801"
 well_id = ""
 input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
-input_base_path = "az://results"
 reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
 start_time_train = "2026-01-20 00:00:00"
-stop_time_train = "2026-01-28 00:00:00"
-start_time_test = "2026-01-28 00:00:00"
-stop_time_test = "2026-02-04 00:00:00"
+stop_time_train = "2026-03-08 08:00:00"
+start_time_test = "2026-03-08 10:00:00"
+stop_time_test = "2026-04-06 00:00:00"
 
 
 

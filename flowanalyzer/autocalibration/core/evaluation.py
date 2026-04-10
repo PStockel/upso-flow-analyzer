@@ -11,12 +11,15 @@ import numpy as np
 from matplotlib import pyplot as plt
 from scipy.stats import pearsonr
 
+from flowanalyzer.autocalibration.core.reference_filtering import (
+    segmentwise_timebased_moving_average,
+)
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.utils.filenames import Dirnames, Filenames, Jobnames
+from flowanalyzer.utils.filenames import Filenames, Jobnames
 
 
-def baseline_estimation(flowdata_references: dict[str, list[FlowData]]) -> dict[str, float]:
+def baseline_estimation(flowdata_references: dict[str, np.ndarray]) -> dict[str, float]:
     """
     Create a baseline estimation by using the reference flow data. This can be used to compare
     the performance of the AutoCalibrationModel against a simple baseline.
@@ -28,9 +31,7 @@ def baseline_estimation(flowdata_references: dict[str, list[FlowData]]) -> dict[
     """
     baseline_estimations = {}
     for phase, flowdata in flowdata_references.items():
-        baseline_estimations[phase] = np.mean(
-            np.array([flowdata.flowrate for flowdata in flowdata])
-        )
+        baseline_estimations[phase] = np.mean(flowdata)
     return baseline_estimations
 
 
@@ -152,35 +153,26 @@ def split_train_test(
 
 
 def log_evaluation_metrics(
-    train_evaluation_metrics: dict,
-    test_evaluation_metrics: dict,
+    evaluation_metrics: dict,
+    dataset_name: str,
     logger: logging.Logger | None = None,
 ):
     """
     Log the evaluation metrics to MLflow and optionally to a logger.
     Args:
-        train_evaluation_metrics (dict): Dictionary containing training evaluation metrics.
-        test_evaluation_metrics (dict): Dictionary containing testing evaluation metrics.
+        evaluation_metrics (dict): Dictionary containing evaluation metrics.
+        dataset_name (str): Name of the dataset (e.g., "train" or "test").
         logger (logging.Logger, optional): Logger for logging messages. Defaults to None.
     """
 
     # Process the loaded results as needed
-    for phase, results in train_evaluation_metrics.items():
+    for phase, results in evaluation_metrics.items():
         if logger is not None:
-            logger.info(f"[Train] Phase: {phase}")
+            logger.info(f"[{dataset_name.capitalize()}] Phase: {phase}")
         for metric, value in results.items():
             if logger is not None:
                 logger.info(f" - {metric}: {value}")
-            mlflow.log_metric(f"{phase}_train_{metric}", value)
-
-    # Process the loaded results as needed
-    for phase, results in test_evaluation_metrics.items():
-        if logger is not None:
-            logger.info(f"[Test] Phase: {phase}")
-        for metric, value in results.items():
-            if logger is not None:
-                logger.info(f" - {metric}: {value}")
-            mlflow.log_metric(f"{phase}_test_{metric}", value)
+            mlflow.log_metric(f"{phase}_{dataset_name}_{metric}", value)
 
 
 def log_evaluation_figures(
@@ -204,32 +196,35 @@ def log_evaluation_figures(
         references_flowrates = np.array(
             [flowdata.flowrate for flowdata in flowdata_references[phase]]
         )
-        outlier_scores = np.array(
-            [flowdata.outlier_score for flowdata in flowdata_estimations[phase]]
+
+        filtered_references_flowrates = segmentwise_timebased_moving_average(
+            flowdata_list=flowdata_references[phase], filter_window_duration=3600 * 4
         )
-        outlier_mask = outlier_scores < 0
-        inlier_mask = ~outlier_mask
+        filtered_references_flowrates = np.array(
+            [flowdata.flowrate for flowdata in filtered_references_flowrates]
+        )
 
         axs[phase_idx].plot(
             get_datetime_array(timestamps),
             references_flowrates,
-            color="tab:orange",
+            color="darkgreen",
             marker="*",
+            linestyle="",
             label="Reference",
         )
         axs[phase_idx].plot(
-            get_datetime_array(timestamps[inlier_mask]),
-            estimated_flowrates[inlier_mask],
-            color="b",
-            marker="*",
-            label="Estimation",
+            get_datetime_array(timestamps),
+            filtered_references_flowrates,
+            color="lime",
+            label="Reference (filtered)",
         )
         axs[phase_idx].plot(
-            get_datetime_array(timestamps[outlier_mask]),
-            estimated_flowrates[outlier_mask],
-            color="c",
+            get_datetime_array(timestamps),
+            estimated_flowrates,
+            color="tab:orange",
             marker="*",
-            label="Estimation (out of trained area)",
+            linestyle="",
+            label="Estimation",
         )
 
         if (
@@ -261,7 +256,7 @@ def evaluate_estimations(
     flowdata_references: dict[str, list[FlowData]],
     train_test_separation_date: str,
     logger: logging.Logger | None = None,
-) -> tuple[dict[str, dict[str, float]], dict[str, dict[str, float]]]:
+):
     """
     Evaluate the flow estimations against the reference data and log the evaluation metrics to
     MLflow and optionally to a logger.
@@ -272,15 +267,21 @@ def evaluate_estimations(
         train_test_separation_date (str): Date string to separate training and testing data.
         model_run_id (str): The MLflow run ID of the evaluated model.
         logger (Logger | None): Logger for logging messages.
-    Returns:
-        tuple: A tuple containing two dictionaries with evaluation metrics for training and testing
-            data respectively.
+
     """
 
-    train_test_separation_date = datetime.datetime.strptime(
-        train_test_separation_date, "%Y-%m-%d %H:%M:%S"
-    )
-    train_test_separation_date = train_test_separation_date.replace(tzinfo=datetime.UTC)
+    if train_test_separation_date == "train":
+        last_timestamp = max(
+            [phase_flowdata[-1].timestamp for phase_flowdata in flowdata_estimations.values()]
+        )
+        train_test_separation_date = datetime.datetime.fromtimestamp(
+            int(last_timestamp + 3600), tz=datetime.UTC
+        ).replace(second=0, microsecond=0)
+    else:
+        train_test_separation_date = datetime.datetime.strptime(
+            train_test_separation_date, "%Y-%m-%d %H:%M:%S"
+        )
+        train_test_separation_date = train_test_separation_date.replace(tzinfo=datetime.UTC)
 
     train_estimations, test_estimations, train_references, test_references = split_train_test(
         flowdata_estimations=flowdata_estimations,
@@ -288,24 +289,45 @@ def evaluate_estimations(
         train_test_separation_date=train_test_separation_date,
     )
 
-    baseline_estimations = baseline_estimation(flowdata_references=flowdata_references)
+    if train_references and len(train_references) > 0:
+        baseline_estimations = baseline_estimation(flowdata_references=train_references)
+    else:
+        flowdata_references_for_baseline = {
+            phase: np.array([flowdata.flowrate for flowdata in phase_flowdata])
+            for phase, phase_flowdata in flowdata_references.items()
+        }
+        baseline_estimations = baseline_estimation(
+            flowdata_references=flowdata_references_for_baseline
+        )
 
-    test_evaluation_metrics = calculate_evaluation_metrics(
-        estimated_flowrates=test_estimations,
-        references_flowrates=test_references,
-        baseline_estimation=baseline_estimations,
-    )
-    train_evaluation_metrics = calculate_evaluation_metrics(
-        estimated_flowrates=train_estimations,
-        references_flowrates=train_references,
-        baseline_estimation=baseline_estimations,
-    )
+    example_phase = next(iter(train_estimations.keys()))
+    if train_references and len(train_references[example_phase]) > 0:
+        train_evaluation_metrics = calculate_evaluation_metrics(
+            estimated_flowrates=train_estimations,
+            references_flowrates=train_references,
+            baseline_estimation=baseline_estimations,
+        )
+        log_evaluation_metrics(
+            evaluation_metrics=train_evaluation_metrics,
+            dataset_name="train",
+            logger=logger,
+        )
+    else:
+        train_evaluation_metrics = {}
 
-    log_evaluation_metrics(
-        train_evaluation_metrics=train_evaluation_metrics,
-        test_evaluation_metrics=test_evaluation_metrics,
-        logger=logger,
-    )
+    if test_references and len(test_references[example_phase]) > 0:
+        test_evaluation_metrics = calculate_evaluation_metrics(
+            estimated_flowrates=test_estimations,
+            references_flowrates=test_references,
+            baseline_estimation=baseline_estimations,
+        )
+        log_evaluation_metrics(
+            evaluation_metrics=test_evaluation_metrics,
+            dataset_name="test",
+            logger=logger,
+        )
+    else:
+        test_evaluation_metrics = {}
 
     log_evaluation_figures(
         flowdata_estimations=flowdata_estimations,
@@ -313,14 +335,10 @@ def evaluate_estimations(
         train_test_separation_date=train_test_separation_date,
     )
 
-    return train_evaluation_metrics, test_evaluation_metrics
-
 
 def save_evaluation_results(
     flowdata_estimations: dict[str, list[FlowData]],
     flowdata_references: dict[str, list[FlowData]],
-    evaluation_results_train: dict[str, dict[str, float]],
-    evaluation_results_test: dict[str, dict[str, float]],
     data_storage: DataStorage,
     jobname: str | Path = "",
     logger: logging.Logger | None = None,
@@ -357,29 +375,6 @@ def save_evaluation_results(
                 grp.create_dataset("flow_estimations", data=flow_estimations)
                 grp.create_dataset("flow_references", data=flow_references)
                 grp.create_dataset("outlier_scores", data=outlier_scores)
-
-    filepath = Path(*[jobname, Dirnames.evaluation, Filenames.evaluation_metrics])
-    with data_storage.open_write_stream(filepath) as file:
-        with h5py.File(file, "w") as h5_file:
-            for phase, results in evaluation_results_train.items():
-                grp_name_train = f"{phase}_train"
-                grp_train = h5_file.create_group(grp_name_train)
-
-                for key, value in results.items():
-                    logger.info(
-                        f"Flow evaluation result for phase {phase}, key {key}: {value} (train)"
-                    )
-                    grp_train.create_dataset(key, data=value)
-
-            for phase, results in evaluation_results_test.items():
-                grp_name_test = f"{phase}_test"
-                grp_test = h5_file.create_group(grp_name_test)
-
-                for key, value in results.items():
-                    logger.info(
-                        f"Flow evaluation result for phase {phase}, key {key}: {value} (test)"
-                    )
-                    grp_test.create_dataset(key, data=value)
 
     if logger:
         logger.info(f"Flow evaluation results saved to: {filepath}")

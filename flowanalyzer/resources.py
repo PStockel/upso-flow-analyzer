@@ -89,8 +89,8 @@ class ReferenceStorageConfig(ResourceConfig):
     """Configuration for reference data storage."""
 
     reference_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["reference_storage"])
-    separator_id: str = "LCU_Foster_Separator_801"
-    experiment_id: str = "manual_export"
+    field_id: str = "LCU_Foster_Separator_801"
+    subfolder: str = "manual_export"
 
 
 class ReferenceOutputStorageConfig(ResourceConfig):
@@ -182,7 +182,7 @@ def output_delta_lake_storage(context: InitResourceContext) -> DataStorage:
 def reference_storage(context: InitResourceContext) -> DataStorage:
     """Asset to create a data storage instance pointing to the reference data path."""
     config = ReferenceStorageConfig.from_context(context)
-    data_path = get_joined_path(config.reference_base_path, [config.separator_id])
+    data_path = get_joined_path(config.reference_base_path, [config.field_id, config.subfolder])
     storage = create_data_storage(data_path)
     return storage
 

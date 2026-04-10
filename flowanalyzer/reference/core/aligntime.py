@@ -41,6 +41,7 @@ def align_time_dataframe(
             dataframe=dataframe,
             source_tz=align_time_config.compute_unix_timestamp.timezone,
             time_columns=time_columns,
+            logger=logger,
         )
 
     if align_time_config.time_window:
@@ -124,7 +125,10 @@ def get_time_windowed_data(
 
 
 def compute_unix_timestamp(
-    dataframe: pl.DataFrame, source_tz: str, time_columns: list[str] = [TIME_COLUMN]
+    dataframe: pl.DataFrame,
+    source_tz: str,
+    time_columns: list[str] = [TIME_COLUMN],
+    logger: logging.Logger | None = None,
 ) -> pl.DataFrame:
     """
     Standardize timestamp columns by converting them to a consistent timezone and format.
@@ -150,16 +154,23 @@ def compute_unix_timestamp(
         # Drop completely unparsable rows up front
         df = df.drop_nulls(subset=[time_column])
 
-        # Handle timezone: polars uses .dt.replace_time_zone() and .dt.convert_time_zone()
-        if source_tz is None:
-            raise ValueError("Source timezone must be specified for naive datetime data.")
+        if df[time_column].dtype.time_zone is None:
+            # Handle timezone: polars uses .dt.replace_time_zone() and .dt.convert_time_zone()
+            if source_tz is None:
+                raise ValueError("Source timezone must be specified for naive datetime data.")
 
-        # Replace time zone (localize) then convert to standard timezone
-        df = df.with_columns(
-            pl.col(time_column)
-            .dt.replace_time_zone(source_tz, ambiguous="earliest")
-            .dt.convert_time_zone(STANDARD_TIMEZONE)
-        )
+            # Replace time zone (localize) then convert to standard timezone
+            df = df.with_columns(
+                pl.col(time_column)
+                .dt.replace_time_zone(source_tz, ambiguous="earliest")
+                .dt.convert_time_zone(STANDARD_TIMEZONE)
+            )
+        elif logger:
+            logger.info(
+                f"Time column '{time_column}' already has timezone information. "
+                f"Timezone is {df[time_column].dtype.time_zone}. "
+                f"Skipping timezone conversion."
+            )
 
         # Drop any null values created by timezone issues
         df = df.drop_nulls(subset=[time_column])

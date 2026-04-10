@@ -1,4 +1,17 @@
 ops:
+  collect_embedding_files_op:
+    config:
+      file_extension: .hdf5
+      filter_string: mux_config
+      start_time: 2026-01-20 00:00:00
+      stop_time: 2026-01-22 00:00:00
+  filter_embedding_references_op:
+    config:
+      apply_moving_average: true
+      apply_outlier_removal: true
+      mad_outlier_threshold: 3.0
+      max_time_diff: 1500
+      moving_average_duration: 12000
   fit_aggregation_parameters_op:
     config:
       add_histogram_features: false
@@ -7,38 +20,31 @@ ops:
       hist_minmax_metric: perc
       n_hist_bins: 5
       separator_sampling_time: 900
-  collect_embedding_files_op:
-    config:
-      file_extension: .hdf5
-      filter_string: mux_config
-      start_time: '2025-10-01 00:00:00'
-      stop_time: '2025-12-01 00:00:00'
   fit_embedding_normalization_op:
     config:
       relative_noise_floor: 0.1
       scale_metric: std
-  load_embedding_references_op:
-    config:
-      apply_well_filter: true
-      file_extension: .parquet
-      max_flowrate_per_phase:
-        gas: 200
-        oil: 10
-        water: 0.8
-      min_flowrate_per_phase:
-        gas: 100.0
-        oil: 0.0
-        water: 0.0
-  filter_embedding_references_op:
-    config:
-      apply_moving_average: true
-      apply_outlier_removal: true
-      filter_window_duration: 14400
-      mad_outlier_threshold: 3.0
-      max_time_diff: 1500
   fit_flow_normalization_op:
     config:
       scale_metric: std
+  fit_outlier_detection_op:
+    config:
+      apply_outlier_detection: false
+      n_neighbors: 20
+  fit_preprocessing_op:
+    config:
+      add_gramschmidt_orthogonalization: true
+      apply_preprocessing: true
+      number_of_selected_features: 20
+  fit_temperature_correction_op:
+    config:
+      apply_temperature_correction: false
+      polynom_degree: 3
+  load_embedding_references_op:
+    config:
+      file_extension: .parquet
+      separator_id: LCU_Foster_Separator_801
+      well_id: ''
   load_embeddings_op:
     config:
       add_openmeteo_temperature: false
@@ -55,19 +61,6 @@ ops:
       model_params:
         bayes_alpha_1: 0.001
         bayes_alpha_2: 0.01
-  fit_outlier_detection_op:
-    config:
-      apply_outlier_detection: false
-      n_neighbors: 20
-  fit_preprocessing_op:
-    config:
-      add_gramschmidt_orthogonalization: true
-      apply_preprocessing: true
-      number_of_selected_features: 10
-  fit_temperature_correction_op:
-    config:
-      apply_temperature_correction: false
-      polynom_degree: 3
 resources:
   datahandler_input_storage:
     config:
@@ -75,6 +68,10 @@ resources:
       input_base_path: az://iothub
       sensor_id: rofm-n01-0006
       subfolder: res
+  mlflow_resource:
+    config:
+      artifact_location: wasbs://models@stflowanalyzerdevnortheu.blob.core.windows.net
+      tracking_uri: https://mlflow.dev.flow.rosen-nxt.com/
   output_storage:
     config:
       experiment_id: LCU_Foster_Separator_801
@@ -82,8 +79,8 @@ resources:
       sensor_id: rofm-n01-0006
   reference_output_storage:
     config:
-      reference_out_base_path: az://results
-      separator_id: LCU_Foster_Separator_801
+      field_id: LCU_Foster
+      reference_out_base_path: ./data/results
   set_configuration:
     config:
       save_as_sensor_config: false

@@ -7,6 +7,8 @@ from flowanalyzer.reference.core.constants import STANDARD_FLOWRATE_UNIT
 PHASE_LIST: list[str] = ["water", "oil", "gas"]
 
 WELL_PRESSURES: list[str] = ["casing_press", "tubing_press", "downhole_press", "flowline_press"]
+AVERAGE_CASING_PRESS_COLUMNS: str = "average_casing_pressure"
+AVERAGE_TUBING_PRESS_COLUMNS: str = "average_tubing_pressure"
 
 FLOWRATE_COLUMN: str = "flowrate"
 VOLUME_COLUMN: str = "volume"
@@ -16,6 +18,9 @@ PRODUCTION_COLUMNS: dict[str, str] = {
     "oil": "oil_production",
     "water": "water_production",
     "gas": "gas_production",
+}
+PRODUCTION_RATE_COLUMNS: dict[str, str] = {
+    phase: f"{col}_rate" for phase, col in PRODUCTION_COLUMNS.items()
 }
 
 FIELD_ID_COLUMN: str = "field_id"

@@ -5,8 +5,6 @@ organized into logical stages: data loading, filtering/normalization, preprocess
 correction models, and final model training.
 """
 
-from pathlib import Path
-
 from dagster import OpExecutionContext, Out, Output, op
 from flowanalyzer.autocalibration.configs import (
     AcModelConfig,
@@ -19,6 +17,7 @@ from flowanalyzer.autocalibration.configs import (
     ReferencePreprocessingConfig,
 )
 from flowanalyzer.autocalibration.core.aggregation import AggregationParams
+from flowanalyzer.autocalibration.core.evaluation import evaluate_estimations
 from flowanalyzer.autocalibration.core.logging import log_feature_indices
 from flowanalyzer.autocalibration.core.normalization_embedding import (
     EmbeddingNormalizationParams,
@@ -53,9 +52,12 @@ from flowanalyzer.model.versioning import (
     log_abstract_model,
     log_dagster_run_config,
 )
-from flowanalyzer.reference.core.schema import FLOWRATE_WITH_UNIT_COLUMN, UNIX_TIME_COLUMN
+from flowanalyzer.reference.core.schema import (
+    FLOWRATE_WITH_UNIT_COLUMN,
+    UNIX_TIME_COLUMN,
+    WELL_NAME_COLUMN,
+)
 from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
-from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.mlflowutils import get_measurement_names_from_embedding_model_run_id
 
 
@@ -86,11 +88,9 @@ def load_embedding_references_op(
     start_time = min(timestamps) - 10 * 60  # 10 min buffer
     stop_time = max(timestamps) + 10 * 60  # 10 min buffer
 
-    sub_directory = Path(*["separators", config.separator_id, Dirnames.cleaned_reference])
-
     reference_dfs = load_cleaned_reference_dataframe_from_file(
         data_storage=context.resources.reference_output_storage,
-        sub_directory=sub_directory,
+        separator_id=config.separator_id,
         file_pattern=config.filter_str,
         file_extension=config.file_extension,
         well_id=config.well_id,
@@ -108,6 +108,7 @@ def load_embedding_references_op(
                     phase_name=phase,
                     timestamp=float(row[UNIX_TIME_COLUMN]),
                     flowrate=float(row[FLOWRATE_WITH_UNIT_COLUMN]),
+                    well_id=row[WELL_NAME_COLUMN],
                 )
             )
 
@@ -721,3 +722,54 @@ def train_autocalibration_model_op(
     log_dagster_run_config(config=run_config)
 
     return autocalibration_model
+
+
+@op(required_resource_keys={"mlflow_resource"})
+def evaluate_trained_model_op(
+    context: OpExecutionContext,
+    autocalibration_model: AbstractAutoCalibrationModel,
+    embeddings: dict[str, list[Embedding]],
+    normalized_references: dict[str, list[FlowData]],
+    flow_normalization_params: FlowNormalizationParams,
+):
+    """Evaluate the trained autocalibration model.
+
+    Args:
+        context: Dagster op execution context.
+        autocalibration_model: The trained autocalibration model to evaluate.
+        embeddings: Dictionary of embeddings by phase after all corrections.
+        normalized_references: Dictionary of normalized reference data by phase.
+        flow_normalization_params: Parameters for denormalizing flow data.
+    Raises:
+        ValueError: If inputs are empty or mismatched.
+    """
+    if not embeddings:
+        raise ValueError("No embeddings provided for evaluation.")
+    if not normalized_references:
+        raise ValueError("No normalized reference data provided for evaluation.")
+
+    # Predict flows using the model
+    estimations = autocalibration_model.predict_flowrates(
+        embeddings=embeddings,
+    )
+
+    # Denormalize the estimated flows
+    estimations = flow_normalization_params.apply_denormalization(
+        flowdata=estimations,
+        logger=context.log,
+    )
+
+    # Denormalize the reference flows
+    references = flow_normalization_params.apply_denormalization(
+        flowdata=normalized_references,
+        logger=context.log,
+    )
+
+    evaluate_estimations(
+        flowdata_estimations=estimations,
+        flowdata_references=references,
+        train_test_separation_date="train",
+        logger=context.log,
+    )
+
+    context.log.info("Logged evaluation results for trained autocalibration model. ")

@@ -27,9 +27,9 @@ resources:
   reference_output_storage:
     config:
       reference_out_base_path: ./data/results
-      separator_id: XTO_Muller
+      field_id: XTO_Muller
   reference_storage:
     config:
-      experiment_id: raw
+      subfolder: raw
       reference_base_path: ./data/reference
-      separator_id: XTO_Muller_DA70
+      field_id: XTO_Muller_DA70

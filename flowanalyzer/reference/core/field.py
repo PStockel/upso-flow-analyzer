@@ -11,7 +11,6 @@ from flowanalyzer.reference.core.schema import (
     FIELD_NAME_COLUMN,
     PHASE_LIST,
     TENANT_ID_COLUMN,
-    WELL_PRESSURES,
 )
 
 
@@ -51,12 +50,10 @@ class WellMapping:
         self.pressure_columns = {
             key: column
             for key, column in mapping.items()
-            if key in WELL_PRESSURES and key.endswith("_column")
+            if "press" in key and key.endswith("_column")
         }
         self.pressure_units = {
-            key: unit
-            for key, unit in mapping.items()
-            if key in WELL_PRESSURES and key.endswith("_unit")
+            key: unit for key, unit in mapping.items() if "press" in key and key.endswith("_unit")
         }
         self.injection_rate_column = mapping.get("injection_rate_column", "")
         self.injection_rate_unit = mapping.get("injection_rate_unit", "")

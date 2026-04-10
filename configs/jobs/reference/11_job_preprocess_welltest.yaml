@@ -34,9 +34,9 @@ resources:
   reference_output_storage:
     config:
       reference_out_base_path: ./data/results
-      separator_id: LCU_Foster_Separator_801
+      field_id: LCU_Foster
   reference_storage:
     config:
-      experiment_id: well_test_report
+      subfolder: well_test_report
       reference_base_path: ./data/reference
-      separator_id: LCU_Foster_Separator_801
+      field_id: LCU_Foster
