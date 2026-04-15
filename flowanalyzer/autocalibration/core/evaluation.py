@@ -2,12 +2,12 @@
 
 import datetime
 import logging
-from pathlib import Path
 
-import h5py
 import matplotlib.dates as mdates
 import mlflow
 import numpy as np
+import pandas as pd
+import polars as pl
 from matplotlib import pyplot as plt
 from scipy.stats import pearsonr
 
@@ -15,8 +15,6 @@ from flowanalyzer.autocalibration.core.reference_filtering import (
     segmentwise_timebased_moving_average,
 )
 from flowanalyzer.data.flow.flowdata import FlowData
-from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.utils.filenames import Filenames, Jobnames
 
 
 def baseline_estimation(flowdata_references: dict[str, np.ndarray]) -> dict[str, float]:
@@ -77,11 +75,406 @@ def calculate_evaluation_metrics(
                 )
                 rel_baseline_mae = baseline_mae / np.mean(references_flowrates[phase])
                 improvement_over_baseline = rel_baseline_mae - rel_mae
-                estimation_results[phase]["improvement_vs_baseline"] = improvement_over_baseline
+                estimation_results[phase]["percentual_improvement_vs_baseline"] = (
+                    100 * improvement_over_baseline
+                )
         else:
             estimation_results[phase] = {"rms": np.nan, "correlation": np.nan, "p_value": np.nan}
 
     return estimation_results
+
+
+def _calculate_training_histogram(
+    train_ref_phase1: np.ndarray,
+    train_ref_phase2: np.ndarray,
+    x_bins: np.ndarray,
+    y_bins: np.ndarray,
+    min_density_threshold: float = 0.05,
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Calculate binary mask of trained areas based on training data density.
+
+    Args:
+        train_ref_phase1: Training data for first phase (X-axis)
+        train_ref_phase2: Training data for second phase (Y-axis)
+        x_bins: Bin edges for X-axis
+        y_bins: Bin edges for Y-axis
+        min_density_threshold: Minimum density (as fraction of max) to consider area as trained
+
+    Returns:
+        Tuple of (histogram, binary mask) indicating trained areas
+    """
+    # Create 2D histogram of training data
+    h, _, _ = np.histogram2d(train_ref_phase1, train_ref_phase2, bins=[x_bins, y_bins])
+
+    # Calculate trained mask based on density threshold
+    density_threshold = min_density_threshold * np.nanmax(h)
+    trained_mask = h >= density_threshold
+
+    return h, trained_mask
+
+
+def _calculate_error_grid(
+    ref_phase1: np.ndarray,
+    ref_phase2: np.ndarray,
+    errors: np.ndarray,
+    x_bins: np.ndarray,
+    y_bins: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Calculate binned error statistics.
+
+    Args:
+        ref_phase1: Reference data for first phase (X-axis)
+        ref_phase2: Reference data for second phase (Y-axis)
+        errors: Error values for each data point
+        x_bins: Bin edges for X-axis
+        y_bins: Bin edges for Y-axis
+
+    Returns:
+        Tuple of (error_grid, count_grid) with mean errors and sample counts per bin
+    """
+    bins = len(x_bins) - 1
+
+    # Initialize arrays for binned statistics
+    error_grid = np.full((bins, bins), np.nan)
+    count_grid = np.zeros((bins, bins))
+
+    # Assign each point to a bin and accumulate errors
+    x_indices = np.digitize(ref_phase1, x_bins) - 1
+    y_indices = np.digitize(ref_phase2, y_bins) - 1
+
+    # Clip indices to valid range
+    x_indices = np.clip(x_indices, 0, bins - 1)
+    y_indices = np.clip(y_indices, 0, bins - 1)
+
+    # Calculate mean error per bin
+    for i in range(len(errors)):
+        xi, yi = x_indices[i], y_indices[i]
+        if np.isnan(error_grid[yi, xi]):
+            error_grid[yi, xi] = errors[i]
+            count_grid[yi, xi] = 1
+        else:
+            error_grid[yi, xi] = (error_grid[yi, xi] * count_grid[yi, xi] + errors[i]) / (
+                count_grid[yi, xi] + 1
+            )
+            count_grid[yi, xi] += 1
+
+    return error_grid, count_grid
+
+
+def plot_error_distribution(  # noqa: PLR0915, PLR0912, C901
+    test_reference_dict: dict[str, np.ndarray],
+    test_estimations_dict: dict[str, np.ndarray],
+    error_phase: str,
+    phase1: str = "gas",
+    phase2: str = "liquid",
+    train_reference_dict: dict[str, np.ndarray] | None = None,
+    bins: int = 30,
+    error_type: str = "absolute",
+    logger: logging.Logger | None = None,
+    min_density_threshold: float = 0.05,
+) -> plt.Figure:
+    """
+    Plot 2D error distribution showing how errors vary across flow regimes.
+
+    Args:
+        test_reference_dict: Dictionary with phase keys containing test reference arrays
+        test_estimations_dict: Dictionary with phase keys containing test estimation arrays
+        error_phase: Phase for which the errors are calculated
+        phase1: First phase for X-axis (default: "gas")
+        phase2: Second phase for Y-axis (default: "liquid")
+        train_reference_dict: Optional dictionary with training reference data to show trained areas
+        bins: Number of bins for 2D histogram (default: 30)
+        error_label: Label for the error metric (default: "MAE")
+        logger: Optional logger for warnings
+        min_density_threshold: Minimum density threshold for trained areas (default: 0.05)
+    Returns:
+        Matplotlib figure showing 2D error distribution across flow regimes.
+    """
+
+    # Extract flowrates for 2D binning (X and Y axes)
+    if phase1 not in test_reference_dict:
+        print(f"Warning: Phase {phase1} not found in reference data")
+        return
+    if phase2 not in test_reference_dict:
+        print(f"Warning: Phase {phase2} not found in reference data")
+        return
+
+    ref_phase1 = test_reference_dict[phase1]
+    ref_phase2 = test_reference_dict[phase2]
+
+    if error_phase not in test_estimations_dict or error_phase not in test_reference_dict:
+        print(f"Warning: Error phase {error_phase} not found in estimations or reference data")
+        return
+
+    if error_type == "relative":
+        errors = 100 * (
+            np.abs(test_estimations_dict[error_phase] - test_reference_dict[error_phase])
+            / test_reference_dict[error_phase]
+        )
+        error_label = "Relative Error [%]"
+    else:
+        errors = np.abs(test_estimations_dict[error_phase] - test_reference_dict[error_phase])
+        error_label = "Absolute Error"
+
+    if len(ref_phase1) != len(errors) or len(ref_phase2) != len(errors):
+        if logger:
+            logger.warning("Length of errors does not match reference data length")
+        else:
+            print("Warning: Length of errors does not match reference data length")
+        return
+
+    # Create 2D bins and calculate average error in each bin
+    # Define bin edges
+    x_bins = np.linspace(ref_phase1.min(), ref_phase1.max(), bins + 1)
+    y_bins = np.linspace(ref_phase2.min(), ref_phase2.max(), bins + 1)
+
+    # Calculate error grid using helper function
+    error_grid, count_grid = _calculate_error_grid(ref_phase1, ref_phase2, errors, x_bins, y_bins)
+
+    # Calculate percentiles for colormap limits (robust to outliers)
+    error_vmin = np.percentile(errors, 3)
+    error_vmax = np.percentile(errors, 97)
+
+    # Calculate trained mask if training data is provided
+    trained_mask = None
+    if train_reference_dict is not None:
+        if phase1 in train_reference_dict and phase2 in train_reference_dict:
+            train_ref_phase1 = train_reference_dict[phase1]
+            train_ref_phase2 = train_reference_dict[phase2]
+            _, trained_mask = _calculate_training_histogram(
+                train_ref_phase1, train_ref_phase2, x_bins, y_bins, min_density_threshold
+            )
+
+    # Create figure with 3 subplots
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(18, 5))
+
+    # Mask bins with no data
+    error_grid_masked = np.ma.masked_where(np.isnan(error_grid), error_grid)
+
+    # Overlay trained mask if available
+    if trained_mask is not None:
+        # Show untrained areas with semi-transparent overlay
+        untrained_mask = ~trained_mask
+        ax1.contourf(
+            x_bins[:-1],
+            y_bins[:-1],
+            untrained_mask.T,
+            levels=[0.5, 1.5],
+            colors=["gray"],
+            alpha=0.2,
+        )
+        ax1.contour(
+            x_bins[:-1],
+            y_bins[:-1],
+            trained_mask.T,
+            levels=[0.5],
+            colors=["green"],
+            linewidths=2,
+            linestyles="--",
+        )
+
+    im1 = ax1.pcolormesh(
+        x_bins,
+        y_bins,
+        error_grid_masked,
+        cmap="hot_r",
+        shading="flat",
+        vmin=error_vmin,
+        vmax=error_vmax,
+    )
+    ax1.set_xlabel(f"{phase1.capitalize()} Flowrate [m³/h]")
+    ax1.set_ylabel(f"{phase2.capitalize()} Flowrate [m³/h]")
+    title_suffix = "\n(Gray areas = untrained regions)" if trained_mask is not None else ""
+    ax1.set_title(
+        f"{error_phase.capitalize()} {error_label}\nAveraged per Flow Regime{title_suffix}"
+    )
+    ax1.grid(True, alpha=0.3)
+    plt.colorbar(im1, ax=ax1, label=error_label)
+
+    count_grid[count_grid == 0] = np.nan  # Avoid division by zero in percentage calculation
+    perc_grid = count_grid / np.nansum(count_grid)
+    im2 = ax2.pcolormesh(x_bins, y_bins, perc_grid, cmap="Blues", shading="flat")
+
+    # Plot 2: Sample density (to show where data is sparse)
+    # Overlay trained mask if available
+    if trained_mask is not None:
+        untrained_mask = ~trained_mask
+        ax2.contourf(
+            x_bins[:-1],
+            y_bins[:-1],
+            untrained_mask.T,
+            levels=[0.5, 1.5],
+            colors=["gray"],
+            alpha=0.2,
+        )
+        ax2.contour(
+            x_bins[:-1],
+            y_bins[:-1],
+            trained_mask.T,
+            levels=[0.5],
+            colors=["green"],
+            linewidths=2,
+            linestyles="--",
+        )
+
+    ax2.set_xlabel(f"{phase1.capitalize()} Flowrate [m³/h]")
+    ax2.set_ylabel(f"{phase2.capitalize()} Flowrate [m³/h]")
+    title_suffix = "\n(Gray areas = untrained regions)" if trained_mask is not None else ""
+    ax2.set_title(f"Sample Density per Bin \n{title_suffix}")
+    ax2.grid(True, alpha=0.3)
+    plt.colorbar(im2, ax=ax2, label="Sample Count")
+
+    # Plot 3: Scatter plot with error color coding
+    # Overlay trained mask if available
+    if trained_mask is not None:
+        untrained_mask = ~trained_mask
+        ax3.contourf(
+            x_bins[:-1],
+            y_bins[:-1],
+            untrained_mask.T,
+            levels=[0.5, 1.5],
+            colors=["gray"],
+            alpha=0.2,
+        )
+        ax3.contour(
+            x_bins[:-1],
+            y_bins[:-1],
+            trained_mask.T,
+            levels=[0.5],
+            colors=["green"],
+            linewidths=2,
+            linestyles="--",
+        )
+
+    scatter = ax3.scatter(
+        ref_phase1,
+        ref_phase2,
+        c=errors,
+        cmap="hot_r",
+        s=10,
+        alpha=0.6,
+        vmin=error_vmin,
+        vmax=error_vmax,
+    )
+    ax3.set_xlabel(f"{phase1.capitalize()} Flowrate [m³/h]")
+    ax3.set_ylabel(f"{phase2.capitalize()} Flowrate [m³/h]")
+    title_suffix = "\n(Gray areas = untrained regions)" if trained_mask is not None else ""
+    ax3.set_title(f"{error_phase.capitalize()} {error_label}\nRaw Data Points\n{title_suffix}")
+    ax3.grid(True, alpha=0.3)
+    plt.colorbar(scatter, ax=ax3, label=error_label)
+    fig.tight_layout()
+
+    return fig
+
+
+def plot_train_area(
+    reference: dict[str, np.ndarray],
+    min_density_threshold: float = 0.05,
+    phase1: str = "gas",
+    phase2: str = "liquid",
+    bins: int = 50,
+) -> plt.Figure:
+    """
+    Plot 2D coverage map of training data in gas-liquid flowrate space.
+
+    Args:
+        reference: Dictionary with phase keys ('gas', 'liquid' or 'oil'+'water')
+            containing lists of flow objects with flowrate attributes
+        min_density_threshold: Minimum density (as fraction of max) to consider area as trained.
+            Default 0.05 means areas with <5% of max density are ignored as outliers.
+        phase1: First phase for X-axis (default: "gas")
+        phase2: Second phase for Y-axis (default: "liquid")
+        bins: Number of bins for 2D histogram (default: 50)
+    Returns:
+        Matplotlib figure showing 2D density of training data with trained areas highlighted.
+    """
+    # Extract flowrates
+    if phase1 in reference:
+        rates1 = reference[phase1]
+    else:
+        print(f"Warning: No {phase1} data found in reference")
+        return
+
+    # Handle liquid: either direct or combine oil + water
+    if phase2 in reference:
+        rates2 = reference[phase2]
+    else:
+        print(f"Warning: No {phase2} data found in reference")
+        return
+
+    # Ensure same length for gas and liquid
+    min_len = min(len(rates1), len(rates2))
+    rates1 = rates1[:min_len]
+    rates2 = rates2[:min_len]
+
+    if len(rates1) == 0:
+        print("Warning: No data to plot")
+        return
+
+    # Create 2D bins and calculate average error in each bin
+    # Define bin edges
+    # Calculate percentiles for colormap limits (robust to outliers)
+    phase1_vmin = np.percentile(rates1, 0.5)
+    phase1_vmax = np.percentile(rates1, 99.5)
+    phase2_vmin = np.percentile(rates2, 0.5)
+    phase2_vmax = np.percentile(rates2, 99.5)
+    x_bins = np.linspace(phase1_vmin, phase1_vmax, bins + 1)
+    y_bins = np.linspace(phase2_vmin, phase2_vmax, bins + 1)
+
+    hist, trained_mask = _calculate_training_histogram(
+        rates1, rates2, x_bins, y_bins, min_density_threshold
+    )
+    # Create 2D histogram to identify trained areas
+    fig, ax = plt.subplots(1, 1, figsize=(10, 10))
+
+    im = ax.pcolormesh(
+        x_bins, y_bins, hist.T, cmap="YlOrRd", shading="flat", edgecolors="k", linewidth=0.5
+    )
+    ax.set_xlabel("Gas Flowrate [m³/h]")
+    ax.set_ylabel("Liquid Flowrate [m³/h]")
+    ax.set_title("Training Data Density Map \n(Gray areas = untrained regions)")
+    plt.colorbar(im, ax=ax, label="Sample Count")
+    ax.grid(True, alpha=0.3)
+
+    # Find the extent of trained areas for axis adjustment
+    trained_x_indices, trained_y_indices = np.where(trained_mask)
+    if len(trained_x_indices) > 0 and len(trained_y_indices) > 0:
+        # Add some padding (10% on each side)
+        x_min_idx = max(0, trained_x_indices.min() - int(0.1 * bins))
+        x_max_idx = min(bins - 1, trained_x_indices.max() + int(0.1 * bins))
+        y_min_idx = max(0, trained_y_indices.min() - int(0.1 * bins))
+        y_max_idx = min(bins - 1, trained_y_indices.max() + int(0.1 * bins))
+
+        # Convert indices to actual flowrate values
+        x_min = x_bins[x_min_idx]
+        x_max = x_bins[x_max_idx + 1]
+        y_min = y_bins[y_min_idx]
+        y_max = y_bins[y_max_idx + 1]
+
+    # Show untrained areas with semi-transparent overlay
+    untrained_mask = ~trained_mask
+    ax.contourf(
+        x_bins[:-1], y_bins[:-1], untrained_mask.T, levels=[0.5, 1.5], colors=["gray"], alpha=0.2
+    )
+    ax.contour(
+        x_bins[:-1],
+        y_bins[:-1],
+        trained_mask.T,
+        levels=[0.5],
+        colors=["green"],
+        linewidths=2,
+        linestyles="--",
+    )
+
+    # Also adjust left plot to match
+    ax.set_xlim(x_min, x_max)
+    ax.set_ylim(y_min, y_max)
+
+    fig.tight_layout()
+
+    return fig
 
 
 def get_datetime_array(timestamps: np.ndarray):
@@ -178,14 +571,15 @@ def log_evaluation_metrics(
 def log_evaluation_figures(
     flowdata_estimations: dict[str, list[FlowData]],
     flowdata_references: dict[str, list[FlowData]],
-    train_test_separation_date: None | datetime.datetime = None,
+    train_timestamps: None | dict[str, np.ndarray] = None,
 ):
     """
     Log evaluation figures to MLflow.
     Args:
         flowdata_estimations (dict): Dictionary containing the flow data estimations.
         flowdata_references (dict): Dictionary containing the reference flow data.
-        train_test_separation_date (datetime): Date to separate training and testing data.
+        train_timestamps (dict, optional): Dictionary containing training timestamps.
+            Defaults to None.
     """
     fig, axs = plt.subplots(nrows=len(flowdata_estimations), ncols=1, figsize=(15, 6))
     for phase_idx, phase in enumerate(flowdata_estimations.keys()):
@@ -227,20 +621,15 @@ def log_evaluation_figures(
             label="Estimation",
         )
 
-        if (
-            train_test_separation_date is not None
-            and train_test_separation_date >= get_datetime_array(timestamps)[0]
-            and train_test_separation_date <= get_datetime_array(timestamps)[-1]
-        ):
-            axs[phase_idx].vlines(
-                train_test_separation_date,
-                ymin=0,
-                ymax=np.max(references_flowrates) * 1.1,
-                color="red",
-                linestyle="--",
-                linewidth=2,
-                label="Train/Test Separation",
-            )
+        # Mark training period in background if train_timestamps are provided
+        if train_timestamps is not None and phase in train_timestamps:
+            if len(train_timestamps[phase]) > 0:
+                train_datetime = get_datetime_array(train_timestamps[phase])
+                train_start = train_datetime.min()
+                train_end = train_datetime.max()
+                axs[phase_idx].axvspan(
+                    train_start, train_end, alpha=0.2, color="green", label="Training period"
+                )
 
         axs[phase_idx].set_title(f"Phase: {phase}")
         date_format = mdates.DateFormatter("%Y-%m-%d %H")  # %H is hour in 24-hour format
@@ -254,7 +643,7 @@ def log_evaluation_figures(
 def evaluate_estimations(
     flowdata_estimations: dict[str, list[FlowData]],
     flowdata_references: dict[str, list[FlowData]],
-    train_test_separation_date: str,
+    train_run_id: str,
     logger: logging.Logger | None = None,
 ):
     """
@@ -264,44 +653,48 @@ def evaluate_estimations(
     Args:
         flowdata_estimations (FlowData): The flow estimations to evaluate.
         flowdata_references (FlowData): The reference flow data to compare against.
-        train_test_separation_date (str): Date string to separate training and testing data.
-        model_run_id (str): The MLflow run ID of the evaluated model.
+        train_run (bool): Flag indicating if this is a training run.
+        train_run_id (str): The MLflow run ID of the training run.
         logger (Logger | None): Logger for logging messages.
 
     """
 
-    if train_test_separation_date == "train":
-        last_timestamp = max(
-            [phase_flowdata[-1].timestamp for phase_flowdata in flowdata_estimations.values()]
-        )
-        train_test_separation_date = datetime.datetime.fromtimestamp(
-            int(last_timestamp + 3600), tz=datetime.UTC
-        ).replace(second=0, microsecond=0)
-    else:
-        train_test_separation_date = datetime.datetime.strptime(
-            train_test_separation_date, "%Y-%m-%d %H:%M:%S"
-        )
-        train_test_separation_date = train_test_separation_date.replace(tzinfo=datetime.UTC)
+    test_references = {
+        phase: np.array([flowdata.flowrate for flowdata in phase_flowdata])
+        for phase, phase_flowdata in flowdata_references.items()
+    }
+    test_estimations = {
+        phase: np.array([flowdata.flowrate for flowdata in phase_flowdata])
+        for phase, phase_flowdata in flowdata_estimations.items()
+    }
 
-    train_estimations, test_estimations, train_references, test_references = split_train_test(
-        flowdata_estimations=flowdata_estimations,
-        flowdata_references=flowdata_references,
-        train_test_separation_date=train_test_separation_date,
-    )
+    if train_run_id:
+        # If no training reference data is available, try to load it from the training run artifacts
+        try:
+            train_df = pl.from_pandas(
+                mlflow.artifacts.load_table(artifact_uri=f"runs:/{train_run_id}/data.parquet")
+            )
+            train_references = {}
+            train_timestamps = {}
+            train_estimations = {}
+            for phase in flowdata_estimations.keys():
+                phase_df = train_df.select(
+                    "timestamps", f"{phase}_flow_estimations", f"{phase}_flow_references"
+                )
+                phase_df = phase_df.drop_nulls()
 
-    if train_references and len(train_references) > 0:
+                train_references[phase] = phase_df[f"{phase}_flow_references"].to_numpy()
+                train_estimations[phase] = phase_df[f"{phase}_flow_estimations"].to_numpy()
+                train_timestamps[phase] = phase_df["timestamps"].to_numpy()
+
+            if logger is not None:
+                logger.info("Loaded training reference data from training run artifacts")
+        except Exception as e:
+            if logger is not None:
+                logger.warning(f"Could not load training reference data from artifacts: {e}")
+
+    if train_run_id and all([len(phase_data) > 0 for phase_data in train_references.values()]):
         baseline_estimations = baseline_estimation(flowdata_references=train_references)
-    else:
-        flowdata_references_for_baseline = {
-            phase: np.array([flowdata.flowrate for flowdata in phase_flowdata])
-            for phase, phase_flowdata in flowdata_references.items()
-        }
-        baseline_estimations = baseline_estimation(
-            flowdata_references=flowdata_references_for_baseline
-        )
-
-    example_phase = next(iter(train_estimations.keys()))
-    if train_references and len(train_references[example_phase]) > 0:
         train_evaluation_metrics = calculate_evaluation_metrics(
             estimated_flowrates=train_estimations,
             references_flowrates=train_references,
@@ -313,34 +706,114 @@ def evaluate_estimations(
             logger=logger,
         )
     else:
-        train_evaluation_metrics = {}
+        baseline_estimations = baseline_estimation(flowdata_references=test_references)
+        train_timestamps = None
 
-    if test_references and len(test_references[example_phase]) > 0:
-        test_evaluation_metrics = calculate_evaluation_metrics(
-            estimated_flowrates=test_estimations,
-            references_flowrates=test_references,
-            baseline_estimation=baseline_estimations,
-        )
-        log_evaluation_metrics(
-            evaluation_metrics=test_evaluation_metrics,
-            dataset_name="test",
+    test_evaluation_metrics = calculate_evaluation_metrics(
+        estimated_flowrates=test_estimations,
+        references_flowrates=test_references,
+        baseline_estimation=baseline_estimations,
+    )
+    log_evaluation_metrics(
+        evaluation_metrics=test_evaluation_metrics,
+        dataset_name="test",
+        logger=logger,
+    )
+
+    for phase in train_references.keys():
+        train_accuracy_fig = plot_error_distribution(
+            test_reference_dict=train_references,
+            test_estimations_dict=train_estimations,
+            train_reference_dict=train_references if train_timestamps else None,
+            error_phase=phase,
+            phase1="gas",
+            phase2="liquid",
+            error_type="relative",
+            bins=25,
+            min_density_threshold=0.05,
             logger=logger,
         )
-    else:
-        test_evaluation_metrics = {}
+        mlflow.log_figure(train_accuracy_fig, artifact_file=f"train_error_distribution_{phase}.png")
+    log_evaluation_figures(
+        flowdata_estimations=flowdata_estimations,
+        flowdata_references=flowdata_references,
+        train_timestamps=train_timestamps,
+    )
+
+
+def evaluate_estimations_train(
+    flowdata_estimations: dict[str, list[FlowData]],
+    flowdata_references: dict[str, list[FlowData]],
+    logger: logging.Logger | None = None,
+):
+    """
+    Evaluate the flow estimations against the reference data and log the evaluation metrics to
+    MLflow and optionally to a logger.
+
+    Args:
+        flowdata_estimations (FlowData): The flow estimations to evaluate.
+        flowdata_references (FlowData): The reference flow data to compare against.
+        logger (Logger | None): Logger for logging messages.
+
+    """
+
+    train_references = {
+        phase: np.array([flowdata.flowrate for flowdata in phase_flowdata])
+        for phase, phase_flowdata in flowdata_references.items()
+    }
+    train_estimations = {
+        phase: np.array([flowdata.flowrate for flowdata in phase_flowdata])
+        for phase, phase_flowdata in flowdata_estimations.items()
+    }
+
+    baseline_estimations = baseline_estimation(flowdata_references=train_references)
+
+    train_evaluation_metrics = calculate_evaluation_metrics(
+        estimated_flowrates=train_estimations,
+        references_flowrates=train_references,
+        baseline_estimation=baseline_estimations,
+    )
+
+    train_area_fig = plot_train_area(
+        reference=train_references,
+        phase1="gas",
+        phase2="liquid",
+        bins=25,
+        min_density_threshold=0.05,
+    )
+    mlflow.log_figure(train_area_fig, artifact_file="train_data_coverage.png")
+
+    for phase in train_references.keys():
+        train_accuracy_fig = plot_error_distribution(
+            test_reference_dict=train_references,
+            test_estimations_dict=train_estimations,
+            train_reference_dict=train_references,
+            error_phase=phase,
+            phase1="gas",
+            phase2="liquid",
+            error_type="relative",
+            bins=25,
+            min_density_threshold=0.05,
+            logger=logger,
+        )
+        mlflow.log_figure(train_accuracy_fig, artifact_file=f"train_error_distribution_{phase}.png")
+
+    log_evaluation_metrics(
+        evaluation_metrics=train_evaluation_metrics,
+        dataset_name="train",
+        logger=logger,
+    )
 
     log_evaluation_figures(
         flowdata_estimations=flowdata_estimations,
         flowdata_references=flowdata_references,
-        train_test_separation_date=train_test_separation_date,
     )
 
 
 def save_evaluation_results(
     flowdata_estimations: dict[str, list[FlowData]],
     flowdata_references: dict[str, list[FlowData]],
-    data_storage: DataStorage,
-    jobname: str | Path = "",
+    dataset_name: str,
     logger: logging.Logger | None = None,
 ):
     """
@@ -349,78 +822,23 @@ def save_evaluation_results(
     Args:
         flowdata_estimations (dict): Dictionary containing the flow data estimations.
         flowdata_references (dict): Dictionary containing the reference flow data.
-        evaluation_results_train (dict): Dictionary containing the evaluation results
-            of the training data to save.
-        evaluation_results_test (dict): Dictionary containing the evaluation results
-            of the test data to save.
-        data_storage (DataStorage): DataStorage object to handle the saving of the results.
-        jobname (Optional[str | Path]): Job_name of dagster run. Optional defaults to empty string.
-            Used to create subdirectory for saving results.
+        dataset_name (str): Name of the dataset (e.g., "train" or "test").
         logger: A logger object to use for logging messages.
     """
 
-    filepath = Path(*[jobname, Filenames.flow_estimations])
+    df = pd.DataFrame()
+    for phase, phase_flowdata in flowdata_estimations.items():
+        timestamps = np.array([flowdata.timestamp for flowdata in phase_flowdata])
+        flow_estimations = np.array([flowdata.flowrate for flowdata in phase_flowdata])
+        flow_references = np.array([flowdata.flowrate for flowdata in flowdata_references[phase]])
 
-    with data_storage.open_write_stream(filepath) as file:
-        with h5py.File(file, "w") as h5_file:
-            for phase, phase_flowdata in flowdata_estimations.items():
-                timestamps = np.array([flowdata.timestamp for flowdata in phase_flowdata])
-                flow_estimations = np.array([flowdata.flowrate for flowdata in phase_flowdata])
-                outlier_scores = np.array([flowdata.outlier_score for flowdata in phase_flowdata])
-                flow_references = np.array(
-                    [flowdata.flowrate for flowdata in flowdata_references[phase]]
-                )
-                grp = h5_file.create_group(phase)
-                grp.create_dataset("timestamps", data=timestamps)
-                grp.create_dataset("flow_estimations", data=flow_estimations)
-                grp.create_dataset("flow_references", data=flow_references)
-                grp.create_dataset("outlier_scores", data=outlier_scores)
-
-    if logger:
-        logger.info(f"Flow evaluation results saved to: {filepath}")
-
-
-def load_evaluation_results(
-    data_storage: DataStorage,
-    logger: logging.Logger | None = None,
-) -> tuple[dict[str, float], dict[str, float], dict[str, float], dict[str, dict[str, float]]]:
-    """
-    Load the flow evaluation results from a file.
-
-    Args:
-        data_storage (DataStorage): DataStorage object to handle the saving of the results.
-        logger: A logger object to use for logging messages.
-    Returns:
-        timestamps: Dictionary containing the flow evaluation timestamps per phase.
-        flow_estimations: Dictionary containing the flow estimations per phase.
-        flow_references: Dictionary containing the flow references per phase.
-        evaluation_results: Dictionary containing the evaluation metrics per phase.
-    """
-
-    filepath = Path(*[Jobnames.autocalibration_test, Filenames.flow_estimations])
-
-    timestamps = {}
-    flow_estimations = {}
-    flow_references = {}
-    outlier_scores = {}
-    with data_storage.get(filepath) as file:
-        with h5py.File(file, "r") as hdf5_file:
-            for phase, phase_grp in hdf5_file.items():
-                timestamps[phase] = phase_grp["timestamps"][:]
-                flow_estimations[phase] = np.squeeze(phase_grp["flow_estimations"][:])
-                flow_references[phase] = np.squeeze(phase_grp["flow_references"][:])
-                outlier_scores[phase] = np.squeeze(phase_grp["outlier_scores"][:])
-    filepath = Path(*[Jobnames.autocalibration_test, Filenames.evaluation_metrics])
-
-    evaluation_results = {}
-    with data_storage.get(filepath) as file:
-        with h5py.File(file, "r") as hdf5_file:
-            for phase, phase_grp in hdf5_file.items():
-                evaluation_results[phase] = {}
-                for metric, metric_grp in phase_grp.items():
-                    evaluation_results[phase][metric] = metric_grp[()]
-
-    if logger:
-        logger.info(f"Flow evaluation results loaded from: {filepath}")
-
-    return timestamps, flow_estimations, flow_references, evaluation_results
+        phase_df = pd.DataFrame(
+            {
+                "timestamps": timestamps,
+                f"{phase}_flow_estimations": flow_estimations,
+                f"{phase}_flow_references": flow_references,
+            }
+        )
+        df = pd.concat([df, phase_df], axis=0, ignore_index=True)
+        df = df.sort_values("timestamps")
+    mlflow.log_table(data=df, artifact_file=f"{dataset_name}_dataset.parquet")

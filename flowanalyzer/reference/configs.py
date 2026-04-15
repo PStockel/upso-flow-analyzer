@@ -9,6 +9,9 @@ class LoadRawProcessDataConfig(Config):
     filter_string: str = "Foster"
     file_extension: str = "csv"
     header: list[int] = [0]  # noqa: RUF012
+    start_time: str = ""  # Format: "%Y-%m-%d %H:%M:%S"
+    stop_time: str = ""  # Format: "%Y-%m-%d %H:%M:%S"
+    time_format: str = "%Y_%m_%d_%H_%M_%S"  # Format of timestamp in filename for filtering files
 
 
 class LoadRawWellTestConfig(Config):
@@ -34,26 +37,14 @@ class LoadRawWellTestConfig(Config):
     tubing_pressure_unit: str = "psig"
 
 
-class TimeWindowConfig(Config):
-    """Configuration class for selecting data within a time window."""
-
-    start_time: str = "2020-01-01 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
-    stop_time: str = "2030-12-31 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
-
-
-class ComputeUnixTimestampConfig(Config):
-    """Configuration class for adding the Unix timestamp columns in a DataFrame."""
-
-    timezone: str | None = "America/North_Dakota/Center"  # NOTE: DST conversion issue exists
-
-
 class AlignTimeConfig(Config):
     """
     Configuration class for aligning time in reference data.
     """
 
-    time_window: TimeWindowConfig
-    compute_unix_timestamp: ComputeUnixTimestampConfig
+    start_time: str = "2020-01-01 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    stop_time: str = "2030-12-31 00:00:00"  # Format: "%Y-%m-%d %H:%M:%S"
+    timezone: str | None = "America/North_Dakota/Center"  # NOTE: DST conversion issue exists
 
 
 class CalculateFlowConfig(Config):

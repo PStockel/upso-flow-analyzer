@@ -124,7 +124,7 @@ class EmbeddingNormalizationParams(BaseParameters):
         Raises:
             ValueError: If scale_metric is not 'std' or 'iqr'.
         """
-        embeddings_array = np.array([embedding.embedding_data for embedding in data])
+        embeddings_array = np.array([embedding.get_combined_embedding() for embedding in data])
         new_data_cnt = len(data)
 
         if self.scale_metric == "iqr":
@@ -337,7 +337,7 @@ class EmbeddingNormalizationParams(BaseParameters):
         Returns:
             list[Embedding]: The normalized data.
         """
-        embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
+        embedding_array = np.array([embedding.get_combined_embedding() for embedding in embeddings])
         embedding_array = norm_to_standard(
             array=embedding_array,
             mean=self.embedding_shift,
@@ -354,12 +354,7 @@ class EmbeddingNormalizationParams(BaseParameters):
         outlier_idx = np.where(np.any(outlier_mask, axis=1))[0]
 
         normalized_embeddings = [
-            Embedding(
-                timestamp=embedding.timestamp,
-                embedding_data=embedding_array[idx],
-                source_file=embedding.source_file,
-                temperature=embedding.temperature,
-            )
+            embedding.set_combined_embedding(data=embedding_array[idx])
             for idx, embedding in enumerate(embeddings)
             if idx not in outlier_idx
         ]

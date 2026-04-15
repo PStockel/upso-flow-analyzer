@@ -81,7 +81,9 @@ class MultiTaskLassoModel(AbstractAutoCalibrationModel):
 
         # check if embeddings per phase are equal
         embedding_array_per_phase = [
-            np.array([embedding.embedding_data.reshape(-1) for embedding in embeddings[phase]])
+            np.array(
+                [embedding.get_combined_embedding().reshape(-1) for embedding in embeddings[phase]]
+            )
             for phase in phases
         ]
         self.preprocessing_applied = False
@@ -137,7 +139,10 @@ class MultiTaskLassoModel(AbstractAutoCalibrationModel):
             x = np.concatenate(
                 [
                     np.array(
-                        [embedding.embedding_data.reshape(-1) for embedding in embeddings[phase]]
+                        [
+                            embedding.get_combined_embedding().reshape(-1)
+                            for embedding in embeddings[phase]
+                        ]
                     )
                     for phase in phases
                 ],
@@ -146,7 +151,10 @@ class MultiTaskLassoModel(AbstractAutoCalibrationModel):
         else:
             x = np.squeeze(
                 np.array(
-                    [embedding.embedding_data.reshape(-1) for embedding in embeddings[phases[0]]]
+                    [
+                        embedding.get_combined_embedding().reshape(-1)
+                        for embedding in embeddings[phases[0]]
+                    ]
                 )
             )
 

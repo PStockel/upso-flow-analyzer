@@ -484,14 +484,14 @@ def load_welltest_data_from_files(
     return welltest_df
 
 
-def save_welltest_data(
+def combine_and_save_welltest_data(
     data_storage: DataStorage,
     reference_data: pl.DataFrame,
     field_mapping: FieldMapping,
     file_extension: str = ".csv",
     logger: logging.Logger | None = None,
     sub_directory: str | Path = "",
-):
+) -> pl.DataFrame:
     """
     Store welltest DataFrame, merging  with existing data if file exists.
 
@@ -510,9 +510,6 @@ def save_welltest_data(
         sub_directory: Subdirectory path for saving files.
         job_name: Job name or path prefix for saving files.
     """
-    if reference_data.is_empty():
-        logger.warning("Skipping empty DataFrame")
-        return
 
     file_path = Path(
         *[
@@ -528,6 +525,9 @@ def save_welltest_data(
         file_extension=file_extension,
         logger=logger,
     )
+
+    if reference_data.is_empty():
+        return existing_df
 
     # Merge existing and new data
     combined_df = _merge_welltest_data(
@@ -547,3 +547,5 @@ def save_welltest_data(
             raise ValueError(f"Unsupported file extension: {file_extension}")
 
     logger.info(f"Welltest data saved to {file_path} (total: {len(combined_df)} records)")
+
+    return combined_df

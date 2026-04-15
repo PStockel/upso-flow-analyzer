@@ -8,7 +8,10 @@ import numpy as np
 from flowanalyzer.data.baseparameters import BaseParameters
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.flow.reference import interpolate_reference_data
-from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.data.sensor.embedding import (
+    Embedding,
+    distribute_combined_embedding_to_components,
+)
 from flowanalyzer.data.sensor.file import generate_datafiles_with_timestamps
 from flowanalyzer.utils.filenames import Dirnames, Filenames
 
@@ -25,14 +28,12 @@ class AggregationParams(BaseParameters):
     n_hist_bins: int
     hist_minmax_metric: str
     add_histogram_features: bool = False
-    combine_to_liquid: bool = False
     aligned_timestamps_between_phases: bool = False
     separator_sampling_time: float
 
     def __init__(
         self,
         total_data_seen: int = 0,
-        combine_to_liquid: bool = False,
         aligned_timestamps_between_phases: bool = False,
         separator_sampling_time: float = 15 * 60.0,
         hist_minmax_metric: str = "perc",
@@ -47,8 +48,6 @@ class AggregationParams(BaseParameters):
 
         Args:
             total_data_seen: Total amount of data seen for these parameters. Default is 0.
-            combine_to_liquid: Whether to combine water and oil phases into a single liquid phase.
-                Default is False.
             aligned_timestamps_between_phases: Whether to align timestamps between phases by
                 interpolating reference data. Default is False.
             separator_sampling_time: Expected sampling time interval for reference data, used for
@@ -69,7 +68,6 @@ class AggregationParams(BaseParameters):
         self.hist_minmax_metric = hist_minmax_metric
         self.add_histogram_features = add_histogram_features
         self.n_hist_bins = n_hist_bins
-        self.combine_to_liquid = combine_to_liquid
         self.aligned_timestamps_between_phases = aligned_timestamps_between_phases
         self.separator_sampling_time = separator_sampling_time
 
@@ -112,12 +110,11 @@ class AggregationParams(BaseParameters):
             "n_hist_bins": self.n_hist_bins,
             "hist_minmax_metric": self.hist_minmax_metric,
             "add_histogram_features": self.add_histogram_features,
-            "combine_to_liquid": self.combine_to_liquid,
             "aligned_timestamps_between_phases": self.aligned_timestamps_between_phases,
             "separator_sampling_time": self.separator_sampling_time,
         }
 
-    def apply_to_embeddings(
+    def apply_to_embeddings(  # noqa: PLR0915,  C901
         self,
         data: list[Embedding],
         reference_flowdata: dict[str, list[FlowData]],
@@ -143,15 +140,17 @@ class AggregationParams(BaseParameters):
         prepared_reference_flowdata = prepare_reference_data(
             reference_flowdata=reference_flowdata,
             align_timestamps=self.aligned_timestamps_between_phases,
-            combine_to_liquid=self.combine_to_liquid,
             separator_sampling_time=self.separator_sampling_time,
         )
 
-        embedding_timestamps = np.array([embedding.timestamp for embedding in data])
-        embedding_array = np.array([embedding.embedding_data for embedding in data])
-        temperature_array = np.array([embedding.temperature for embedding in data])
-        embeddings_out = {}
+        embedding_masks = data[0].get_embedding_masks()
 
+        embedding_timestamps = np.array([embedding.timestamp for embedding in data])
+        embedding_array = np.array([embedding.get_combined_embedding() for embedding in data])
+        temperature_array = np.array([embedding.temperature for embedding in data])
+
+        embeddings_out = {}
+        references_out = {}
         for phase, reference_item in prepared_reference_flowdata.items():
             reference_time = np.array(
                 [reference_item[idx].timestamp for idx in range(len(reference_item))]
@@ -159,11 +158,16 @@ class AggregationParams(BaseParameters):
             reference_array = np.array(
                 [reference_item[idx].flowrate for idx in range(len(reference_item))]
             )
+            well_ids = [item.well_id for item in reference_item]
+            segment_ids = [item.segment for item in reference_item]
 
             embeddings_aggregated = []
             timestamps_aggregated = []
             reference_aggregated = []
             temperature_aggregated = []
+            histograms_aggregated = []
+            well_ids_aggregated = []
+            segment_ids_aggregated = []
 
             if logger:
                 last_percentage = 0
@@ -188,12 +192,15 @@ class AggregationParams(BaseParameters):
                         agg_embedding = np.mean(embedding_section, axis=0)
                         if self.add_histogram_features:
                             histograms = self.calculate_histograms(embedding_section)
-                            agg_embedding = np.concatenate(
-                                (agg_embedding, histograms.flatten()), axis=0
+                            histograms_aggregated.append(
+                                histograms.flatten() if histograms is not None else None
                             )
                         embeddings_aggregated.append(agg_embedding)
                         timestamps_aggregated.append(timestamp)
                         reference_aggregated.append(reference_array[reference_idx])
+                        well_ids_aggregated.append(well_ids[reference_idx])
+                        segment_ids_aggregated.append(segment_ids[reference_idx])
+
                         if len(temperature_array) > 0 and temperature_array[0] is not None:
                             temperature_section = temperature_array[
                                 np.bitwise_and(
@@ -214,25 +221,45 @@ class AggregationParams(BaseParameters):
                             )
                 last_timestamp = timestamp
 
-            reference_flowdata[phase] = [
-                FlowData(
-                    phase_name=phase,
-                    timestamp=timestamps_aggregated[idx],
-                    flowrate=reference_aggregated[idx],
+            aggregated_flowdata = []
+            aggregated_embeddings = []
+            for idx, timestamp in enumerate(timestamps_aggregated):
+                # distribute the aggregated combined embedding back into its components
+                (embedding_data, feature_data, temperature_data, _) = (
+                    distribute_combined_embedding_to_components(
+                        embeddings_aggregated[idx], embedding_masks
+                    )
                 )
-                for idx in range(len(timestamps_aggregated))
-            ]
+                if len(temperature_data) == 0:
+                    temperature_data = (
+                        temperature_aggregated[idx] if temperature_aggregated else None
+                    )
 
-            embeddings_out[phase] = [
-                Embedding(
-                    timestamp=timestamps_aggregated[idx],
-                    embedding_data=embedding,
-                    temperature=temperature_aggregated[idx] if temperature_aggregated else None,
+                aggregated_embeddings.append(
+                    Embedding(
+                        timestamp=timestamp,
+                        embedding_data=embedding_data,
+                        feature_data=feature_data,
+                        temperature=temperature_data,
+                        histogram_data=(
+                            histograms_aggregated[idx] if self.add_histogram_features else None
+                        ),
+                    )
                 )
-                for idx, embedding in enumerate(embeddings_aggregated)
-            ]
 
-        return embeddings_out, reference_flowdata
+                aggregated_flowdata.append(
+                    FlowData(
+                        phase_name=phase,
+                        timestamp=timestamp,
+                        flowrate=reference_aggregated[idx],
+                        well_id=well_ids_aggregated[idx],
+                        segment=segment_ids_aggregated[idx],
+                    )
+                )
+            embeddings_out[phase] = aggregated_embeddings
+            references_out[phase] = aggregated_flowdata
+
+        return embeddings_out, references_out
 
     def apply_to_flows(
         self,
@@ -259,7 +286,6 @@ class AggregationParams(BaseParameters):
         reference_flowdata = prepare_reference_data(
             reference_flowdata=reference_flowdata,
             align_timestamps=self.aligned_timestamps_between_phases,
-            combine_to_liquid=self.combine_to_liquid,
             separator_sampling_time=self.separator_sampling_time,
         )
 
@@ -381,27 +407,18 @@ class AggregationParams(BaseParameters):
 
         if not self.add_histogram_features:
             return embeddings
-        augmented_embeddings = []
+
         for idx, embedding in enumerate(embeddings):
-            embedding_array = embedding.embedding_data.reshape(1, -1)
+            embedding_array = embedding.get_combined_embedding().reshape(1, -1)
             histograms = self.calculate_histograms(embedding_array)
             hist_features = histograms.flatten()
-            augmented_embedding_data = np.concatenate(
-                (embedding.embedding_data, hist_features), axis=0
-            )
-            augmented_embeddings.append(
-                Embedding(
-                    timestamp=embedding.timestamp,
-                    embedding_data=augmented_embedding_data,
-                    source_file=embedding.source_file,
-                    temperature=embedding.temperature,
-                )
-            )
+            embedding.add_histogram_to_embedding(hist_features, self.hist_bins)
+
             if logger and idx % 1000 == 0:
                 logger.info(
                     f"Added histogram features to {idx / len(embeddings) * 100:.2f}% of embeddings."
                 )
-        return augmented_embeddings
+        return embeddings
 
     def _apply_aggregation(
         self,
@@ -424,12 +441,15 @@ class AggregationParams(BaseParameters):
         """
 
         embedding_timestamps = np.array([embedding.timestamp for embedding in embeddings])
-        embedding_array = np.array([embedding.embedding_data for embedding in embeddings])
+        embedding_array = np.array([embedding.get_combined_embedding() for embedding in embeddings])
         temperature_array = np.array([embedding.temperature for embedding in embeddings])
 
         embeddings_aggregated = []
         timestamps_aggregated = []
         temperature_aggregated = []
+        histograms_aggregated = []
+
+        embedding_masks = embeddings[0].get_embedding_masks()
 
         last_timestamp = embedding_timestamps[0]
         if logger:
@@ -448,10 +468,14 @@ class AggregationParams(BaseParameters):
             ]
             if embedding_section.shape[0] > 0:
                 agg_embedding = np.mean(embedding_section, axis=0)
+
                 if self.add_histogram_features:
                     histograms = self.calculate_histograms(embedding_section)
-                    agg_embedding = np.concatenate((agg_embedding, histograms.flatten()), axis=0)
+
                 embeddings_aggregated.append(agg_embedding)
+                histograms_aggregated.append(
+                    histograms.flatten() if self.add_histogram_features else None
+                )
                 timestamps_aggregated.append(timestamp)
 
                 if len(temperature_array) > 0 and temperature_array[0] is not None:
@@ -484,15 +508,32 @@ class AggregationParams(BaseParameters):
             prefix="_".join(embeddings[0].source_file.filename.split("_")[:-3]),
         )
 
-        aggregated_embeddings = [
-            Embedding(
-                timestamp=timestamp,
-                embedding_data=embeddings_aggregated[idx],
-                source_file=source_files_aggregated[idx],
-                temperature=temperature_aggregated[idx] if temperature_aggregated else None,
+        aggregated_embeddings = []
+        for idx, timestamp in enumerate(timestamps_aggregated):
+            # distribute the aggregated combined embedding back into its components
+            (embedding_data, feature_data, temperature_data, _) = (
+                distribute_combined_embedding_to_components(
+                    embeddings_aggregated[idx], embedding_masks
+                )
             )
-            for idx, timestamp in enumerate(timestamps_aggregated)
-        ]
+            if not temperature_data:
+                temperature_data = (
+                    temperature_aggregated[idx] if temperature_aggregated else None,
+                )
+            temperature_data
+
+            aggregated_embeddings.append(
+                Embedding(
+                    timestamp=timestamp,
+                    embedding_data=embedding_data,
+                    feature_data=feature_data,
+                    source_file=source_files_aggregated[idx],
+                    temperature=temperature_data,
+                    histogram_data=(
+                        histograms_aggregated[idx] if self.add_histogram_features else None
+                    ),
+                )
+            )
 
         return aggregated_embeddings
 
@@ -509,7 +550,7 @@ class AggregationParams(BaseParameters):
         Raises:
             ValueError: If hist_minmax_metric is not 'perc' or 'minmax'.
         """
-        embeddings_array = np.array([embedding.embedding_data for embedding in data])
+        embeddings_array = np.array([embedding.get_combined_embedding() for embedding in data])
         new_data_cnt = len(data)
 
         if self.hist_minmax_metric == "perc":
@@ -601,11 +642,7 @@ class AggregationParams(BaseParameters):
         """
         Validate the basic parameters using the parent class method.
         """
-        if self.combine_to_liquid and not self.aligned_timestamps_between_phases:
-            raise ValueError(
-                "combine_to_liquid can only be True if aligned_timestamps_between_phases is "
-                "also True."
-            )
+
         if self.separator_sampling_time <= 0:
             raise ValueError("separator_sampling_time must be a positive number.")
         if self.separator_sampling_time > 24 * 60 * 60:
@@ -635,7 +672,6 @@ def prepare_reference_data(
     reference_flowdata: dict[str, list[FlowData]],
     separator_sampling_time: float,
     align_timestamps: bool,
-    combine_to_liquid: bool,
 ) -> dict[str, list[FlowData]]:
     """
     Prepare the reference flow data by optionally aligning timestamps between phases and combining
@@ -645,8 +681,6 @@ def prepare_reference_data(
             indexed by phase.
         align_timestamps (bool): Whether to align timestamps between phases by interpolating
             reference data.
-        combine_to_liquid (bool): Whether to combine water and oil phases into a single liquid
-            phase. Only applicable if align_timestamps is True.
     Returns:
         dict[str, list[FlowData]]: Prepared reference flow data indexed by phase.
 
@@ -657,18 +691,16 @@ def prepare_reference_data(
             separator_sampling_time=separator_sampling_time,
         )
 
-        if combine_to_liquid:
-            reference_flowdata["liquid"] = [
-                FlowData(
-                    phase_name="liquid",
-                    timestamp=reference_flowdata["water"][idx].timestamp,
-                    flowrate=reference_flowdata["water"][idx].flowrate
-                    + reference_flowdata["oil"][idx].flowrate,
-                    well_id=reference_flowdata["water"][idx].well_id,
-                )
-                for idx in range(len(reference_flowdata["water"]))
-            ]
-            del reference_flowdata["water"]
-            del reference_flowdata["oil"]
+        reference_flowdata["liquid"] = [
+            FlowData(
+                phase_name="liquid",
+                timestamp=reference_flowdata["water"][idx].timestamp,
+                flowrate=reference_flowdata["water"][idx].flowrate
+                + reference_flowdata["oil"][idx].flowrate,
+                well_id=reference_flowdata["water"][idx].well_id,
+                segment=reference_flowdata["water"][idx].segment,
+            )
+            for idx in range(len(reference_flowdata["water"]))
+        ]
 
     return reference_flowdata

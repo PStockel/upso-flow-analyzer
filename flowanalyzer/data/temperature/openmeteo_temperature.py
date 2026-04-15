@@ -150,10 +150,6 @@ def add_temperature_to_embeddings(
 
     for embedding in embeddings:
         embedding.temperature = np.interp(embedding.timestamp, temp_timestamps, temp_values)
-        if include_in_embedding:
-            # Flatten embedding_data to 1D before appending temperature.
-            # This ensures the resulting array is 1D, but may change the original shape.
-            embedding.embedding_data = np.append(
-                embedding.embedding_data.reshape(-1), embedding.temperature
-            )
+        embedding.add_temperature_to_embedding = include_in_embedding
+
     return embeddings

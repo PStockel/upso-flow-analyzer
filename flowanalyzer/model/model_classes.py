@@ -2,6 +2,7 @@
 
 from flowanalyzer.model.autocalibration.bayesianridgemodel import BayesianRidgeModel
 from flowanalyzer.model.autocalibration.guassianprocessmodel import GaussianProcessModel
+from flowanalyzer.model.autocalibration.linearregressionmodel import LinearRegressionModel
 from flowanalyzer.model.autocalibration.multitasklassomodel import MultiTaskLassoModel
 from flowanalyzer.model.autocalibration.randomforestmodel import RandomForestModel
 from flowanalyzer.model.emlichheim.noisecleaning import EmlichheimNoiseCleaningModel
@@ -34,6 +35,7 @@ AUTOCALIBRATION_CLASSES = {
     "gaussianprocess": GaussianProcessModel,
     "randomforest": RandomForestModel,
     "multitasklasso": MultiTaskLassoModel,
+    "linearregression": LinearRegressionModel,  # Assuming you have a LinearRegressionModel defined
     # Add more types as needed
 }
 

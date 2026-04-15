@@ -131,23 +131,32 @@ class FieldMapping:
         Args:
             mapping: Configuration dictionary containing field properties.
         """
-        self.tenant_id = mapping.get(TENANT_ID_COLUMN, "")
-        self.field_name = mapping.get(FIELD_NAME_COLUMN, "")
-        self.field_id = mapping.get(FIELD_ID_COLUMN, "")
-        self.timestamps_column = mapping.get("timestamps_column", "")
-        self.wells = {
-            well_dict["name"]: WellMapping(well_dict) for well_dict in mapping.get("wells", [])
-        }
-        self.separators = {
-            separator_dict["name"]: SeparatorMapping(separator_dict)
-            for separator_dict in mapping.get("separators", [])
-        }
+        if not mapping:
+            self.tenant_id = ""
+            self.field_name = ""
+            self.field_id = ""
+            self.timestamps_column = ""
+            self.wells = {}
+            self.separators = {}
+            self.columns = []
+        else:
+            self.tenant_id = mapping.get(TENANT_ID_COLUMN, "")
+            self.field_name = mapping.get(FIELD_NAME_COLUMN, "")
+            self.field_id = mapping.get(FIELD_ID_COLUMN, "")
+            self.timestamps_column = mapping.get("timestamps_column", "")
+            self.wells = {
+                well_dict["name"]: WellMapping(well_dict) for well_dict in mapping.get("wells", [])
+            }
+            self.separators = {
+                separator_dict["name"]: SeparatorMapping(separator_dict)
+                for separator_dict in mapping.get("separators", [])
+            }
 
-        self.columns = [column for key, column in mapping.items() if key.endswith("_column")]
-        for well in self.wells.values():
-            self.columns.extend(well.columns)
-        for separator in self.separators.values():
-            self.columns.extend(separator.columns)
+            self.columns = [column for key, column in mapping.items() if key.endswith("_column")]
+            for well in self.wells.values():
+                self.columns.extend(well.columns)
+            for separator in self.separators.values():
+                self.columns.extend(separator.columns)
 
     def get_production_units(self, logger: logging.Logger) -> dict[str, str]:
         """Get the production units for oil, water, and gas."""

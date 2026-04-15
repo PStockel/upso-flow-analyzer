@@ -3,8 +3,8 @@ ops:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2026-01-20 00:00:00
-      stop_time: 2026-01-22 00:00:00
+      start_time: 2025-11-13 00:00:00
+      stop_time: 2025-12-09 08:00:00
   filter_embedding_references_op:
     config:
       apply_moving_average: true
@@ -14,11 +14,10 @@ ops:
       moving_average_duration: 12000
   fit_aggregation_parameters_op:
     config:
-      add_histogram_features: false
+      add_histogram_features: true
       aligned_timestamps_between_phases: true
-      combine_to_liquid: false
       hist_minmax_metric: perc
-      n_hist_bins: 5
+      n_hist_bins: 1
       separator_sampling_time: 900
   fit_embedding_normalization_op:
     config:
@@ -35,17 +34,12 @@ ops:
     config:
       add_gramschmidt_orthogonalization: true
       apply_preprocessing: true
-      number_of_selected_features: 20
+      number_of_selected_features: 10
   fit_temperature_correction_op:
     config:
       apply_temperature_correction: false
       polynom_degree: 3
-  load_embedding_references_op:
-    config:
-      file_extension: .parquet
-      separator_id: LCU_Foster_Separator_801
-      well_id: ''
-  load_embeddings_op:
+  load_embeddings_train_op:
     config:
       add_openmeteo_temperature: false
       emat_sensor_latitude: 48.04951
@@ -54,19 +48,24 @@ ops:
       - DopplerVelocity
       - GasVoidFraction_Dir
       include_temp_in_embedding: false
-      use_features: false
+      use_features: true
+  load_references_with_embedding_files_op:
+    config:
+      file_extension: .parquet
+      max_time_diff_to_reference: 1500
+      separator_id: ''
+      well_id: FOSTER 2-28H WELL
   train_autocalibration_model_op:
     config:
-      model_name: ac-bayesianridge
+      model_name: ac-linearregression
       model_params:
-        bayes_alpha_1: 0.001
-        bayes_alpha_2: 0.01
+        combined_model: true
 resources:
   datahandler_input_storage:
     config:
-      experiment_id: LCU_Foster_Separator_801
+      experiment_id: LCU_Foster_Federal_2_28H
       input_base_path: az://iothub
-      sensor_id: rofm-n01-0006
+      sensor_id: rofm-n01-0008
       subfolder: res
   mlflow_resource:
     config:
@@ -74,9 +73,9 @@ resources:
       tracking_uri: https://mlflow.dev.flow.rosen-nxt.com/
   output_storage:
     config:
-      experiment_id: LCU_Foster_Separator_801
-      output_base_path: ./data/results
-      sensor_id: rofm-n01-0006
+      experiment_id: LCU_Foster_Federal_2_28H
+      output_base_path: az://results
+      sensor_id: rofm-n01-0008
   reference_output_storage:
     config:
       field_id: LCU_Foster

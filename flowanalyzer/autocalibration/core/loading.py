@@ -107,3 +107,52 @@ def load_embeddings_from_files(
                 embedding.embedding_data = np.array(embedding.embedding_data).reshape(-1)
                 embeddings.append(embedding)
     return embeddings, embedding_model_dict
+
+
+def filter_embedding_files_with_references(
+    embedding_files: list[EmatSensorDataFile],
+    flow_data: dict[str, list[object]],
+    time_threshold_seconds: float = 20 * 60,
+    logger: logging.Logger | None = None,
+) -> list[EmatSensorDataFile]:
+    """
+    Filter embedding files based on their proximity to reference data points.
+    This function checks the timestamps of the embedding files against the timestamps of the
+        reference data points. Only embedding files that are within the specified time threshold of
+        any reference data point are retained.
+    Args:        embedding_files (list[EmatSensorDataFile]): List of embedding files to filter.
+        flow_data (dict[str, list[object]]): Dictionary containing flow data for different phases
+        time_threshold_seconds (float): Maximum allowed time difference between embedding and
+            reference data.
+        logger (logging.Logger): Logger for logging messages.
+    Returns:
+        list[EmatSensorDataFile]: Filtered list of embedding files that are close to reference data
+            points.
+    """
+    # Extract all reference timestamps across all phases
+    all_reference_timestamps = set()
+    for phase_flow_data in flow_data.values():
+        for flow_point in phase_flow_data:
+            all_reference_timestamps.add(flow_point.timestamp)
+
+    if not all_reference_timestamps:
+        if logger:
+            logger.warning("No reference data found. Returning empty results.")
+        return []
+
+    # Sort reference timestamps for efficient searching
+    sorted_ref_timestamps = sorted(all_reference_timestamps)
+
+    # Filter embedding files based on proximity to reference data
+    filtered_embedding_files = []
+    for embedding_file in embedding_files:
+        embedding_timestamp = embedding_file.unix_timestamp
+
+        # Find minimum time difference to any reference point
+        min_time_diff = min(
+            abs(embedding_timestamp - ref_timestamp) for ref_timestamp in sorted_ref_timestamps
+        )
+
+        if min_time_diff <= time_threshold_seconds:
+            filtered_embedding_files.append(embedding_file)
+    return filtered_embedding_files

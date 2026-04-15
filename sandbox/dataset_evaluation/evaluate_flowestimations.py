@@ -5,6 +5,7 @@ data from csv files (if they have been generated in a previous run) or directly 
 """
 
 import copy
+from logging import Logger
 import os
 from datetime import datetime
 import polars as pl
@@ -14,28 +15,27 @@ import matplotlib.pyplot as plt
 import numpy as np
 from flowanalyzer.autocalibration.core.aggregation import (
     AggregationParams,
+    prepare_reference_data,
 )
+from flowanalyzer.autocalibration.core.evaluation import plot_error_distribution, plot_train_area
 from flowanalyzer.autocalibration.core.reference_filtering import _get_segments, segmentwise_timebased_moving_average
 from flowanalyzer.data.configs import (
     EmatSensorFilesConfig,
     LoadReferencesConfig,
 )
 
-from flowanalyzer.data.flow.reference import interpolate_reference_data
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
 from flowanalyzer.reference.core.changepoints import detect_change_points
-from flowanalyzer.reference.core.standardize import _convert_rate_unit
+from flowanalyzer.reference.core.unit import convert_rate_unit
 from sandbox.dataset_evaluation.ops.data import (
     load_csv_data,
     load_flowestimations,
     load_reference_data,
 )
 from sandbox.dataset_evaluation.ops.utils import (
-    combine_to_liquid,
     get_datetime,
     save_data_to_csv,
 )
-from tests.unit import data
 
 READ_CSV_OUTPUT = True
 DETECT_CHANGE_POINTS= True
@@ -79,34 +79,33 @@ water_segment_min = 0
 
 
 if UNIT_CHANGE:
-    gas_segment_max = _convert_rate_unit(pl.Series([gas_segment_max]), in_units["gas"], 
+    gas_segment_max = convert_rate_unit(pl.Series([gas_segment_max]), in_units["gas"], 
                                    out_units["gas"]).to_numpy()[0]
-    gas_segment_min = _convert_rate_unit(pl.Series([gas_segment_min]), in_units["gas"], 
+    gas_segment_min = convert_rate_unit(pl.Series([gas_segment_min]), in_units["gas"], 
                                    out_units["gas"]).to_numpy()[0]
-    oil_segment_max = _convert_rate_unit(pl.Series([oil_segment_max]), in_units["oil"], 
+    oil_segment_max = convert_rate_unit(pl.Series([oil_segment_max]), in_units["oil"], 
                                    out_units["oil"]).to_numpy()[0]
-    oil_segment_min = _convert_rate_unit(pl.Series([oil_segment_min]), in_units["oil"], 
+    oil_segment_min = convert_rate_unit(pl.Series([oil_segment_min]), in_units["oil"], 
                                    out_units["oil"]).to_numpy()[0]
-    water_segment_max = _convert_rate_unit(pl.Series([water_segment_max]), in_units["water"], 
+    water_segment_max = convert_rate_unit(pl.Series([water_segment_max]), in_units["water"], 
                                      out_units["water"]).to_numpy()[0]
-    water_segment_min = _convert_rate_unit(pl.Series([water_segment_min]), in_units["water"], 
+    water_segment_min = convert_rate_unit(pl.Series([water_segment_min]), in_units["water"], 
                                      out_units["water"]).to_numpy()[0]
+
+
+
+
+
 
 if __name__ == "__main__":
 
+    phase_list = ["water", "oil", "gas"]
 
-    evaluate_liquid = False
-    phase_list = ["gas", "liquid"] if evaluate_liquid else ["water","oil", "gas"]
+    liquid_segment_max = oil_segment_max + water_segment_max
+    liquid_segment_min = oil_segment_min + water_segment_min
 
-    if evaluate_liquid:
-        liquid_segment_max = oil_segment_max + water_segment_max
-        liquid_segment_min = oil_segment_min + water_segment_min
-
-        segment_min = {"liquid": liquid_segment_min,"gas": gas_segment_min}
-        segment_max = {"liquid": liquid_segment_max,"gas": gas_segment_max}
-    else:
-        segment_min = {"water": water_segment_min, "oil": oil_segment_min, "gas": gas_segment_min}
-        segment_max = {"water": water_segment_max, "oil": oil_segment_max, "gas": gas_segment_max}
+    segment_min = {"water": water_segment_min, "oil": oil_segment_min, "gas": gas_segment_min, "liquid": liquid_segment_min,"wlr": 0}
+    segment_max = {"water": water_segment_max, "oil": oil_segment_max, "gas": gas_segment_max, "liquid": liquid_segment_max, "wlr": 1 }
 
 
 
@@ -205,14 +204,19 @@ if __name__ == "__main__":
 
 
 
-    num_phases = len(flowdata.keys())
 
     aggregation_params = AggregationParams(
         add_histogram_features=False,
         separator_sampling_time=900,
         aligned_timestamps_between_phases=True,
-        combine_to_liquid=("liquid" in list(flowdata.keys())),
         )
+    
+    flowdata = prepare_reference_data(
+            reference_flowdata=flowdata,
+            align_timestamps=True,
+            separator_sampling_time=900,
+        )
+
 
     # aggregate flowdata to reference timestamps
     flowdata_aggregated, reference_aggregated = aggregation_params.apply_to_flows(
@@ -221,20 +225,23 @@ if __name__ == "__main__":
     )
 
 
+    num_phases = len(flowdata.keys())
+
+
     if UNIT_CHANGE:
         for phase in flowdata_aggregated.keys():
             for flow in flowdata_aggregated[phase]:
-                flow.flowrate = _convert_rate_unit(pl.Series([flow.flowrate]),
+                flow.flowrate = convert_rate_unit(pl.Series([flow.flowrate]),
                                                  in_units[phase], 
                                                  out_units[phase] ).to_numpy()[0]
         for phase in reference_aggregated.keys():
             for ref in reference_aggregated[phase]:
-                ref.flowrate = _convert_rate_unit(pl.Series([ref.flowrate]),
+                ref.flowrate = convert_rate_unit(pl.Series([ref.flowrate]),
                                                  in_units[phase], 
                                                  out_units[phase] ).to_numpy()[0]
                 
     reference_filtered = {}
-    for phase in reference_data.keys():
+    for phase in reference_aggregated.keys():
         reference_filtered[phase] = segmentwise_timebased_moving_average(
                 flowdata_list=reference_aggregated[phase],
                 filter_window_duration=3*3600,  
@@ -360,7 +367,11 @@ if __name__ == "__main__":
 
     fig_vol = plt.figure(num=1)
     fig_flow = plt.figure(num=1)
-    for idx, (phase, phase_flowdata) in enumerate(flowdata_aggregated.items()):
+
+    phases = list(flowdata_aggregated.keys())
+    num_phases = len(phases)
+    for idx, phase in enumerate(phases):
+        phase_flowdata = flowdata_aggregated[phase]
         phase_flowdata_timestamps = np.squeeze(
             np.array([flow.timestamp for flow in phase_flowdata])
         )
@@ -439,7 +450,6 @@ if __name__ == "__main__":
 # Plot flowestimations per segment
 ##############################################################
 
-    phases = list(flowdata_aggregated.keys())
     reference_aggregated_train = {
         phase: [ref for ref in reference_aggregated[phase] 
                 if ref.timestamp < separation_timestamp.timestamp()]
@@ -682,13 +692,7 @@ if __name__ == "__main__":
     # Plot complete flowestimations and reference data
     ############################################################################
 
-    if "liquid" in list(flowdata.keys()) and "liquid" not in list(reference_data.keys()):
-        combine_to_liquid(reference_data)
-    else:
-        reference_data = interpolate_reference_data(
-            reference_flowdata=reference_data,
-            separator_sampling_time=900,
-        )
+
     plt.figure()
     for idx, (phase, phase_reference) in enumerate(reference_data.items()):
         flowestimation_timestamps = [data.timestamp for data in flowdata[phase]]
@@ -697,7 +701,7 @@ if __name__ == "__main__":
         phase_reference_array = [ref.flowrate for ref in phase_reference]
         phase_reference_timestamps = [ref.timestamp for ref in phase_reference]
 
-        ax = plt.subplot(num_phases, 1, idx + 1)
+        ax = plt.subplot(len(reference_data), 1, idx + 1)
         ax.plot(
             get_datetime(flowestimation_timestamps),
             np.squeeze(flowestimation_array),
@@ -938,23 +942,65 @@ if __name__ == "__main__":
         rel_improvement_test = (rel_mae_base_test - rel_mae_test)
         rel_improvement_test_in_limits = (rel_mae_base_in_limits_test - rel_mae_in_limits_test) 
         
+
         print(f"Phase {phase}: \n")
         print("Flowrates \n"      
-              f"   Train:     RMS = {rms_train:.2f} m³/h, MAE = {mae_train:.2f} m³/h, Rel MAE = {rel_mae_train:.2f} %\n"
-              f"      in lim: RMS = {rms_in_limits_train:.2f} m³/h, MAE = {mae_in_limits_train:.2f} m³/h, Rel MAE= {rel_mae_in_limits_train:.2f} %\n"
-              f"   Test:      RMS = {rms_test:.2f} m³/h, MAE = {mae_test:.2f} m³/h, Rel MAE = {rel_mae_test:.2f} %\n"  
-              f"      Base:   RMS = {rms_base_test:.2f} m³/h, MAE = {mae_base_test:.2f} m³/h, Rel MAE = {rel_mae_base_test:.2f} %\n"  
-              f"              Improvement over baseline: {rel_improvement_test:.2f} %\n"
-              f"      in lim: RMS = {rms_in_limits_test:.2f} m³/h, MAE = {mae_in_limits_test:.2f} m³/h, Rel MAE= {rel_mae_in_limits_test:.2f} %\n" 
-              f"              Improvement over baseline: {rel_improvement_test_in_limits:.2f} %\n")  
+            f"   Train:     RMS = {rms_train:.2f} m³/h, MAE = {mae_train:.2f} m³/h, Rel MAE = {rel_mae_train:.2f} %\n"
+            f"      in lim: RMS = {rms_in_limits_train:.2f} m³/h, MAE = {mae_in_limits_train:.2f} m³/h, Rel MAE= {rel_mae_in_limits_train:.2f} %\n"
+            f"   Test:      RMS = {rms_test:.2f} m³/h, MAE = {mae_test:.2f} m³/h, Rel MAE = {rel_mae_test:.2f} %\n"  
+            f"      Base:   RMS = {rms_base_test:.2f} m³/h, MAE = {mae_base_test:.2f} m³/h, Rel MAE = {rel_mae_base_test:.2f} %\n"  
+            f"              Improvement over baseline: {rel_improvement_test:.2f} %\n"
+            f"      in lim: RMS = {rms_in_limits_test:.2f} m³/h, MAE = {mae_in_limits_test:.2f} m³/h, Rel MAE= {rel_mae_in_limits_test:.2f} %\n" 
+            f"              Improvement over baseline: {rel_improvement_test_in_limits:.2f} %\n")  
         
         print(f"Volumes \n"
-              f"   Train:     RMS = {vol_rms_train:.2f} m³, MAE = {vol_mae_train:.2f} m³, Rel MAE = {vol_rel_mae_train:.2f} %\n"
-              f"      in lim: RMS = {vol_rms_in_limits_train:.2f} m³, MAE = {vol_mae_in_limits_train:.2f} m³, Rel MAE= {vol_rel_mae_in_limits_train:.2f} %\n"
-              f"   Test:      RMS = {vol_rms_test:.2f} m³, MAE = {vol_mae_test:.2f} m³, Rel MAE = {vol_rel_mae_test:.2f} %\n"   
-              f"      Base:   RMS = {vol_rms_base_test:.2f} m³, MAE = {vol_mae_base_test:.2f} m³, Rel MAE = {vol_rel_mae_base_test:.2f} %\n"
-              f"              Improvement over baseline: {vol_rel_improvement_test:.2f} %\n"
-              f"      in lim: RMS = {vol_rms_in_limits_test:.2f} m³, MAE = {vol_mae_in_limits_test:.2f} m³, Rel MAE= {vol_rel_mae_in_limits_test:.2f} %\n"
-              f"              Improvement over baseline: {vol_rel_improvement_test_in_limits:.2f} %\n")   
-        testasefd =0
+            f"   Train:     RMS = {vol_rms_train:.2f} m³, MAE = {vol_mae_train:.2f} m³, Rel MAE = {vol_rel_mae_train:.2f} %\n"
+            f"      in lim: RMS = {vol_rms_in_limits_train:.2f} m³, MAE = {vol_mae_in_limits_train:.2f} m³, Rel MAE= {vol_rel_mae_in_limits_train:.2f} %\n"
+            f"   Test:      RMS = {vol_rms_test:.2f} m³, MAE = {vol_mae_test:.2f} m³, Rel MAE = {vol_rel_mae_test:.2f} %\n"   
+            f"      Base:   RMS = {vol_rms_base_test:.2f} m³, MAE = {vol_mae_base_test:.2f} m³, Rel MAE = {vol_rel_mae_base_test:.2f} %\n"
+            f"              Improvement over baseline: {vol_rel_improvement_test:.2f} %\n"
+            f"      in lim: RMS = {vol_rms_in_limits_test:.2f} m³, MAE = {vol_mae_in_limits_test:.2f} m³, Rel MAE= {vol_rel_mae_in_limits_test:.2f} %\n"
+            f"              Improvement over baseline: {vol_rel_improvement_test_in_limits:.2f} %\n")   
+
+
+
+    # Plot error distribution for each phase
+    print("\n" + "="*80)
+    print("ERROR DISTRIBUTION ANALYSIS")
+    print("="*80)
+
+
+    timestamps = np.array([estimation.timestamp for estimation in flowdata_aggregated[phase]])
+    reference_arrays = {phase: np.array([ref.flowrate for ref in reference_aggregated[phase]]) 
+                        for phase in reference_aggregated.keys()}
+    estimation_arrays = {phase: np.array([estimation.flowrate for estimation in flowdata_aggregated[phase]]) 
+                        for phase in flowdata_aggregated.keys()}
+    test_mask = timestamps >= separation_timestamp.timestamp()
+    train_mask = timestamps < separation_timestamp.timestamp()
+
+
+    references_train = {phase: ref[train_mask] for phase,ref in reference_arrays.items()}
+    references_test = {phase: ref[test_mask] for phase,ref in reference_arrays.items()}
+    estimation_train = {phase: est[train_mask] for phase,est in estimation_arrays.items()}
+    estimation_test = {phase: est[test_mask] for phase,est in estimation_arrays.items()}
+
+    # Plot training area coverage
+    _ = plot_train_area(reference = references_train,
+                    phase1="gas",
+                    phase2="liquid",
+                    min_density_threshold=0.05,
+                    bins=25)
+    
+    for phase in estimation_test.keys():
+        _ = plot_error_distribution(
+            test_estimations_dict=estimation_test,
+            test_reference_dict=references_test,
+            train_reference_dict=references_train,
+            error_phase=phase,
+            phase1="gas",
+            phase2="liquid",
+            error_type="relative",
+            bins=25
+        )
+    
     plt.show()

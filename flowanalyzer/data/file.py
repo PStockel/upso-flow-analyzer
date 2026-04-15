@@ -21,6 +21,9 @@ class DataFile:
     filename: str
     storage: DataStorage
 
+    dt_timestamp: datetime.datetime | None = None
+    unix_timestamp: float | None = None
+
     def __init__(self, filepath: str | Path, storage: DataStorage):
         """
         Initialize a DataFile instance.

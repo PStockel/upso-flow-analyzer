@@ -100,7 +100,9 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
                 name=f"embeddings_{phase}",
             )
 
-            x = np.squeeze(np.array([embedding.embedding_data for embedding in phase_embeddings]))
+            x = np.squeeze(
+                np.array([embedding.get_combined_embedding() for embedding in phase_embeddings])
+            )
             y = np.squeeze(np.array([flowdata.flowrate for flowdata in phase_flowdata]))
 
             self.model[phase].fit(x, y)
@@ -129,7 +131,10 @@ class BayesianRidgeModel(AbstractAutoCalibrationModel):
             flowrate_predictions = self.model[phase].predict(
                 np.squeeze(
                     np.array(
-                        [embedding.embedding_data.reshape(-1) for embedding in phase_embeddings]
+                        [
+                            embedding.get_combined_embedding().reshape(-1)
+                            for embedding in phase_embeddings
+                        ]
                     )
                 )
             )

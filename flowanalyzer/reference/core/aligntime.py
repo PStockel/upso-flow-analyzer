@@ -27,24 +27,25 @@ def align_time_dataframe(
     Args:
         dataframe: The DataFrame containing the data to be aligned.
         align_time_config: Configuration parameters for time alignment operations.
-            - time_window: Configuration for selecting data within a time window.
-            - compute_unix_timestamp: Configuration for adding Unix timestamp columns.
+            - start_time: The start time for the time window (inclusive).
+            - stop_time: The end time for the time window (inclusive).
+            - timezone: Configuration for the timezone to use when computing Unix timestamps.
         logger: Logger for logging information during the time alignment process.
     Returns:
         A DataFrame with the aligned time data.
     """
 
-    if align_time_config.compute_unix_timestamp:
+    if align_time_config.timezone:
         if logger:
             logger.info("Computing Unix timestamps")
         df = compute_unix_timestamp(
             dataframe=dataframe,
-            source_tz=align_time_config.compute_unix_timestamp.timezone,
+            source_tz=align_time_config.timezone,
             time_columns=time_columns,
             logger=logger,
         )
 
-    if align_time_config.time_window:
+    if align_time_config.start_time and align_time_config.stop_time:
         if logger:
             logger.info("Selecting data within time window")
         if len(time_columns) == 1:
@@ -62,8 +63,8 @@ def align_time_dataframe(
             )
         df = get_time_windowed_data(
             dataframe=df,
-            start_time=align_time_config.time_window.start_time,
-            end_time=align_time_config.time_window.stop_time,
+            start_time=align_time_config.start_time,
+            end_time=align_time_config.stop_time,
             start_time_column=start_time_column,
             end_time_column=end_time_column,
         )
@@ -146,7 +147,7 @@ def compute_unix_timestamp(
 
         # Convert to datetime if not already
         if df[time_column].dtype != pl.Datetime:
-            time_format = detect_datetime_formats_from_column(df, time_column)
+            time_format = detect_datetime_formats_from_column(df[time_column])
             df = df.with_columns(
                 pl.col(time_column).str.strptime(pl.Datetime, format=time_format, strict=False)
             )
@@ -185,8 +186,7 @@ def compute_unix_timestamp(
 
 
 def detect_datetime_formats_from_column(
-    df: pl.DataFrame,
-    column: str,
+    series: pl.Series,
     sample_size: int = 100,
 ) -> str:
     """
@@ -199,7 +199,7 @@ def detect_datetime_formats_from_column(
     """
 
     # Get sample of non-null strings
-    sample_series = df.select(pl.col(column).drop_nulls()).get_column(column).head(sample_size)
+    sample_series = series.drop_nulls().head(sample_size)
 
     # Count matches per pattern
     counts: dict[str, int] = {p: 0 for p in TIME_PATTERNS}
@@ -223,7 +223,7 @@ def detect_datetime_formats_from_column(
 
     if not counts:
         raise ValueError(
-            f"Could not detect a datetime format for column '{column}' from the provided patterns"
+            "Could not detect a datetime format for the provided series from the provided patterns"
         )
 
     # Return the pattern with the highest match count

@@ -1,21 +1,28 @@
 ops:
   align_time_process_data_op:
     config:
-      compute_unix_timestamp:
-        timezone: America/North_Dakota/Center
-      time_window:
-        start_time: 2020-01-01 00:00:00
-        stop_time: 2030-12-31 00:00:00
+      start_time: 2020-01-01 00:00:00
+      stop_time: 2030-12-31 00:00:00
+      timezone: America/North_Dakota/Center
   calculate_flow_op:
     config:
-      max_interval_seconds: 1200
-      min_interval_seconds: 400
+      max_interval_seconds: 86400
+      min_interval_seconds: 1
+  calculate_welltest_op:
+    config:
+      scheduling_type: spidervalve
+  combine_and_save_welltest_output_op:
+    config:
+      file_extension: parquet
   load_raw_process_data_op:
     config:
       file_extension: csv
       filter_string: FosterCTB_2026-04-06T0000
       header:
       - 0
+      start_time: ''
+      stop_time: ''
+      time_format: ''
   save_gaslift_output_op:
     config:
       file_extension: parquet
@@ -33,12 +40,18 @@ ops:
       remove_duplicate_timestamp_rows: true
       remove_redundant_volume_rows: true
 resources:
+  empty_processed:
+    config:
+      empty_processed: false
   reference_output_storage:
     config:
-      reference_out_base_path: ./data/results
       field_id: LCU_Foster
+      reference_out_base_path: ./data/results
   reference_storage:
     config:
-      subfolder: manual_export
-      reference_base_path: ./data/reference
       field_id: LCU_Foster
+      reference_base_path: ./data/reference
+      subfolder: manual_export
+  set_configuration:
+    config:
+      save_as_sensor_config: false

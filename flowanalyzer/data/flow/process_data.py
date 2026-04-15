@@ -8,6 +8,7 @@ from typing import BinaryIO
 import polars as pl
 
 from flowanalyzer.data.file import DataFile, collect_files
+from flowanalyzer.data.flow.file import collect_process_data_files
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.reference.configs import LoadRawProcessDataConfig
 from flowanalyzer.reference.core.field import FieldMapping
@@ -166,7 +167,7 @@ def load_raw_process_data_files(
     mapping: FieldMapping,
     config: LoadRawProcessDataConfig,
     logger: logging.Logger,
-) -> pl.DataFrame:
+) -> tuple[pl.DataFrame, list[DataFile]]:
     """
     Load the gaslift data from a files that were preprocessed by the gaslift pipeline.
 
@@ -181,11 +182,14 @@ def load_raw_process_data_files(
         pl.DataFrame: A DataFrame containing the loaded and processed gaslift data.
     """
 
-    process_data_files = collect_files(
+    process_data_files = collect_process_data_files(
         data_storage=data_storage,
         sub_directory="",
+        start_time=config.start_time,
+        stop_time=config.stop_time,
         filter_str=config.filter_string,
         file_extension=config.file_extension,
+        time_format=config.time_format,
         logger=logger,
     )
 
@@ -195,7 +199,7 @@ def load_raw_process_data_files(
         header=config.header,
         mapping=mapping,
     )
-    return df
+    return df, process_data_files
 
 
 def load_raw_process_data_from_files(

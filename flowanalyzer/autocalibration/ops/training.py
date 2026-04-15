@@ -13,11 +13,19 @@ from flowanalyzer.autocalibration.configs import (
     AggregationConfig,
     EmbeddingNormalizationConfig,
     FlowNormalizationConfig,
+    LoadEmbeddingsConfig,
     OutlierDetectionConfig,
     ReferencePreprocessingConfig,
 )
 from flowanalyzer.autocalibration.core.aggregation import AggregationParams
-from flowanalyzer.autocalibration.core.evaluation import evaluate_estimations
+from flowanalyzer.autocalibration.core.evaluation import (
+    evaluate_estimations_train,
+    save_evaluation_results,
+)
+from flowanalyzer.autocalibration.core.loading import (
+    filter_embedding_files_with_references,
+    load_embeddings_from_files,
+)
 from flowanalyzer.autocalibration.core.logging import log_feature_indices
 from flowanalyzer.autocalibration.core.normalization_embedding import (
     EmbeddingNormalizationParams,
@@ -61,13 +69,82 @@ from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
 from flowanalyzer.utils.mlflowutils import get_measurement_names_from_embedding_model_run_id
 
 
-@op(required_resource_keys={"reference_output_storage"})
-def load_embedding_references_op(
+@op(
+    required_resource_keys={
+        "output_storage",
+        "datahandler_input_storage",
+        "mlflow_resource",
+    },
+    out={
+        "embeddings": Out(),
+        "embedding_model_dict": Out(),
+        "embedding_loading_config": Out(),
+    },
+)
+@with_mlflow_config_saving
+def load_embeddings_train_op(
     context: OpExecutionContext,
     embedding_files: list[EmatSensorDataFile],
+    config: LoadEmbeddingsConfig,
+) -> tuple[Output[list[Embedding]], Output[dict[str, object]], Output[LoadEmbeddingsConfig]]:
+    """Load embeddings from collected files.
+
+    This op loads embedding data from files, optionally adding temperature data
+    and features based on the configuration.
+
+    The LoadEmbeddingsConfig is saved to MLflow artifacts via the
+    @with_mlflow_config_saving decorator during training jobs, so it can be
+    loaded during inference to ensure consistent embedding loading settings.
+
+    Args:
+        context: Dagster op execution context providing resources and logging.
+        embedding_files: List of embedding files to load.
+        config: Configuration for embedding loading options.
+
+    Returns:
+        Tuple of Output objects (embeddings, embedding_model_dict, embedding_loading_config):
+        - embeddings: List of loaded Embedding objects
+        - embedding_model_dict: Dictionary with embedding model metadata
+        - embedding_loading_config: The LoadEmbeddingsConfig used for loading
+    """
+
+    if not embedding_files:
+        context.log.warning("No embedding files provided")
+        return (
+            Output([], output_name="embeddings"),
+            Output({}, output_name="embedding_model_dict"),
+            Output(config, output_name="embedding_loading_config"),
+        )
+
+    embeddings, embedding_model_dict = load_embeddings_from_files(
+        embedding_files=embedding_files,
+        loading_config=config,
+        datahandler_storage=context.resources.datahandler_input_storage,
+        logger=context.log,
+    )
+
+    context.log.info(f"Loaded {len(embeddings)} embeddings from {len(embedding_files)} files")
+
+    return (
+        Output(embeddings, output_name="embeddings"),
+        Output(embedding_model_dict, output_name="embedding_model_dict"),
+        Output(config, output_name="embedding_loading_config"),
+    )
+
+
+@op(
+    required_resource_keys={"reference_output_storage"},
+    out={
+        "flow_data": Out(),
+        "filtered_embedding_files": Out(),
+    },
+)
+def load_references_with_embedding_files_op(
+    context: OpExecutionContext,
     config: LoadReferencesConfig,
-) -> dict[str, list[FlowData]]:
-    """Load reference data for embedding time range.
+    embedding_files: list[EmatSensorDataFile],
+) -> tuple[Output[dict[str, list[FlowData]]], Output[list[EmatSensorDataFile]]]:
+    """Load reference data for embedding time range and filter embedding files.
 
     Args:
         context: Dagster op execution context.
@@ -75,7 +152,10 @@ def load_embedding_references_op(
         config: Configuration for loading references.
 
     Returns:
-        Dictionary of reference FlowData lists keyed by phase.
+        Tuple of (flow_data, filtered_embedding_files):
+            - flow_data: Dictionary of reference FlowData lists keyed by phase.
+            - filtered_embedding_files: List of embedding files that have reference data
+              within the time threshold.
 
     Raises:
         ValueError: If no embedding files provided or no reference data found.
@@ -116,7 +196,27 @@ def load_embedding_references_op(
         f"Loaded {sum(len(v) for v in flow_data.values())} reference data points "
         f"for time range {start_time} to {stop_time}."
     )
-    return flow_data
+
+    # Filter embedding files based on proximity to reference data
+    filtered_embedding_files = filter_embedding_files_with_references(
+        embedding_files=embedding_files,
+        flow_data=flow_data,
+        time_threshold_seconds=config.max_time_diff_to_reference,
+        logger=context.log,
+    )
+
+    context.log.info(
+        f"Filtered {len(embedding_files)} embedding files to {len(filtered_embedding_files)} "
+        f"based on max time difference of {config.max_time_diff_to_reference}s to reference data."
+    )
+
+    if not filtered_embedding_files:
+        context.log.warning(
+            f"No embedding files within {config.max_time_diff_to_reference}s of reference data. "
+            "Consider increasing max_time_diff_to_reference."
+        )
+
+    return Output(flow_data), Output(filtered_embedding_files)
 
 
 @op(required_resource_keys={"output_storage"})
@@ -320,12 +420,9 @@ def fit_aggregation_parameters_op(
         "one_model_for_all", True
     )
 
-    if config.combine_to_liquid or one_model_for_all:
+    if one_model_for_all:
         aligned_timestamps = True
-        context.log.info(
-            "For combining to liquid phase or using only one model for all phases, "
-            "timestamps have to be aligned."
-        )
+        context.log.info("For using only one model for all phases, timestamps have to be aligned.")
     else:
         aligned_timestamps = config.aligned_timestamps_between_phases
 
@@ -333,7 +430,6 @@ def fit_aggregation_parameters_op(
         hist_minmax_metric=config.hist_minmax_metric,
         add_histogram_features=config.add_histogram_features,
         n_hist_bins=config.n_hist_bins,
-        combine_to_liquid=config.combine_to_liquid,
         aligned_timestamps_between_phases=aligned_timestamps,
         separator_sampling_time=config.separator_sampling_time,
     )
@@ -344,7 +440,7 @@ def fit_aggregation_parameters_op(
 
     context.log.info(
         f"Fitted aggregation parameters on {len(normalized_embeddings)} embeddings. "
-        f"Aligned timestamps: {aligned_timestamps}, Combine to liquid: {config.combine_to_liquid}"
+        f"Aligned timestamps: {aligned_timestamps}"
     )
     return aggregation_parameters
 
@@ -411,7 +507,6 @@ def fit_preprocessing_op(
     context: OpExecutionContext,
     aggregated_embeddings: dict[str, list[Embedding]],
     aggregated_references: dict[str, list[FlowData]],
-    aggregation_parameters: AggregationParams,
     embedding_model_dict: dict,
     config: AcPreprocessingConfig,
 ):
@@ -421,7 +516,6 @@ def fit_preprocessing_op(
         context: Dagster op execution context.
         aggregated_embeddings: Dictionary of aggregated embeddings by phase.
         aggregated_references: Dictionary of aggregated references by phase.
-        aggregation_parameters: Fitted aggregation parameters (for logging).
         embedding_model_dict: Embedding model configuration dictionary.
         config: Configuration for preprocessing.
 
@@ -468,7 +562,6 @@ def fit_preprocessing_op(
     example_phase = next(iter(aggregated_embeddings.keys()))
     log_feature_indices(
         embedding=aggregated_embeddings[example_phase][0],
-        aggregation_parameters=aggregation_parameters,
         measurement_names=measurement_names,
         feature_indices=preprocessing_parameters.feature_indices,
         correlation_factors=preprocessing_parameters.correlation_factors,
@@ -652,7 +745,7 @@ def fit_outlier_detection_op(
 @op(required_resource_keys={"mlflow_resource"})
 def train_autocalibration_model_op(
     context: OpExecutionContext,
-    temperature_corrected_embeddings: dict[str, list[Embedding]],
+    embeddings: dict[str, list[Embedding]],
     normalized_references: dict[str, list[FlowData]],
     embedding_model_dict: dict,
     config: AcModelConfig,
@@ -672,12 +765,12 @@ def train_autocalibration_model_op(
     Raises:
         ValueError: If inputs are empty or incompatible.
     """
-    if not temperature_corrected_embeddings:
+    if not embeddings:
         raise ValueError("No temperature corrected embeddings provided for model training.")
     if not normalized_references:
         raise ValueError("No normalized references provided for model training.")
 
-    flow_phases = list(temperature_corrected_embeddings.keys())
+    flow_phases = list(embeddings.keys())
     context.log.info(f"Training autocalibration model for phases: {flow_phases}")
 
     # Create and train model
@@ -689,7 +782,7 @@ def train_autocalibration_model_op(
     )
 
     autocalibration_model.fit(
-        embeddings=temperature_corrected_embeddings,
+        embeddings=embeddings,
         flowdata_reference=normalized_references,
         logger=context.log,
     )
@@ -765,10 +858,16 @@ def evaluate_trained_model_op(
         logger=context.log,
     )
 
-    evaluate_estimations(
+    evaluate_estimations_train(
         flowdata_estimations=estimations,
         flowdata_references=references,
-        train_test_separation_date="train",
+        logger=context.log,
+    )
+
+    save_evaluation_results(
+        flowdata_estimations=estimations,
+        flowdata_references=references,
+        dataset_name="train",
         logger=context.log,
     )
 

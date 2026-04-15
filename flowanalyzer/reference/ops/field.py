@@ -1,17 +1,16 @@
 """Ops for loading field mapping data from storage."""
 
-from dagster import OpExecutionContext, Out, Output, op
+from dagster import OpExecutionContext, op
 from flowanalyzer.reference.core.field import FieldMapping
 from flowanalyzer.utils.storeutils import load_from_yaml
 
 
 @op(
-    required_resource_keys={"reference_output_storage"},
-    out={"field_mapping": Out()},
+    required_resource_keys={"reference_output_storage", "set_configuration"},
 )
 def load_field_mapping_op(
     context: OpExecutionContext,
-) -> Output[FieldMapping]:
+) -> FieldMapping:
     """Load field mapping data from storage.
 
     Args:
@@ -20,6 +19,10 @@ def load_field_mapping_op(
     Returns:
         Dictionary containing the field mapping data.
     """
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: returning empty FieldMapping")
+        return FieldMapping({})
+
     field_mapping_dict = load_from_yaml(
         input_storage=context.resources.reference_output_storage, file_path="mapping.yaml"
     )
@@ -30,4 +33,4 @@ def load_field_mapping_op(
         f"Loaded dictionary with {len(field_mapping_dict)} entries from 'mapping.yaml' and "
         f"converted it to field mappings object"
     )
-    return Output(field_mapping, "field_mapping")
+    return field_mapping

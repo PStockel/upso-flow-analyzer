@@ -99,7 +99,7 @@ class TemperatureCorrectionModel(BaseAuxiliaryModel):
             if embeddings[0].temperature is None:
                 raise ValueError(f"Embeddings for phase {phase} do not contain temperature data.")
             embeddings_array = np.squeeze(
-                np.array([embedding.embedding_data for embedding in embeddings])
+                np.array([embedding.get_combined_embedding() for embedding in embeddings])
             )
             temperature_array = np.array([embedding.temperature for embedding in embeddings])
 
@@ -172,7 +172,8 @@ class TemperatureCorrectionModel(BaseAuxiliaryModel):
         Returns:
             Embedding: A new Embedding object with preprocessed data.
         """
-        if embedding.embedding_data.shape[0] != len(self.models[phase]):
+        embedding_data = embedding.get_combined_embedding()
+        if embedding_data.shape[0] != len(self.models[phase]):
             raise ValueError(
                 "Embedding dimension does not match the number of temperature correction models."
             )
@@ -180,8 +181,9 @@ class TemperatureCorrectionModel(BaseAuxiliaryModel):
             if model is not None:
                 temp_feature = np.array([[embedding.temperature]])
                 correction = model.predict(temp_feature)[0]
-                embedding.embedding_data[idx_in_embedding] -= correction
-        return embedding
+                embedding_data[idx_in_embedding] -= correction
+
+        return embedding.set_combined_embedding(data=embedding_data)
 
     def validate(self) -> bool:
         """

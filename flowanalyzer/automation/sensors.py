@@ -15,6 +15,7 @@ from flowanalyzer.automation.autocalibration import autocalibration_job_sensor
 from flowanalyzer.automation.emlichheim import emlichheim_job_sensor
 from flowanalyzer.automation.fingerprint import fingerprint_job_sensor
 from flowanalyzer.automation.flowregime import flowfeature_job_sensor
+from flowanalyzer.automation.reference import preprocess_process_data_job_sensor
 from flowanalyzer.utils.filenames import Jobnames
 from flowanalyzer.utils.jobhistory import store_error_message, store_job_history
 
@@ -41,6 +42,37 @@ def fingerprint_inference_sensor(context: SensorEvaluationContext):
     run_requests = fingerprint_job_sensor(
         context=context,
         job_name=Jobnames.fingerprint_inference,
+        config_storage=context.resources.configuration_storage,
+    )
+    return SensorResult(run_requests=run_requests, cursor=context.cursor)
+
+
+@sensor(
+    name="preprocess_field_process_data_sensor",
+    job_name=Jobnames.preprocess_field_process_data,
+    minimum_interval_seconds=3600,
+    required_resource_keys={
+        "reference_storage",
+        "reference_output_storage",
+        "configuration_storage",
+    },
+)
+def preprocess_field_process_data_sensor(context: SensorEvaluationContext):
+    """
+    Sensor to trigger preprocess field process data jobs.
+
+    Monitors for new EMAT sensor HDF5 files and triggers preprocess field process data
+    jobs for the oldest unprocessed hourly time window. Evaluates every 3600 seconds.
+
+    Args:
+        context (SensorEvaluationContext): The sensor evaluation context.
+
+    Returns:
+        list[RunRequest]: List of run requests to trigger.
+    """
+    run_requests = preprocess_process_data_job_sensor(
+        context=context,
+        job_name=Jobnames.preprocess_field_process_data,
         config_storage=context.resources.configuration_storage,
     )
     return SensorResult(run_requests=run_requests, cursor=context.cursor)

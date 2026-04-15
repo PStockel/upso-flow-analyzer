@@ -71,7 +71,7 @@ def _(mo):
 
 @app.cell
 def _(pl):
-    pl.read_parquet(f"./data/reference/XTO_Muller_DA70/raw/decoded_2026_03_10_00_02_03.parquet")
+    pl.read_parquet(f"./data/reference/XTO_Muller/da70/decoded_2026_03_10_00_02_03.parquet")
     return
 
 
@@ -123,7 +123,7 @@ def _(mo):
     return
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(Path, mo, yaml):
     yaml_path = Path(f"./data/results/XTO_Muller/mapping.yaml")
     mapping_config = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
@@ -138,7 +138,7 @@ def _(Path, mo, yaml):
     return (mapping_config,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(mapping_config):
     from flowanalyzer.reference.core.field import FieldMapping, create_visualization
     field_mapping = FieldMapping(mapping_config)
@@ -151,7 +151,7 @@ def _(mo):
     mo.md(r"""
     # Pipelines
 
-    ### - Three pipelines to process a broad variaty of customer input files with different file type and different formats
+    ### - Two pipelines to process a broad variaty of customer input files with different file type and different formats
     ### - The pipelines can be started manually or triggered automatically with fixed period of when a new file arrives.
     """)
     return
@@ -170,16 +170,11 @@ def _(mo):
     ], align="center")
 
     card2 = mo.vstack([
-        mo.md("### Calculate Welltest Report"),
-        generate_welltest_img
-    ], align="center")
-
-    card3 = mo.vstack([
-        mo.md("### Preprocess Process Data"),
+        mo.md("### Preprocess Field Process Data"),
         preprocess_process_img
     ], align="center")
     mo.hstack(
-        [card1, card2, card3],
+        [card1, card2],
         justify="start",
         align="start",
         gap=1.0
@@ -205,7 +200,7 @@ def _(mo):
 
 @app.cell
 def _(pl):
-    pl.read_parquet(f"./data/results/XTO_Muller/cleaned_welltest/welltest_Muller.parquet")
+    pl.read_parquet(f"./data/results/LCU_Foster/cleaned_welltest/welltest_Foster.parquet")
     return
 
 
@@ -217,14 +212,14 @@ def _(mo):
     return
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(datetime, os, pl, zoneinfo):
     STORAGE_ACCOUNT = os.getenv("AZURE_STORAGE_ACCOUNT_NAME_OUT")
 
     START_DATE = datetime(2025, 11, 1, 0, tzinfo=zoneinfo.ZoneInfo("UTC"))
     END_DATE = datetime(2026, 4, 6, 23, tzinfo=zoneinfo.ZoneInfo("UTC"))
 
-    Phase = "water"
+    Phase = "oil"
 
     PARQUET_PATH = f"./data/results/LCU_FOSTER/separators/LCU_Foster_Separator_800/cleaned_reference/{Phase}*.parquet"
 
@@ -249,11 +244,11 @@ def _(datetime, os, pl, zoneinfo):
         .collect()
     )
 
-    df_ref[::1000]
+    df_ref[::100]
     return END_DATE, Phase, START_DATE, STORAGE_ACCOUNT, df_plot
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(Phase, df_plot, px):
 
     px.scatter(
@@ -269,7 +264,7 @@ def _(Phase, df_plot, px):
     return
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(df_plot, px):
 
 
@@ -296,12 +291,12 @@ def _(mo):
     return
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(END_DATE, START_DATE, STORAGE_ACCOUNT, pl):
 
 
     df_gaslift = pl.scan_parquet(
-        f"./data/results/LCU_Foster/wells/FOSTER 2-28H WELL/cleaned_gaslift/gaslift_2026-01-21T0241-2026-04-06T0456.parquet",
+        f"./data/results/LCU_Foster/wells/FOSTER 2-28H WELL/cleaned_gaslift/gaslift_2026-01-21.parquet",
         storage_options={
             "account_name": STORAGE_ACCOUNT,
         },extra_columns="ignore"
@@ -323,7 +318,7 @@ def _(END_DATE, START_DATE, STORAGE_ACCOUNT, pl):
     return (df_gaslift_plot,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(df_gaslift_plot, px):
     px.scatter(
         df_gaslift_plot,

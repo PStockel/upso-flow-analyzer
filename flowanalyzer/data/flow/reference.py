@@ -20,9 +20,6 @@ from flowanalyzer.reference.core.schema import (
     WELL_NAME_COLUMN,
 )
 from flowanalyzer.utils.filenames import Dirnames
-from flowanalyzer.utils.polarsutils import (
-    get_time_range_tag,
-)
 
 
 # TODO: Load data for single well
@@ -185,6 +182,7 @@ def get_separator_dataframe_in_timerange(
     start_time: float,
     stop_time: float,
     well_id: str | None = None,
+    logger: logging.Logger | None = None,
 ) -> pl.DataFrame:
     """
     Get the reference phase data in a specified time range.
@@ -220,18 +218,34 @@ def get_separator_dataframe_in_timerange(
             df_section = df_section.with_columns(
                 pl.lit(str(reference_file.filepath)).alias(SOURCE_FILE_COLUMN)
             )
-
             df_section = (
                 df_section.filter(pl.col(WELL_NAME_COLUMN) == well_id) if well_id else df_section
             )
-
-            filtered_df = pl.concat(
-                [
-                    filtered_df,
-                    df_section,
-                ],
-                rechunk=True,
+            df_section = df_section.drop_nulls(
+                subset=[f"{FLOWRATE_COLUMN}_{STANDARD_FLOWRATE_UNIT}"]
             )
+            if df_section.is_empty():
+                continue
+
+            try:
+                if len(df_section.columns) > len(filtered_df.columns):
+                    filtered_df = filtered_df.cast(df_section.select(filtered_df.columns).schema)
+                else:
+                    df_section = df_section.cast(filtered_df.select(df_section.columns).schema)
+                filtered_df = pl.concat(
+                    [
+                        filtered_df,
+                        df_section,
+                    ],
+                    rechunk=True,
+                    how="diagonal",
+                )
+            except Exception as e:
+                if logger:
+                    logger.warning(
+                        f"Failed to concatenate dataframes. "
+                        f"Skipping file {reference_file.filepath}. Error: {e}"
+                    )
 
     return filtered_df
 
@@ -245,41 +259,59 @@ def save_reference_data(
     job_name: str | Path = "",
 ):
     """
-    Store a DataFrame as a Parquet file in local or Azure Blob Storage.
-    Output naming convention: "{well_name}_{time[optional]}.{file_extension}"
+    Store DataFrames as files in local or Azure Blob Storage, grouped by day.
+    One file per day containing all data for that day.
+    Output naming convention: "{data_name}_{YYYY-MM-DD}{file_extension}"
 
     Args:
         data_storage (DataStorage): Data storage object to save the files.
         reference_data_dict (dict[str, pl.DataFrame]): Dictionary of DataFrames to save.
         file_extension (str): File extension for the output files (e.g., ".csv", ".parquet").
-        logger (logging.Logger): Logger for logging information.
+        logger (logging.Logger | None): Logger for logging information.
+        sub_directory (str | Path): Subdirectory for saving files.
         job_name (str | Path): Job name or path prefix for saving files.
     """
     for data_name, data in reference_data_dict.items():
         if data.is_empty():
-            logger.warning(f"Skipping empty DataFrame for key: {data_name}")
+            if logger:
+                logger.warning(f"Skipping empty DataFrame for key: {data_name}")
             continue
 
-        time_range_tag = get_time_range_tag(data[TIME_COLUMN])
-        file_path = Path(
-            *[
-                job_name,
-                sub_directory,
-                f"{data_name}_{time_range_tag}.{file_extension}",
-            ],
-        )
+        # Extract date from timestamp column - TIME_COLUMN is already datetime
+        data_with_date = data.with_columns(pl.col(TIME_COLUMN).dt.date().alias("date"))
 
-        with data_storage.open_write_stream(file_path) as file:
-            # Save DataFrame to the specified format
-            ext = file_extension.lower().lstrip(".")
-            if ext == "csv":
-                data.write_csv(file)
-            elif ext == "parquet":
-                data.write_parquet(file)
-            else:
-                raise ValueError(f"Unsupported file extension: {file_extension}")
+        # Group by date and save each day's data to a separate file
+        for (date_value,), day_data_ in data_with_date.group_by("date", maintain_order=True):
+            # Remove the temporary 'date' column
 
-        logger.info(f"Reference data saved to {file_path}")
+            day_data = day_data_.drop("date")
+            subset = [col for col in day_data.columns if col not in [TIME_COLUMN, UNIX_TIME_COLUMN]]
+            day_data = day_data.filter(pl.any_horizontal(pl.col(subset).is_not_null()))
+            # Also drop rows where TIME_COLUMN itself is null
+            day_data = day_data.drop_nulls(subset=[TIME_COLUMN])
+
+            if not day_data.is_empty():
+                # Format date as YYYY-MM-DD
+                date_str = date_value.isoformat()
+
+                file_path = Path(
+                    job_name,
+                    sub_directory,
+                    f"{data_name}_{date_str}.{file_extension}",
+                )
+
+                with data_storage.open_write_stream(file_path) as file:
+                    # Save DataFrame to the specified format
+                    ext = file_extension.lower().lstrip(".")
+                    if ext == "csv":
+                        day_data.write_csv(file)
+                    elif ext == "parquet":
+                        day_data.write_parquet(file)
+                    else:
+                        raise ValueError(f"Unsupported file extension: {file_extension}")
+
+                if logger:
+                    logger.info(f"Reference data saved to {file_path}")
 
 
 def _compute_common_time_range(

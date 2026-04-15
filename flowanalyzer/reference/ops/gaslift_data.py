@@ -21,17 +21,20 @@ from flowanalyzer.reference.core.gaslift import extract_gaslift_data, standardiz
 from flowanalyzer.utils.filenames import Dirnames
 
 
-@op
+@op(required_resource_keys={"set_configuration"})
 def extract_gaslift_op(
     context: OpExecutionContext,
     process_data: pl.DataFrame,
     field_mapping: FieldMapping,
-) -> dict[str, pl.DataFrame]:
+) -> dict[str, pl.DataFrame] | None:
     """Preprocess gaslift data by extracting the relevant columns.
 
     return gaslift_standardized_data
 
     """
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: returning empty dictionary")
+        return None
 
     gaslift_data = extract_gaslift_data(process_data=process_data, field_mapping=field_mapping)
 
@@ -40,13 +43,13 @@ def extract_gaslift_op(
     return gaslift_data
 
 
-@op
+@op(required_resource_keys={"set_configuration"})
 def standardize_gaslift_op(
     context: OpExecutionContext,
-    gaslift_data: dict[str, pl.DataFrame],
+    gaslift_data: dict[str, pl.DataFrame] | None,
     field_mapping: FieldMapping,
     config: StandardizationConfig,
-) -> dict[str, pl.DataFrame]:
+) -> dict[str, pl.DataFrame] | None:
     """Standardize gaslift data (column names, units, cleaning).
 
     Wraps the standardize_gaslift_data() function to standardize column names,
@@ -61,6 +64,9 @@ def standardize_gaslift_op(
     Returns:
         Dictionary of standardized gaslift data.
     """
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: returning empty dictionary")
+        return None
 
     gaslift_standardized_data = {
         well_name: standardize_gaslift_data(
@@ -74,13 +80,13 @@ def standardize_gaslift_op(
     return gaslift_standardized_data
 
 
-@op(required_resource_keys={"reference_output_storage"})
+@op(required_resource_keys={"reference_output_storage", "set_configuration"})
 def save_gaslift_output_op(
     context: OpExecutionContext,
-    gaslift_data: dict[str, pl.DataFrame],
+    gaslift_data: dict[str, pl.DataFrame] | None,
     field_mapping: FieldMapping,
     config: CleanedReferenceOutputConfig,
-) -> None:
+) -> bool:
     """Save processed gaslift data to storage.
 
     Wraps the save_reference_data() function to save the final processed
@@ -90,8 +96,13 @@ def save_gaslift_output_op(
         context: Dagster op execution context providing resources and logging.
         gaslift_data: Dictionary of gaslift data groups to save.
         config: Configuration for output format and storage.
-
+    Returns:
+        bool: True if saving was successful, False if skipped due to configuration mode.
     """
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: skipping saving gaslift data to storage")
+        return False
+
     context.log.info(f"Saving gaslift data to storage with parameters: {config}")
 
     for well_name, data in gaslift_data.items():
@@ -105,3 +116,4 @@ def save_gaslift_output_op(
             job_name=Dirnames.wells,
         )
     context.log.info("Gaslift data saved successfully.")
+    return True

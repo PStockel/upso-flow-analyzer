@@ -14,16 +14,22 @@ from dagster import (
     RunsFilter,
     SensorEvaluationContext,
 )
-from flowanalyzer.data.sensor.file import EmatSensorDataFile
+from flowanalyzer.data.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
-from flowanalyzer.resources import EmatInputStorageConfig, OutputStorageConfig
-from flowanalyzer.utils.filenames import Filenames
+from flowanalyzer.resources import (
+    EmatInputStorageConfig,
+    OutputStorageConfig,
+    ReferenceOutputStorageConfig,
+    ReferenceStorageConfig,
+)
+from flowanalyzer.utils.filenames import Filenames, Jobnames
 from flowanalyzer.utils.storeutils import load_from_json, load_from_yaml, store_in_json
 
 
 def extract_timestamp_from_filename(
     filename: str,
+    format: str = "%Y%m%d_%H%M%S",
     logger: logging.Logger | None = None,
 ) -> datetime.datetime | None:
     """
@@ -34,25 +40,27 @@ def extract_timestamp_from_filename(
 
     Args:
         filename: The filename to parse
+        format: The datetime format to parse the timestamp. Defaults to "%Y%m%d_%H%M%S".
         logger: Optional logger for warnings
 
     Returns:
         datetime.datetime with UTC timezone or None if parsing fails
     """
+
+    format_parts = len(format.split("_"))
     try:
         # Extract date and time parts from filename
         # Format: *_YYYYMMDD_hhmmss_xxx.hdf5
         # We need the -3 and -2 parts when split by '_'
-        date_str, time_str = filename.rsplit("_", 3)[-3:-1]
-        dt_timestamp = datetime.datetime.strptime(
-            f"{date_str}_{time_str}", "%Y%m%d_%H%M%S"
-        ).replace(tzinfo=datetime.UTC)
+
+        datetime_str = "_".join(filename.rsplit("_")[-(format_parts + 1) : -1])
+        dt_timestamp = datetime.datetime.strptime(datetime_str, format).replace(tzinfo=datetime.UTC)
         return dt_timestamp
     except (ValueError, IndexError) as e:
         if logger:
             logger.warning(
                 f"Failed to extract timestamp from filename | filename={filename} error={e} | "
-                f"Expected format: *_YYYYMMDD_hhmmss_xxx.hdf5"
+                f"Expected format: *_{format}"
             )
         return None
 
@@ -64,6 +72,7 @@ def get_input_file_timestamps(
     filter_str: str,
     file_extension: str,
     logger: logging.Logger,
+    time_format: str = "%Y%m%d_%H%M%S",
     sub_dir: str | Path = "",
 ) -> list[datetime.datetime]:
     """
@@ -102,7 +111,7 @@ def get_input_file_timestamps(
     failed_parse_count = 0
     for file in file_list:
         filename = Path(file).name
-        timestamp = extract_timestamp_from_filename(filename, logger=logger)
+        timestamp = extract_timestamp_from_filename(filename, logger=logger, format=time_format)
         if timestamp is not None:
             # Filter by time range
             if start_time.timestamp() <= timestamp.timestamp() < stop_time.timestamp():
@@ -143,7 +152,7 @@ def get_input_file_timestamps(
 # TODO (André): Having the timestamp only might lead to issues if
 # file name structure changes. Consider storing file names instead of timestamps.
 def update_processed_timestamps(
-    files: list[EmatSensorDataFile],
+    files: list[DataFile],
     output_storage: DataStorage,
     job_name: str,
     logger: logging.Logger,
@@ -183,12 +192,18 @@ def update_processed_timestamps(
         processed_timestamps[data_tag] = []
 
     for file in files:
-        processed_timestamps[data_tag].append(file.dt_timestamp.strftime("%Y-%m-%d %H:%M:%S"))
+        if (
+            file.dt_timestamp is not None
+            and isinstance(file.dt_timestamp, datetime.datetime)
+            and file.dt_timestamp.strftime("%Y-%m-%d %H:%M:%S")
+            not in processed_timestamps[data_tag]
+        ):
+            processed_timestamps[data_tag].append(file.dt_timestamp.strftime("%Y-%m-%d %H:%M:%S"))
     store_in_json(
         output_storage=output_storage, file_path=processed_file_path, data=processed_timestamps
     )
     logger.info(
-        f"Processed timestamps saved | timestamp_count={len(processed_timestamps)} "
+        f"Processed timestamps saved | timestamp_count={len(processed_timestamps[data_tag])} "
         f"file_path={processed_file_path}"
     )
 
@@ -256,10 +271,14 @@ def load_job_configurations(
         return job_configurations
 
     for config_cnt, job_config_file_path in enumerate(job_config_files):
-        sensor_id = job_config_file_path.split("_sen_")[-1].split("_exp_")[0]
-        experiment_id = job_config_file_path.split("_exp_")[-1].split(".")[0]
-
-        config_file_path = f"{job_name}_sen_{sensor_id}_exp_{experiment_id}.yaml"
+        if job_name is Jobnames.preprocess_field_process_data:
+            field_id = job_config_file_path.split("_field_")[-1].split("_exp_")[0]
+            subfolder = job_config_file_path.split("_exp_")[-1].split(".")[0]
+            config_file_path = f"{job_name}_field_{field_id}_exp_{subfolder}.yaml"
+        else:
+            sensor_id = job_config_file_path.split("_sen_")[-1].split("_exp_")[0]
+            experiment_id = job_config_file_path.split("_exp_")[-1].split(".")[0]
+            config_file_path = f"{job_name}_sen_{sensor_id}_exp_{experiment_id}.yaml"
         logger.info(
             f"Loading configuration {config_cnt + 1}/{len(job_config_files)} | "
             f"file_path={config_file_path}"
@@ -281,7 +300,7 @@ def load_job_configurations(
 
 
 def get_oldest_unprocessed_period(
-    input_timestamps: list[EmatSensorDataFile],
+    input_timestamps: list[datetime.datetime],
     output_storage: DataStorage,
     job_name: str,
     logger: logging.Logger,
@@ -454,6 +473,16 @@ def get_storage_from_job_config(
         base_path = resource_config.output_base_path
         storage_path = [resource_config.sensor_id, resource_config.experiment_id]
 
+    elif storage_name == "reference_output_storage":
+        resource_config = ReferenceOutputStorageConfig(
+            **job_config["resources"][storage_name]["config"]
+        )
+        base_path = resource_config.reference_out_base_path
+        storage_path = [resource_config.field_id]
+    elif storage_name == "reference_storage":
+        resource_config = ReferenceStorageConfig(**job_config["resources"][storage_name]["config"])
+        base_path = resource_config.reference_base_path
+        storage_path = [resource_config.field_id, resource_config.subfolder]
     else:
         raise ValueError(
             f"Parameter 'storage_name' must either be 'emat_input_storage', "
@@ -506,8 +535,9 @@ def get_run_for_date_range(
         available_ops = list(job_config.get("ops", {}).keys())
         raise ValueError(
             f"Unknown job configuration format. Cannot set time window. "
-            f"Expected 'collect_sensor_files_op', 'collect_embedding_files_op', "
-            f"or 'collect_datahandler_files_op' in ops, found: {available_ops}"
+            f"Expected 'collect_sensor_files_op', 'collect_embedding_files_op' or "
+            f"'collect_datahandler_files_op' in ops, "
+            f"found: {available_ops}"
         )
     if "output_storage" in job_config["resources"]:
         sensor_id = job_config["resources"]["output_storage"]["config"]["sensor_id"]
@@ -532,6 +562,73 @@ def get_run_for_date_range(
         tags={
             "sensor_id": sensor_id,
             "experiment_id": experiment_id,
+            "hour_start": start_time,
+            "hour_stop": stop_time,
+        },
+        partition_key=partition_key,
+    )
+
+
+def get_processdata_run_for_date_range(
+    job_config: dict,
+    start_time: str,
+    stop_time: str,
+    job_name: str,
+    partition_key: str | None = None,
+) -> RunRequest:
+    """
+    Create a run request for field process data job for a given date range.
+    The given job configuration is copied and modified to set the start and stop time and then
+    used to create the run request. The original job_config is not modified.
+
+    Args:
+        job_config (dict): The configuration of the job to be triggered.
+        start_time (str): The start time of data to be processed.
+        stop_time (str): The stop time of data to be processed.
+        job_name (str): The name of the job to trigger.
+        partition_key (str): Optional partition key
+
+    Returns:
+        RunRequest: The run request for the triggered pipeline.
+    """
+    # Create a deep copy to avoid mutating the original config
+    job_config = copy.deepcopy(job_config)
+
+    if "load_raw_process_data_op" in job_config["ops"]:
+        job_config["ops"]["load_raw_process_data_op"]["config"]["start_time"] = start_time
+        job_config["ops"]["load_raw_process_data_op"]["config"]["stop_time"] = stop_time
+    if "align_time_process_data_op" in job_config["ops"]:
+        job_config["ops"]["align_time_process_data_op"]["config"]["start_time"] = start_time
+        job_config["ops"]["align_time_process_data_op"]["config"]["stop_time"] = stop_time
+    if not any(
+        op in job_config["ops"] for op in ["load_raw_process_data_op", "align_time_process_data_op"]
+    ):
+        available_ops = list(job_config.get("ops", {}).keys())
+        raise ValueError(
+            f"Unknown job configuration format. Cannot set time window. "
+            f"Expected 'load_raw_process_data_op' in ops, "
+            f"found: {available_ops}"
+        )
+    if "reference_storage" in job_config["resources"]:
+        field_id = job_config["resources"]["reference_storage"]["config"]["field_id"]
+        subfolder = job_config["resources"]["reference_storage"]["config"]["subfolder"]
+    else:
+        available_resources = list(job_config.get("resources", {}).keys())
+        raise ValueError(
+            f"Unknown job configuration format. Cannot extract sensor and experiment IDs. "
+            f"Expected 'reference_storage' in resources, "
+            f"found: {available_resources}"
+        )
+    # sanitize start_time for run_key as run keys should typically use URL-safe characters
+    sanitized_start_time = start_time.replace(" ", "_").replace(":", "-")
+    run_key_suffix = f"_{partition_key}" if partition_key else ""
+    run_key = f"{job_name}_{field_id}_{sanitized_start_time}{run_key_suffix}"
+    return RunRequest(
+        run_key=run_key,
+        run_config=job_config,
+        tags={
+            "field_id": field_id,
+            "subfolder": subfolder,
             "hour_start": start_time,
             "hour_stop": stop_time,
         },

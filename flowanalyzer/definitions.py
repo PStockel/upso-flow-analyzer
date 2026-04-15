@@ -11,6 +11,7 @@ from flowanalyzer.automation.sensors import (
     emlichheim_inference_sensor,
     fingerprint_inference_sensor,
     flowfeature_inference_sensor,
+    preprocess_field_process_data_sensor,
     run_canceled_sensor,
     run_failure_sensor,
     run_success_sensor,
@@ -34,8 +35,7 @@ from flowanalyzer.flowregime.jobs import (
     job_flowfeature_inference,
 )
 from flowanalyzer.reference.jobs import (
-    job_generate_welltest_from_process_data,
-    job_preprocess_process_data,
+    job_preprocess_field_process_data,
     job_preprocess_welltest,
 )
 from flowanalyzer.resources import (
@@ -62,8 +62,7 @@ def get_job_list():
         job_backbone_training,
         job_fingerprint_fitting,
         job_fingerprint_inference,
-        job_preprocess_process_data,
-        job_generate_welltest_from_process_data,
+        job_preprocess_field_process_data,
         job_preprocess_welltest,
         job_autocalibration_train,
         job_autocalibration_inference,
@@ -109,6 +108,7 @@ def get_sensors_list():
         flowfeature_inference_sensor,
         autocalibration_inference_sensor,
         emlichheim_inference_sensor,
+        preprocess_field_process_data_sensor,
     ]
 
 

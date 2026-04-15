@@ -1,55 +1,63 @@
 ops:
+  aggregate_embeddings_inference_op:
+    config:
+      aggregation_time: 900
+      apply_aggregation: false
   collect_embedding_files_op:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-10-01 00:00:00
-      stop_time: 2025-10-02 00:00:00
-  load_embedding_references_op:
-    config:
-      apply_well_filter: false
-      file_extension: .parquet
-      max_flowrate_per_phase:
-        gas: 220
-        oil: 10
-        water: 10
-      min_flowrate_per_phase:
-        gas: 100.0
-        oil: 0.0
-        water: 0.0
+      start_time: 2025-12-30 10:00:00
+      stop_time: 2026-03-01 00:00:00
   filter_embedding_references_op:
     config:
-      apply_moving_average: true
-      apply_outlier_removal: true
-      filter_window_duration: 14400
+      apply_moving_average: false
+      apply_outlier_removal: false
       mad_outlier_threshold: 3.0
       max_time_diff: 1500
-  aggregate_embeddings_inference_op:
-    config:
-      aggregation_time: 900
-      apply_aggregation: true
-  evaluate_autocalibration_op:
-    config:
-      train_test_separation_date: 2025-11-01 00:00:00
+      moving_average_duration: 14400
   load_autocalibration_models_op:
     config:
       alias: champion
       registered_model_name: ac-bayesianridge-Ptn0006-LCU_Foster_Separator_801
-      run_id: 66e9e447cb364cf6b7dbc238baed5554
+      run_id: 13f15cbbcf72497dad0317681c34a612
       version: 0
+  load_embeddings_op:
+    config:
+      add_openmeteo_temperature: false
+      emat_sensor_latitude: 48.04951
+      emat_sensor_longitude: -103.42707
+      feature_selection:
+      - DopplerVelocity
+      - GasVoidFraction_Dir
+      include_temp_in_embedding: false
+      use_features: false
+  load_references_with_embedding_files_op:
+    config:
+      file_extension: .parquet
+      max_time_diff_to_reference: 1500
+      separator_id: ''
+      well_id: FOSTER 2-28H WELL
 resources:
   datahandler_input_storage:
     config:
-      experiment_id: LCU_Foster_Separator_801
-      sensor_id: rofm-n01-0006
+      experiment_id: LCU_Foster_Federal_2_28H
+      input_base_path: az://iothub
+      sensor_id: rofm-n01-0008
       subfolder: res
+  mlflow_resource:
+    config:
+      artifact_location: wasbs://models@stflowanalyzerdevnortheu.blob.core.windows.net
+      tracking_uri: https://mlflow.dev.flow.rosen-nxt.com/
   output_storage:
     config:
-      experiment_id: LCU_Foster_Separator_801
-      sensor_id: rofm-n01-0006
+      experiment_id: LCU_Foster_Federal_2_28H
+      output_base_path: az://results
+      sensor_id: rofm-n01-0008
   reference_output_storage:
     config:
-      separator_id: LCU_Foster_Separator_801
+      field_id: LCU_Foster
+      reference_out_base_path: ./data/results
   set_configuration:
     config:
       save_as_sensor_config: false

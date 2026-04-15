@@ -201,25 +201,12 @@ def add_features_to_embeddings(
     feature_array_interpolated[np.isnan(feature_array_interpolated)] = 0
     feature_array_interpolated[np.isinf(feature_array_interpolated)] = 0
 
-    embeddings_extended = []
     for embedding in embeddings_in_file:
-        embedding_array = np.concatenate(
-            [
-                embedding.embedding_data.reshape(-1),
-                feature_array_interpolated[
-                    np.where(embedding_timestamps == embedding.timestamp)[0][0]
-                ].reshape(-1),
-            ],
-            axis=0,
-        )
-        embedding_extended = Embedding(
-            embedding_data=embedding_array,
-            timestamp=embedding.timestamp,
-            source_file=embedding.source_file,
-            temperature=embedding.temperature,
-        )
-        embeddings_extended.append(embedding_extended)
-    return embeddings_extended
+        feature_array = feature_array_interpolated[
+            np.where(embedding_timestamps == embedding.timestamp)[0][0]
+        ].reshape(-1)
+        embedding.add_features_to_embedding(feature_array)
+    return embeddings_in_file
 
 
 def save_features_to_parquet(

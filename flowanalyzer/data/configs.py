@@ -23,6 +23,9 @@ class LoadReferencesConfig(Config):
     filter_str: str | None = None
     file_extension: str = ".parquet"
     well_id: str | None = None
+    max_time_diff_to_reference: float = (
+        600.0  # Maximum time difference in seconds (default: 10 min)
+    )
 
 
 class LoadMeasurementsConfig(Config):

@@ -142,7 +142,9 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
                 name=f"embeddings_{phase}",
             )
 
-            x = np.squeeze(np.array([embedding.embedding_data for embedding in phase_embeddings]))
+            x = np.squeeze(
+                np.array([embedding.get_combined_embedding() for embedding in phase_embeddings])
+            )
             y = np.squeeze(np.array([flowdata.flowrate for flowdata in phase_flowdata]))
 
             self.model[phase].fit(x, y)
@@ -171,15 +173,13 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
 
         # check if embeddings per phase are equal
         embedding_array_per_phase = [
-            np.array([embedding.embedding_data.reshape(-1) for embedding in embeddings[phase]])
+            np.array(
+                [embedding.get_combined_embedding().reshape(-1) for embedding in embeddings[phase]]
+            )
             for phase in phases
         ]
-        self.preprocessing_applied = False
-        eps = 1e-6
-        for phase_array in embedding_array_per_phase[1:]:
-            if np.any(abs(phase_array - embedding_array_per_phase[0]) > eps):
-                self.preprocessing_applied = True
-                break
+
+        self.preprocessing_applied = embeddings[next(iter(embeddings))][0].preprocessed
 
         if self.preprocessing_applied:
             x = np.concatenate(embedding_array_per_phase, axis=1)
@@ -239,7 +239,7 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
                     [
                         np.array(
                             [
-                                embedding.embedding_data.reshape(-1)
+                                embedding.get_combined_embedding().reshape(-1)
                                 for embedding in embeddings[phase]
                             ]
                         )
@@ -251,7 +251,7 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
                 x = np.squeeze(
                     np.array(
                         [
-                            embedding.embedding_data.reshape(-1)
+                            embedding.get_combined_embedding().reshape(-1)
                             for embedding in embeddings[phases[0]]
                         ]
                     )
@@ -277,7 +277,10 @@ class GaussianProcessModel(AbstractAutoCalibrationModel):
                 flowrate_predictions = self.model[phase].predict(
                     np.squeeze(
                         np.array(
-                            [embedding.embedding_data.reshape(-1) for embedding in phase_embeddings]
+                            [
+                                embedding.get_combined_embedding().reshape(-1)
+                                for embedding in phase_embeddings
+                            ]
                         )
                     )
                 )

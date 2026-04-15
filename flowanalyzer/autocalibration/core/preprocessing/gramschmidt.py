@@ -136,7 +136,7 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
         self.embedding_means = {}
         for phase, embeddings in data.items():
             embeddings_array = np.squeeze(
-                np.array([embedding.embedding_data for embedding in embeddings])
+                np.array([embedding.get_combined_embedding() for embedding in embeddings])
             )
 
             self.embedding_means[phase] = np.mean(embeddings_array, axis=0)
@@ -353,9 +353,11 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
             list[Embedding]: A new list of Embedding objects with preprocessed data.
         """
 
-        embeddings_array = (
-            np.array([embedding.embedding_data for embedding in embeddings])
-            - self.embedding_means[phase]
+        embeddings_array = np.array(
+            [
+                embedding.get_combined_embedding() - self.embedding_means[phase]
+                for embedding in embeddings
+            ]
         )
 
         if logger:
@@ -401,12 +403,9 @@ class GramSchmidtPreprocessing(BaseAuxiliaryModel):
                 embeddings_array - np.outer(projection, most_correlated_embedding_dimension).T
             )
 
-        return [
-            Embedding(
-                timestamp=embedding.timestamp,
-                embedding_data=preprocessed_array[idx, :],
-                source_file=embedding.source_file,
-                temperature=embedding.temperature,
-            )
+        preprocess_embeddings = [
+            embedding.set_preprocessed_embedding(data=preprocessed_array[idx, :])
             for idx, embedding in enumerate(embeddings)
         ]
+
+        return preprocess_embeddings

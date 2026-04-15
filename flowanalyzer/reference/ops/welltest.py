@@ -10,11 +10,10 @@ preprocessing workflow.
 
 import polars as pl
 
-from dagster import OpExecutionContext, Out, Output, op
+from dagster import OpExecutionContext, op
 from flowanalyzer.data.flow.welltest import (
+    combine_and_save_welltest_data,
     load_raw_welltest_files,
-    load_welltest_files,
-    save_welltest_data,
 )
 from flowanalyzer.reference.configs import (
     AlignTimeConfig,
@@ -38,15 +37,12 @@ from flowanalyzer.utils.filenames import Dirnames
 
 @op(
     required_resource_keys={"reference_storage"},
-    out={
-        "welltest": Out(),
-    },
 )
 def load_raw_welltest_op(
     context: OpExecutionContext,
     field_mapping: FieldMapping,
     config: LoadRawWellTestConfig,
-) -> Output[pl.DataFrame]:
+) -> pl.DataFrame:
     """Load raw well test data from storage.
 
     Wraps the load_raw_welltest_files() function to load well test data from CSV,
@@ -73,7 +69,7 @@ def load_raw_welltest_op(
         f"with filter string '{config.filter_string}'"
     )
 
-    return Output(welltest_data, "welltest")
+    return welltest_data
 
 
 @op
@@ -105,17 +101,13 @@ def align_time_welltest_op(
     return welltest_time_aligned
 
 
-@op(
-    out={
-        "welltest": Out(),
-    },
-)
+@op(required_resource_keys={"set_configuration"})
 def calculate_welltest_op(
     context: OpExecutionContext,
     timealigned_process_data: pl.DataFrame,
     field_mapping: FieldMapping,
     config: CalculateWellTestConfig,
-) -> Output[pl.DataFrame]:
+) -> pl.DataFrame:
     """Calculate well test information from time-aligned process data.
 
     Args:
@@ -127,14 +119,18 @@ def calculate_welltest_op(
     Returns:
         DataFrame containing time-aligned process data
     """
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: returning empty dataframe")
+        return pl.DataFrame()
 
     welltest_df = calculate_welltest(
         dataframe=timealigned_process_data,
         field_mapping=field_mapping,
         scheduling_type=config.scheduling_type,
+        logger=context.log,
     )
 
-    return Output(welltest_df, "welltest")
+    return welltest_df
 
 
 @op
@@ -155,6 +151,9 @@ def standardize_welltest_op(
     Returns:
         DataFrame of standardized well test data.
     """
+    if welltest.is_empty():
+        return pl.DataFrame()
+
     context.log.info(
         f"Convert volume units to standard units "
         f"(oil: {STANDARD_VOLUME_UNITS['oil']}, water: "
@@ -185,27 +184,31 @@ def standardize_welltest_op(
     return reference_standardized_data
 
 
-@op(required_resource_keys={"reference_output_storage"})
-def save_welltest_output_op(
+@op(required_resource_keys={"reference_output_storage", "set_configuration"})
+def combine_and_save_welltest_output_op(
     context: OpExecutionContext,
     welltest_standardized: pl.DataFrame,
     field_mapping: FieldMapping,
     config: CleanedReferenceOutputConfig,
-) -> None:
+) -> pl.DataFrame:
     """Save processed welltest data to storage.
 
-    Wraps the save_welltest_data() function to save the final processed
+    Wraps the combine_and_save_welltest_data() function to save the final processed
     welltest data to the configured output storage location.
 
     Args:
         context: Dagster op execution context providing resources and logging.
         welltest_standardized: DataFrame of standardized welltest data to save.
+        field_mapping: Mapping of field names to identify relevant columns in the DataFrame.
         config: Configuration for output format and storage.
-
+    Returns:
+        DataFrame of the welltest data that was saved to storage.
     """
-    context.log.info(f"Saving welltest data to storage with parameters: {config}")
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: skipping saving output and returning empty dataframe")
+        return pl.DataFrame()
 
-    save_welltest_data(
+    welltest = combine_and_save_welltest_data(
         data_storage=context.resources.reference_output_storage,
         reference_data=welltest_standardized,
         field_mapping=field_mapping,
@@ -214,37 +217,4 @@ def save_welltest_output_op(
         sub_directory=Dirnames.cleaned_welltest,
     )
     context.log.info("Reference data saved successfully.")
-
-
-@op(
-    required_resource_keys={"reference_output_storage"},
-    out={
-        "welltest": Out(),
-        "welltest_units": Out(),
-    },
-)
-def load_welltest_op(
-    context: OpExecutionContext,
-    field_mapping: FieldMapping,
-) -> tuple[Output[pl.DataFrame], Output[dict]]:
-    """Load raw well test data from storage.
-
-    Wraps the load_welltest_files() function to load well test data from CSV,
-    Excel, or other file formats into a pandas DataFrame.
-
-    Args:
-        context: Dagster op execution context providing resources and logging.
-        field_mapping: Mapping of field names to identify relevant columns in the DataFrame.
-
-    Returns:
-        tuple containing:
-            - pandas DataFrame with the raw well test data
-            - dictionary with well test units for oil, water, and gas
-    """
-    welltest_data, welltest_units = load_welltest_files(
-        reference_storage=context.resources.reference_output_storage,
-        field_mapping=field_mapping,
-        logger=context.log,
-    )
-
-    return (Output(welltest_data, "welltest"), Output(welltest_units, "welltest_units"))
+    return welltest

@@ -198,7 +198,9 @@ def get_autocalibration_run_description(
         f"Embeddings generated using model '{embedding_model_name}' "
         f"from run '{embedding_model_run_id}'. \n "
     )
-    feature_flag = run_config["ops"]["load_embeddings_op"]["config"].get("use_features", False)
+    feature_flag = run_config["ops"]["load_embeddings_train_op"]["config"].get(
+        "use_features", False
+    )
     if feature_flag:
         description += "Using human generated features in addition to embeddings. \n \n"
     else:

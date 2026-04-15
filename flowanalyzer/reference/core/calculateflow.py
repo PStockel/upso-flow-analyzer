@@ -14,7 +14,7 @@ from flowanalyzer.reference.core.constants import (
     TIME_CONVERTERS,
 )
 from flowanalyzer.reference.core.schema import FLOWRATE_COLUMN, UNIX_TIME_COLUMN, VOLUME_COLUMN
-from flowanalyzer.reference.core.standardize import _convert_volume_unit
+from flowanalyzer.reference.core.unit import convert_volume_unit
 
 
 def calculate_flow(
@@ -123,7 +123,7 @@ def calculate_flow_rate(
     )
 
     if output_volume_unit != volume_unit:
-        converted_volume = _convert_volume_unit(
+        converted_volume = convert_volume_unit(
             series=ref_df["volume_diff"],
             old_unit=volume_unit,
             new_unit=output_volume_unit,

@@ -9,17 +9,12 @@ from flowanalyzer.reference.configs import StandardizationConfig
 from flowanalyzer.reference.core.constants import (
     MSCF_STANDARDIZATION_PRESS_UNIT,
     MSCF_STANDARDIZATION_TEMP_UNIT,
-    PRESSURE_CONVERTERS,
     STANDARD_FLOWRATE_UNIT,
     STANDARD_GAS_PRESSURE,
     STANDARD_GAS_TEMP,
     STANDARD_PRESSURE_UNIT,
     STANDARD_VOLUME_UNITS,
-    TEMPERATURE_CONVERTERS,
     TIME_CONVERTERS,
-    TIME_UNITS,
-    VOLUME_CONVERTERS,
-    VOLUME_UNITS,
 )
 from flowanalyzer.reference.core.field import SeparatorMapping, WellMapping
 from flowanalyzer.reference.core.schema import (
@@ -33,6 +28,12 @@ from flowanalyzer.reference.core.schema import (
     WELLTEST_STOP_TIME_COLUMN,
     WELLTEST_UNIX_START_TIME_COLUMN,
     WELLTEST_UNIX_STOP_TIME_COLUMN,
+)
+from flowanalyzer.reference.core.unit import (
+    convert_pressure_unit,
+    convert_rate_unit,
+    convert_temperature_unit,
+    convert_volume_unit,
 )
 
 
@@ -57,7 +58,7 @@ def convert_gaslift_units(
     for press_col in well_mapping.pressure_columns.values():
         if press_col in df.columns:
             df = df.with_columns(
-                _convert_pressure_unit(
+                convert_pressure_unit(
                     series=df[press_col],
                     old_unit=well_mapping.units.get(f"{press_col}_unit", ""),
                     new_unit=STANDARD_PRESSURE_UNIT,
@@ -67,7 +68,7 @@ def convert_gaslift_units(
 
     if well_mapping.injection_rate_column in df.columns:
         df = df.with_columns(
-            _convert_rate_unit(
+            convert_rate_unit(
                 series=df[well_mapping.injection_rate_column],
                 old_unit=well_mapping.units.get("injection_rate_unit", ""),
                 new_unit=STANDARD_FLOWRATE_UNIT,
@@ -124,7 +125,7 @@ def convert_reference_data_units(
     col = separator_mapping.production_columns[phase]
     if col in ref_df.columns:
         ref_df = ref_df.with_columns(
-            _convert_volume_unit(
+            convert_volume_unit(
                 series=ref_df[col], old_unit=unit, new_unit=standard_unit, logger=logger
             ).alias(col)
         )
@@ -314,7 +315,7 @@ def convert_welltest_production_units(
         mapping = unit_mapping.get(phase)
         if mapping[0] != mapping[1]:
             old_unit, new_unit = mapping
-            converted_series = _convert_volume_unit(
+            converted_series = convert_volume_unit(
                 series=reference_data[col_name], old_unit=old_unit, new_unit=new_unit, logger=logger
             )
             new_col_name = f"{PRODUCTION_COLUMNS[phase]}_{new_unit}"
@@ -359,7 +360,7 @@ def convert_welltest_als_units(
         pressure_type = ("_").join(col_name.split("_")[:-1])
         unit = col_name.split("_")[-1]
 
-        converted_series = _convert_pressure_unit(
+        converted_series = convert_pressure_unit(
             series=reference_data[col_name],
             old_unit=unit,
             new_unit=STANDARD_PRESSURE_UNIT,
@@ -402,7 +403,7 @@ def calculate_welltest_rates(
             )
             flow_rate_column = f"{PRODUCTION_RATE_COLUMNS[phase]}_{STANDARD_VOLUME_UNITS[phase]}/d"
             reference_data = reference_data.with_columns(
-                _convert_rate_unit(
+                convert_rate_unit(
                     series=reference_data[volume_column] / time_diff,
                     old_unit=f"{STANDARD_VOLUME_UNITS[phase]}/s",
                     new_unit=f"{STANDARD_VOLUME_UNITS[phase]}/d",
@@ -482,13 +483,13 @@ def _standardize_gas_volume(
                 "Assuming temperature is in degF for conversion purposes."
             )
             temp_unit = "degF"
-        gas_press = _convert_pressure_unit(
+        gas_press = convert_pressure_unit(
             series=gas_press,
             old_unit=press_unit,
             new_unit=MSCF_STANDARDIZATION_PRESS_UNIT,
             logger=logger,
         )
-        gas_temp = _convert_temperature_unit(
+        gas_temp = convert_temperature_unit(
             series=gas_temp,
             old_unit=temp_unit,
             new_unit=MSCF_STANDARDIZATION_TEMP_UNIT,
@@ -686,135 +687,3 @@ def _dedup_by_unix_time(ref_df: pl.DataFrame, time_col: str = UNIX_TIME_COLUMN) 
     ref_df = ref_df.sort("_original_index").drop("_original_index")
 
     return ref_df
-
-
-def _convert_pressure_unit(
-    series: pl.Series, old_unit: str, new_unit: str, logger: logging.Logger
-) -> pl.Series:
-    """Convert pressure units using the PRESSURE_CONVERTERS mapping."""
-    ou, nu = old_unit.lower(), new_unit.lower()
-    if ou == nu:
-        return series
-    key = (ou, nu)
-    if key in PRESSURE_CONVERTERS:
-        return PRESSURE_CONVERTERS[key](series)
-    else:
-        logger.warning(f"Conversion from {old_unit} to {new_unit} not implemented")
-        return series
-
-
-def _convert_temperature_unit(
-    series: pl.Series, old_unit: str, new_unit: str, logger: logging.Logger
-) -> pl.Series:
-    """Convert temperature units using the TEMPERATURE_CONVERTERS mapping."""
-    ou, nu = old_unit.lower(), new_unit.lower()
-    if ou == nu:
-        return series
-    key = (ou, nu)
-    if key in TEMPERATURE_CONVERTERS:
-        return TEMPERATURE_CONVERTERS[key](series)
-    else:
-        logger.warning(f"Conversion from {old_unit} to {new_unit} not implemented")
-        return series
-
-
-def _convert_volume_unit(
-    series: pl.Series, old_unit: str, new_unit: str, logger: logging.Logger | None = None
-) -> pl.Series:
-    """Apply a conversion to a numeric series for volume units (e.g., 'bbl', 'm3'), using the
-    VOLUME_CONVERTERS mapping. For gas volume conversions that require pressure and temperature,
-
-    Args:
-        series: The polars Series to convert.
-        old_unit: The current unit of the data (e.g., 'bbl', 'bbl/day').
-        new_unit: The desired unit to convert to (e.g., 'm3', 'm3/day').
-        logger: Optional logger for logging information during conversion.
-
-    Returns:
-        The converted polars Series.
-    Raises:
-        ValueError: If the old or new unit is unsupported.
-        NotImplementedError: If the conversion involves rate units, if the conversion is not
-            implemented, or if required units for gas conversions are missing.
-
-    """
-
-    ou, nu = old_unit.lower(), new_unit.lower()
-
-    if ou == nu:
-        return series
-    if "/" in ou or "/" in nu:
-        raise NotImplementedError(
-            "This function does not support conversion from or to rate units."
-        )
-    if ou == "" or nu == "":
-        raise NotImplementedError(
-            f"Unit conversion requires both old and new units to be "
-            f"specified. "
-            f"Received old_unit='{old_unit}', new_unit='{new_unit}'."
-        )
-    if ou not in VOLUME_UNITS:
-        raise ValueError(f"Unsupported old unit: {old_unit}")
-    if nu not in VOLUME_UNITS:
-        raise ValueError(f"Unsupported new unit: {new_unit}")
-
-    key = (ou, nu)
-    if key in VOLUME_CONVERTERS:
-        return VOLUME_CONVERTERS[key](series)
-    else:
-        raise NotImplementedError(
-            f"Unit conversion from {old_unit} to {new_unit} is not implemented."
-        )
-
-
-def _convert_rate_unit(
-    series: pl.Series, old_unit: str, new_unit: str, logger: logging.Logger | None = None
-) -> pl.Series:
-    """Apply a conversion to a numeric series for rate units (e.g., 'bbl/day'),
-    using the '_convert_volume_unit' and 'TIME_CONVERTERS'.
-
-    Args:
-        series: The polars Series to convert.
-        old_unit: The current unit of the data (e.g., 'bbl', 'bbl/day').
-        new_unit: The desired unit to convert to (e.g., 'm3', 'm3/day').
-        logger: Optional logger for logging information during conversion.
-
-    Returns:
-        The converted polars Series.
-    Raises:
-        ValueError: If the old or new unit is unsupported.
-        NotImplementedError: If the conversion involves rate units, if the conversion is not
-            implemented, or if required units for gas conversions are missing.
-
-    """
-
-    ou, nu = old_unit.lower(), new_unit.lower()
-    if "/" in ou and "/" in nu:
-        if ou == nu:
-            return series
-        ou_vol, ou_time = ou.split("/")
-        nu_vol, nu_time = nu.split("/")
-
-        series_converted = _convert_volume_unit(series, ou_vol, nu_vol, logger)
-
-        if ou_time == nu_time:
-            return series_converted
-        else:
-            if ou_time not in TIME_UNITS:
-                raise ValueError(f"Unsupported old time unit: {ou_time}")
-            if nu_time not in TIME_UNITS:
-                raise ValueError(f"Unsupported new time unit: {nu_time}")
-
-            key = (ou_time, nu_time)
-            if key not in TIME_CONVERTERS:
-                raise NotImplementedError(
-                    f"Time unit conversion from {ou_time} to {nu_time} is not implemented."
-                )
-            series_converted = TIME_CONVERTERS[(nu_time, ou_time)](series_converted)
-            return series_converted
-    else:
-        raise ValueError(
-            f"Unit conversion requires both old and new units to be rate units "
-            f"(e.g., 'bbl/d'). "
-            f"Received old_unit='{old_unit}', new_unit='{new_unit}'."
-        )

@@ -1,8 +1,11 @@
 """Module for calculating well test information from time-aligned process data."""
 
+from logging import Logger
+
 import polars as pl
 
-from flowanalyzer.reference.core.field import FieldMapping
+from flowanalyzer.reference.core.constants import STANDARD_PRESSURE_UNIT, STANDARD_VOLUME_UNITS
+from flowanalyzer.reference.core.field import FieldMapping, SeparatorMapping
 from flowanalyzer.reference.core.schema import (
     AVERAGE_CASING_PRESS_COLUMNS,
     AVERAGE_TUBING_PRESS_COLUMNS,
@@ -17,43 +20,70 @@ from flowanalyzer.reference.core.schema import (
     WELLTEST_UNIX_START_TIME_COLUMN,
     WELLTEST_UNIX_STOP_TIME_COLUMN,
 )
+from flowanalyzer.reference.core.unit import convert_pressure_unit, convert_volume_unit
 
 
-def calculate_welltest(
+def calculate_welltest(  # noqa C901
     dataframe: pl.DataFrame,
     field_mapping: FieldMapping,
     scheduling_type: str,
+    logger: Logger | None = None,
 ) -> pl.DataFrame:
-    """Extract well scheduling information from time-aligned process data.
+    """Calculate well test report from time-aligned process data.
 
-    This operation extracts well scheduling information such as well names, scheduled start and
-    end times, and other relevant details from the provided time-aligned process data. It uses
-    the specified field mapping to identify the relevant columns in the DataFrame and applies any
-    necessary transformations based on the configuration.
+        This function processes the time-aligned process data to extract well test information
+        based on the specified scheduling type and field mapping configuration. It identifies well
+        test intervals, calculates production and ALS information for each interval, and returns a
+        structured DataFrame containing the well test report.
 
     Args:
-        context: Dagster execution context
-        timealigned_dataframe: DataFrame containing time-aligned process data
-        field_mapping: Mapping of field names to identify relevant columns in the DataFrame
-        config: Configuration for extracting well scheduling information
+        dataframe: A DataFrame containing time-aligned process data with relevant columns for
+            scheduling information.
+        field_mapping: A FieldMapping object that defines the mapping of field names to identify
+            relevant columns in the DataFrame for well scheduling information.
+        scheduling_type: A string indicating the type of scheduling information to extract
+            (e.g., "spidervalve", "manifold", etc.). This determines the specific logic applied to
+            extract scheduling information.
+        logger: An optional Logger object.
+
 
        Returns:
-           DataFrame containing extracted well scheduling information.
+           DataFrame containing calculated well test information
     """
 
-    field_welltest_df = pl.DataFrame()
-    for well_mapping in field_mapping.wells.values():
-        # Extract relevant columns based on the well mapping configuration
+    if not scheduling_type:
+        if logger:
+            logger.warning(
+                "Scheduling type not specified in configuration. Skipping well test calculation."
+            )
+        return pl.DataFrame()  # Return empty DataFrame if scheduling type is not specified
+    else:
+        if scheduling_type == "spidervalve":
+            if logger:
+                logger.info("Assuming boolean scheduling per well based on spidervalve data.")
+        elif scheduling_type == "manifold":
+            if logger:
+                logger.warning(
+                    "Calculation of scheduling for manifold data not implemented. "
+                    "Skipping well test calculation."
+                )
 
-        well_name = well_mapping.name
+            # dataframe = caclculate_boolean_scheduling_for_manifold(dataframe=dataframe,
+            #                                                        field_mapping=field_mapping)
+            return pl.DataFrame()
 
-        for well_separator in well_mapping.separator_scheduling:
-            scheduling_column = well_separator.get("scheduling_column")
-            separator_name = well_separator.get("separator_name", None)
+        field_welltest_df = pl.DataFrame()
+        for well_mapping in field_mapping.wells.values():
+            # Extract relevant columns based on the well mapping configuration
 
-            if scheduling_type == "spidervalve":
+            well_name = well_mapping.name
+
+            for well_separator in well_mapping.separator_scheduling:
+                scheduling_column = well_separator.get("scheduling_column")
+                separator_name = well_separator.get("separator_name", None)
+
                 if not well_separator.get(FIXED_SCHEDULE_COLUMN, False):
-                    welltest_df = _get_welltest_intervals_for_spidervalve(
+                    welltest_df = _get_welltest_intervals_from_scheduling(
                         dataframe=dataframe,
                         well_name=well_name,
                         separator_name=separator_name,
@@ -66,27 +96,31 @@ def calculate_welltest(
                         well_name=well_name,
                     )
 
-            if not welltest_df.is_empty():
-                field_welltest_df = pl.concat([field_welltest_df, welltest_df], how="diagonal")
+                if not welltest_df.is_empty():
+                    field_welltest_df = pl.concat([field_welltest_df, welltest_df], how="diagonal")
 
-    field_welltest_df = _get_welltest_production_for_intervals(
-        well_test_dataframe=field_welltest_df,
-        process_dataframe=dataframe,
-        field_mapping=field_mapping,
-    )
+        field_welltest_df = _get_welltest_production_for_intervals(
+            well_test_dataframe=field_welltest_df,
+            process_dataframe=dataframe,
+            field_mapping=field_mapping,
+            logger=logger,
+        )
 
-    field_welltest_df = _get_welltest_als_for_intervals(
-        well_test_dataframe=field_welltest_df,
-        process_dataframe=dataframe,
-        field_mapping=field_mapping,
-    )
-    return field_welltest_df
+        field_welltest_df = _get_welltest_als_for_intervals(
+            well_test_dataframe=field_welltest_df,
+            process_dataframe=dataframe,
+            field_mapping=field_mapping,
+            logger=logger,
+        )
+
+        return field_welltest_df
 
 
-def _get_welltest_production_for_intervals(
+def _get_welltest_production_for_intervals(  # noqa C901, PLR0912
     well_test_dataframe: pl.DataFrame,
     process_dataframe: pl.DataFrame,
     field_mapping: FieldMapping,
+    logger: Logger | None = None,
 ) -> pl.DataFrame:
     """Calculate well production information for the given well test intervals.
 
@@ -120,6 +154,11 @@ def _get_welltest_production_for_intervals(
         stop_time = row[WELLTEST_STOP_TIME_COLUMN]
 
         separator_name = row[SEPARATOR_NAME_COLUMN]
+
+        if separator_name not in field_mapping.separators or not isinstance(
+            field_mapping.separators[separator_name], SeparatorMapping
+        ):
+            continue
         separator_mapping = field_mapping.separators[separator_name]
 
         # Skip intervals with missing stop times
@@ -144,40 +183,58 @@ def _get_welltest_production_for_intervals(
                 return float(series[-1] - series[0])
             return None
 
-        oil_prod = get_production_change(interval_data, separator_mapping.production_columns["oil"])
-        water_prod = get_production_change(
-            interval_data, separator_mapping.production_columns["water"]
-        )
-        gas_prod = get_production_change(interval_data, separator_mapping.production_columns["gas"])
+        for phase in PRODUCTION_COLUMNS.keys():
+            prod = get_production_change(interval_data, separator_mapping.production_columns[phase])
+            if separator_mapping.units.get(f"{phase}_unit", None):
+                prod = convert_volume_unit(
+                    pl.Series([prod]),
+                    old_unit=separator_mapping.units[f"{phase}_unit"],
+                    new_unit=STANDARD_VOLUME_UNITS[phase],
+                )[0]
+                if phase == "oil":
+                    oil_production.append(prod)
+                elif phase == "water":
+                    water_production.append(prod)
+                elif phase == "gas":
+                    gas_production.append(prod)
+            else:
+                if logger:
+                    logger.warning(
+                        f"Missing {phase} production unit for separator {separator_mapping.name}. "
+                        f" Ommitting {phase} production for well test."
+                    )
+                if phase == "oil":
+                    oil_production.append(None)
+                elif phase == "water":
+                    water_production.append(None)
+                elif phase == "gas":
+                    gas_production.append(None)
 
-        separator_names.append(separator_mapping.name)
-        oil_production.append(oil_prod)
-        water_production.append(water_prod)
-        gas_production.append(gas_prod)
-
+    if not separator_names:
+        return pl.DataFrame()  # Return empty DataFrame if no separator names were found
     # Add production columns to well test dataframe
     result_df = well_test_dataframe.with_columns(
         [
             pl.Series(
-                f"{PRODUCTION_COLUMNS['oil']}_{separator_mapping.units['oil_unit']}", oil_production
+                f"{PRODUCTION_COLUMNS['oil']}_{STANDARD_VOLUME_UNITS['oil']}", oil_production
             ),
             pl.Series(
-                f"{PRODUCTION_COLUMNS['water']}_{separator_mapping.units['water_unit']}",
+                f"{PRODUCTION_COLUMNS['water']}_{STANDARD_VOLUME_UNITS['water']}",
                 water_production,
             ),
             pl.Series(
-                f"{PRODUCTION_COLUMNS['gas']}_{separator_mapping.units['gas_unit']}", gas_production
+                f"{PRODUCTION_COLUMNS['gas']}_{STANDARD_VOLUME_UNITS['gas']}", gas_production
             ),
         ]
     )
-
     return result_df
 
 
-def _get_welltest_als_for_intervals(
+def _get_welltest_als_for_intervals(  # noqa C901
     well_test_dataframe: pl.DataFrame,
     process_dataframe: pl.DataFrame,
     field_mapping: FieldMapping,
+    logger: Logger | None = None,
 ) -> pl.DataFrame:
     """Calculate well ALS (Artificial Lift System) information for the given well test intervals.
 
@@ -212,8 +269,8 @@ def _get_welltest_als_for_intervals(
         casing_press_column = well_mapping.pressure_columns.get("casing_press_column", None)
         tubing_press_column = well_mapping.pressure_columns.get("tubing_press_column", None)
 
-        tubing_press_unit = well_mapping.pressure_units.get("tubing_press_unit", "")
-        casing_press_unit = well_mapping.pressure_units.get("casing_press_unit", "")
+        tubing_press_unit = well_mapping.pressure_units.get("tubing_press_unit", None)
+        casing_press_unit = well_mapping.pressure_units.get("casing_press_unit", None)
 
         # Skip intervals with missing stop times
         if stop_time is None:
@@ -232,31 +289,68 @@ def _get_welltest_als_for_intervals(
                 if casing_press_column in interval_data.columns
                 else None
             )
-            casing_pressures.append(casing_press)
+            if casing_press_unit:
+                casing_press = convert_pressure_unit(
+                    pl.Series([casing_press]),
+                    old_unit=casing_press_unit,
+                    new_unit=STANDARD_PRESSURE_UNIT,
+                    logger=logger,
+                )
+                casing_pressures.append(casing_press)
+            else:
+                if logger:
+                    logger.warning(
+                        f"Missing casing pressure unit for well {well_name}. "
+                        " Ommitting casing pressure for well test."
+                    )
+                casing_pressures.append(None)
         else:
             casing_pressures.append(None)
+
         if tubing_press_column:
             tubing_press = (
                 interval_data[tubing_press_column].mean()
                 if tubing_press_column in interval_data.columns
                 else None
             )
-            tubing_pressures.append(tubing_press)
+            if tubing_press_unit:
+                tubing_press = convert_pressure_unit(
+                    pl.Series([tubing_press]),
+                    old_unit=tubing_press_unit,
+                    new_unit=STANDARD_PRESSURE_UNIT,
+                    logger=logger,
+                )
+                tubing_pressures.append(tubing_press)
+            else:
+                if logger:
+                    logger.warning(
+                        f"Missing tubing pressure unit for well {well_name}. "
+                        " Ommitting tubing pressure for well test."
+                    )
+                tubing_pressures.append(None)
+
         else:
             tubing_pressures.append(None)
 
-    # Add ALS columns to well test dataframe
-    result_df = well_test_dataframe.with_columns(
-        [
-            pl.Series(f"{AVERAGE_CASING_PRESS_COLUMNS}_{casing_press_unit}", casing_pressures),
-            pl.Series(f"{AVERAGE_TUBING_PRESS_COLUMNS}_{tubing_press_unit}", tubing_pressures),
-        ]
-    )
+    result_df = well_test_dataframe
+    if tubing_pressures:
+        # Add ALS columns to well test dataframe
+        result_df = result_df.with_columns(
+            [
+                pl.Series(
+                    f"{AVERAGE_TUBING_PRESS_COLUMNS}_{STANDARD_PRESSURE_UNIT}", tubing_pressures
+                ),
+            ]
+        )
+    if casing_pressures:
+        result_df = result_df.with_columns(
+            pl.Series(f"{AVERAGE_CASING_PRESS_COLUMNS}_{STANDARD_PRESSURE_UNIT}", casing_pressures)
+        )
 
     return result_df
 
 
-def _get_welltest_intervals_for_spidervalve(
+def _get_welltest_intervals_from_scheduling(
     dataframe: pl.DataFrame,
     well_name: str,
     separator_name: str,

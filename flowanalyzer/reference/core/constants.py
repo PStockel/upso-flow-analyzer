@@ -163,6 +163,10 @@ TIME_PATTERNS: list[str] = [
     "%d %b %Y %H:%M",
     "%d %B %Y",
     "%d %B %Y %H:%M",
+    # With underscores
+    "%Y_%m_%d",
+    "%Y_%m_%d_%H_%M",
+    "%Y_%m_%d_%H_%M_%S",
     # Include timezone suffixes
     "%Y-%m-%d %H:%M:%S %Z",
     "%d.%m.%Y %H:%M:%S %Z",

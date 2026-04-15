@@ -25,15 +25,29 @@ class Embedding:
 
     timestamp: float
     embedding_data: np.ndarray
-    source_file: DataFile
+
+    source_file: DataFile | None = None
+    embedding_data_len: int | None = None
     temperature: float | None = None
+    add_temperature_to_embedding: bool = False
+    feature_data: np.ndarray | None = None
+    feature_data_len: int | None = None
+    hist_bins: int | None = None
+    histogram_data: np.ndarray | None = None
+    histogram_data_len: int | None = None
+    preprocessed: bool = False
 
     def __init__(
         self,
         embedding_data: np.ndarray,
         timestamp: float,
-        source_file: DataFile = None,
+        source_file: DataFile | None = None,
         temperature: float | None = None,
+        feature_data: np.ndarray | None = None,
+        add_temperature_to_embedding: bool = False,
+        histogram_data: np.ndarray | None = None,
+        hist_bins: int | None = None,
+        preprocessed: bool = False,
     ):
         """
         Initializes the embedding with a numpy array and a timestamp.
@@ -46,9 +60,17 @@ class Embedding:
         """
 
         self.embedding_data = embedding_data
+        self.embedding_data_len = len(embedding_data)
         self.timestamp = timestamp
         self.source_file = source_file
         self.temperature = temperature
+        self.feature_data = feature_data
+        self.feature_data_len = len(feature_data) if feature_data is not None else None
+        self.add_temperature_to_embedding = add_temperature_to_embedding
+        self.hist_bins = hist_bins
+        self.histogram_data = histogram_data
+        self.histogram_data_len = len(histogram_data) if histogram_data is not None else None
+        self.preprocessed = preprocessed
 
     def to_dict(self) -> dict:
         """Convert the Embedding instance to a dictionary."""
@@ -60,7 +82,218 @@ class Embedding:
             else None,
             "filename": self.source_file.filename if self.source_file else None,
             "temperature": self.temperature,
+            "preprocessed": self.preprocessed,
+            "embedding_data_len": self.embedding_data_len,
+            "feature_data_len": self.feature_data_len,
+            "histogram_data_len": self.histogram_data_len,
+            "hist_bins": self.hist_bins,
         }
+
+    def get_combined_embedding(self) -> np.ndarray:
+        """
+        Get the combined embedding data, which includes the original embedding data and the features
+        if they are included in the embedding.
+
+        Returns:
+            np.ndarray: The combined embedding data.
+        """
+
+        embedding_data = self.embedding_data.reshape(-1)
+        if self.preprocessed:
+            return embedding_data
+        if self.feature_data is not None:
+            embedding_data = np.concatenate([embedding_data, self.feature_data.reshape(-1)])
+        if self.add_temperature_to_embedding and self.temperature is not None:
+            embedding_data = np.concatenate([embedding_data, np.array([self.temperature])])
+        if self.histogram_data is not None:
+            embedding_data = np.concatenate([embedding_data, self.histogram_data.reshape(-1)])
+        return embedding_data
+
+    def set_preprocessed_embedding(self, data: np.ndarray) -> "Embedding":
+        """
+        Set the embedding data from a preprocessed embedding array. After preprocessing, we clean
+        the embedding data and only keep the embedding dimensions, while the features and histogram
+        features are set to None. The length variable are kept.
+
+        Emb
+        Args:
+            data (np.ndarray): The preprocessed embedding data to set.
+        Returns:
+            Embedding: The updated Embedding instance with the new embedding data.
+        """
+        self.embedding_data = data
+        self.histogram_data = None
+        self.feature_data = None
+        self.preprocessed = True
+
+        return self
+
+    def add_features_to_embedding(self, features: np.ndarray) -> "Embedding":
+        """
+        Add features to the embedding data.
+
+        Args:
+            features (np.ndarray): The features to add to the embedding.
+
+        Returns:
+            Embedding: The updated Embedding instance with the new embedding data.
+        """
+        if self.embedding_data is None:
+            raise ValueError("Embedding data is None. Cannot add features.")
+        self.feature_data = features.reshape(-1)
+        self.feature_data_len = len(self.feature_data)
+        return self
+
+    def set_combined_embedding(
+        self,
+        data: np.ndarray,
+        source_file: DataFile | None = None,
+        temperature: float | None = None,
+        timestamp: float | None = None,
+    ) -> "Embedding":
+        """
+        Set the embedding data from a combined embedding array, which includes the original
+        embedding data, the features, and the temperature.
+
+        Args:
+            data (np.ndarray): The combined embedding data to set.
+            source_file (DataFile, optional): Source file from which the embedding was loaded.
+            temperature (float, optional): Temperature associated with the embedding.
+            timestamp (float, optional): Timestamp associated with the embedding.
+        Returns:
+            Embedding: The updated Embedding instance with the new embedding data.
+        """
+
+        if timestamp is not None:
+            self.timestamp = timestamp
+        if source_file is not None:
+            self.source_file = source_file
+        if temperature is not None:
+            self.temperature = temperature
+
+        embedding_data = data
+        if not self.preprocessed:
+            if self.histogram_data is not None and self.hist_bins is not None:
+                self.histogram_data = embedding_data[: self.histogram_data_len]
+                embedding_data = embedding_data[: -self.histogram_data_len]
+            if self.add_temperature_to_embedding and self.temperature is not None:
+                self.temperature = embedding_data[-1]
+                embedding_data = embedding_data[:-1]
+            if self.feature_data is not None:
+                self.feature_data = embedding_data[-self.feature_data_len :]
+                embedding_data = embedding_data[: -self.feature_data_len]
+
+        self.embedding_data = embedding_data
+        return self
+
+    def add_histogram_to_embedding(self, hist_features: np.ndarray, hist_bins: int) -> np.ndarray:
+        """
+        Add histogram features to the embedding data.
+
+        Args:
+            hist_features (np.ndarray): The histogram features to add to the embedding.
+            hist_bins (int): The number of bins used for the histogram, which determines the length
+                of the histogram features.
+
+        Returns:
+            np.ndarray: The combined embedding data with the histogram features added.
+        """
+        if self.embedding_data is None:
+            raise ValueError("Embedding data is None. Cannot add histogram features.")
+        if hist_features.shape[0] != hist_bins * self.get_combined_embedding().shape[0]:
+            raise ValueError(
+                f"Length of histogram features ({hist_features.shape[0]}) does not match expected "
+                f"length ({hist_bins * self.get_combined_embedding().shape[0]}). Cannot add "
+                f"histogram features to embedding."
+            )
+        self.histogram_data = hist_features
+        self.hist_bins = hist_bins
+        self.histogram_data_len = len(hist_features)
+
+    def get_embedding_masks(self):
+        """Get masks for the embedding data, features, temperature, and histogram features.
+        Returns:
+            dict: A dictionary containing the masks for the embedding data, features, temperature,
+            and histogram features.
+        """
+
+        embedding_masks = np.zeros_like(self.get_combined_embedding(), dtype=bool)
+        embedding_masks[: self.embedding_data_len] = True
+        feature_data_mask = np.zeros_like(self.get_combined_embedding(), dtype=bool)
+        if self.feature_data is not None:
+            feature_data_mask[
+                self.embedding_data_len : self.embedding_data_len + self.feature_data_len
+            ] = True
+        temperature_mask = np.zeros_like(self.get_combined_embedding(), dtype=bool)
+        if self.add_temperature_to_embedding and self.temperature is not None:
+            temperature_mask[
+                self.embedding_data_len + self.feature_data_len : self.embedding_data_len
+                + self.feature_data_len
+                + self.temperature_len
+            ] = True
+        histogram_data_mask = np.zeros_like(self.get_combined_embedding(), dtype=bool)
+        if self.histogram_data is not None:
+            histogram_data_mask[
+                self.embedding_data_len
+                + self.feature_data_len
+                + self.temperature_len : self.embedding_data_len
+                + self.feature_data_len
+                + self.temperature_len
+                + self.histogram_data_len
+            ] = True
+
+        masks = {
+            "embedding_data_mask": embedding_masks,
+            "feature_data_mask": feature_data_mask,
+            "temperature_mask": temperature_mask,
+            "histogram_data_mask": histogram_data_mask,
+        }
+        return masks
+
+
+def distribute_combined_embedding_to_components(
+    combined_embedding_data: np.ndarray, masks: dict[str, np.ndarray]
+) -> Embedding:
+    """Distribute the combined embedding data back to the original embedding components
+    (embedding data, features, temperature, and histogram features) based on the provided masks.
+
+    Args:
+    combined_embedding_data (np.ndarray): The combined embedding data.
+    masks (dict[str, np.ndarray]): A dictionary containing the masks for the embedding data,
+        features, temperature, and histogram features.
+    Returns:
+        embedding_data (np.ndarray): The original embedding data extracted from the combined
+            embedding.
+        feature_data (np.ndarray | None): The features extracted from the combined embedding,
+            or None if not included.
+        temperature (float | None): The temperature extracted from the combined embedding,
+            or None if not included.
+        histogram_data (np.ndarray | None): The histogram features extracted from the
+            combined embedding, or None if not included.
+    """
+    embedding_data = combined_embedding_data[masks["embedding_data_mask"]]
+
+    feature_data = (
+        combined_embedding_data[masks["feature_data_mask"]]
+        if "feature_data_mask" in masks
+        else None
+    )
+    feature_data = feature_data if feature_data is not None and len(feature_data) > 0 else None
+
+    temperature = (
+        combined_embedding_data[masks["temperature_mask"]] if "temperature_mask" in masks else None
+    )
+    temperature = temperature if temperature is not None else None
+
+    histogram_data = (
+        combined_embedding_data[masks["histogram_data_mask"]]
+        if "histogram_data_mask" in masks
+        else None
+    )
+    histogram_data = (
+        histogram_data if histogram_data is not None and len(histogram_data) > 0 else None
+    )
+    return embedding_data, feature_data, temperature, histogram_data
 
 
 def get_embeddings_in_time(
@@ -73,7 +306,7 @@ def get_embeddings_in_time(
     Embeddings from the start_time to the end of the list.
 
     Args:
-        embeddings (list[BScan]): List of Embedding objects.
+        embeddings (list[Embedding]): List of Embedding objects.
         start_time (int): Start time in seconds.
         end_time (int | None): End time in seconds.
             If None, it will return all Embeddings from start_time to the end.
@@ -174,11 +407,11 @@ def load_embeddings_from_file(
         for group_name in data_group_in_hdf5.keys():
             group = data_group_in_hdf5[group_name]
             timestamp = group.attrs["timestamp"]
-            embedding_data = group["data"][:]
+            embedding_data: np.ndarray = group["data"][:]
             embeddings.append(
                 Embedding(
                     timestamp=timestamp,
-                    embedding_data=embedding_data,
+                    embedding_data=embedding_data.reshape(-1),
                     source_file=embedding_file,
                     temperature=group.attrs.get("temperature", None),
                 ),

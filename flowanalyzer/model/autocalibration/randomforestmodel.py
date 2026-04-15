@@ -99,7 +99,14 @@ class RandomForestModel(AbstractAutoCalibrationModel):
                 name=f"embeddings_{phase}",
             )
 
-            x = np.squeeze(np.array([embedding.embedding_data for embedding in phase_embeddings]))
+            x = np.squeeze(
+                np.array(
+                    [
+                        embedding.get_combined_embedding().reshape(-1)
+                        for embedding in phase_embeddings
+                    ]
+                )
+            )
             y = np.squeeze(np.array([flowdata.flowrate for flowdata in phase_flowdata]))
 
             y = savgol_filter(y, window_length=self.filter_window_len, polyorder=5)
@@ -124,7 +131,9 @@ class RandomForestModel(AbstractAutoCalibrationModel):
 
         if phase not in self.model:
             raise ValueError(f"No model found for phase '{phase}'")
-        flowrate_prediction = self.model[phase].predict(embedding.embedding_data.reshape(1, -1))[0]
+        flowrate_prediction = self.model[phase].predict(
+            embedding.get_combined_embedding().reshape(1, -1)
+        )[0]
 
         return flowrate_prediction
 
@@ -147,7 +156,10 @@ class RandomForestModel(AbstractAutoCalibrationModel):
             flowrate_predictions = self.model[phase].predict(
                 np.squeeze(
                     np.array(
-                        [embedding.embedding_data.reshape(-1) for embedding in phase_embeddings]
+                        [
+                            embedding.get_combined_embedding().reshape(-1)
+                            for embedding in phase_embeddings
+                        ]
                     )
                 )
             )

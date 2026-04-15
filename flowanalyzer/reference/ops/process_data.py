@@ -8,7 +8,9 @@ from pathlib import Path
 
 import polars as pl
 
-from dagster import OpExecutionContext, op
+from dagster import OpExecutionContext, Out, op
+from flowanalyzer.automation.utils import update_processed_timestamps
+from flowanalyzer.data.file import DataFile
 from flowanalyzer.data.flow.process_data import load_raw_process_data_files
 from flowanalyzer.reference.configs import (
     AlignTimeConfig,
@@ -18,12 +20,15 @@ from flowanalyzer.reference.core.aligntime import align_time_dataframe, rename_t
 from flowanalyzer.reference.core.field import FieldMapping
 
 
-@op(required_resource_keys={"reference_storage"})
+@op(
+    required_resource_keys={"reference_storage", "set_configuration"},
+    out={"process_data": Out(), "process_data_files": Out()},
+)
 def load_raw_process_data_op(
     context: OpExecutionContext,
     field_mapping: FieldMapping,
     config: LoadRawProcessDataConfig,
-) -> pl.DataFrame:
+) -> tuple[pl.DataFrame, list[DataFile]]:
     """Load raw field process data from CSV/Excel files.
 
     Collects files matching the filter string and loads them into
@@ -36,9 +41,13 @@ def load_raw_process_data_op(
                 time column index, and gaslift column indices
 
     Returns:
-        DataFrame containing raw field process data
+        DataFrame containing raw field process data and list of DataFile objects
     """
-    process_data_raw = load_raw_process_data_files(
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: returning empty dataframe")
+        return pl.DataFrame(), []
+
+    process_data_raw, process_data_files = load_raw_process_data_files(
         data_storage=context.resources.reference_storage,
         mapping=field_mapping,
         config=config,
@@ -51,10 +60,10 @@ def load_raw_process_data_op(
         f"with filter string '{config.filter_string}'"
     )
 
-    return process_data_raw
+    return process_data_raw, process_data_files
 
 
-@op
+@op(required_resource_keys={"set_configuration"})
 def align_time_process_data_op(
     context: OpExecutionContext,
     process_data_raw: pl.DataFrame,
@@ -76,6 +85,10 @@ def align_time_process_data_op(
         DataFrame containing time-aligned process data
     """
 
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: returning empty dataframe")
+        return pl.DataFrame()
+
     # Apply time alignment to each group
     df = align_time_dataframe(
         dataframe=process_data_raw,
@@ -87,3 +100,33 @@ def align_time_process_data_op(
     df = rename_time_columns(dataframe=df, timestamp_column=field_mapping.timestamps_column)
 
     return df
+
+
+@op(required_resource_keys={"reference_output_storage", "set_configuration"})
+def log_processed_files_op(
+    context: OpExecutionContext,
+    process_data_files: list[DataFile],
+    saved_reference_data: bool,
+    saved_gaslift_data: bool,
+) -> None:
+    """Log the list of process data files that were loaded.
+
+    Args:
+        process_data_files: List of DataFile objects representing the loaded process data files.
+    """
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: Skipping logging of processed files")
+        return
+
+    if not process_data_files:
+        print("No process data files were loaded.")
+        return
+
+    if saved_gaslift_data and saved_reference_data:
+        # Update processed files tracking
+        update_processed_timestamps(
+            files=process_data_files,
+            output_storage=context.resources.reference_output_storage,
+            job_name=context.job_def.name,
+            logger=context.log,
+        )

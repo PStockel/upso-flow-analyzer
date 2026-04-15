@@ -77,7 +77,7 @@ class OutlierDetectionModel(BaseAuxiliaryModel):
         Args:
             data: List of Embedding objects containing the embedding data used for fitting.
         """
-        embedding_array = np.array([embedding.embedding_data for embedding in data])
+        embedding_array = np.array([embedding.get_combined_embedding() for embedding in data])
         self.model.fit(embedding_array.reshape(len(data), -1))
         self.train_data_len = len(data)
         if logger:
@@ -103,7 +103,7 @@ class OutlierDetectionModel(BaseAuxiliaryModel):
 
         self.validate()
 
-        embedding_array = np.array([embedding.embedding_data for embedding in data])
+        embedding_array = np.array([embedding.get_combined_embedding() for embedding in data])
         outlier_labels = (
             self.model.predict(embedding_array.reshape(len(data), -1)).astype(np.float16).tolist()
         )

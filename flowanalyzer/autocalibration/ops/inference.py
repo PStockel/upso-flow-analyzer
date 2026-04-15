@@ -8,6 +8,7 @@ The inference pipeline loads trained autocalibration models and applies them to
 new embedding data to estimate flow rates.
 """
 
+import copy
 from pathlib import Path
 
 from dagster import OpExecutionContext, Out, Output, op
@@ -94,28 +95,23 @@ def collect_embedding_files_op(
     out={
         "embeddings": Out(),
         "embedding_model_dict": Out(),
-        "embedding_loading_config": Out(),
     },
 )
 @with_mlflow_config_saving
 def load_embeddings_op(
     context: OpExecutionContext,
     embedding_files: list[EmatSensorDataFile],
-    config: LoadEmbeddingsConfig,
-) -> tuple[Output[list[Embedding]], Output[dict[str, object]], Output[LoadEmbeddingsConfig]]:
+    embedding_loading_config: LoadEmbeddingsConfig,
+) -> tuple[Output[list[Embedding]], Output[dict[str, object]]]:
     """Load embeddings from collected files.
 
     This op loads embedding data from files, optionally adding temperature data
     and features based on the configuration.
 
-    The LoadEmbeddingsConfig is saved to MLflow artifacts via the
-    @with_mlflow_config_saving decorator during training jobs, so it can be
-    loaded during inference to ensure consistent embedding loading settings.
-
     Args:
         context: Dagster op execution context providing resources and logging.
         embedding_files: List of embedding files to load.
-        config: Configuration for embedding loading options.
+        embedding_loading_config: Configuration for embedding loading options.
 
     Returns:
         Tuple of Output objects (embeddings, embedding_model_dict, embedding_loading_config):
@@ -128,7 +124,6 @@ def load_embeddings_op(
         return (
             Output([], output_name="embeddings"),
             Output({}, output_name="embedding_model_dict"),
-            Output(config, output_name="embedding_loading_config"),
         )
 
     if not embedding_files:
@@ -136,12 +131,11 @@ def load_embeddings_op(
         return (
             Output([], output_name="embeddings"),
             Output({}, output_name="embedding_model_dict"),
-            Output(config, output_name="embedding_loading_config"),
         )
 
     embeddings, embedding_model_dict = load_embeddings_from_files(
         embedding_files=embedding_files,
-        loading_config=config,
+        loading_config=embedding_loading_config,
         datahandler_storage=context.resources.datahandler_input_storage,
         logger=context.log,
     )
@@ -151,7 +145,6 @@ def load_embeddings_op(
     return (
         Output(embeddings, output_name="embeddings"),
         Output(embedding_model_dict, output_name="embedding_model_dict"),
-        Output(config, output_name="embedding_loading_config"),
     )
 
 
@@ -481,7 +474,7 @@ def preprocess_embeddings_inference_op(
 
     # Create phase dictionary with original embeddings
     preprocessed_embeddings = {
-        phase: aggregated_embeddings.copy() for phase in autocalibration_model.flow_phases
+        phase: copy.deepcopy(aggregated_embeddings) for phase in autocalibration_model.flow_phases
     }
 
     if preprocessing_params is not None:

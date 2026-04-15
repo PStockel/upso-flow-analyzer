@@ -45,7 +45,6 @@ class AggregationConfig(Config):
 
     separator_sampling_time: int = 15 * 60  # in seconds
     aligned_timestamps_between_phases: bool = True
-    combine_to_liquid: bool = False
     n_hist_bins: int = 5
     add_histogram_features: bool = False
     hist_minmax_metric: str = "perc"
@@ -104,9 +103,3 @@ class FlowNormalizationConfig(Config):
     """Configuration for normalization of embeddings and flow data."""
 
     scale_metric: str = "std"
-
-
-class EvaluationConfig(Config):
-    """Configuration for evaluation of the autocalibration model."""
-
-    train_test_separation_date: str = "2025-09-16 00:00:00"

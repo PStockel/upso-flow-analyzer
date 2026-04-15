@@ -28,17 +28,21 @@ from flowanalyzer.reference.core.wellassignment import assign_wells_to_reference
 from flowanalyzer.utils.filenames import Dirnames
 
 
-@op
+@op(required_resource_keys={"set_configuration"})
 def extract_reference_op(
     context: OpExecutionContext,
     process_data: pl.DataFrame,
     field_mapping: FieldMapping,
-) -> dict[str, dict[str, pl.DataFrame]]:
+) -> dict[str, dict[str, pl.DataFrame]] | None:
     """Preprocess reference data by extracting the relevant columns.
 
     return reference_standardized_data
 
     """
+
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: returning empty dataframe")
+        return None
 
     reference_data = extract_reference_data(process_data=process_data, field_mapping=field_mapping)
 
@@ -51,13 +55,13 @@ def extract_reference_op(
     return reference_data
 
 
-@op
+@op(required_resource_keys={"set_configuration"})
 def standardize_reference_op(
     context: OpExecutionContext,
-    reference_data: dict[str, dict[str, pl.DataFrame]],
+    reference_data: dict[str, dict[str, pl.DataFrame]] | None,
     field_mapping: FieldMapping,
     config: StandardizationConfig,
-) -> dict[str, dict[str, pl.DataFrame]]:
+) -> dict[str, dict[str, pl.DataFrame]] | None:
     """Standardize reference data (column names, units, cleaning).
 
     Wraps the standardize_reference_data() function to standardize column names,
@@ -71,6 +75,9 @@ def standardize_reference_op(
     Returns:
         Dictionary of standardized reference data groups.
     """
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: returning empty dataframe")
+        return None
 
     reference_standardized_data = {
         separator_name: standardize_reference_data(
@@ -84,12 +91,12 @@ def standardize_reference_op(
     return reference_standardized_data
 
 
-@op
+@op(required_resource_keys={"set_configuration"})
 def calculate_flow_op(
     context: OpExecutionContext,
-    reference_data: dict[str, dict[str, pl.DataFrame]],
+    reference_data: dict[str, dict[str, pl.DataFrame]] | None,
     config: CalculateFlowConfig,
-) -> dict[str, dict[str, pl.DataFrame]]:
+) -> dict[str, dict[str, pl.DataFrame]] | None:
     """Calculate flow rate from volume data and interpolate missing values.
 
     Wraps the calculate_flow() function to compute flow rates from cumulative
@@ -103,6 +110,11 @@ def calculate_flow_op(
     Returns:
         Dictionary mapping reference names to DataFrames with calculated flow rates.
     """
+
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: returning empty dataframe")
+        return None
+
     reference_flow_calculated = {
         separator_name: calculate_flow(reference_data=ref, config=config, logger=context.log)
         for separator_name, ref in reference_data.items()
@@ -110,13 +122,13 @@ def calculate_flow_op(
     return reference_flow_calculated
 
 
-@op
+@op(required_resource_keys={"set_configuration"})
 def assign_wells_to_reference_op(
     context: OpExecutionContext,
-    reference_data: dict[str, dict[str, pl.DataFrame]],
+    reference_data: dict[str, dict[str, pl.DataFrame]] | None,
     field_mapping: FieldMapping,
     welltest: pl.DataFrame,
-) -> dict[str, dict[str, pl.DataFrame]]:
+) -> dict[str, dict[str, pl.DataFrame]] | None:
     """Assign wells to reference data based on well test information.
 
     Wraps the assign_wells_to_reference() function to enrich the reference data with
@@ -131,6 +143,9 @@ def assign_wells_to_reference_op(
     Returns:
         Dictionary of reference data groups enriched with well assignments.
     """
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: returning empty dataframe")
+        return None
 
     context.log.info("Assigning wells to reference data based on well test information.")
     reference_well_assigned = {
@@ -146,13 +161,13 @@ def assign_wells_to_reference_op(
     return reference_well_assigned
 
 
-@op(required_resource_keys={"reference_output_storage"})
+@op(required_resource_keys={"reference_output_storage", "set_configuration"})
 def save_reference_output_op(
     context: OpExecutionContext,
-    reference_data: dict[str, dict[str, pl.DataFrame]],
+    reference_data: dict[str, dict[str, pl.DataFrame]] | None,
     field_mapping: FieldMapping,
     config: CleanedReferenceOutputConfig,
-) -> None:
+) -> bool:
     """Save processed reference data to storage.
 
     Wraps the save_reference_data() function to save the final processed
@@ -164,6 +179,10 @@ def save_reference_output_op(
         config: Configuration for output format and storage.
 
     """
+    if context.resources.set_configuration:
+        context.log.info("Configuration mode: Skipping saving reference data to storage")
+        return False
+
     context.log.info(f"Saving reference data to storage with parameters: {config}")
 
     for separator_name, ref_data in reference_data.items():
@@ -179,3 +198,4 @@ def save_reference_output_op(
             job_name=Dirnames.separators,
         )
     context.log.info("Reference data saved successfully.")
+    return True

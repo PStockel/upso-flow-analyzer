@@ -6,7 +6,6 @@ timestamps and compute evaluation metrics.
 """
 
 from dagster import OpExecutionContext, Out, op
-from flowanalyzer.autocalibration.configs import EvaluationConfig
 from flowanalyzer.autocalibration.core.aggregation import AggregationParams
 from flowanalyzer.autocalibration.core.evaluation import (
     evaluate_estimations,
@@ -95,7 +94,6 @@ def evaluate_autocalibration_op(
     evaluation_flows: dict[str, list[FlowData]],
     evaluation_references: dict[str, list[FlowData]],
     autocalibration_model: AbstractAutoCalibrationModel,
-    config: EvaluationConfig,
 ) -> None:
     """Evaluate autocalibration model performance and log results.
 
@@ -118,23 +116,17 @@ def evaluate_autocalibration_op(
     if not evaluation_references:
         raise ValueError("No evaluation references provided.")
 
-    context.log.info(
-        f"Evaluating autocalibration model with train/test split at "
-        f"{config.train_test_separation_date}"
-    )
-
     evaluate_estimations(
         flowdata_estimations=evaluation_flows,
         flowdata_references=evaluation_references,
-        train_test_separation_date=config.train_test_separation_date,
+        train_run_id=autocalibration_model.run_id,
         logger=context.log,
     )
 
     save_evaluation_results(
         flowdata_estimations=evaluation_flows,
         flowdata_references=evaluation_references,
-        data_storage=context.resources.output_storage,
-        jobname=context.run.job_name,
+        dataset_name="test",
         logger=context.log,
     )
 

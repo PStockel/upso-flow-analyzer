@@ -198,7 +198,7 @@ class CrossCorrPreprocessing(BaseParameters):
         """
         for phase, embeddings in data.items():
             embeddings_array = np.squeeze(
-                np.array([embedding.embedding_data for embedding in embeddings])
+                np.array([embedding.get_combined_embedding() for embedding in embeddings])
             )
 
             reference_array = np.array([flow_data.flowrate for flow_data in flow_references[phase]])
@@ -239,7 +239,7 @@ class CrossCorrPreprocessing(BaseParameters):
 
         for phase, embeddings in data.items():
             embeddings_array = np.squeeze(
-                np.array([embedding.embedding_data for embedding in embeddings])
+                np.array([embedding.get_combined_embedding() for embedding in embeddings])
             )
 
             reference_array = np.array([flow_data.flowrate for flow_data in flow_references[phase]])
@@ -562,15 +562,9 @@ class CrossCorrPreprocessing(BaseParameters):
         Returns:
             list[Embedding]: A new list of Embedding objects with preprocessed data.
         """
-        preprocessed_embeddings = []
+
         for embedding in embeddings:
-            preprocessed_data = embedding.embedding_data[self.feature_indices[phase]]
-            preprocessed_embeddings.append(
-                Embedding(
-                    timestamp=embedding.timestamp,
-                    embedding_data=preprocessed_data,
-                    source_file=embedding.source_file,
-                    temperature=embedding.temperature,
-                )
+            embedding.set_preprocessed_embedding(
+                data=embedding.get_combined_embedding()[self.feature_indices[phase]]
             )
-        return preprocessed_embeddings
+        return embeddings
