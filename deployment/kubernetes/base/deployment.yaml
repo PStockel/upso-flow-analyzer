@@ -114,10 +114,10 @@ spec:
           args: [ "dagster", "api", "grpc", "-h", "0.0.0.0", "-p", "3030", "--python-file", "./flowanalyzer/definitions.py" ]
           resources:
             requests:
-              memory: "700Mi"
+              memory: "1Gi"
               cpu: "250m"
             limits:
-              memory: "1Gi"
+              memory: "2Gi"
               cpu: "1500m"
           env:
             - name: DAGSTER_CURRENT_IMAGE
