@@ -57,14 +57,14 @@ class ConfigurableDecoder(BaseDecoderModel):
         )
 
     def _initialize_model(
-        self, output_size: tuple[int, int], output_channels: int, embedding_size: int, **kwargs
+        self, output_size: list[int], output_channels: int, embedding_size: int, **kwargs
     ):
         """
         Initialize the decoder model. The Configurable decoder uses sequential
         layers symmetric to the encoder.
 
         Args:
-            output_size (tuple[int, int]): SIze of decoder output, e.g., 128,103
+            output_size (list[int]): Size of decoder output, e.g., 128,103
             output_channels (int): Number of output channels, e.g., real and imaginary part (2).
             embedding_size (int): Size of the embedding / encoding.
             image_heights (list[int]): List of image heights from encoder at different stages

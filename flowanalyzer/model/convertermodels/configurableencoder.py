@@ -26,7 +26,7 @@ class ConfigurableEncoder(BaseEncoderModel):
 
     def __init__(
         self,
-        input_size: tuple[int, int],
+        input_size: list[int],
         input_channels: int,
         embedding_size: int,
         base_channels: int,
@@ -60,14 +60,14 @@ class ConfigurableEncoder(BaseEncoderModel):
         )
 
     def _initialize_model(
-        self, input_size: tuple[int, int], input_channels: int, embedding_size: int, **kwargs
+        self, input_size: list[int], input_channels: int, embedding_size: int, **kwargs
     ):
         """
         Initialize the encoder model. The Configurable encoder uses sequential
         layers symmetric to the decoder.
 
         Args:
-            input_size (tuple[int, int]): Tuple with input image size
+            input_size (list[int]): List with input image size
             input_channels (int): Number of input channels, e.g., real and imaginary part (2).
             embedding_size (int): Size of the embedding / encoding.
             base_channels (int): Number of base channels (= number of channels after first conv

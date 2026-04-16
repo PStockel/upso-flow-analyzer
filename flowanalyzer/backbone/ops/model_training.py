@@ -69,7 +69,7 @@ def train_backbone_model_op(
 
     autoencoder: BaseAutoEncoder = get_model_from_class(
         model_name=config.model_name,
-        **config.model_params,
+        **config.model_params.model_dump(),
     )
 
     bscan_memory = (
@@ -77,16 +77,16 @@ def train_backbone_model_op(
     )  # 4 bytes for float32
 
     batch_size = min(
-        config.batch_size,
+        config.training_params.batch_size,
         get_max_batch_size(
             bscan_memory=bscan_memory,
             device_type=autoencoder.encoder.device.type,
         ),
     )
-    if batch_size < config.batch_size:
+    if batch_size < config.training_params.batch_size:
         context.log.warning(
-            f"Reducing batch size from {config.batch_size} to {batch_size} due to memory "
-            f"constraints."
+            f"Reducing batch size from {config.training_params.batch_size} to {batch_size} "
+            f"due to memory constraints."
         )
 
     context.log.info("Creating training dataset and dataloader")
@@ -124,15 +124,13 @@ def train_backbone_model_op(
     )
 
     context.log.info(
-        f"Starting training for {config.epochs} epochs with batch size {batch_size} "
-        f"and learning rate {config.learning_rate}"
+        f"Starting training for {config.training_params.epochs} epochs with batch "
+        f"size {batch_size} and learning rate {config.training_params.learning_rate}"
     )
     autoencoder.train(
         train_dataloader=train_dataloader,
         val_dataloader=val_dataloader,
-        epochs=config.epochs,
-        batch_size=batch_size,
-        learning_rate=config.learning_rate,
+        training_params=config.training_params,
         logger=context.log,
     )
 
@@ -140,7 +138,7 @@ def train_backbone_model_op(
     return autoencoder
 
 
-@op(required_resource_keys={"dataset_storage"})
+@op(required_resource_keys={"mlflow_resource", "dataset_storage"})
 def evaluate_backbone_model_op(
     context: OpExecutionContext,
     test_files: list[EmatSensorDataFile],
