@@ -623,13 +623,26 @@ def log_evaluation_figures(
 
         # Mark training period in background if train_timestamps are provided
         if train_timestamps is not None and phase in train_timestamps:
+            test_start_time = timestamps.min()
+            test_stop_time = timestamps.max()
             if len(train_timestamps[phase]) > 0:
                 train_datetime = get_datetime_array(train_timestamps[phase])
-                train_start = train_datetime.min()
-                train_end = train_datetime.max()
-                axs[phase_idx].axvspan(
-                    train_start, train_end, alpha=0.2, color="green", label="Training period"
+
+                # Convert test timestamps to datetime for comparison
+                test_datetime_start = get_datetime_array(np.array([test_start_time]))[0]
+                test_datetime_stop = get_datetime_array(np.array([test_stop_time]))[0]
+
+                # Check if any training timestamps fall within the test period
+                training_in_test_period = np.any(
+                    (train_datetime >= test_datetime_start) & (train_datetime <= test_datetime_stop)
                 )
+
+                if training_in_test_period:
+                    train_start = train_datetime.min()
+                    train_end = train_datetime.max()
+                    axs[phase_idx].axvspan(
+                        train_start, train_end, alpha=0.2, color="green", label="Training period"
+                    )
 
         axs[phase_idx].set_title(f"Phase: {phase}")
         date_format = mdates.DateFormatter("%Y-%m-%d %H")  # %H is hour in 24-hour format
@@ -671,8 +684,10 @@ def evaluate_estimations(
     if train_run_id:
         # If no training reference data is available, try to load it from the training run artifacts
         try:
-            train_df = pl.from_pandas(
-                mlflow.artifacts.load_table(artifact_uri=f"runs:/{train_run_id}/data.parquet")
+            train_df = pl.read_parquet(
+                mlflow.artifacts.download_artifacts(
+                    artifact_uri=f"runs:/{train_run_id}/train_dataset.parquet"
+                )
             )
             train_references = {}
             train_timestamps = {}
@@ -692,8 +707,12 @@ def evaluate_estimations(
         except Exception as e:
             if logger is not None:
                 logger.warning(f"Could not load training reference data from artifacts: {e}")
-
-    if train_run_id and all([len(phase_data) > 0 for phase_data in train_references.values()]):
+            train_references = None
+    if (
+        train_run_id
+        and train_references
+        and all([len(phase_data) > 0 for phase_data in train_references.values()])
+    ):
         baseline_estimations = baseline_estimation(flowdata_references=train_references)
         train_evaluation_metrics = calculate_evaluation_metrics(
             estimated_flowrates=train_estimations,

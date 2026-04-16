@@ -211,7 +211,8 @@ def get_separator_dataframe_in_timerange(
                     f"{reference_file.filepath.suffix=} not supported. "
                     "Use 'parquet' or 'csv' instead."
                 )
-
+            if f"{FLOWRATE_COLUMN}_{STANDARD_FLOWRATE_UNIT}" not in separator_data_df.columns:
+                continue
             df_section = separator_data_df.filter(
                 (pl.col(UNIX_TIME_COLUMN) >= start_time) & (pl.col(UNIX_TIME_COLUMN) < stop_time)
             )
@@ -290,7 +291,10 @@ def save_reference_data(
             # Also drop rows where TIME_COLUMN itself is null
             day_data = day_data.drop_nulls(subset=[TIME_COLUMN])
 
-            if not day_data.is_empty():
+            if (
+                not day_data.is_empty()
+                and f"{FLOWRATE_COLUMN}_{STANDARD_FLOWRATE_UNIT}" in day_data.columns
+            ):
                 # Format date as YYYY-MM-DD
                 date_str = date_value.isoformat()
 

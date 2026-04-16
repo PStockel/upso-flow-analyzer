@@ -412,7 +412,7 @@ class AggregationParams(BaseParameters):
             embedding_array = embedding.get_combined_embedding().reshape(1, -1)
             histograms = self.calculate_histograms(embedding_array)
             hist_features = histograms.flatten()
-            embedding.add_histogram_to_embedding(hist_features, self.hist_bins)
+            embedding.add_histogram_to_embedding(hist_features, self.n_hist_bins)
 
             if logger and idx % 1000 == 0:
                 logger.info(

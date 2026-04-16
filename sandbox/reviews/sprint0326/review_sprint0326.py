@@ -221,13 +221,13 @@ def _(datetime, os, pl, zoneinfo):
 
     Phase = "oil"
 
-    PARQUET_PATH = f"./data/results/LCU_FOSTER/separators/LCU_Foster_Separator_800/cleaned_reference/{Phase}*.parquet"
+    PARQUET_PATH = f"./data/results/LCU_FOSTER/separators/LCU_Foster_Separator_801/cleaned_reference/{Phase}*.parquet"
 
     df_ref = pl.scan_parquet(
         PARQUET_PATH,
         storage_options={
             "account_name": STORAGE_ACCOUNT,
-        },extra_columns="ignore"
+        },missing_columns="insert"
     )
 
 
