@@ -416,11 +416,11 @@ def fit_aggregation_parameters_op(
         raise ValueError("No normalized embeddings provided for aggregation parameter fitting.")
 
     run_config = get_run_config(context)
-    one_model_for_all = run_config["ops"]["train_autocalibration_model_op"]["config"].get(
-        "one_model_for_all", True
-    )
+    combined_model = run_config["ops"]["train_autocalibration_model_op"]["config"][
+        "model_params"
+    ].get("combined_model", True)
 
-    if one_model_for_all:
+    if combined_model:
         aligned_timestamps = True
         context.log.info("For using only one model for all phases, timestamps have to be aligned.")
     else:

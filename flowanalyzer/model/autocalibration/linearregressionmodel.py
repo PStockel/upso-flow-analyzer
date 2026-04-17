@@ -54,14 +54,24 @@ class LinearRegressionModel(AbstractAutoCalibrationModel):
         """
         self.phase_idx_mapping = kwargs.get("phase_idx_mapping", {})
 
-        combined_model_str = kwargs.get("combined_model", "false")
-        self.combined_model = (
-            combined_model_str.lower() == "true" if isinstance(combined_model_str, str) else False
-        )
+        combined_model = kwargs.get("combined_model", "false")
+        if isinstance(combined_model, bool):
+            self.combined_model = combined_model
+        else:
+            self.combined_model = (
+                combined_model.lower() == "true" if isinstance(combined_model, str) else False
+            )
         self.flow_phases = self.flow_phases if not self.combined_model else ["all_phases"]
 
-        self.preprocessing_applied = kwargs.get("preprocessing_applied", False)
-
+        preprocessing_applied = kwargs.get("preprocessing_applied", False)
+        if isinstance(preprocessing_applied, bool):
+            self.preprocessing_applied = preprocessing_applied
+        else:
+            self.preprocessing_applied = (
+                preprocessing_applied.lower() == "true"
+                if isinstance(preprocessing_applied, str)
+                else False
+            )
         self.model = {flow_phase: LinearRegression() for flow_phase in self.flow_phases}
 
     def fit(
@@ -155,9 +165,7 @@ class LinearRegressionModel(AbstractAutoCalibrationModel):
 
         # check if embeddings per phase are equal
         embedding_array_per_phase = [
-            np.array(
-                [embedding.get_combined_embedding().reshape(-1) for embedding in embeddings[phase]]
-            )
+            np.array([embedding.get_combined_embedding() for embedding in embeddings[phase]])
             for phase in phases
         ]
         self.preprocessing_applied = embeddings[next(iter(embeddings))][0].preprocessed
@@ -215,10 +223,7 @@ class LinearRegressionModel(AbstractAutoCalibrationModel):
                 x = np.concatenate(
                     [
                         np.array(
-                            [
-                                embedding.get_combined_embedding().reshape(-1)
-                                for embedding in embeddings[phase]
-                            ]
+                            [embedding.get_combined_embedding() for embedding in embeddings[phase]]
                         )
                         for phase in phases
                     ],
@@ -227,10 +232,7 @@ class LinearRegressionModel(AbstractAutoCalibrationModel):
             else:
                 x = np.squeeze(
                     np.array(
-                        [
-                            embedding.get_combined_embedding().reshape(-1)
-                            for embedding in embeddings[phases[0]]
-                        ]
+                        [embedding.get_combined_embedding() for embedding in embeddings[phases[0]]]
                     )
                 )
 
@@ -254,10 +256,7 @@ class LinearRegressionModel(AbstractAutoCalibrationModel):
                 flowrate_predictions = self.model[phase].predict(
                     np.squeeze(
                         np.array(
-                            [
-                                embedding.get_combined_embedding().reshape(-1)
-                                for embedding in phase_embeddings
-                            ]
+                            [embedding.get_combined_embedding() for embedding in phase_embeddings]
                         )
                     )
                 )

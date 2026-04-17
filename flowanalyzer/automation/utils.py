@@ -454,7 +454,7 @@ def get_storage_from_job_config(
     Returns:
         DataStorage: The data storage.
     """
-
+    account_name = ""
     if storage_name in ["emat_input_storage", "datahandler_input_storage"]:
         resource_config = EmatInputStorageConfig(**job_config["resources"][storage_name]["config"])
         base_path = resource_config.input_base_path
@@ -483,6 +483,7 @@ def get_storage_from_job_config(
         resource_config = ReferenceStorageConfig(**job_config["resources"][storage_name]["config"])
         base_path = resource_config.reference_base_path
         storage_path = [resource_config.field_id, resource_config.subfolder]
+        account_name = resource_config.account_name
     else:
         raise ValueError(
             f"Parameter 'storage_name' must either be 'emat_input_storage', "
@@ -490,7 +491,7 @@ def get_storage_from_job_config(
         )
 
     data_path = get_joined_path(base_path, storage_path)
-    storage = create_data_storage(data_path)
+    storage = create_data_storage(data_path, account_name=account_name)
     return storage
 
 

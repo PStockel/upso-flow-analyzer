@@ -44,6 +44,13 @@ def assign_wells_to_reference(
             for phase, ref in reference_data.items()
         }
 
+    if any([phase_data.is_empty() for phase_data in reference_data.values()]):
+        if logger:
+            logger.warning("One or more reference data phases are empty. Skipping well assignment.")
+        else:
+            print("Warning: One or more reference data phases are empty. Skipping well assignment.")
+        return reference_data
+
     welltest_per_separator = welltest.filter(pl.col(SEPARATOR_NAME_COLUMN) == separator_name)
     well_names = welltest_per_separator[WELL_NAME_COLUMN].unique()
 

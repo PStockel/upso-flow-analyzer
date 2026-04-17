@@ -210,6 +210,7 @@ def _get_welltest_production_for_intervals(  # noqa C901, PLR0912
                 elif phase == "gas":
                     gas_production.append(None)
 
+        separator_names.append(separator_mapping.name)
     if not separator_names:
         return pl.DataFrame()  # Return empty DataFrame if no separator names were found
     # Add production columns to well test dataframe

@@ -2,48 +2,38 @@ ops:
   aggregate_embeddings_inference_op:
     config:
       aggregation_time: 900
-      apply_aggregation: false
+      apply_aggregation: true
   collect_embedding_files_op:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-12-30 10:00:00
-      stop_time: 2026-03-01 00:00:00
+      start_time: 2026-01-20 00:00:00
+      stop_time: 2026-01-22 08:00:00
   filter_embedding_references_op:
     config:
       apply_moving_average: false
       apply_outlier_removal: false
+      moving_average_duration: 14400
       mad_outlier_threshold: 3.0
       max_time_diff: 1500
-      moving_average_duration: 14400
   load_autocalibration_models_op:
     config:
       alias: champion
       registered_model_name: ac-bayesianridge-Ptn0006-LCU_Foster_Separator_801
-      run_id: 13f15cbbcf72497dad0317681c34a612
+      run_id: '5e080383e362430995a6ad14ebb2e7c5'
       version: 0
-  load_embeddings_op:
-    config:
-      add_openmeteo_temperature: false
-      emat_sensor_latitude: 48.04951
-      emat_sensor_longitude: -103.42707
-      feature_selection:
-      - DopplerVelocity
-      - GasVoidFraction_Dir
-      include_temp_in_embedding: false
-      use_features: false
   load_references_with_embedding_files_op:
     config:
       file_extension: .parquet
       max_time_diff_to_reference: 1500
-      separator_id: ''
-      well_id: FOSTER 2-28H WELL
+      separator_id: LCU_Foster_Separator_801
+      well_id: ''
 resources:
   datahandler_input_storage:
     config:
-      experiment_id: LCU_Foster_Federal_2_28H
+      experiment_id: LCU_Foster_Separator_801
       input_base_path: az://iothub
-      sensor_id: rofm-n01-0008
+      sensor_id: rofm-n01-0006
       subfolder: res
   mlflow_resource:
     config:
@@ -51,13 +41,13 @@ resources:
       tracking_uri: https://mlflow.dev.flow.rosen-nxt.com/
   output_storage:
     config:
-      experiment_id: LCU_Foster_Federal_2_28H
-      output_base_path: az://results
-      sensor_id: rofm-n01-0008
+      experiment_id: LCU_Foster_Separator_801
+      output_base_path: ./data/results
+      sensor_id: rofm-n01-0006
   reference_output_storage:
     config:
-      field_id: LCU_Foster
       reference_out_base_path: ./data/results
+      field_id: LCU_Foster
   set_configuration:
     config:
       save_as_sensor_config: false

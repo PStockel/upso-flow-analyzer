@@ -474,7 +474,8 @@ def preprocess_embeddings_inference_op(
 
     # Create phase dictionary with original embeddings
     preprocessed_embeddings = {
-        phase: copy.deepcopy(aggregated_embeddings) for phase in autocalibration_model.flow_phases
+        phase: copy.deepcopy(aggregated_embeddings)
+        for phase in preprocessing_params.feature_indices.keys()
     }
 
     if preprocessing_params is not None:

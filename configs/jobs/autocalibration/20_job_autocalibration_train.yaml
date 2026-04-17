@@ -3,8 +3,8 @@ ops:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-11-13 00:00:00
-      stop_time: 2025-12-09 08:00:00
+      start_time: '2026-01-20 00:00:00'
+      stop_time: '2026-03-08 08:00:00'
   filter_embedding_references_op:
     config:
       apply_moving_average: true
@@ -14,10 +14,10 @@ ops:
       moving_average_duration: 12000
   fit_aggregation_parameters_op:
     config:
-      add_histogram_features: true
+      add_histogram_features: false
       aligned_timestamps_between_phases: true
       hist_minmax_metric: perc
-      n_hist_bins: 1
+      n_hist_bins: 0
       separator_sampling_time: 900
   fit_embedding_normalization_op:
     config:
@@ -48,24 +48,24 @@ ops:
       - DopplerVelocity
       - GasVoidFraction_Dir
       include_temp_in_embedding: false
-      use_features: true
+      use_features: false
   load_references_with_embedding_files_op:
     config:
       file_extension: .parquet
       max_time_diff_to_reference: 1500
-      separator_id: ''
-      well_id: FOSTER 2-28H WELL
+      separator_id: LCU_Foster_Separator_801
+      well_id: ''
   train_autocalibration_model_op:
     config:
       model_name: ac-linearregression
       model_params:
-        combined_model: true
+        combined_model: false
 resources:
   datahandler_input_storage:
     config:
-      experiment_id: LCU_Foster_Federal_2_28H
+      experiment_id: LCU_Foster_Separator_801
       input_base_path: az://iothub
-      sensor_id: rofm-n01-0008
+      sensor_id: rofm-n01-0006
       subfolder: res
   mlflow_resource:
     config:
@@ -73,9 +73,9 @@ resources:
       tracking_uri: https://mlflow.dev.flow.rosen-nxt.com/
   output_storage:
     config:
-      experiment_id: LCU_Foster_Federal_2_28H
-      output_base_path: az://results
-      sensor_id: rofm-n01-0008
+      experiment_id: LCU_Foster_Separator_801
+      output_base_path: ./data/results
+      sensor_id: rofm-n01-0006
   reference_output_storage:
     config:
       field_id: LCU_Foster

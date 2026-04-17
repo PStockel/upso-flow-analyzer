@@ -67,14 +67,16 @@ def convert_gaslift_units(
             )
 
     if well_mapping.injection_rate_column in df.columns:
-        df = df.with_columns(
-            convert_rate_unit(
-                series=df[well_mapping.injection_rate_column],
-                old_unit=well_mapping.units.get("injection_rate_unit", ""),
-                new_unit=STANDARD_FLOWRATE_UNIT,
-                logger=logger,
-            ).alias(well_mapping.injection_rate_column)
-        )
+        injection_rate_unit = well_mapping.units.get("injection_rate_unit", "")
+        if well_mapping.injection_rate_column in df.columns and injection_rate_unit:
+            df = df.with_columns(
+                convert_rate_unit(
+                    series=df[well_mapping.injection_rate_column],
+                    old_unit=injection_rate_unit,
+                    new_unit=STANDARD_FLOWRATE_UNIT,
+                    logger=logger,
+                ).alias(well_mapping.injection_rate_column)
+            )
 
     return df
 

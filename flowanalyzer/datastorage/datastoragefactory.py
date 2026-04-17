@@ -42,7 +42,7 @@ def get_joined_path(base_path: str, subfolders: list[str]) -> str:
         return os.path.join(base_path, *non_empty_subfolders)
 
 
-def create_data_storage(path: str) -> DataStorage:
+def create_data_storage(path: str, account_name: str = "") -> DataStorage:
     """
     Creates an instance of a DataStorage implementation based on the provided path.
 
@@ -65,6 +65,8 @@ def create_data_storage(path: str) -> DataStorage:
 
     Args:
         path: The path or URI for the storage location.
+        account_name: Optional account name for Azure Blob Storage. If not provided, it will be
+            determined based on the container name.
 
     Returns:
         An instance of a concrete DataStorage subclass.
@@ -77,7 +79,9 @@ def create_data_storage(path: str) -> DataStorage:
     """
     if path.startswith(("az://", "azureml://", "wasbs://")):
         container_name, blob_path = _handle_azure_path(path)
-        return _setup_azure_blob_storage(container_name, blob_path)
+        return _setup_azure_blob_storage(
+            container_name=container_name, account_name=account_name, blob_path=blob_path
+        )
     elif path.startswith("/mnt/azureml/"):
         logging.info(f"Mount point of new data storage: {path}")
         return LocalDataStorage(base_path=path)
@@ -145,7 +149,8 @@ def _handle_azure_path(path: str) -> tuple[str, str]:
         container_name = path_split[0].strip("/").split("/")[-1].replace("_", "-")
         blob_path = path_split[-1].strip("/") if path_split[-1] else ""
     elif path.startswith("wasbs://"):
-        # wasbs:// urls have the form wasbs://<container_name>@<account-name>.blob.core.windows.net/<blob-path>
+        # wasbs:// urls have the form wasbs://
+        # <container_name>@<account-name>.blob.core.windows.net/<blob-path>
         path_split = path[8:].split("@", 1)
         container_name = path_split[0]
         blob_path = path_split[1].split("/", 1)
@@ -156,11 +161,15 @@ def _handle_azure_path(path: str) -> tuple[str, str]:
     return container_name, blob_path
 
 
-def _setup_azure_blob_storage(container_name: str, blob_path: str = "") -> AzureBlobDataStorage:
+def _setup_azure_blob_storage(  # noqa PLR0912, C901
+    container_name: str, account_name: str = "", blob_path: str = ""
+) -> AzureBlobDataStorage:
     """
     Sets up Azure Blob Storage access using the provided container name and blob path.
     Args:
         container_name (str): The name of the Azure Blob Storage container.
+        account_name (str, optional): The name of the Azure Storage account. If not provided,
+            it will be determined based on the container name.
         blob_path (str, optional): The path within the container. Defaults to "".
     Returns:
         AzureBlobDataStorage: An instance of AzureBlobDataStorage configured with the provided
@@ -171,26 +180,40 @@ def _setup_azure_blob_storage(container_name: str, blob_path: str = "") -> Azure
             invalid.
         ImportError: If the 'azure-storage-blob' or 'azure-identity' packages are not installed.
     """
-    if container_name in ["iothub"]:
+    if not account_name:
+        if container_name in ["iothub"]:
+            account_name = os.environ.get("AZURE_STORAGE_ACCOUNT_NAME_IN")
+            if not account_name:
+                raise ValueError(
+                    "Environment variable AZURE_STORAGE_ACCOUNT_NAME_IN must be set for Azure Blob "
+                    f"Storage access for container '{container_name}'."
+                )
+        elif container_name in ["results", "models", "reference", "datasets", "deltalake"]:
+            account_name = os.environ.get("AZURE_STORAGE_ACCOUNT_NAME_OUT")
+            if not account_name:
+                raise ValueError(
+                    f"Environment variable AZURE_STORAGE_ACCOUNT_NAME_OUT must be set for Azure "
+                    f"Blob Storage access for container '{container_name}'."
+                )
+        else:
+            raise ValueError(
+                f"Can not determine account name for container '{container_name}'. "
+                "Expected 'iothub', 'results', 'models', 'datasets' or 'reference'."
+            )
+    elif account_name == "in":
         account_name = os.environ.get("AZURE_STORAGE_ACCOUNT_NAME_IN")
         if not account_name:
             raise ValueError(
                 "Environment variable AZURE_STORAGE_ACCOUNT_NAME_IN must be set for Azure Blob "
                 f"Storage access for container '{container_name}'."
             )
-    elif container_name in ["results", "models", "reference", "datasets", "deltalake"]:
+    elif account_name == "out":
         account_name = os.environ.get("AZURE_STORAGE_ACCOUNT_NAME_OUT")
         if not account_name:
             raise ValueError(
-                f"Environment variable AZURE_STORAGE_ACCOUNT_NAME_OUT must be set for Azure Blob "
+                "Environment variable AZURE_STORAGE_ACCOUNT_NAME_OUT must be set for Azure Blob "
                 f"Storage access for container '{container_name}'."
             )
-    else:
-        raise ValueError(
-            f"Invalid container name '{container_name}'. "
-            "Expected 'iothub', 'results', 'models', 'datasets' or 'reference'."
-        )
-
     try:
         try:
             config = AzureBlobConfig(

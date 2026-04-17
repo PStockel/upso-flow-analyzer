@@ -159,9 +159,9 @@ def _(mo):
 
 @app.cell(hide_code=True)
 def _(mo):
-    preprocess_welltest_img = mo.image("sandbox/reviews/preprocess_welltest.png", width=300)  # or any size you like
-    generate_welltest_img = mo.image("sandbox/reviews/generate_welltest.png", width=300) 
-    preprocess_process_img = mo.image("sandbox/reviews/preprocess_process.png", width=500) 
+    preprocess_welltest_img = mo.image("sandbox/reviews/sprint0326/preprocess_welltest.png", width=300)  # or any size you like
+    generate_welltest_img = mo.image("sandbox/reviews/sprint0326/generate_welltest.png", width=300) 
+    preprocess_process_img = mo.image("sandbox/reviews/sprint0326/preprocess_process.png", width=500) 
 
 
     card1 = mo.vstack([
@@ -200,7 +200,7 @@ def _(mo):
 
 @app.cell
 def _(pl):
-    pl.read_parquet(f"./data/results/LCU_Foster/cleaned_welltest/welltest_Foster.parquet")
+    pl.read_parquet(f"./data/results/XTO_Muller/cleaned_welltest/welltest_Muller.parquet")
     return
 
 
@@ -221,7 +221,7 @@ def _(datetime, os, pl, zoneinfo):
 
     Phase = "oil"
 
-    PARQUET_PATH = f"./data/results/LCU_FOSTER/separators/LCU_Foster_Separator_801/cleaned_reference/{Phase}*.parquet"
+    PARQUET_PATH = f"./data/results/XTO_Muller/separators/Test_Separator_2/cleaned_reference/{Phase}*.parquet"
 
     df_ref = pl.scan_parquet(
         PARQUET_PATH,

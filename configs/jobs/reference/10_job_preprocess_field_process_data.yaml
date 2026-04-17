@@ -1,9 +1,9 @@
 ops:
   align_time_process_data_op:
     config:
-      start_time: 2020-01-01 00:00:00
-      stop_time: 2030-12-31 00:00:00
-      timezone: America/North_Dakota/Center
+      start_time: 2026-03-24 00:00:00
+      stop_time: 2026-03-27 00:00:00
+      timezone: UTC
   calculate_flow_op:
     config:
       max_interval_seconds: 86400
@@ -16,12 +16,12 @@ ops:
       file_extension: parquet
   load_raw_process_data_op:
     config:
-      file_extension: csv
-      filter_string: FosterCTB_2026-04-06T0000
+      file_extension: parquet
+      filter_string: decode
       header:
       - 0
-      start_time: ''
-      stop_time: ''
+      start_time: 2026-03-24 00:00:00
+      stop_time: 2026-03-27 00:00:00
       time_format: ''
   save_gaslift_output_op:
     config:
@@ -45,13 +45,14 @@ resources:
       empty_processed: false
   reference_output_storage:
     config:
-      field_id: LCU_Foster
+      field_id: XTO_Muller
       reference_out_base_path: ./data/results
   reference_storage:
     config:
-      field_id: LCU_Foster
-      reference_base_path: ./data/reference
-      subfolder: manual_export
+      account_name: in
+      field_id: iot-da70-yu21jul2500061
+      reference_base_path: az://b18edb90-eace-45ff-bbea-357f7b204919
+      subfolder: DA70 Device
   set_configuration:
     config:
       save_as_sensor_config: false

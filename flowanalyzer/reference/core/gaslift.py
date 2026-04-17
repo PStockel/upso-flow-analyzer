@@ -63,6 +63,10 @@ def standardize_gaslift_data(
 
     """
 
+    if gaslift_data.is_empty():
+        logger.warning("Gaslift data is empty. Skipping standardization.")
+        return gaslift_data
+
     df = gaslift_data.clone()
     logger.info(f"Standardizing gaslift data with {len(df)} rows.")
     df = convert_gaslift_units(

@@ -35,6 +35,11 @@ def align_time_dataframe(
         A DataFrame with the aligned time data.
     """
 
+    if dataframe.is_empty():
+        if logger:
+            logger.warning("Input dataframe is empty. Skipping time alignment.")
+        return dataframe
+
     if align_time_config.timezone:
         if logger:
             logger.info("Computing Unix timestamps")
@@ -163,7 +168,7 @@ def compute_unix_timestamp(
             # Replace time zone (localize) then convert to standard timezone
             df = df.with_columns(
                 pl.col(time_column)
-                .dt.replace_time_zone(source_tz, ambiguous="earliest")
+                .dt.replace_time_zone(source_tz, ambiguous="earliest", non_existent="null")
                 .dt.convert_time_zone(STANDARD_TIMEZONE)
             )
         elif logger:

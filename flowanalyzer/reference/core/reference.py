@@ -106,6 +106,12 @@ def standardize_reference_data(
     """
 
     for phase, phase_data in reference_data.items():
+        if phase_data.is_empty():
+            logger.warning(
+                f"Reference data for phase '{phase}' is empty. Skipping standardization."
+            )
+            continue
+
         logger.info(
             f"Standardizing reference data for phase '{phase}' with {len(phase_data)} rows."
         )

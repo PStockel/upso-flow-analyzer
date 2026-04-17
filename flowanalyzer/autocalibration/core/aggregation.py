@@ -516,7 +516,7 @@ class AggregationParams(BaseParameters):
                     embeddings_aggregated[idx], embedding_masks
                 )
             )
-            if not temperature_data:
+            if len(temperature_data) == 0:
                 temperature_data = (
                     temperature_aggregated[idx] if temperature_aggregated else None,
                 )
