@@ -289,7 +289,7 @@ class BscanNormalizationParams(BaseParameters):
                 )
                 if logger:
                     logger.error(error_msg)
-                raise Exception(error_msg)
+                raise RuntimeError(error_msg) from error
 
             bscans_normalized.append(bscan_normalized)
 

@@ -7,7 +7,7 @@ don't test actual behavior. Behavioral tests should be added here when needed.
 import pytest
 
 from flowanalyzer.backbone.configs import EvaluateModelConfig, TrainModelConfig
-from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata
+from flowanalyzer.datasets.core.datasetmetadata import DatasetMetadata
 from flowanalyzer.utils.filenames import Dirnames
 
 

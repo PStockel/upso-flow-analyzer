@@ -28,6 +28,9 @@ def load_flowfeature_model_op(
 
     Returns:
         Loaded FlowFeatureModel or None if in configuration mode.
+
+    Raises:
+        ValueError: If the model cannot be loaded from MLflow (returns None).
     """
     if context.resources.set_configuration:
         context.log.info("Skipping model loading (configuration mode)")
@@ -41,7 +44,7 @@ def load_flowfeature_model_op(
     )
 
     if flowfeaturemodel is None:
-        context.log.error(f"No model found for {config.registered_model_name}")
+        raise ValueError(f"No model found for {config.registered_model_name}")
 
     return flowfeaturemodel
 

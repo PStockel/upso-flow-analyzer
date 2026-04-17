@@ -6,13 +6,14 @@ import os
 from datetime import datetime, timezone
 
 from matplotlib import pyplot as plt
+from matplotlib.lines import Line2D
 import matplotlib.dates as mdates
 import numpy as np
 from flowanalyzer.changepoint_detection.change_point_detection import change_point_detection
 from flowanalyzer.changepoint_detection.config import DetectionParams
 from flowanalyzer.data.configs import LoadReferencesConfig
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
-from flowanalyzer.reference.core.changepoints import cluster_changepoints_by_time, detect_change_points
+from flowanalyzer.preprocess_reference.core.changepoints import cluster_changepoints_by_time, detect_change_points
 from sandbox.dataset_evaluation.ops.data import load_reference_data
 from sandbox.dataset_evaluation.ops.utils import get_datetime
 
@@ -81,15 +82,16 @@ if __name__ == "__main__":
         ks_alpha=0.05,
         min_size=1,
         return_all=True,
-        strategy="l2",
+        model="rbf",
+        timestamp_maxdiff_threshold=6 * 60 * 60,
+
     )
 
     change_points_per_phase = []
-    for reference_array,timestamps in zip(reference_arrays, timestamp_arrays):
+    for reference_array, timestamps in zip(reference_arrays, timestamp_arrays):
         cp, _ = change_point_detection(
             samples=reference_array,
             timestamps=timestamps,
-            model="l2",
             detect_params=detection_params,
         )
         change_points_per_phase.append([cp.get("timestamp") for cp in cp])
@@ -102,6 +104,8 @@ if __name__ == "__main__":
 
     fig, axs = plt.subplots(nrows=len(reference_arrays), ncols=1, figsize=(12, 8), sharex=True)
     date_format = mdates.DateFormatter("%Y-%m-%d %H")  # %H is hour in 24-hour format
+    old_style = {"color": "tab:red", "linestyle": "--", "linewidth": 2}
+    new_style = {"color": "tab:blue", "linestyle": ":", "linewidth": 2}
     for idx, (reference_array, timestamps) in enumerate(zip(reference_arrays, timestamp_arrays)):
         
         ax = axs[idx]
@@ -114,9 +118,14 @@ if __name__ == "__main__":
         ax.grid(True, alpha=0.3)
 
         for ts in change_points_old:
-            ax.axvline(x=get_datetime(np.array([ts])), color="r", linestyle="--", linewidth=2)
+            ax.axvline(x=get_datetime(np.array([ts])), **old_style)
         for ts in change_points_new:
-            ax.axvline(x=get_datetime(np.array([ts])), color="g", linestyle="--", linewidth=2)
-        ax.legend(["Reference", "Change Points (Old)", "Change Points (New)"])
+            ax.axvline(x=get_datetime(np.array([ts])), **new_style)
+        legend_handles = [
+            Line2D([0], [0], color="tab:orange", linewidth=2, label="Reference"),
+            Line2D([0], [0], label="Change Points (Old)", **old_style),
+            Line2D([0], [0], label="Change Points (New)", **new_style),
+        ]
+        ax.legend(handles=legend_handles)
     fig.tight_layout()
     plt.show()

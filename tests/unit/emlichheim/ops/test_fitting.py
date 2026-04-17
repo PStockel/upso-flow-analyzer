@@ -20,6 +20,7 @@ class TestFitNoiseCleaningModelOp:
         """Test that model fitting is skipped in configuration mode."""
         context = build_op_context(
             resources={
+                "mlflow_resource": None,
                 "set_configuration": True,
             }
         )

@@ -95,11 +95,7 @@ def store_job_history(context: RunStatusSensorContext):
     user = tags.get("user") or tags.get("User") or getpass.getuser()
     parent_run_id = run.parent_run_id
 
-    # Asset keys
-    asset_keys = run.asset_selection or []
-    asset_names = ["/".join(key.path) for key in asset_keys]
-
-    start_time, stop_time = extract_run_timestamps(context, run)
+    start_time, stop_time = extract_run_timestamps(context=context, run=run)
     if start_time is None:
         context.log.warning(
             "Start time for run '%s' (run_id=%s) could not be determined; "
@@ -129,7 +125,6 @@ def store_job_history(context: RunStatusSensorContext):
         "Tags": tags,
         "Parent Run ID": parent_run_id,
         "Storages": {key: str(value.base_path) for key, value in storages.items()},
-        "Assets/ops": asset_names,
     }
 
     context.log.info(f"Job history output storage base path: {output_storage.base_path}")
@@ -170,12 +165,12 @@ def store_error_message(context: RunStatusSensorContext):
     run = context.dagster_run
     run_config = run.run_config or {}
     output_storage = get_output_storage(
-        rebuild_storage_resources(run_config=run_config, context=context)
+        storages=rebuild_storage_resources(run_config=run_config, context=context)
     )
 
-    error_events = get_error_events(context, run)
-    start_time, _ = extract_run_timestamps(context, run)
-    error_file = get_history_path(run, start_time) / "error_details.yaml"
+    error_events = get_error_events(context=context, run=run)
+    start_time, _ = extract_run_timestamps(context=context, run=run)
+    error_file = get_history_path(run=run, start_time=start_time) / "error_details.yaml"
 
     error_dict = {}
     for index, error in enumerate(error_events):

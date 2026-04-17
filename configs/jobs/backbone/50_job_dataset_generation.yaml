@@ -1,17 +1,24 @@
 ops:
   preprocess_dataset_op:
     config:
-      sub_folder: train
+      sub_folder: test
   load_test_references_op:
     config:
       file_extension: .csv
       filter_str: ""
+  load_mpfloop_reference_op:
+    config:
+      laboratory_run: true
+      mpfloop_filter_str: ""
+      mpfloop_file_extension: .csv
+      camera_filter_str: ""
+      camera_file_extension: .hdf5
   collect_sensor_files_op:
     config:
       file_extension: .hdf5
       filter_string: mux_config
-      start_time: 2025-08-22 00:00:00
-      stop_time: 2025-08-23 00:00:00
+      start_time: 2026-03-23 13:15:00
+      stop_time: 2026-03-23 13:45:00
 resources:
   dataset_pipeline_config:
     config:
@@ -19,7 +26,7 @@ resources:
       ascan_start: 5
       ascan_stop: 108
       batch_size: 10
-      dataset_name: backbone_dataset
+      dataset_name: backbone_dataset_local_data
       enable_temperature_correction: false
       latitude: 48.04951
       longitude: -103.42707
@@ -50,7 +57,7 @@ resources:
       subfolder: wf
   reference_output_storage:
     config:
-      separator_id: LCU_Foster_Separator_801
+      field_id: LCU_Foster_Separator_801
   set_configuration:
     config:
       save_as_sensor_config: false

@@ -83,7 +83,7 @@ class PytorchToOnnxExporter:
         model, test_input = self._move_to_cpu(model=model, test_input=test_input)
 
         buffer = io.BytesIO()
-        self._export_model_to_onnx(model, test_input, buffer)
+        self._export_model_to_onnx(model=model, test_input=test_input, onnx_path=buffer)
         buffer.seek(0)
         buffered = io.BufferedReader(buffer)
         validate_onnx_model(onnx_file=buffered, test_input=test_input, logger=logger)
@@ -116,8 +116,9 @@ class PytorchToOnnxExporter:
         except Exception as e:
             exception_msg = f"❌ Standard export strategy failed with exception: {e}"
             logger.error(exception_msg) if logger else print(exception_msg)
+            raise
         finally:
-            model, test_input = self._restore_device(model, test_input)
+            model, test_input = self._restore_device(model=model, test_input=test_input)
 
     def _move_to_cpu(
         self, model: torch.nn.Module, test_input: torch.Tensor

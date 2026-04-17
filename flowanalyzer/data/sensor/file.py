@@ -40,7 +40,7 @@ class EmatSensorDataFile(DataFile):
             storage: DataStorage instance the file belongs to.
             config_type: Type of configuration used for the data.
         """
-        super().__init__(filepath, storage)
+        super().__init__(filepath=filepath, storage=storage)
         self.config_type = config_type
         date_str, time_str = self.filename.rsplit("_", 3)[-3:-1]
         self.dt_timestamp = datetime.datetime.strptime(

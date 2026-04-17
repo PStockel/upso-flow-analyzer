@@ -78,7 +78,11 @@ def clean_emat_sensor_data(
                     f"({interpolation_type = })."
                 )
 
-                scan_data_cleaned = interpolate_nans(logger, scan_data_cleaned, interpolation_type)
+                scan_data_cleaned = interpolate_nans(
+                    logger=logger,
+                    scan_data=scan_data_cleaned,
+                    interpolation_type=interpolation_type,
+                )
 
             else:
                 logger.warning(

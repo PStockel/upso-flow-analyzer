@@ -31,8 +31,6 @@ from flowanalyzer.versioning.utils import load_config_from_run, load_parameters_
 class InconsistentConfigurationError(Exception):
     """Exception raised when there is an inconsistency in configuration."""
 
-    pass
-
 
 @op(
     required_resource_keys={"fp_preprocessing_config", "mlflow_resource"},
@@ -84,19 +82,19 @@ def transfer_preprocessing_configs_op(
             return fallback_getter()
 
     cleaning_config = load_config_or_fallback(
-        CleaningConfig,
-        preprocessing_config.get_cleaning_config,
-        "CleaningConfig",
+        config_class=CleaningConfig,
+        fallback_getter=preprocessing_config.get_cleaning_config,
+        config_name="CleaningConfig",
     )
     sampling_config = load_config_or_fallback(
-        SamplingConfig,
-        preprocessing_config.get_sampling_config,
-        "SamplingConfig",
+        config_class=SamplingConfig,
+        fallback_getter=preprocessing_config.get_sampling_config,
+        config_name="SamplingConfig",
     )
     loading_config = load_config_or_fallback(
-        LoadMeasurementsConfig,
-        preprocessing_config.get_load_measurements_config,
-        "LoadMeasurementsConfig",
+        config_class=LoadMeasurementsConfig,
+        fallback_getter=preprocessing_config.get_load_measurements_config,
+        config_name="LoadMeasurementsConfig",
     )
 
     return (

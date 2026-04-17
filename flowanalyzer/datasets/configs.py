@@ -34,9 +34,15 @@ class LoadDatasetConfig(Config):
 
 
 class DatasetPipelineConfig(PreprocessingConfig):
-    """Configuration for preprocessing EMAT sensor data files in Dataset pipeline."""
+    """Configuration for preprocessing EMAT sensor data files in Dataset pipeline.
+
+    When ``version`` is None (the default), the system automatically detects the latest
+    compatible version or creates a new version if the config is incompatible.
+    Set ``version`` to an explicit integer to target a specific dataset version.
+    """
 
     dataset_name: str = "backbone_dataset"
+    version: int | None = None
     enable_temperature_correction: bool = False
     latitude: float = 48.04951  # Default latitude (e.g., North dakota)
     longitude: float = -103.42707  # Default longitude (e.g., North dakota)
@@ -44,6 +50,10 @@ class DatasetPipelineConfig(PreprocessingConfig):
     def get_dataset_name(self) -> str:
         """Get the name of the dataset."""
         return self.dataset_name
+
+    def get_dataset_version(self) -> int | None:
+        """Get the version of the dataset. None means auto-detect/increment."""
+        return self.version
 
     def get_temperature_data_config(self) -> TemperatureDataConfig:
         """Configuration for loading temperature data."""
@@ -81,3 +91,13 @@ class DatasetGenerationConfig(Config):
     sensor_files: EmatSensorFilesConfig
     batch: BatchDatasetConfig
     test_references: TestReferenceConfig
+
+
+class MPFloopReferenceConfig(Config):
+    """Configuration for MPF loop data."""
+
+    laboratory_run: bool = True  # Flag whether current data acquisition was done on MPFloop
+    mpfloop_filter_str: str = ""
+    mpfloop_file_extension: str = ".csv"
+    camera_filter_str: str = ""
+    camera_file_extension: str = ".hdf5"

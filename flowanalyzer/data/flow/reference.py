@@ -1,15 +1,18 @@
 """This module contains functions to load reference data (raw and cleaned) from files."""
 
 import logging
+import os
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 from scipy import interpolate
 
+from flowanalyzer.constants import MPFLOOP_REFERENCE_ENCODING
 from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.datastorage.utils import STORAGE_ENV_VAR_BY_KEY
 from flowanalyzer.reference.core.constants import STANDARD_FLOWRATE_UNIT
 from flowanalyzer.reference.core.schema import (
     FLOWRATE_COLUMN,
@@ -19,7 +22,7 @@ from flowanalyzer.reference.core.schema import (
     UNIX_TIME_COLUMN,
     WELL_NAME_COLUMN,
 )
-from flowanalyzer.utils.filenames import Dirnames
+from flowanalyzer.utils.filenames import Dirnames, Filenames
 
 
 # TODO: Load data for single well
@@ -617,3 +620,170 @@ def interpolate_reference_data(
         ]
 
     return reference_flowdata
+
+
+def load_mpfloop_reference(
+    mpfloop_files: list[DataFile], start_time: str, stop_time: str
+) -> pl.DataFrame:
+    """
+    Load all available reference data from the mpflow loop Blob storage into pandas
+    dataframe. Then, the data frame is filtered for values from 'start_time' to 'end_time'.
+
+    Args:
+        mpfloop_files: List of DataFile objects where the mpfloop data is stored
+        start_time: Start time of measurement
+        stop_time: Stop time of measurement
+
+    Returns:
+        Dataframe object with mpfloop reference data
+    """
+
+    if not len(mpfloop_files):
+        return pl.DataFrame({"Time": []})
+
+    data_list = []
+    start_time = pl.to_datetime(start_time)
+    stop_time = pl.to_datetime(stop_time)
+
+    for mpfloop_file in mpfloop_files:
+        with mpfloop_file.get() as f:
+            data_list.append(pl.read_csv(f, encoding=MPFLOOP_REFERENCE_ENCODING))
+
+    full_data = pl.concat(data_list, ignore_index=True)
+
+    full_data["Time"] = pl.to_datetime(
+        full_data["Time"],
+        format="%Y-%m-%d %H:%M:%S.%f",
+        errors="coerce",
+    ).dt.tz_localize(None)
+
+    full_data = full_data.sort_values("Time", ascending=True, na_position="last").reset_index(
+        drop=True
+    )
+
+    mask = (full_data["Time"] >= pl.to_datetime(start_time).dt.tz_localize(None)) & (
+        full_data["Time"] <= pl.to_datetime(stop_time).dt.tz_localize(None)
+    )
+
+    return full_data.filter(mask).reset_index(drop=True)
+
+
+def load_camera_reference(
+    camera_files: list[DataFile], start_time: str, stop_time: str
+) -> pl.DataFrame:
+    """
+    Load the camera reference data that is stored in the 'camera_data_location'
+    and return pandas dataframe. The data frame is filtered for values from 'start_time'
+    to 'end_time'.
+
+    Args:
+        camera_files: List of DataFile objects where the camera data is stored
+        start_time: Start time of measurement
+        stop_time: Stop time of measurement
+
+    Returns:
+        Dataframe object with camera reference data
+    """
+
+    times = []
+    blobs = []
+    experiments = []
+    filenames = []
+    for camera_file in camera_files:
+        blobs.append(os.getenv(STORAGE_ENV_VAR_BY_KEY["reference_storage"]))
+        times.append(Path(camera_file.filename).stem.split("raw_file_")[1])
+        experiments.append(Path(camera_file.storage.base_path).parts[-1])
+        filenames.append(camera_file.filename)
+
+    full_data = pl.DataFrame(
+        {"Time": times, "Blobs": blobs, "Experiment": experiments, "Filename": filenames}
+    )
+
+    full_data["Time"] = pl.to_datetime(
+        full_data["Time"],
+        format="%Y_%m_%d_%H_%M_%S.%f",
+        errors="coerce",
+    ).dt.tz_localize(None)
+
+    full_data = full_data.sort_values("Time", ascending=True, na_position="last").reset_index(
+        drop=True
+    )
+
+    mask = (full_data["Time"] >= pl.to_datetime(start_time).dt.tz_localize(None)) & (
+        full_data["Time"] <= pl.to_datetime(stop_time).dt.tz_localize(None)
+    )
+
+    return full_data.filter(mask).reset_index(drop=True)
+
+
+def save_mpfloop_reference(
+    base_path: Path,
+    mpfloop_reference: pl.DataFrame,
+    sub_path: str | Path = "",
+    encoding="cp1252",
+    logger: logging.Logger | None = None,
+):
+    """
+    Saves the reference data from the mpflow loop to the dataset. If no
+    data has been saved, a new .csv file is created. Else, the data is
+    appended to the available .csv file.
+
+    Args:
+        base_path: Path object of DataStorage path.
+        sub_path (str | Path): Path suffix for saving files.
+        mpfloop_reference: DataFrame object with mpfloop data.
+        encoding: String with encoding type for 'to_csv' method of DataFrame
+        logger (logging.Logger): Logger for logging information.
+    """
+
+    file_path = Path(
+        *[
+            base_path,
+            sub_path,
+            "mpfloop_reference.csv",
+        ]
+    )
+
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+
+    write_header = not os.path.exists(file_path)
+    mpfloop_reference.to_csv(
+        file_path, index=False, mode="a", header=write_header, encoding=encoding
+    )
+
+    logger.info(f"Reference data saved to {file_path}.")
+
+
+def save_camera_reference(
+    base_path: Path,
+    camera_reference: pl.DataFrame,
+    sub_path: str | Path = "",
+    logger: logging.Logger | None = None,
+):
+    """
+    Saves the camera data from the mpflow loop to the dataset. If no
+    data has been saved, a new .csv file is created. Else, the data is
+    appended to the available .csv file. Note that only the paths of
+    each camera image is stored and not the image itself.
+
+    Args:
+        base_path: Path object of DataStorage path.
+        sub_path (str | Path): Path suffix for saving files.
+        camera_reference: DataFrame object with mpfloop data.
+        logger (logging.Logger): Logger for logging information.
+    """
+
+    file_path = Path(
+        *[
+            base_path,
+            sub_path,
+            Filenames.camera_references,
+        ]
+    )
+
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+
+    write_header = not os.path.exists(file_path)
+    camera_reference.to_csv(file_path, index=False, mode="a", header=write_header)
+
+    logger.info(f"Camera data saved to {file_path}.")

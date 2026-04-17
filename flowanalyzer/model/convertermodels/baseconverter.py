@@ -89,7 +89,7 @@ class BaseConverterModel(torch.nn.Module, VersionedModel, ABC):
             loaded_model_instance = mlflow.pytorch.load_model(
                 f"models:/{registered_model_name}/{version}", map_location=device
             )
-            model_version = get_model_version(registered_model_name, version)
+            model_version = get_model_version(model_name=registered_model_name, version=version)
             loaded_model_instance.version = model_version.version
             loaded_model_instance.run_id = model_version.run_id
         else:

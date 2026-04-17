@@ -7,7 +7,7 @@ This job fits normalization parameters for a fingerprint model on new EMAT senso
 **Job Dependencies:**
 Before running this job, ensure the following prerequisites are met:
 
-- A pretrained backbone model must be registered in MLflow (produced by `52_job_register_pretrained_backbone`).
+- A trained or pretrained backbone model must be registered in MLflow (produced by `51_job_backbone_training` or `52_job_register_pretrained_backbone`).
 - Raw EMAT sensor data files must be available in the configured `emat_input_storage`.
 
 ______________________________________________________________________

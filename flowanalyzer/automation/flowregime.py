@@ -1,5 +1,5 @@
 """
-Function for triggering fingerprint pipelines/jobs from a sensor
+Function for triggering flowfeature pipelines/jobs from a sensor
 (train and inference)
 """
 

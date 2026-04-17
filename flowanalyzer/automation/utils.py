@@ -345,7 +345,6 @@ def get_oldest_unprocessed_period(
         return None, None
 
     oldest_unprocessed_hour_start = sorted(list(unprocessed_hours))[0]
-    oldest_unprocessed_hour_stop = oldest_unprocessed_hour_start + datetime.timedelta(hours=1)
     oldest_unprocessed_hour_stop = oldest_unprocessed_hour_start + datetime.timedelta(
         seconds=timedelta_seconds
     )
@@ -400,7 +399,7 @@ def get_processed_timestamps(
         )
     except FileNotFoundError:
         logger.warning(f"Processed timestamps file not found | file_path={processed_file_path}")
-        processed_timestamps_utc = {"default": []}
+        processed_timestamps_utc = []
 
     except KeyError:
         logger.warning(

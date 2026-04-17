@@ -13,7 +13,7 @@ from flowanalyzer.resources import (
 )
 
 # Resource definitions for execute_in_process
-sensor_ops_resources = {
+sensor_op_test_resources = {
     "output_storage": output_storage,
     "configuration_storage": configuration_storage,
     "empty_processed": empty_processed,
@@ -21,13 +21,13 @@ sensor_ops_resources = {
 }
 
 
-@job(resource_defs=sensor_ops_resources)
+@job(resource_defs=sensor_op_test_resources)
 def job_empty_processed_for_test():
     """Minimal test job for empty_processed_files_op."""
     empty_processed_files_op()
 
 
-@job(resource_defs=sensor_ops_resources)
+@job(resource_defs=sensor_op_test_resources)
 def job_save_configuration_for_test():
     """Minimal test job for save_sensor_configuration_op."""
     save_sensor_configuration_op()

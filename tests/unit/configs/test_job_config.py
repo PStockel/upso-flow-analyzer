@@ -48,15 +48,11 @@ yaml.SafeLoader.add_constructor("tag:yaml.org,2002:timestamp", no_timestamp_cons
         # Reference
         (
             Jobnames.preprocess_process_data,
-            "configs/jobs/reference/10_job_preprocess_process_data.yaml",
+            "configs/jobs/reference/10_job_preprocess_field_process_data.yaml",
         ),
         (
             Jobnames.preprocess_welltest,
             "configs/jobs/reference/11_job_preprocess_welltest.yaml",
-        ),
-        (
-            Jobnames.generate_welltest,
-            "configs/jobs/reference/12_job_generate_welltest_from_process_data.yaml",
         ),
         # Flowregime
         (Jobnames.datahandler_emulation, "configs/jobs/features/60_job_datahandler_emulation.yaml"),

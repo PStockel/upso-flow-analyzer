@@ -107,10 +107,12 @@ def _handle_file_uri(uri_path: str) -> str:
     Returns:
         str: The local file path.
     """
-    if uri_path.startswith("file:"):
-        local_path = uri_path[5:]  # Remove "file:" prefix
-    elif uri_path.startswith("file://"):
+    if uri_path.startswith("file://"):
         local_path = uri_path[7:]  # Remove "file://" prefix
+    elif uri_path.startswith("file:"):
+        local_path = uri_path[5:]  # Remove "file:" prefix
+    else:
+        local_path = uri_path
     return local_path
 
 
@@ -223,17 +225,17 @@ def _setup_azure_blob_storage(  # noqa PLR0912, C901
                 blob_path=blob_path,
             )
             return AzureBlobDataStorage(config=config)
-        except ImportError:
+        except ImportError as error:
             raise ImportError(
                 "The 'azure-identity' package must be installed to use Azure AD "
                 "authentication for Azure Blob Storage."
-            )
-    except ValueError as e:
+            ) from error
+    except ValueError as error:
         raise ValueError(
             f"Invalid Azure Blob Storage path format: az://{container_name}/{blob_path}. Expected "
-            f"'az://<container-name>/<blob-path>'. {e}"
-        )
-    except ImportError:
+            f"'az://<container-name>/<blob-path>'. {error}"
+        ) from error
+    except ImportError as error:
         raise ImportError(
             "The 'azure-storage-blob' package must be installed to use Azure Blob Storage."
-        )
+        ) from error

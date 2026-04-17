@@ -53,6 +53,13 @@ class DatasetStorageConfig(ResourceConfig):
     dataset_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["dataset_storage"])
 
 
+class CameraReferenceStorageConfig(ResourceConfig):
+    """Configuration for camera storage."""
+
+    reference_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["reference_storage"])
+    experiment_id: str = "test_data"
+
+
 class EmatInputStorageConfig(ResourceConfig):
     """Configuration for input data storage."""
 
@@ -82,7 +89,13 @@ class OutputStorageConfig(ResourceConfig):
 class OutputDeltaLakeStorageConfig(ResourceConfig):
     """Configuration for output data storage."""
 
-    output_base_path: str = os.getenv("OUTPUT_DELTA_LAKE_LOCATION")
+    output_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["output_delta_lake_storage"])
+
+
+class MpfloopReferenceStorageConfig(ResourceConfig):
+    """Configuration for mpfloop reference data storage."""
+
+    reference_base_path: str = os.getenv(STORAGE_ENV_VAR_BY_KEY["reference_storage"])
 
 
 class ReferenceStorageConfig(ResourceConfig):
@@ -109,21 +122,21 @@ class ExportStorageConfig(ResourceConfig):
 
 @resource(config_schema=SetJobConfigurationConfig.to_config_schema())
 def set_configuration(context: InitResourceContext) -> bool:
-    """Asset to create a data storage instance pointing to the input data path."""
+    """Resource to provide the save_as_sensor_config flag."""
     config = SetJobConfigurationConfig.from_context(context)
     return config.save_as_sensor_config
 
 
 @resource(config_schema=EmptyProcessedConfig.to_config_schema())
 def empty_processed(context: InitResourceContext) -> bool:
-    """Asset to create a data storage instance pointing to the input data path."""
+    """Resource to provide the empty_processed flag."""
     config = EmptyProcessedConfig.from_context(context)
     return config.empty_processed
 
 
 @resource(config_schema=ConfigurationStorageConfig.to_config_schema())
 def configuration_storage(context: InitResourceContext) -> DataStorage:
-    """Asset to create a data storage instance pointing to the configuration data path."""
+    """Resource to create a data storage instance pointing to the configuration data path."""
     config = ConfigurationStorageConfig.from_context(context)
     data_path = get_joined_path(config.input_base_path, [Dirnames.sensor_configurations])
     storage = create_data_storage(data_path)
@@ -132,7 +145,7 @@ def configuration_storage(context: InitResourceContext) -> DataStorage:
 
 @resource(config_schema=EmatInputStorageConfig.to_config_schema())
 def emat_input_storage(context: InitResourceContext) -> DataStorage:
-    """Asset to create a data storage instance pointing to the input data path."""
+    """Resource to create a data storage instance pointing to the input data path."""
     config = EmatInputStorageConfig.from_context(context)
     data_path = get_joined_path(
         config.input_base_path,
@@ -146,7 +159,7 @@ def emat_input_storage(context: InitResourceContext) -> DataStorage:
 
 @resource(config_schema=DatahandlerInputStorageConfig.to_config_schema())
 def datahandler_input_storage(context: InitResourceContext) -> DataStorage:
-    """Asset to create a data storage instance pointing to the input data path."""
+    """Resource to create a data storage instance pointing to the input data path."""
     config = DatahandlerInputStorageConfig.from_context(context)
     data_path = get_joined_path(
         config.input_base_path,
@@ -163,7 +176,7 @@ def datahandler_input_storage(context: InitResourceContext) -> DataStorage:
 
 @resource(config_schema=OutputStorageConfig.to_config_schema())
 def output_storage(context: InitResourceContext) -> DataStorage:
-    """Asset to create a data storage instance pointing to the output data path."""
+    """Resource to create a data storage instance pointing to the output data path."""
     config = OutputStorageConfig.from_context(context)
     data_path = get_joined_path(config.output_base_path, [config.sensor_id, config.experiment_id])
     storage = create_data_storage(data_path)
@@ -172,7 +185,7 @@ def output_storage(context: InitResourceContext) -> DataStorage:
 
 @resource(config_schema=OutputDeltaLakeStorageConfig.to_config_schema())
 def output_delta_lake_storage(context: InitResourceContext) -> DataStorage:
-    """Asset to create a data storage instance pointing to the output delta lake data path."""
+    """Resource to create a data storage instance pointing to the output delta lake data path."""
     config = OutputDeltaLakeStorageConfig.from_context(context)
     data_path = config.output_base_path
     storage = create_data_storage(data_path)
@@ -181,16 +194,25 @@ def output_delta_lake_storage(context: InitResourceContext) -> DataStorage:
 
 @resource(config_schema=ReferenceStorageConfig.to_config_schema())
 def reference_storage(context: InitResourceContext) -> DataStorage:
-    """Asset to create a data storage instance pointing to the reference data path."""
+    """Resource to create a data storage instance pointing to the reference data path."""
     config = ReferenceStorageConfig.from_context(context)
     data_path = get_joined_path(config.reference_base_path, [config.field_id, config.subfolder])
     storage = create_data_storage(data_path, account_name=config.account_name)
     return storage
 
 
+@resource(config_schema=MpfloopReferenceStorageConfig.to_config_schema())
+def mpfloop_storage(context: InitResourceContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the mpfloop reference data path."""
+    config = MpfloopReferenceStorageConfig.from_context(context)
+    data_path = get_joined_path(config.reference_base_path, [Dirnames.mpfloop_subdir])
+    storage = create_data_storage(data_path)
+    return storage
+
+
 @resource(config_schema=ReferenceOutputStorageConfig.to_config_schema())
 def reference_output_storage(context: InitResourceContext) -> DataStorage:
-    """Asset to create a data storage instance pointing to the reference output data path."""
+    """Resource to create a data storage instance pointing to the reference output data path."""
     config = ReferenceOutputStorageConfig.from_context(context)
     data_path = get_joined_path(
         config.reference_out_base_path,
@@ -204,15 +226,26 @@ def reference_output_storage(context: InitResourceContext) -> DataStorage:
 
 @resource(config_schema=DatasetStorageConfig.to_config_schema())
 def dataset_storage(context: InitResourceContext) -> DataStorage:
-    """Asset to create a data storage instance pointing to the dataset data path."""
+    """Resource to create a data storage instance pointing to the dataset data path."""
     config = DatasetStorageConfig.from_context(context)
     storage = create_data_storage(config.dataset_base_path)
     return storage
 
 
+@resource(config_schema=CameraReferenceStorageConfig.to_config_schema())
+def camera_storage(context: InitResourceContext) -> DataStorage:
+    """Asset to create a data storage instance pointing to the camera reference data path."""
+    config = CameraReferenceStorageConfig.from_context(context)
+    data_path = get_joined_path(
+        config.reference_base_path, [Dirnames.camera_subdir, config.experiment_id]
+    )
+    storage = create_data_storage(data_path)
+    return storage
+
+
 @resource(config_schema=ExportStorageConfig.to_config_schema())
 def export_storage(context: InitResourceContext) -> DataStorage:
-    """Asset to create a data storage instance pointing to the export data path."""
+    """Resource to create a data storage instance pointing to the export data path."""
     config = ExportStorageConfig.from_context(context)
     storage = create_data_storage(config.export_base_path)
     return storage

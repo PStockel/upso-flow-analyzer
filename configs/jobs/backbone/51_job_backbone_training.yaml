@@ -2,30 +2,37 @@ ops:
   evaluate_backbone_model_op:
     config:
       test_sampling: 1.0
-  load_datasets_metadata_op:
+  load_dataset_metadata_op:
     config:
-      name: backbone_dataset
+      name: backbone_dataset_local_data
       version: 0
   train_backbone_model_op:
     config:
-      batch_size: 32
-      epochs: 50
-      learning_rate: 0.001
       model_name: bb-ematresnet
       model_params:
         base_channels: 64
-        beta: 0.0002
         blocks_per_stage: 1
         embedding_size: 256
         input_channels: 32
         input_size:
         - 128
         - 103
-        momentum: 0.9
         num_stages: 3
-        orthogonality_loss_scaling: 0.1
         output_channels: 32
+      training_params:
+        epochs: 25
+        learning_rate: 0.001
+        batch_size: 32
+        beta: 0.0002
         reconstruction_loss_scaling: 1.0
+        orthogonality_loss_scaling: 0.1
+        momentum: 0.9
         weight_decay: 0.0001
+        scheduler_type: identity
+        scheduler_step_size: 3
+        scheduler_gamma: 0.1
+        scheduler_last_epoch: -1
+        patience: 5
       train_sampling: 1.0
       val_sampling: 1.0
+      

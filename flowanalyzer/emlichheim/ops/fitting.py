@@ -1,7 +1,5 @@
 """Ops for fitting Emlichheim noise cleaning models."""
 
-from dagster._core.errors import DagsterInvalidPropertyError
-
 from dagster import OpExecutionContext, op
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.emlichheim.core.doppler_evaluation import (
@@ -14,9 +12,10 @@ from flowanalyzer.model.registry import add_description_to_run
 from flowanalyzer.model.utils import get_model_from_class, set_model_name_tag
 from flowanalyzer.model.versioning import log_abstract_model, log_dagster_run_config
 from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
+from flowanalyzer.utils.mlflowutils import get_mlflow_run_id_from_context
 
 
-@op(required_resource_keys={"set_configuration"})
+@op(required_resource_keys={"mlflow_resource", "set_configuration"})
 def fit_noise_cleaning_model_op(
     context: OpExecutionContext,
     sensor_files: list[EmatSensorDataFile],
@@ -69,9 +68,7 @@ def fit_noise_cleaning_model_op(
 
     for sensor_file in sensor_files[:max_file_num]:
         doppler_states_all_files.extend(
-            read_doppler_signals_from_hdf5(
-                sensor_file=sensor_file, swap_sensors=True, logger=context.log
-            )
+            read_doppler_signals_from_hdf5(sensor_file=sensor_file, logger=context.log)
         )
 
     noise_cleaning_model.fit(doppler_states=doppler_states_all_files)
@@ -105,14 +102,14 @@ def log_noise_cleaning_model_op(
 
     try:
         job_name = context.job_name
-    except DagsterInvalidPropertyError:
+    except Exception:
         job_name = ""
 
-    dagster_run_id = context.dagster_run.run_id
-    mlflow_run_id = context.resources.mlflow_resource.mlflow_run_id
     run_config = get_run_config(context)
-
     log_dagster_run_config(config=run_config)
+
+    dagster_run_id = context.dagster_run.run_id
+    mlflow_run_id = get_mlflow_run_id_from_context(context)
 
     set_model_name_tag(
         job_name=job_name,

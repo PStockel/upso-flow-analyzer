@@ -22,11 +22,10 @@ def test_univariate_basic_detection():
     series = np.concatenate([x1, x2])
     timestamps = np.arange(n, dtype=float)
 
-    params = DetectionParams(ks_window=10, ks_alpha=0.1, min_size=10, penalty=6.0)
+    params = DetectionParams(ks_window=10, ks_alpha=0.1, min_size=10, penalty=6.0, model="l2")
     selected, candidates = change_point_detection(
         series,
         timestamps=timestamps,
-        model="l2",
         detect_params=params,
     )
 
@@ -50,11 +49,10 @@ def test_univariate_records_input_with_timestamps():
     )
     timestamps = np.arange(n, dtype=float)
 
-    params = DetectionParams(ks_window=8, ks_alpha=0.1, min_size=8, penalty=5.0)
+    params = DetectionParams(ks_window=8, ks_alpha=0.1, min_size=8, penalty=5.0, model="l2")
     selected, candidates = change_point_detection(
         vals,
         timestamps=timestamps,
-        model="l2",
         detect_params=params,
     )
 
@@ -82,11 +80,11 @@ def test_univariate_min_distance_separation():
         min_size=7,
         penalty=6.0,
         min_distance=15,
+        model="l2",
     )
     selected, candidates = change_point_detection(
         x,
         timestamps=timestamps,
-        model="l2",
         detect_params=params,
     )
 
@@ -110,11 +108,10 @@ def test_multivariate_basic_detection():
     x = np.vstack([x1, x2])
     timestamps = np.arange(n, dtype=float)
 
-    params = DetectionParams(ks_window=10, ks_alpha=0.1, min_size=10, penalty=6.0)
+    params = DetectionParams(ks_window=10, ks_alpha=0.1, min_size=10, penalty=6.0, model="l2")
     selected, candidates = change_point_detection(
         x,
         timestamps=timestamps,
-        model="l2",
         detect_params=params,
     )
 
@@ -148,7 +145,7 @@ def test_return_all_flag():
     series = np.concatenate([x1, x2])
     timestamps = np.arange(n, dtype=float)
 
-    params = DetectionParams(ks_window=8, min_size=8, penalty=5.5, return_all=True)
+    params = DetectionParams(ks_window=8, min_size=8, penalty=5.5, return_all=True, model="l2")
     selected, candidates = change_point_detection(
         series,
         timestamps=timestamps,
@@ -169,16 +166,14 @@ def test_multivariate_feature_label_passthrough():
     x = np.vstack([x1, x2])
     timestamps = np.arange(n, dtype=float)
 
-    params = DetectionParams(ks_window=8, ks_alpha=0.2, min_size=8, penalty=5.0)
+    params = DetectionParams(ks_window=8, ks_alpha=0.2, min_size=8, penalty=5.0, model="l2")
     selected, candidates = change_point_detection(
         x,
         timestamps=timestamps,
-        model="l2",
         detect_params=params,
     )
 
     assert candidates, "Expected multivariate candidates"
-    # Records should only carry index and optionally timestamp
     assert all(set(r.keys()) <= {"index", "timestamp"} for r in selected)
     assert all(set(r.keys()) <= {"index", "timestamp"} for r in candidates)
 
@@ -193,7 +188,7 @@ def test_change_point_detection_2d_returns_feature_indices():
     x = np.vstack([x1, x2])
     ts = np.arange(n, dtype=float)
 
-    params = DetectionParams(ks_window=8, ks_alpha=0.1, min_size=8, penalty=5.0)
+    params = DetectionParams(ks_window=8, ks_alpha=0.1, min_size=8, penalty=5.0, model="l2")
     selected, _ = change_point_detection(x, timestamps=ts, detect_params=params)
     assert selected, "Expected selected change points for clear multivariate change"
     assert all(set(r.keys()) <= {"index", "timestamp"} for r in selected)
@@ -212,10 +207,159 @@ def test_change_point_detection_3d_returns_matrix_row_col_indices():
     arr = np.vstack([base1, base2])
     ts = np.arange(n, dtype=float)
 
-    params = DetectionParams(ks_window=8, ks_alpha=0.1, min_size=8, penalty=5.0)
+    params = DetectionParams(ks_window=8, ks_alpha=0.1, min_size=8, penalty=5.0, model="l2")
     selected, _ = change_point_detection(arr, timestamps=ts, detect_params=params)
     assert selected, "Expected selected change points for clear 3D change"
     assert all(set(r.keys()) <= {"index", "timestamp"} for r in selected)
     idxs = [r["index"] for r in selected]
     nearest = _nearest_index(idxs, change_at)
     assert nearest is not None and abs(nearest - change_at) <= 12
+
+
+def test_timestamp_maxdiff_threshold_does_not_throw():
+    """Test that timestamp_maxdiff_threshold segmentation runs without error."""
+    np.random.seed(20)
+    n = 200
+    series = np.random.normal(0.0, 1.0, size=n)
+    # Introduce a large time gap at index 100
+    timestamps = np.concatenate([np.arange(100, dtype=float), np.arange(100, dtype=float) + 500.0])
+
+    params = DetectionParams(
+        ks_window=8,
+        ks_alpha=0.1,
+        min_size=8,
+        penalty=5.0,
+        model="l2",
+        timestamp_maxdiff_threshold=50.0,
+    )
+    selected, candidates = change_point_detection(
+        series, timestamps=timestamps, detect_params=params
+    )
+
+    assert isinstance(selected, list)
+    assert isinstance(candidates, list)
+
+
+def test_timestamp_maxdiff_threshold_produces_candidate_at_gap():
+    """Test that a large time gap injects a candidate at the gap boundary."""
+    np.random.seed(21)
+    gap_index = 80
+    n1, n2 = gap_index, 80
+
+    x1 = np.random.normal(0.0, 0.5, size=n1)
+    x2 = np.random.normal(3.0, 0.5, size=n2)
+    series = np.concatenate([x1, x2])
+
+    ts1 = np.arange(n1, dtype=float)
+    ts2 = np.arange(n2, dtype=float) + 1000.0
+    timestamps = np.concatenate([ts1, ts2])
+
+    params = DetectionParams(
+        ks_window=8,
+        ks_alpha=0.2,
+        min_size=8,
+        penalty=5.0,
+        model="l2",
+        timestamp_maxdiff_threshold=100.0,
+    )
+    selected, candidates = change_point_detection(
+        series, timestamps=timestamps, detect_params=params
+    )
+
+    assert candidates, "Expected at least one candidate at the gap boundary"
+    idxs = [r["index"] for r in candidates]
+    nearest = _nearest_index(idxs, gap_index)
+    assert nearest is not None and abs(nearest - gap_index) <= 5, (
+        f"Expected a candidate near index {gap_index}, nearest was {nearest}"
+    )
+    assert selected, "Expected at least one selected change point at the gap"
+
+
+def test_timestamp_maxdiff_threshold_multivariate_gap():
+    """Test gap segmentation works for multivariate input."""
+    np.random.seed(22)
+    gap_index = 60
+    n1, n2 = gap_index, 60
+    d = 3
+
+    x1 = np.random.normal(0.0, 0.5, size=(n1, d))
+    x2 = np.random.normal(2.5, 0.5, size=(n2, d))
+    x = np.vstack([x1, x2])
+
+    ts1 = np.arange(n1, dtype=float)
+    ts2 = np.arange(n2, dtype=float) + 2000.0
+    timestamps = np.concatenate([ts1, ts2])
+
+    params = DetectionParams(
+        ks_window=8,
+        ks_alpha=0.2,
+        min_size=8,
+        penalty=5.0,
+        model="l2",
+        timestamp_maxdiff_threshold=100.0,
+    )
+    _selected, candidates = change_point_detection(x, timestamps=timestamps, detect_params=params)
+
+    assert candidates, "Expected candidates for multivariate gap segmentation"
+    idxs = [r["index"] for r in candidates]
+    nearest = _nearest_index(idxs, gap_index)
+    assert nearest is not None and abs(nearest - gap_index) <= 5
+
+
+def test_timestamp_maxdiff_threshold_no_gap_present():
+    """Test that when no gap exceeds the threshold, behavior matches normal detection."""
+    np.random.seed(23)
+    n = 160
+    change_at = 80
+    x1 = np.random.normal(0.0, 0.5, size=change_at)
+    x2 = np.random.normal(2.5, 0.5, size=n - change_at)
+    series = np.concatenate([x1, x2])
+    timestamps = np.arange(n, dtype=float)
+
+    params = DetectionParams(
+        ks_window=8,
+        ks_alpha=0.1,
+        min_size=8,
+        penalty=5.0,
+        model="l2",
+        timestamp_maxdiff_threshold=50.0,
+    )
+    _selected, candidates = change_point_detection(
+        series, timestamps=timestamps, detect_params=params
+    )
+
+    assert candidates, "Expected candidates from PELT even without gaps"
+    idxs = [r["index"] for r in candidates]
+    nearest = _nearest_index(idxs, change_at)
+    assert nearest is not None and abs(nearest - change_at) <= 12
+
+
+def test_timestamp_maxdiff_threshold_small_segment_skipped():
+    """Test that segments smaller than MIN_SAMPLES are skipped during gap segmentation."""
+    np.random.seed(24)
+    n1 = 2
+    n2 = 100
+    series = np.concatenate(
+        [
+            np.random.normal(0.0, 0.5, size=n1),
+            np.random.normal(2.0, 0.5, size=n2),
+        ]
+    )
+    ts1 = np.arange(n1, dtype=float)
+    ts2 = np.arange(n2, dtype=float) + 500.0
+    timestamps = np.concatenate([ts1, ts2])
+
+    params = DetectionParams(
+        ks_window=8,
+        ks_alpha=0.2,
+        min_size=8,
+        penalty=5.0,
+        model="l2",
+        timestamp_maxdiff_threshold=50.0,
+    )
+    selected, candidates = change_point_detection(
+        series, timestamps=timestamps, detect_params=params
+    )
+
+    assert isinstance(selected, list)
+    assert isinstance(candidates, list)

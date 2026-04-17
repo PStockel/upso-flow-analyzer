@@ -148,7 +148,7 @@ def reconstruct_bscans_op(
             context.log.info(f"Processing embedding {i + 1}/{len(torch_embeddings)}")
 
         inputs = {input_names[0]: embedding}
-        outputs = run_onnx_inference(ort_session, inputs)
+        outputs = run_onnx_inference(session=ort_session, inputs=inputs)
         reconstructed_bscans.append(outputs[0])
 
     reconstructed_bscans = np.squeeze(np.array(reconstructed_bscans))

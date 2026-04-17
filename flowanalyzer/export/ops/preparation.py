@@ -8,7 +8,7 @@ from dagster import OpExecutionContext, Out, Output, op
 from flowanalyzer.data.configs import CleaningConfig, LoadMeasurementsConfig, SamplingConfig
 from flowanalyzer.data.sensor.bscan import BScan, load_bscans_from_file_list
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
-from flowanalyzer.datasets.ops.utils import get_batch_list
+from flowanalyzer.datasets.core.utils import get_batch_list
 from flowanalyzer.export.configs import ExportConfig
 from flowanalyzer.fingerprint.configs import FingerprintProcessingConfig
 from flowanalyzer.fingerprint.core.cleaning import clean_emat_sensor_data
@@ -187,7 +187,7 @@ def prepare_channeled_bscans_op(
         cleaned=False,
     )
 
-    batch_list = get_batch_list(sensor_files, batch_size)
+    batch_list = get_batch_list(items=sensor_files, batch_size=batch_size)
 
     bscans_channeled = []
     for batch_index, batch_files in enumerate(batch_list):

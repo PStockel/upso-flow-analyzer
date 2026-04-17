@@ -59,6 +59,7 @@ def check_batch_size_for_bscan(
         int: The adjusted batch size.
     """
 
+    bscans = []
     for sensor_file in sensor_files:
         try:
             bscans = load_bscans_from_file_list(
@@ -69,9 +70,12 @@ def check_batch_size_for_bscan(
             if len(bscans) > 0:
                 break
         except Exception as e:
-            logger.warning(f"Could not load bscans from file {sensor_file.filename}: {e}")
+            if logger:
+                logger.warning(f"Could not load bscans from file {sensor_file.filename}: {e}")
             continue
 
+    if len(bscans) == 0:
+        raise ValueError("No bscans could be loaded from the provided sensor files.")
     bscan_memory = (
         int(np.prod(bscans[0].scan_data.shape))  # bscan shape
         * np.dtype(bscans[0].scan_data.dtype).itemsize
@@ -80,15 +84,18 @@ def check_batch_size_for_bscan(
         bscan_memory=bscan_memory,
         device_type=device_type,
     )
-    logger.info(f"Maximum batch size for current configuration: {max_batch_size}")
+    if logger:
+        logger.info(f"Maximum batch size for current configuration: {max_batch_size}")
     batch_size = min(
         batch_size_in,
         max_batch_size,
     )
     if batch_size < batch_size_in:
-        logger.warning(
-            f"Reducing batch size from {batch_size_in} to {batch_size} due to memory constraints.",
-        )
+        if logger:
+            logger.warning(
+                f"Reducing batch size from {batch_size_in} to {batch_size} "
+                "due to memory constraints.",
+            )
     return batch_size
 
 
@@ -128,7 +135,8 @@ def check_batch_size_for_file(
             if len(bscans) > 0:
                 break
         except Exception as e:
-            logger.warning(f"Could not load bscans from file {sensor_file.filename}: {e}")
+            if logger:
+                logger.warning(f"Could not load bscans from file {sensor_file.filename}: {e}")
             continue
 
     if len(bscans) == 0:
@@ -142,13 +150,16 @@ def check_batch_size_for_file(
         bscan_memory=bscan_memory,
         device_type=device_type,
     )
-    logger.info(f"Maximum batch size for current configuration: {max_batch_size}")
+    if logger:
+        logger.info(f"Maximum batch size for current configuration: {max_batch_size}")
     batch_size = min(
         batch_size_in,
         max_batch_size,
     )
     if batch_size < batch_size_in:
-        logger.warning(
-            f"Reducing batch size from {batch_size_in} to {batch_size} due to memory constraints.",
-        )
+        if logger:
+            logger.warning(
+                f"Reducing batch size from {batch_size_in} to {batch_size} "
+                "due to memory constraints.",
+            )
     return batch_size

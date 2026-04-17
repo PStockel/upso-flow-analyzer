@@ -9,11 +9,12 @@ from pathlib import Path
 
 import h5py
 import numpy as np
+import pandas as pd
 import torch
 from torch.utils.data import Dataset, Sampler
 
 from flowanalyzer.data.sensor.file import EmatSensorDataFile, UnknownStateError
-from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata
+from flowanalyzer.datasets.core.datasetmetadata import DatasetMetadata
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.schema import Measurements
 
@@ -460,6 +461,8 @@ class BscanDataset(Dataset):
     bscan_list: list[BScanInfo]
     shuffle: bool
     measurements_to_load: list[str]
+    mpfloop_reference: pd.DataFrame | None
+    camera_reference: pd.DataFrame | None
 
     def __init__(
         self,
@@ -467,8 +470,22 @@ class BscanDataset(Dataset):
         measurements_to_load: list[str],
         shuffle: bool = False,
         dataset_metadata: DatasetMetadata | None = None,
+        mpfloop_reference: pd.DataFrame | None = None,
+        camera_reference: pd.DataFrame | None = None,
     ):
-        """Initialize the BscanDataset."""
+        """
+        Initialize the BscanDataset.
+
+        Args:
+            files: List of EmatSensorDataFile objects
+            measurements_to_load: List of string identifier of measurements
+                to load
+            shuffle: Flag whether the data must be shuffled.
+            dataset_metadata: Metadata of dataset
+            mpfloop_reference: DataFrame with reference data from MPF loop (can be None)
+            camera_reference: DataFrame with camera data from MPF loop (can be None)
+        """
+
         self.dataset_metadata = dataset_metadata
         self.bscan_list = get_all_bscans_of_files(emat_sensor_files=files)
         self.shuffle = shuffle
@@ -476,8 +493,27 @@ class BscanDataset(Dataset):
             random.shuffle(self.bscan_list)
         self.measurements_to_load = measurements_to_load
 
+        self.mpfloop_reference = mpfloop_reference
+        if self.mpfloop_reference is not None:
+            self.mpfloop_reference = self.mpfloop_reference.set_index("Time").sort_index()
+
+        self.camera_reference = camera_reference
+        if self.camera_reference is not None:
+            self.camera_reference = self.camera_reference.set_index("Time").sort_index()
+
     def __getitem__(self, idx):
-        """Return BScans from the dataset."""
+        """
+        Return BScans from the dataset. If available, also MPF loop and/or camera reference
+        data is returned. Else, both are 'None'.
+
+        Args:
+            idx: Index of item that must be returned.
+
+        Returns:
+            Tuple of Bscans, MPF loop reference (can be 'None'),
+                and camera reference (can be 'None')
+
+        """
         bscan_info = self.bscan_list[idx]
         loaded_bscan = load_cleaned_bscans_from_file(
             sensor_file=bscan_info.file,
@@ -485,11 +521,82 @@ class BscanDataset(Dataset):
             bscans_to_load=[bscan_info.index],
         )
 
-        return loaded_bscan[0]
+        loaded_mpfloop_reference = (
+            self.load_mpfloop_reference(bscan_info=bscan_info)
+            if (self.mpfloop_reference is not None)
+            else None
+        )
+
+        loaded_camera_reference = (
+            self.load_camera_reference(bscan_info=bscan_info)
+            if (self.camera_reference is not None)
+            else None
+        )
+
+        return loaded_bscan[0], loaded_mpfloop_reference, loaded_camera_reference
 
     def __len__(self):
         """Return the number of BScans in the dataset."""
         return len(self.bscan_list)
+
+    def load_mpfloop_reference(self, bscan_info: BScanInfo) -> dict[str, pd.DataFrame | None]:
+        """
+        Load the MPF loop reference that corresponds to the current Bscan. The
+        reference data is interpolated to fit the target timestamp from
+        the 'bscan_info' instance.
+
+        Args:
+            bscan_info: Object containing information of current Bscan
+
+        Returns:
+            Dictionary of reference data from MPF loop. If no reference data is present,
+                'None' is returned.
+        """
+
+        if self.mpfloop_reference is not None:
+            target_ts = pd.Timestamp(bscan_info.file.dt_timestamp)
+            target_ts = target_ts.tz_localize(self.mpfloop_reference.index.tz)
+
+            row = (
+                self.mpfloop_reference.reindex(self.mpfloop_reference.index.union([target_ts]))
+                .sort_index()
+                .select_dtypes(include="number")
+                .interpolate(method="time")
+                .loc[target_ts]
+            )
+
+            row_dict = row.to_dict()
+        else:
+            row_dict = {"default", None}
+
+        return row_dict
+
+    def load_camera_reference(self, bscan_info: BScanInfo) -> pd.DataFrame | None:
+        """
+        Load the camera reference that corresponds to the current Bscan by
+        selecting the closest timestamp compared to target timestamp from
+        the 'bscan_info' instance.
+
+        Args:
+            bscan_info: Object containing information of current Bscan
+
+        Returns:
+            List of file paths to camera data. If no camera data is present,
+                'None' is returned.
+        """
+
+        if self.camera_reference is not None:
+            target_ts = pd.to_datetime(bscan_info.file.dt_timestamp)
+            target_ts = target_ts.tz_localize(self.camera_reference.index.tz)
+
+            time_difference = self.camera_reference.index - target_ts
+            nearest_idx = np.argmin(np.abs(time_difference.values))
+            closest_value = self.camera_reference.iloc[nearest_idx].to_dict()
+
+        else:
+            closest_value = None
+
+        return closest_value
 
 
 class BscanSampler(Sampler):

@@ -40,12 +40,14 @@ from flowanalyzer.reference.jobs import (
 )
 from flowanalyzer.resources import (
     MlflowTrackingWithRunName,
+    camera_storage,
     configuration_storage,
     datahandler_input_storage,
     dataset_storage,
     emat_input_storage,
     empty_processed,
     export_storage,
+    mpfloop_storage,
     output_delta_lake_storage,
     output_storage,
     reference_output_storage,
@@ -87,6 +89,8 @@ def get_resources():
         "reference_storage": reference_storage,
         "reference_output_storage": reference_output_storage,
         "dataset_storage": dataset_storage,
+        "mpfloop_storage": mpfloop_storage,
+        "camera_storage": camera_storage,
         "set_configuration": set_configuration,
         "empty_processed": empty_processed,
         "configuration_storage": configuration_storage,

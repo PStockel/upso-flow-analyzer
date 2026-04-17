@@ -1,9 +1,5 @@
 """Unit tests for autocalibration inference ops.
 
-This module contains tests for the inference ops added in Phase 6 of the
-asset-to-op migration: load_aggregation_parameters_op and
-aggregate_embeddings_inference_op.
-
 Note: Tests that require aggregation with apply_aggregation=True need storage
 mocking which is out of scope for unit tests. Those tests verify the non-aggregation
 paths and config handling.
@@ -12,8 +8,18 @@ paths and config handling.
 import numpy as np
 import pytest
 
-from flowanalyzer.autocalibration.configs import InferenceAggregationConfig
+from dagster import build_op_context
+from flowanalyzer.autocalibration.configs import InferenceAggregationConfig, LoadModelConfig
 from flowanalyzer.autocalibration.core.aggregation import AggregationParams
+from flowanalyzer.autocalibration.ops.inference import (
+    load_autocalibration_model_op,
+    load_autocalibration_models_graph,
+    load_embedding_normalization_params_op,
+    load_flow_normalization_params_op,
+    load_outlier_detection_model_op,
+    load_preprocessing_params_op,
+    load_temperature_correction_model_op,
+)
 from flowanalyzer.data.sensor.embedding import Embedding
 
 
@@ -425,3 +431,133 @@ class TestAggregationParamsAsDict:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+# --- Tests for load_autocalibration_models_graph and its constituent ops ---
+
+
+@pytest.fixture
+def set_configuration_context():
+    """Build a Dagster op context with set_configuration=True for testing configuration mode."""
+    return build_op_context(resources={"set_configuration": True, "mlflow_resource": None})
+
+
+class TestLoadAutocalibrationModelOp:
+    """Tests for load_autocalibration_model_op."""
+
+    def test_configuration_mode_returns_none_model_and_empty_run_id(
+        self, set_configuration_context
+    ):
+        """Test that configuration mode returns None model and empty run_id."""
+        model_output, run_id_output = load_autocalibration_model_op(
+            set_configuration_context, config=LoadModelConfig()
+        )
+
+        assert model_output.value is None
+        assert run_id_output.value == ""
+
+    def test_configuration_mode_output_names(self, set_configuration_context):
+        """Test that outputs have correct Dagster output names."""
+        model_output, run_id_output = load_autocalibration_model_op(
+            set_configuration_context, config=LoadModelConfig()
+        )
+
+        assert model_output.output_name == "autocalibration_model"
+        assert run_id_output.output_name == "run_id"
+
+
+class TestLoadEmbeddingNormalizationParamsOp:
+    """Tests for load_embedding_normalization_params_op."""
+
+    def test_configuration_mode_returns_none(self, set_configuration_context):
+        """Test that configuration mode returns None."""
+        result = load_embedding_normalization_params_op(
+            set_configuration_context, run_id="test_run_id"
+        )
+
+        assert result is None
+
+
+class TestLoadFlowNormalizationParamsOp:
+    """Tests for load_flow_normalization_params_op."""
+
+    def test_configuration_mode_returns_none(self, set_configuration_context):
+        """Test that configuration mode returns None."""
+        result = load_flow_normalization_params_op(set_configuration_context, run_id="test_run_id")
+
+        assert result is None
+
+
+class TestLoadPreprocessingParamsOp:
+    """Tests for load_preprocessing_params_op."""
+
+    def test_configuration_mode_returns_none(self, set_configuration_context):
+        """Test that configuration mode returns None."""
+        result = load_preprocessing_params_op(set_configuration_context, run_id="test_run_id")
+
+        assert result is None
+
+
+class TestLoadTemperatureCorrectionModelOp:
+    """Tests for load_temperature_correction_model_op."""
+
+    def test_configuration_mode_returns_none(self, set_configuration_context):
+        """Test that configuration mode returns None."""
+        result = load_temperature_correction_model_op(
+            set_configuration_context, run_id="test_run_id"
+        )
+
+        assert result is None
+
+
+class TestLoadOutlierDetectionModelOp:
+    """Tests for load_outlier_detection_model_op."""
+
+    def test_configuration_mode_returns_none(self, set_configuration_context):
+        """Test that configuration mode returns None."""
+        result = load_outlier_detection_model_op(set_configuration_context, run_id="test_run_id")
+
+        assert result is None
+
+
+class TestLoadAutocalibrationModelsGraph:
+    """Tests for load_autocalibration_models_graph structure."""
+
+    def test_graph_has_correct_output_names(self):
+        """Test that graph exposes all required output names."""
+        expected_outputs = {
+            "autocalibration_model",
+            "embedding_normalization_params",
+            "flow_normalization_params",
+            "preprocessing_params",
+            "temperature_correction_model",
+            "outlier_detection_model",
+        }
+
+        assert set(load_autocalibration_models_graph.output_dict.keys()) == expected_outputs
+
+    def test_graph_has_six_outputs(self):
+        """Test that graph has exactly 6 outputs (unused outputs removed)."""
+        assert len(load_autocalibration_models_graph.output_dict) == 6
+
+    def test_graph_contains_all_loading_ops(self):
+        """Test that graph contains all 6 individual loading ops."""
+        expected_node_names = {
+            "load_autocalibration_model_op",
+            "load_embedding_normalization_params_op",
+            "load_flow_normalization_params_op",
+            "load_preprocessing_params_op",
+            "load_temperature_correction_model_op",
+            "load_outlier_detection_model_op",
+        }
+
+        actual_node_names = {n.name for n in load_autocalibration_models_graph.nodes}
+
+        assert actual_node_names == expected_node_names
+
+    def test_graph_does_not_include_unused_outputs(self):
+        """Test that removed outputs (embedding_loading_config, preprocessing_config) are absent."""
+        output_names = set(load_autocalibration_models_graph.output_dict.keys())
+
+        assert "embedding_loading_config" not in output_names
+        assert "preprocessing_config" not in output_names

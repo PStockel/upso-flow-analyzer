@@ -57,10 +57,7 @@ class TestLoadFingerprintModelOp:
             version=1,
         )
 
-        # Mock the job_def to avoid DagsterInvalidPropertyError
-        with patch.object(
-            type(context), "job_def", property(lambda self: MagicMock(name="test_job"))
-        ):
+        with patch.object(type(context), "job_name", property(lambda self: "test_job")):
             result = load_fingerprint_model_op(context, config)
 
         assert result == mock_model
@@ -103,7 +100,7 @@ class TestLoadFingerprintModelOp:
             resources={
                 "mlflow_resource": MagicMock(mlflow_run_id="test_run_id"),
                 "set_configuration": False,
-            }
+            },
         )
 
         mock_model = MagicMock(spec=BaseAutoEncoder)
@@ -116,11 +113,9 @@ class TestLoadFingerprintModelOp:
 
         config = ModelConfig(registered_model_name="fp-test-model")
 
-        # Mock job_def to return inference job name
-        mock_job_def = MagicMock()
-        mock_job_def.name = "01_job_fingerprint_inference"
-
-        with patch.object(type(context), "job_def", property(lambda self: mock_job_def)):
+        with patch.object(
+            type(context), "job_name", property(lambda self: "01_job_fingerprint_inference")
+        ):
             load_fingerprint_model_op(context, config)
 
         # Should call validation for inference jobs
@@ -140,7 +135,7 @@ class TestLoadFingerprintModelOp:
             resources={
                 "mlflow_resource": MagicMock(mlflow_run_id="test_run_id"),
                 "set_configuration": False,
-            }
+            },
         )
 
         mock_model = MagicMock(spec=BaseAutoEncoder)
@@ -151,11 +146,9 @@ class TestLoadFingerprintModelOp:
 
         config = ModelConfig(registered_model_name="fp-test-model")
 
-        # Mock job_def to return fitting job name (not inference)
-        mock_job_def = MagicMock()
-        mock_job_def.name = "00_job_fingerprint_fitting"
-
-        with patch.object(type(context), "job_def", property(lambda self: mock_job_def)):
+        with patch.object(
+            type(context), "job_name", property(lambda self: "00_job_fingerprint_fitting")
+        ):
             result = load_fingerprint_model_op(context, config)
 
         # Should return model without validation
@@ -189,7 +182,7 @@ class TestLogFingerprintModelOp:
         mock_context = build_op_context(
             resources={
                 "mlflow_resource": MagicMock(mlflow_run_id="test_run_id"),
-            }
+            },
         )
 
         mock_get_config.return_value = {"test": "config"}
@@ -198,12 +191,12 @@ class TestLogFingerprintModelOp:
 
         config = ModelLoggingConfig(register_model=False)
 
-        # Mock job_def and dagster_run to avoid property errors
+        # Mock job_name and dagster_run to avoid property errors
         with (
             patch.object(
                 type(mock_context),
-                "job_def",
-                property(lambda self: MagicMock(name="test_job")),
+                "job_name",
+                property(lambda self: "test_job"),
             ),
             patch.object(
                 type(mock_context),
@@ -246,7 +239,7 @@ class TestLogFingerprintModelOp:
         mock_context = build_op_context(
             resources={
                 "mlflow_resource": MagicMock(mlflow_run_id="test_run_id"),
-            }
+            },
         )
 
         mock_get_config.return_value = {"test": "config"}
@@ -255,12 +248,12 @@ class TestLogFingerprintModelOp:
 
         config = ModelLoggingConfig(register_model=True)
 
-        # Mock job_def and dagster_run to avoid property errors
+        # Mock job_name and dagster_run to avoid property errors
         with (
             patch.object(
                 type(mock_context),
-                "job_def",
-                property(lambda self: MagicMock(name="test_job")),
+                "job_name",
+                property(lambda self: "test_job"),
             ),
             patch.object(
                 type(mock_context),

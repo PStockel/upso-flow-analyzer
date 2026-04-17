@@ -5,6 +5,7 @@ a benchmark report.
 Author(s): Phillip Booker
 """
 
+import logging
 import os
 from datetime import datetime
 from math import sqrt
@@ -552,4 +553,4 @@ class Benchmarker:
             info,
         )
 
-        print("PDF created successfully")
+        logging.info("PDF created successfully")

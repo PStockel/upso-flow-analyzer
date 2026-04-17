@@ -3,23 +3,25 @@
 from collections.abc import Iterator
 from pathlib import Path
 
-from dagster._core.errors import DagsterInvalidPropertyError
-
 from dagster import OpExecutionContext, op
 from flowanalyzer.automation.utils import update_processed_timestamps
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.emlichheim.configs import ModelConfig, ProcessingConfig
+from flowanalyzer.emlichheim.core.data import create_doppler_velocity_dataframe
 from flowanalyzer.emlichheim.core.doppler_evaluation import (
     DopplerStateData,
+    compute_flowrate,
     evaluate_doppler_signals,
     read_doppler_signals_from_hdf5,
 )
-from flowanalyzer.emlichheim.data import create_doppler_velocity_dataframe
 from flowanalyzer.model.emlichheim.noisecleaning import EmlichheimNoiseCleaningModel
 from flowanalyzer.model.utils import get_model_from_class
 from flowanalyzer.utils.catalog import CatalogEntries
 from flowanalyzer.utils.filenames import Dirnames
+
+ASCAN_START_INDEX = 20
+ASCAN_END_INDEX = 30
 
 
 @op(required_resource_keys={"mlflow_resource", "output_storage", "set_configuration"})
@@ -106,7 +108,7 @@ def process_doppler_signals_op(
 
     try:
         job_name = context.job_name
-    except DagsterInvalidPropertyError:
+    except Exception:
         job_name = ""
 
     for num_sensor_file, sensor_file in enumerate(sensor_files):
@@ -117,10 +119,10 @@ def process_doppler_signals_op(
 
         timestamps = []
         velocities = []
+        liquid_flowrates = []
 
         doppler_states: Iterator[DopplerStateData | None] = read_doppler_signals_from_hdf5(
             sensor_file=sensor_file,
-            swap_sensors=True,
             logger=context.log,
         )
 
@@ -132,27 +134,35 @@ def process_doppler_signals_op(
                 )
                 continue
 
-            context.log.info(f"Cleaning doppler state {i + 1} in file {sensor_file.filename}")
-
-            timestamps.append(state.timestamps[1:])
-
             cleaned_doppler_state = noise_cleaning_model.transfer_function_model.predict(
                 [state],
             )
-
-            velocities.append(
-                evaluate_doppler_signals(
-                    cleaned_doppler_state,
-                    nco_frequency=noise_cleaning_model.transfer_function_model.unwrap_python_model().nco_frequency,
-                    channel_slice=slice(20, 30),
-                )
+            liquid_velocity, timestamp = evaluate_doppler_signals(
+                timestamps=state.timestamps,
+                cleaned_iq=cleaned_doppler_state,
+                nco_frequency=noise_cleaning_model.transfer_function_model.unwrap_python_model().nco_frequency,
+                channel_slice=slice(ASCAN_START_INDEX, ASCAN_END_INDEX),
             )
+            timestamps.append(timestamp)
+            velocities.append(liquid_velocity)
+            if config.provide_liquid_flowrate:
+                liquid_flowrate = compute_flowrate(
+                    liquid_velocity=liquid_velocity,
+                    pipe_inner_diameter=config.pipe_inner_diameter,
+                    liquid_height=config.liquid_height,
+                )
+                liquid_flowrates.append(liquid_flowrate)
+            else:
+                liquid_flowrates.append(None)
 
         if not timestamps or not velocities:
             context.log.warning(
                 f"No valid doppler states processed for file {sensor_file.filename}. Skipping file."
             )
             continue
+
+        output_storage: DataStorage = context.resources.output_storage
+        output_storage_delta_lake: DataStorage = context.resources.output_storage_delta_lake
 
         filename = sensor_file.filename
 
@@ -163,6 +173,7 @@ def process_doppler_signals_op(
         df = create_doppler_velocity_dataframe(
             timestamps=timestamps,
             velocities=velocities,
+            liquid_flowrates=liquid_flowrates,
             source_filename=filename,
             context=context,
             noise_cleaning_model=noise_cleaning_model,

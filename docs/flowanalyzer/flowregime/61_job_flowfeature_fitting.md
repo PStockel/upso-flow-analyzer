@@ -11,7 +11,7 @@ Before launching the `61_job_flowfeature_fitting` job, ensure the following step
 - **(Project Setup:)**
   - Ensure you have a working project environment with Dagster installed. (Refer to the DEV_ENV_SETUP.md for setting up the development environment.)
 - **Environment Setup:**
-  - Define the `INPUT_DATA_LOCATION`, `OUTPUT_DATA_LOCATION` and `EXPERIMENT_LOCATION` environment variables as well as the `ML_FLOW...` variables. These variables specify the base directories for input data and experiment outputs, respectively. Default values can be taken from the `sample.env` file in the project root.
+  - Define the `INPUT_DATA_LOCATION` and `OUTPUT_DATA_LOCATION` environment variables as well as the `ML_FLOW...` variables. These variables specify the base directories for input data and experiment outputs, respectively. Default values can be taken from the `sample.env` file in the project root.
 - **Intermediate Data:**
   - Make sure the intermediate data, i.e., direct signals, has been processed accordingly and stored in the corresponding `INPUT_DATA_LOCATION`.
 

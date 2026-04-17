@@ -13,10 +13,10 @@ def collect_sensor_files_op(
 ) -> list[EmatSensorDataFile]:
     """Collect EMAT sensor files based on configuration.
 
-    This op collects sensor files from the input storage based on time range,
-    filter string, and file extension criteria. When in configuration mode
-    (set_configuration=True), it returns an empty list to avoid unnecessary
-    file system operations.
+    Shared op used across multiple jobs for loading sensor files from storage.
+    Collects files based on time range, filter string, and file extension criteria.
+    When in configuration mode (set_configuration=True), returns an empty list
+    to avoid unnecessary file system operations.
 
     Args:
         context: Dagster op execution context providing resources and logging.
@@ -30,6 +30,13 @@ def collect_sensor_files_op(
         FileNotFoundError: If no files match the specified criteria (in normal mode).
 
     Note:
+        This is a shared op used by the following jobs:
+        - job_generate_dataset (datasets)
+        - job_fingerprint_fitting, job_fingerprint_inference (fingerprint)
+        - job_emlichheim_fitting, job_emlichheim_inference (emlichheim)
+        - job_fp_model_export_onnx (export)
+        - job_datahandler_emulation (features)
+
         When set_configuration=True, this op skips file collection since the job
         is being run only to save the sensor configuration, not to process data.
     """

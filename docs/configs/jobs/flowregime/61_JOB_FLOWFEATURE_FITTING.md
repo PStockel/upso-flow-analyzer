@@ -7,7 +7,7 @@ This job fits a `FlowFeatureModel` on direct signal data extracted from datahand
 **Job Dependencies:**
 Before running this job, ensure the following prerequisites are met:
 
-- Datahandler output files (HDF5) must be available in the configured `datahandler_input_storage` (produced by `60_job_datahandler_emulation` or `01_job_fingerprint_inference`).
+- Datahandler output files (HDF5) must be available in the configured `output_storage` (produced by `60_job_datahandler_emulation`).
 
 ______________________________________________________________________
 

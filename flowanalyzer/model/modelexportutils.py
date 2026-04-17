@@ -57,12 +57,12 @@ def validate_onnx_model(
     try:
         onnx_model = onnx.load(onnx_file)
     except Exception as e:
-        raise RuntimeError(f"Failed to load ONNX model: {e}")
+        raise RuntimeError(f"Failed to load ONNX model: {e}") from e
 
     try:
         onnx.checker.check_model(onnx_model)
     except Exception as e:
-        raise RuntimeError(f"ONNX model validation failed: {e}")
+        raise RuntimeError(f"ONNX model validation failed: {e}") from e
 
     success_msg = "✅ ONNX model structure validation successful"
     logger.info(success_msg) if logger else print(success_msg)

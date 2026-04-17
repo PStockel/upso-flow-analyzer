@@ -1,10 +1,23 @@
 name: 🧪 pytest
 
 on:
-  push:
-    branches: [ "main", "develop" ]
   workflow_call:
+    inputs:
+      environment:
+        description: 'Environment to run tests in (dev/prod)'
+        required: false
+        type: string
+        default: 'dev'
   workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to run tests in (dev/prod)'
+        required: false
+        type: choice
+        options:
+          - dev
+          - prod
+        default: 'dev'
 
 permissions:
   contents: read
@@ -14,6 +27,7 @@ permissions:
 
 jobs:
   test:
+    environment: ${{ inputs.environment || 'dev' }}
     strategy:
       fail-fast: false
       matrix:
@@ -21,7 +35,7 @@ jobs:
         os: [ ubuntu-latest, windows-latest ]
     runs-on:  ${{ matrix.os }}
     timeout-minutes: 30
-    name: 🧪 Run pytests
+    name: 🧪 Run pytests (${{ matrix.python-version }}, ${{ matrix.os }})
 
     steps:
       - name: ⬇️ Checkout repository
@@ -35,11 +49,11 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: 🔐 Login to Azure
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: 🔑 Get Azure CLI Access Token
         id: get_access_token
@@ -87,14 +101,14 @@ jobs:
 
       - name: 💬 Post Coverage Comment
         if: github.event_name == 'pull_request' && matrix.python-version == '3.13' && matrix.os == 'ubuntu-latest'
-        uses: marocchino/sticky-pull-request-comment@v2
+        uses: marocchino/sticky-pull-request-comment@v3
         with:
           header: coverage-report
           path: coverage-summary.md
 
       - name: 📤 Upload Coverage Data (Reference)
         if: matrix.python-version == '3.13' && matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-data
           path: results/coverage.json
@@ -103,7 +117,7 @@ jobs:
 
       - name: 📤 Upload HTML Report
         if: matrix.python-version == '3.13' && matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-html-report
           path: htmlcov/

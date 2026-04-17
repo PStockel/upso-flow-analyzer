@@ -75,13 +75,16 @@ class TestEmptyProcessedFilesOp:
         )
         assert expected_path.exists()
 
-        # Verify the file contains an empty dict
+        # Verify the file contains an empty list
         content = json.loads(expected_path.read_text())
-        assert content == {}
+        assert content == []
 
 
 class TestSaveSensorConfigurationOp:
     """Tests for save_sensor_configuration_op."""
+
+    sensor_id = "test-sensor-001"
+    experiment_id = "test-experiment-001"
 
     def test_skip_in_normal_mode(self, tmp_path):
         """Test op skips saving when set_configuration=False."""
@@ -92,6 +95,13 @@ class TestSaveSensorConfigurationOp:
             "resources": {
                 "configuration_storage": {"config": {"input_base_path": str(config_base)}},
                 "set_configuration": {"config": {"save_as_sensor_config": False}},
+                "output_storage": {
+                    "config": {
+                        "output_base_path": str(tmp_path / "output"),
+                        "sensor_id": self.sensor_id,
+                        "experiment_id": self.experiment_id,
+                    }
+                },
             }
         }
 
@@ -109,8 +119,6 @@ class TestSaveSensorConfigurationOp:
         """Test op saves configuration when set_configuration=True."""
         config_base = tmp_path / "config"
         config_base.mkdir()
-        sensor_id = "test-sensor-001"
-        experiment_id = "test-experiment-001"
 
         run_config = {
             "resources": {
@@ -120,8 +128,8 @@ class TestSaveSensorConfigurationOp:
                 "output_storage": {
                     "config": {
                         "output_base_path": str(tmp_path / "output"),
-                        "sensor_id": sensor_id,
-                        "experiment_id": experiment_id,
+                        "sensor_id": self.sensor_id,
+                        "experiment_id": self.experiment_id,
                     }
                 },
             }
@@ -133,7 +141,7 @@ class TestSaveSensorConfigurationOp:
 
         # Config file should be created with proper naming in sensor_configurations subdir
         expected_filename = (
-            f"job_save_configuration_for_test_sen_{sensor_id}_exp_{experiment_id}.yaml"
+            f"job_save_configuration_for_test_sen_{self.sensor_id}_exp_{self.experiment_id}.yaml"
         )
         expected_path = config_base / "sensor_configurations" / expected_filename
         assert expected_path.exists()

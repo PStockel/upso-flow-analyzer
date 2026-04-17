@@ -146,7 +146,7 @@ def compute_fingerprints_op(
                     file_embeddings=embeddings_in_file,
                     filename=sensor_file.filename,
                     run_id=context.run_id,
-                    job_name=context.job_def.name,
+                    job_name=context.job_name,
                     embedding_model=fp_model,
                     postprocessed=False,
                 )
@@ -155,7 +155,7 @@ def compute_fingerprints_op(
             update_processed_timestamps(
                 files=batch_files,
                 logger=context.log,
-                job_name=context.job_def.name,
+                job_name=context.job_name,
                 output_storage=output_storage,
             )
 

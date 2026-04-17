@@ -61,4 +61,7 @@ def job_emlichheim_inference() -> None:
     empty_processed_files_op()
     sensor_files = collect_sensor_files_op()
     noise_cleaning_model = load_noise_cleaning_model_op()
-    process_doppler_signals_op(sensor_files, noise_cleaning_model)
+    process_doppler_signals_op(
+        sensor_files=sensor_files,
+        noise_cleaning_model=noise_cleaning_model,
+    )

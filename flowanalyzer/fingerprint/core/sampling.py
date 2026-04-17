@@ -103,7 +103,7 @@ def stride_scan_data(
     """
 
     if scan_data.shape[1] % scan_stride != 0:
-        raise Exception(
+        raise ValueError(
             f"Scan_data.shape is not divisible by stride. Got {scan_data.shape[1] = } "
             f"and {scan_stride = }."
         )
@@ -129,7 +129,7 @@ def sample_scan_data(
     """
 
     if scan_data.shape[1] % num_of_partitions != 0:
-        raise Exception(
+        raise ValueError(
             f"Scan_data.shape is not divisible by partition_factor. "
             f"Got scan_data.shape: {scan_data.shape[0]} "
             f"and partition_factor: {num_of_partitions}."

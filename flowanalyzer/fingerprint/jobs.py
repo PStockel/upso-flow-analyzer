@@ -38,13 +38,16 @@ def job_fingerprint_fitting():
     )
 
     _ = fit_normalization_parameters_op(
-        sensor_files,
-        fp_model,
+        sensor_files=sensor_files,
+        fp_model=fp_model,
         loading_config=loading_config,
         cleaning_config=cleaning_config,
         sampling_config=sampling_config,
     )
-    log_fingerprint_model_op(sensor_files, fp_model)
+    log_fingerprint_model_op(
+        sensor_files=sensor_files,
+        fp_model=fp_model,
+    )
 
 
 @job(
@@ -74,4 +77,7 @@ def job_fingerprint_inference():
     sensor_files = collect_sensor_files_op()
     fp_model = load_fingerprint_model_op()
 
-    compute_fingerprints_op(sensor_files, fp_model)
+    compute_fingerprints_op(
+        sensor_files=sensor_files,
+        fp_model=fp_model,
+    )

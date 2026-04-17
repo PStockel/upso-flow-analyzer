@@ -1,10 +1,13 @@
 import numpy as np
 
+from flowanalyzer.changepoint_detection.config import MIN_ATTRIBUTES
 from flowanalyzer.changepoint_detection.utils.subprocesses import (
     _adjust_params_for_small_samples,
+    _apply_pca_if_needed,
     _ensure_timestamps_array,
     _format_results,
     _normalize_samples,
+    _reshape_samples_for_pelt,
     _zscore_1d,
     _zscore_along_time,
     _zscore_columns,
@@ -36,7 +39,6 @@ def test_ensure_timestamps_array_validates_and_reshapes():
     except ValueError:
         pass
 
-    # From list
     ts_list = [1, 2, 3]
     arr = _ensure_timestamps_array(ts_list)
     assert isinstance(arr, np.ndarray)
@@ -44,7 +46,6 @@ def test_ensure_timestamps_array_validates_and_reshapes():
     assert arr.ndim == 1
     assert np.allclose(arr, np.array([1.0, 2.0, 3.0]))
 
-    # From column vector
     ts_col = np.array([[1.0], [2.0], [3.0]])
     arr2 = _ensure_timestamps_array(ts_col)
     assert arr2.ndim == 1
@@ -73,10 +74,8 @@ def test_zscore_along_time_2d_with_constant_column():
     )
     z = _zscore_along_time(x)
     assert z.shape == x.shape
-    # First column should be standardized
     assert abs(z[:, 0].mean()) < 1e-8
     assert abs(z[:, 0].std() - 1.0) < 1e-6
-    # Constant column should become zeros (fallback sd=1 and x-mu=0)
     assert np.allclose(z[:, 1], 0.0)
 
 
@@ -84,14 +83,11 @@ def test_zscore_along_time_3d_basic():
     """Z-score along axis=0 for 3D arrays results in zero mean features."""
     rng = np.random.default_rng(0)
     x = rng.normal(size=(15, 3, 2))
-    # Make one feature constant across time to trigger fallback
     x[:, 0, 1] = 5.0
     z = _zscore_along_time(x)
     assert z.shape == x.shape
-    # Means across time axis should be ~0 for all features
     means = z.mean(axis=0)
     assert np.all(np.abs(means) < 1e-7)
-    # Constant feature should be exactly zero after normalization
     assert np.allclose(z[:, 0, 1], 0.0)
 
 
@@ -108,7 +104,6 @@ def test_normalize_samples_1d():
     result = _normalize_samples(samples)
     assert result is not None
     assert result.shape == (5, 1)
-    # Should be z-scored
     assert abs(result.mean()) < 1e-8
     assert abs(result.std() - 1.0) < 1e-6
 
@@ -120,7 +115,6 @@ def test_normalize_samples_2d():
     result = _normalize_samples(samples)
     assert result is not None
     assert result.shape == (20, 3)
-    # Each column should have approximately zero mean
     means = result.mean(axis=0)
     assert np.all(np.abs(means) < 1e-7)
 
@@ -130,16 +124,142 @@ def test_normalize_samples_2d_with_constant_column():
     samples = np.column_stack(
         [
             np.arange(10, dtype=float),
-            np.ones(10, dtype=float),  # Constant column
+            np.ones(10, dtype=float),
         ]
     )
     result = _normalize_samples(samples)
     assert result is not None
     assert result.shape == (10, 2)
-    # First column should be normalized
     assert abs(result[:, 0].mean()) < 1e-8
-    # Constant column should become zeros (fallback)
     assert np.allclose(result[:, 1], 0.0)
+
+
+def test_reshape_samples_for_pelt_1d():
+    """1D inputs should be reshaped to (n, 1) for PELT."""
+    samples = np.arange(6, dtype=float)
+
+    reshaped = _reshape_samples_for_pelt(samples)
+
+    assert reshaped.shape == (6, 1)
+    assert np.allclose(reshaped[:, 0], samples)
+
+
+def test_reshape_samples_for_pelt_nd():
+    """Higher-dimensional inputs should be flattened per sample."""
+    samples = np.arange(24, dtype=float).reshape(4, 2, 3)
+
+    reshaped = _reshape_samples_for_pelt(samples)
+
+    assert reshaped.shape == (4, 6)
+    assert np.allclose(reshaped[0], samples[0].reshape(-1))
+
+
+def test_reshape_samples_for_pelt_2d_unchanged():
+    """2D inputs should pass through with shape preserved."""
+    samples = np.arange(12, dtype=float).reshape(4, 3)
+
+    reshaped = _reshape_samples_for_pelt(samples)
+
+    assert reshaped.shape == (4, 3)
+    assert np.array_equal(reshaped, samples)
+
+
+def test_reshape_samples_for_pelt_4d_flattened():
+    """4D inputs should flatten all trailing dimensions per sample."""
+    samples = np.arange(48, dtype=float).reshape(2, 3, 2, 4)
+
+    reshaped = _reshape_samples_for_pelt(samples)
+
+    assert reshaped.shape == (2, 24)
+    assert np.allclose(reshaped[1], samples[1].reshape(-1))
+
+
+def test_reshape_samples_for_pelt_single_sample_1d():
+    """A single-element 1D array should become shape (1, 1)."""
+    samples = np.array([42.0])
+
+    reshaped = _reshape_samples_for_pelt(samples)
+
+    assert reshaped.shape == (1, 1)
+    assert reshaped[0, 0] == 42.0
+
+
+def test_reshape_samples_for_pelt_single_sample_2d():
+    """A single-row 2D array should remain (1, d)."""
+    samples = np.array([[1.0, 2.0, 3.0]])
+
+    reshaped = _reshape_samples_for_pelt(samples)
+
+    assert reshaped.shape == (1, 3)
+    assert np.array_equal(reshaped, samples)
+
+
+def test_reshape_samples_for_pelt_integer_input():
+    """Integer inputs should be converted to float."""
+    samples = np.arange(5)
+
+    reshaped = _reshape_samples_for_pelt(samples)
+
+    assert reshaped.dtype == float
+    assert reshaped.shape == (5, 1)
+
+
+def test_reshape_samples_for_pelt_list_input():
+    """Plain Python list inputs should be handled via np.asarray."""
+    samples = [10.0, 20.0, 30.0]
+
+    reshaped = _reshape_samples_for_pelt(samples)
+
+    assert isinstance(reshaped, np.ndarray)
+    assert reshaped.shape == (3, 1)
+    assert np.allclose(reshaped[:, 0], [10.0, 20.0, 30.0])
+
+
+def test_reshape_samples_for_pelt_preserves_values():
+    """All original values should be preserved after reshaping a 3D array."""
+    rng = np.random.default_rng(99)
+    samples = rng.normal(size=(5, 3, 2))
+
+    reshaped = _reshape_samples_for_pelt(samples)
+
+    assert reshaped.shape == (5, 6)
+    for i in range(5):
+        assert np.allclose(reshaped[i], samples[i].reshape(-1))
+
+
+def test_apply_pca_if_needed_noop_for_small_dimensions():
+    """PCA should be skipped when dimensions do not exceed thresholds."""
+    rng = np.random.default_rng(1)
+    n_samples = MIN_ATTRIBUTES
+    n_features = MIN_ATTRIBUTES
+    samples = rng.normal(size=(n_samples, n_features))
+
+    transformed = _apply_pca_if_needed(samples, n_samples=n_samples, n_features=n_features)
+
+    assert transformed.shape == samples.shape
+    assert np.allclose(transformed, samples)
+
+
+def test_apply_pca_if_needed_reduces_dimensions():
+    """PCA should reduce dimensions when data is high-dimensional and redundant."""
+    rng = np.random.default_rng(2)
+    n_samples = MIN_ATTRIBUTES + 5
+    n_features = MIN_ATTRIBUTES + 2
+    latent = rng.normal(size=(n_samples, 2))
+    features = [
+        latent[:, 0],
+        latent[:, 1],
+        latent[:, 0] + 0.1 * latent[:, 1],
+        latent[:, 1] - 0.2 * latent[:, 0],
+    ]
+    while len(features) < n_features:
+        features.append(features[-1] + 0.01 * rng.normal(size=n_samples))
+    samples = np.column_stack(features)
+
+    transformed = _apply_pca_if_needed(samples, n_samples=n_samples, n_features=n_features)
+
+    assert transformed.shape[0] == n_samples
+    assert transformed.shape[1] < n_features
 
 
 def test_adjust_params_for_small_samples_large_dataset():
@@ -148,23 +268,19 @@ def test_adjust_params_for_small_samples_large_dataset():
     min_size = 5
     ks_window = 7
     adj_min_size, adj_ks_window = _adjust_params_for_small_samples(n_samples, min_size, ks_window)
-    # Should return unchanged
     assert adj_min_size == min_size
     assert adj_ks_window == ks_window
 
 
 def test_adjust_params_for_small_samples_small_dataset():
     """Test parameter adjustment for small datasets."""
-    n_samples = 9  # < MIN_ATTRIBUTES (10) and < SMALL_SAMPLE_THRESHOLD (15)
-    min_size = 5  # >= MIN_PARAM_FOR_ADJUSTMENT (5)
-    ks_window = 7  # >= MIN_PARAM_FOR_ADJUSTMENT (5)
+    n_samples = 9
+    min_size = 5
+    ks_window = 7
 
     adj_min_size, adj_ks_window = _adjust_params_for_small_samples(n_samples, min_size, ks_window)
 
-    # Should be adjusted for small sample
-    # min_size = max(1, n_samples // 4) = max(1, 9 // 4) = max(1, 2) = 2
     assert adj_min_size == 2
-    # ks_window = max(2, n_samples // 3) = max(2, 9 // 3) = max(2, 3) = 3
     assert adj_ks_window == 3
 
 
@@ -175,11 +291,7 @@ def test_adjust_params_for_small_samples_very_small_dataset():
     ks_window = 10
 
     adj_min_size, adj_ks_window = _adjust_params_for_small_samples(n_samples, min_size, ks_window)
-
-    # Should be adjusted but respect minimums
-    # min_size = max(1, 4 // 4) = max(1, 1) = 1
     assert adj_min_size == 1
-    # ks_window = max(2, 4 // 3) = max(2, 1) = 2
     assert adj_ks_window == 2
 
 

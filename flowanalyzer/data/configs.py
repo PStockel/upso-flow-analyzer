@@ -1,4 +1,4 @@
-"""Configurations for the benchmark model assets and operations."""
+"""Configurations for the benchmark model operations."""
 
 from abc import ABC, abstractmethod
 

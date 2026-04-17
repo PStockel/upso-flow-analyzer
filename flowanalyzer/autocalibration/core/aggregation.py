@@ -642,7 +642,6 @@ class AggregationParams(BaseParameters):
         """
         Validate the basic parameters using the parent class method.
         """
-
         if self.separator_sampling_time <= 0:
             raise ValueError("separator_sampling_time must be a positive number.")
         if self.separator_sampling_time > 24 * 60 * 60:

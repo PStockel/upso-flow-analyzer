@@ -43,7 +43,7 @@ def are_equal(ref_vals: Any, target_vals: Any, tolerance: float | None = None) -
     if not isinstance(ref_vals, ALL_SIMPLE_TYPES) and ref_vals is target_vals:
         return True
 
-    return _compare_values(ref_vals, target_vals, tolerance)
+    return _compare_values(ref_vals=ref_vals, target_vals=target_vals, tolerance=tolerance)
 
 
 def _compare_values(ref_vals: Any, target_vals: Any, tolerance: float | None = None) -> bool:
@@ -61,18 +61,20 @@ def _compare_values(ref_vals: Any, target_vals: Any, tolerance: float | None = N
     """
 
     if isinstance(ref_vals, (list, tuple)) and isinstance(target_vals, (list, tuple)):
-        return are_sequences_equal(ref_vals, target_vals, tolerance)
+        return are_sequences_equal(ref_list=ref_vals, target_list=target_vals, tolerance=tolerance)
 
     if isinstance(ref_vals, dict) and isinstance(target_vals, dict):
-        return are_dicts_equal(ref_vals, target_vals, tolerance)
+        return are_dicts_equal(ref_dict=ref_vals, target_dict=target_vals, tolerance=tolerance)
 
     if isinstance(ref_vals, np.ndarray) and isinstance(target_vals, np.ndarray):
-        return are_arrays_equal(ref_vals, target_vals, tolerance)
+        return are_arrays_equal(ref_array=ref_vals, target_array=target_vals, tolerance=tolerance)
     if isinstance(ref_vals, torch.Tensor) and isinstance(target_vals, torch.Tensor):
-        return are_tensors_equal(ref_vals, target_vals, tolerance)
+        return are_tensors_equal(
+            ref_tensor=ref_vals, target_tensor=target_vals, tolerance=tolerance
+        )
 
     if isinstance(ref_vals, ALL_SIMPLE_TYPES) and isinstance(target_vals, ALL_SIMPLE_TYPES):
-        return are_simple_types_equal(ref_vals, target_vals, tolerance)
+        return are_simple_types_equal(ref_val=ref_vals, target_val=target_vals, tolerance=tolerance)
 
     raise TypeError(
         f"Unsupported type for comparison: "
@@ -98,7 +100,7 @@ def are_simple_types_equal(ref_val: Any, target_val: Any, tolerance: float | Non
         if not np.isfinite(ref_val) and not np.isfinite(target_val):
             return ref_val == target_val
         if tolerance is None:
-            tolerance = get_smallest_tolerance(ref_val, target_val)
+            tolerance = get_smallest_tolerance(ref_vals=ref_val, target_vals=target_val)
         # Validate tolerance before using in np.isclose to avoid RuntimeWarning
         if np.isnan(tolerance):
             tolerance = 0.0
@@ -132,7 +134,7 @@ def are_tensors_equal(
     # evaluate floating point tensors within tolerance.
     if ref_tensor.is_floating_point() or target_tensor.is_floating_point():
         if tolerance is None:
-            tolerance = get_smallest_tolerance(ref_values, target_values)
+            tolerance = get_smallest_tolerance(ref_vals=ref_values, target_vals=target_values)
         return torch.allclose(ref_values, target_values, atol=tolerance, rtol=0)
     else:
         return torch.equal(ref_values, target_values)
@@ -165,7 +167,7 @@ def are_arrays_equal(
         or np.issubdtype(ref_array.dtype, np.complexfloating)
     ):
         if tolerance is None:
-            tolerance = get_smallest_tolerance(ref_array, target_array)
+            tolerance = get_smallest_tolerance(ref_vals=ref_array, target_vals=target_array)
         return np.allclose(ref_array, target_array, atol=tolerance, rtol=0)
     else:
         return np.array_equal(ref_array, target_array)
@@ -189,7 +191,10 @@ def are_sequences_equal(
     if np.array(ref_list).shape != np.array(target_list).shape:
         return False
 
-    return all(are_equal(ref, target, tolerance) for ref, target in zip(ref_list, target_list))
+    return all(
+        are_equal(ref_vals=ref, target_vals=target, tolerance=tolerance)
+        for ref, target in zip(ref_list, target_list)
+    )
 
 
 def are_dicts_equal(ref_dict: dict, target_dict: dict, tolerance: float | None = None) -> bool:
@@ -207,7 +212,10 @@ def are_dicts_equal(ref_dict: dict, target_dict: dict, tolerance: float | None =
     if ref_dict.keys() != target_dict.keys():
         return False
 
-    return all(are_equal(ref_dict[key], target_dict[key], tolerance) for key in ref_dict)
+    return all(
+        are_equal(ref_vals=ref_dict[key], target_vals=target_dict[key], tolerance=tolerance)
+        for key in ref_dict
+    )
 
 
 def _get_machine_precision(value: Any) -> float:
@@ -252,8 +260,8 @@ def get_smallest_tolerance(ref_vals: Any, target_vals: Any) -> float:
         float: The maximum machine precision (spacing) between the two values.
 
     """
-    ref_precision = _get_machine_precision(ref_vals)
-    target_precision = _get_machine_precision(target_vals)
+    ref_precision = _get_machine_precision(value=ref_vals)
+    target_precision = _get_machine_precision(value=target_vals)
     smallest_spacing = min(ref_precision, target_precision)
     # prevent equality of 0.0 and np.spacing(0.0)
     if smallest_spacing == np.spacing(0.0):
@@ -299,10 +307,14 @@ def validate_finite_values(params: dict | list, where: str = "") -> None:
     """
     if isinstance(params, dict):
         for param_name, param in params.items():
-            _validate_single_param(param, f"{where}.{param_name}" if where else param_name)
+            _validate_single_param(
+                param=param, param_name=f"{where}.{param_name}" if where else param_name
+            )
     elif isinstance(params, list):
         for i, param in enumerate(params):
-            _validate_single_param(param, f"{where}.index_{i}" if where else f"index_{i}")
+            _validate_single_param(
+                param=param, param_name=f"{where}.index_{i}" if where else f"index_{i}"
+            )
     else:
         raise TypeError(
             f"Unsupported type for validation: {type(params).__name__}. Expected dict or list."
@@ -324,7 +336,7 @@ def _validate_single_param(param: Any, param_name: str) -> None:
         return
 
     if _requires_finite_validation(param):
-        _check_finite_values(param, param_name)
+        _check_finite_values(param=param, param_name=param_name)
         return
 
     if isinstance(param, (dict, list)):

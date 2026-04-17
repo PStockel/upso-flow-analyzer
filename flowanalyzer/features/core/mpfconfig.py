@@ -32,7 +32,7 @@ def fetch_mpf_config_from_api(
     try:
         token = credentials.get_token(scope)
     except Exception as e:
-        raise RuntimeError(f"Error obtaining Azure AD token: {e}")
+        raise RuntimeError(f"Error obtaining Azure AD token: {e}") from e
 
     url = f"{base_url}/api/config/by_id/{config_id}"
 
@@ -43,4 +43,4 @@ def fetch_mpf_config_from_api(
         response.raise_for_status()
         return MpfAlgorithmCfg.create_from_json(response.json()["config_json"])
     except requests.RequestException as e:
-        raise RuntimeError(f"Error fetching mpf_config for {config_id}: {e}")
+        raise RuntimeError(f"Error fetching mpf_config for {config_id}: {e}") from e

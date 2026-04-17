@@ -11,7 +11,7 @@ Before activating the sensor `fingerprint_inference_sensor` job, ensure the foll
 - **(Project Setup:)**
   - Ensure you have a working project environment with Dagster installed (Define the `INPUT_DATA_LOCATION` and `OUTPUT_DATA_LOCATION` environment variables according to your setup.) or you use the rosen-nxt Upstream-Optimization instance working on the kubernetes cluster.
 - **Environment Setup:**
-  - Define the `INPUT_DATA_LOCATION`, `OUTPUT_DATA_LOCATION` and `EXPERIMENT_LOCATION` environment variables as well as the `ML_FLOW...` variables. These variables specify the base directories for input data and experiment outputs, respectively. Default values can be taken from the `sample.env` file in the project root.
+  - Define the `INPUT_DATA_LOCATION` and `OUTPUT_DATA_LOCATION` environment variables as well as the `ML_FLOW...` variables. These variables specify the base directories for input data and experiment outputs, respectively. Default values can be taken from the `sample.env` file in the project root.
 - **Parameters and Model:**
   - Run the `00_job_fingerprint_fitting` job to create the normalization parameters, load the encoder backbone and calculate the postprocessing parameters required to run the `01_job_fingerprint_inference` job.
 

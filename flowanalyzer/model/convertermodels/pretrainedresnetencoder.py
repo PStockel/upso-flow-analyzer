@@ -11,6 +11,9 @@ class PretrainedResNetEncoder(BaseEncoderModel):
     Resnet encoder model that was pretrained on ImageNet.
     """
 
+    resnet_type: str
+    weights: str | None
+
     def _initialize_model(self, **kwargs):
         """
         Initialize the model. This method is called in the initialization.
@@ -30,3 +33,5 @@ class PretrainedResNetEncoder(BaseEncoderModel):
         resnet_class = getattr(tv.models, resnet_type)
         resnet = resnet_class(weights=weights)
         self.model = torch.nn.Sequential(*(list(resnet.children())[:-1]))
+        self.resnet_type = resnet_type
+        self.weights = weights

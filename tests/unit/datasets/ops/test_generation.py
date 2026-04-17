@@ -11,7 +11,7 @@ import pytest
 
 from dagster import build_op_context
 from flowanalyzer.datasets.configs import BatchDatasetConfig, TestReferenceConfig
-from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata
+from flowanalyzer.datasets.core.datasetmetadata import DatasetMetadata
 from flowanalyzer.datasets.ops.normalization import (
     compute_normalization_parameters_op,
 )

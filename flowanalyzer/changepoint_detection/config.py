@@ -55,6 +55,8 @@ class DetectionParams:
     # Window size for KS test around each candidate; PELT partitions the series
     # using this context (e.g., 10 means 10 samples on each side)
     ks_window: int = 7
+    # Cost model for ruptures PELT segmentation (e.g., "l2", "rbf", "normal")
+    model: str = "l2"
     # Significance level for the KS test to pass candidates; lower alpha picks
     # fewer, more significant candidates
     ks_alpha: float = 0.05
@@ -68,6 +70,10 @@ class DetectionParams:
     # Optional minimum time separation between selected candidates in timestamp
     # units; ignored if timestamps are not provided
     min_time_sep: float | None = None
+    # Optional maximum time gap (in timestamp units) used to segment the series
+    # before PELT and to add gap indices as candidates; when None, no gap
+    # preprocessing is applied.
+    timestamp_maxdiff_threshold: float | None = None
     # Number of breakpoints to use in Binseg fallback (used if PELT fails or
     # returns no candidates)
     fallback_n_bkps: int = 1

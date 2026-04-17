@@ -9,6 +9,7 @@ import requests
 
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
+from flowanalyzer.reference.core.schema import UNIX_TIME_COLUMN
 
 
 def fetch_temperature_data_from_api(
@@ -51,38 +52,26 @@ def fetch_temperature_data_from_api(
 
         datetime_format = "%Y-%m-%dT%H:%M"
         frame = frame.rename({"temperature_2m": "temperature"})
-
-        # Convert temperature to numeric (cast to Float64)
-        frame = frame.with_columns(pl.col("temperature").cast(pl.Float64, strict=False))
-
-        # Convert time to datetime
         frame = frame.with_columns(
-            pl.col("time").str.strptime(pl.Datetime, format=datetime_format, strict=False)
+            pl.col("temperature").cast(pl.Float64),
+            pl.col("time").str.to_datetime(format=datetime_format, strict=False),
         )
-
-        # Drop rows where time is null
-        frame = frame.drop_nulls(subset=["time"])
-
-        # Drop duplicates based on time column
-        frame = frame.unique(subset=["time"], keep="first")
-
-        # Calculate unix_timestamp
-        frame = frame.with_columns(pl.col("time").dt.epoch(time_unit="s").alias("unix_timestamp"))
-
-        # Sort by unix_timestamp
-        frame = frame.sort("unix_timestamp")
+        frame = frame.drop_nulls(subset="time")
+        frame = frame.unique(subset="time")
+        frame = frame.with_columns(pl.col("time").dt.epoch(time_unit="s").alias(UNIX_TIME_COLUMN))
+        frame = frame.sort(UNIX_TIME_COLUMN)
 
         if logger:
             logger.info(
                 f"Loaded {len(frame)} temperature data points from {start_date} to {stop_date}"
             )
 
-        if frame["unix_timestamp"].min() > start_time or frame["unix_timestamp"].max() < stop_time:
+        if frame[UNIX_TIME_COLUMN].min() > start_time or frame[UNIX_TIME_COLUMN].max() < stop_time:
             err_msg = (
                 "Temperature data does not cover the full requested time range. "
                 f"Requested: {start_time} to {stop_time}, "
-                f"Available: {frame['unix_timestamp'].min()} "
-                f"to {frame['unix_timestamp'].max()}"
+                f"Available: {frame[UNIX_TIME_COLUMN].min()} "
+                f"to {frame[UNIX_TIME_COLUMN].max()}"
             )
             if logger:
                 logger.error(err_msg)
@@ -91,7 +80,7 @@ def fetch_temperature_data_from_api(
         error_msg = f"Failed to load temperature data: {e}"
         if logger:
             logger.error(error_msg)
-        raise Exception(error_msg)
+        raise RuntimeError(error_msg) from e
 
     return frame
 
@@ -103,7 +92,7 @@ def add_temperature_to_bscans(
 
     Args:
         bscans (list[BScan]): List of BScans to add temperature data to.
-        temperature_data (pd.DataFrame): DataFrame containing the temperature data.
+        temperature_data (pl.DataFrame): DataFrame containing the temperature data.
         logger (Logger | None, optional): Logger for logging messages. Defaults to None.
 
     Returns:
@@ -114,7 +103,7 @@ def add_temperature_to_bscans(
             logger.warning("No temperature data available to add to BScans.")
         return bscans
 
-    temp_timestamps = temperature_data["unix_timestamp"].to_numpy()
+    temp_timestamps = temperature_data[UNIX_TIME_COLUMN].to_numpy()
     temp_values = temperature_data["temperature"].to_numpy()
 
     for bscan in bscans:
@@ -145,7 +134,7 @@ def add_temperature_to_embeddings(
             logger.warning("No temperature data available to add to embeddings.")
         return embeddings
 
-    temp_timestamps = temperature_data["unix_timestamp"].to_numpy()
+    temp_timestamps = temperature_data[UNIX_TIME_COLUMN].to_numpy()
     temp_values = temperature_data["temperature"].to_numpy()
 
     for embedding in embeddings:

@@ -35,9 +35,14 @@ def save_inference_results(
         estimations: Estimated flow data organized by phase.
         aggregation_config: Inference aggregation configuration.
         logger: Optional logger instance.
+
+    Raises:
+        ValueError: If no phases are found in estimations for aggregation.
     """
     # Aggregation-aware output file selection
     if aggregation_config.apply_aggregation:
+        if not estimations:
+            raise ValueError("No estimations provided for aggregation.")
         first_phase = next(iter(estimations.keys()))
         output_embedding_files = [
             embedding.source_file for embedding in temperature_corrected_embeddings[first_phase]
@@ -67,7 +72,6 @@ def save_inference_results(
             job_name=job_name,
         )
 
-    # Update processed files tracking
     update_processed_timestamps(
         files=embedding_files,
         output_storage=data_storage,

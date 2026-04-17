@@ -3,8 +3,15 @@ name: 🛠 CI Pipeline
 on:
   pull_request:
     types: [opened, reopened, synchronize]
-    branches-ignore:
-      - release-please--branches--main--components--flowanalyzer
+    paths:
+      - flowanalyzer/**
+      - uv.lock
+      - pyproject.toml
+      - .github/workflows/pytest.yml
+      - .github/workflows/pre-commit-check.yml
+      - .github/workflows/ci-pipeline.yml
+  push:
+    branches: [main]
     paths:
       - flowanalyzer/**
       - uv.lock
@@ -14,19 +21,20 @@ on:
       - .github/workflows/ci-pipeline.yml
 
 permissions:
-  contents: write
+  contents: read
   id-token: write
   pull-requests: write
   actions: read
 
 jobs:
   call-pre-commit:
-    name: 🔄 Auto-Fix Code Style
+    name: 🔍 Code Style Check
     uses: ./.github/workflows/pre-commit-check.yml
     secrets: inherit
 
   call-tests:
     name: 🧪 Run Pytests
-    needs: call-pre-commit
     uses: ./.github/workflows/pytest.yml
+    with:
+      environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
     secrets: inherit

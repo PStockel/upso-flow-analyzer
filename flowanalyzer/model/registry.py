@@ -53,8 +53,9 @@ def add_description_to_run(
     """Adds a description to an existing registered model in MLflow.
 
     Args:
-        run_id: The MLflow run ID of the model to update.
         jobname: Name of the job.
+        dagster_run_id: The Dagster run ID.
+        mlflow_run_id: The MLflow run ID.
         model: The model instance.
         run_config: Configuration dictionary for the run.
     """
@@ -80,11 +81,16 @@ def get_run_description(
     """Generates a description for the model run.
 
     Args:
-        context: Asset execution context.
+        jobname: Name of the job.
+        dagster_run_id: The Dagster run ID.
+        mlflow_run_id: The MLflow run ID.
         model: The model instance.
         run_config: Configuration dictionary for the run.
     Returns:
         A string description of the model run.
+
+    Raises:
+        ValueError: If the job type is unknown.
     """
 
     if "fingerprint" in jobname.lower():
@@ -236,8 +242,7 @@ def get_backbone_run_description(
     description = f"Model of class {type(model).__name__} trained with job {jobname}. \n"
     description += f"Dagster run ID: {dagster_run_id}, MLflow run ID: {mlflow_run_id}. \n \n"
 
-    # TODO: Remove op suffix, when removing assets and renaming ops to more generic names
-    dataset = run_config["ops"]["load_datasets_metadata_op"]["config"]["name"]
+    dataset = run_config["ops"]["load_dataset_metadata_op"]["config"]["name"]
     description += f"Trained using the dataset: {dataset}. \n"
 
     description += "Model Configuration: \n"

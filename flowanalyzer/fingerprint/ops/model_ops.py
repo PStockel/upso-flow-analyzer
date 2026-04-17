@@ -23,6 +23,7 @@ from flowanalyzer.model.versioning import (
 )
 from flowanalyzer.utils.dagsterutils import get_run_config, get_tags
 from flowanalyzer.utils.filenames import Jobnames
+from flowanalyzer.utils.mlflowutils import get_mlflow_run_id_from_context
 
 
 @op(required_resource_keys={"mlflow_resource", "set_configuration"})
@@ -43,7 +44,13 @@ def load_fingerprint_model_op(
     Returns:
         Loaded BaseAutoEncoder model, or None if in set_configuration mode.
 
+    Raises:
+        ValueError: If the model cannot be loaded from MLflow (returns None).
+
     Note:
+        This op is also used by the export module (job_fp_model_export_onnx) to load
+        the fingerprint model for ONNX export.
+
         When set_configuration=True, this op skips loading to avoid unnecessary work
         during configuration-only runs (used for saving sensor configs).
     """
@@ -58,15 +65,15 @@ def load_fingerprint_model_op(
         alias=config.alias,
     )
 
+    if fingerprint_model is None:
+        raise ValueError(f"No model found for {config.registered_model_name}")
+
     # Validate sensor/experiment IDs for inference jobs
-    if context.job_def.name == Jobnames.fingerprint_inference:
+    if context.job_name == Jobnames.fingerprint_inference:
         run_config = get_run_config(context)
         check_sensorid_and_experimentid(
             run_config=run_config, model_name=fingerprint_model.registered_name
         )
-
-    if fingerprint_model is None:
-        context.log.error(f"No module found for model {config.registered_model_name}")
 
     return fingerprint_model
 
@@ -92,7 +99,7 @@ def log_fingerprint_model_op(
     Returns:
         MLflow run ID where the model was logged.
     """
-    mlflow_run_id = context.resources.mlflow_resource.mlflow_run_id
+    mlflow_run_id = get_mlflow_run_id_from_context(context)
 
     run_config = get_run_config(context)
 
@@ -103,7 +110,7 @@ def log_fingerprint_model_op(
     )
 
     model_name = set_model_name_tag(
-        job_name=context.job_def.name,
+        job_name=context.job_name,
         model=fp_model,
         job_config=run_config,
         logger=context.log,
@@ -115,7 +122,7 @@ def log_fingerprint_model_op(
 
     if model_name and config.register_model:
         register_fingerprintfitting_run(
-            jobname=context.job_def.name,
+            jobname=context.job_name,
             dagster_run_id=context.dagster_run.run_id,
             mlflow_run_id=mlflow_run_id,
             model_name=model_name,

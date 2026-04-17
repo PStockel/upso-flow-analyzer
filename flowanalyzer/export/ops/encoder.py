@@ -121,7 +121,7 @@ def compute_onnx_embeddings_op(
             context.log.info(f"Processing BScan {i + 1}/{len(bscans_transformed)}")
 
         inputs = {input_names[0]: bscan_tensor}
-        outputs = run_onnx_inference(ort_session, inputs)
+        outputs = run_onnx_inference(session=ort_session, inputs=inputs)
         embeddings.append(outputs[0])
 
     embeddings = np.squeeze(np.array(embeddings))

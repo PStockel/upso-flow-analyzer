@@ -1,22 +1,26 @@
 """Configurable AutoEncoder for ResNet models that are trained on EMAT data."""
 
+import logging
+
 import numpy as np
 import torch
 from torch import nn, optim
 from torch.utils.data import DataLoader
 
+from flowanalyzer.backbone.configs import TrainingParamsConfig
 from flowanalyzer.data.sensor.bscan import BScan
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.model.convertermodels.configurabledecoder import ConfigurableDecoder
 from flowanalyzer.model.convertermodels.configurableencoder import ConfigurableEncoder
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.utils.arrayutils import compose_bscans_to_tensor
+from flowanalyzer.utils.modelutils import BreakCriterion, get_training_scheduler
 
 
 class EmatResNetAutoEncoder(BaseAutoEncoder):
     """Configurable ResNet AutoEncoder model for EMAT data."""
 
-    input_size: tuple[int, int]
+    input_size: list[int]
     input_channels: int
     base_channels: int
     num_stages: int
@@ -33,15 +37,13 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
 
     def _initialize_model(
         self,
-        input_size: tuple[int, int],
+        input_size: list[int],
         input_channels: int,
         output_channels: int,
         base_channels: int,
         num_stages: int,
         blocks_per_stage: int,
         embedding_size: int,
-        momentum: float,
-        weight_decay: float,
         **kwargs: dict,
     ):
         """
@@ -49,15 +51,13 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
         encoder and decoder.
 
         Args:
-            input_size (tuple[int, int]): Input size of tensor
+            input_size (list[int]): Input size of tensor
             input_channels (int): Number of input channels
             output_channels (int): Number of output channels
             base_channels (int): Number of base channels
             num_stages (int): Number of stages
             blocks_per_stage (int): Number of residual blocks per stage
             embedding_size (int): Size of the embedding / encoding.
-            momentum (float): Momentum parameter of optimizer
-            weight_decay (float): Weight decay parameter of optimizer
         """
 
         self.input_size = input_size
@@ -69,9 +69,6 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
 
         self.blocks_per_stage = blocks_per_stage
         self.embedding_size = embedding_size
-
-        self.momentum = momentum
-        self.weight_decay = weight_decay
 
         self.criterion = nn.MSELoss()
 
@@ -97,41 +94,60 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
 
     def train(  # TODO: fix signature
         self,
-        epochs: int,
-        batch_size: int,
-        learning_rate: float,
         train_dataloader: DataLoader,
         val_dataloader: DataLoader,
-        logger=None,
+        training_params: TrainingParamsConfig | None,
+        logger: logging.Logger | None = None,
     ):
         """
         Train the encoder weights by SGD method (default) and MSELoss (default) and saves all
         trained parameters to model path.
 
         Args:
-            epochs: Number of epochs for training
-            batch_size: Size of each training batch
-            learning_rate: Learning rate of optimizer
             train_dataloader: Dataloader of training data
             val_dataloader: Dataloader of validation data
+            training_params: TrainingParamsConfig class with all parameters for training
+                as attributes.
+                - epochs: Number of epochs for training loop.
+                - learning_rate: Learning rate for optimizer.
+                - batch_size: Size of training batch. This parameter is used in the training op.
+                - beta: beta factor of Kullback-Leibler divergence. This parameter is used in the
+                    training op.
+                - reconstruction_loss_scaling: Scaling of reconstruction loss.
+                - orthogonality_loss_scaling: Scaling of orthogonality loss.
+                - momentum: Momentum parameter of optimizer.
+                - weight_decay: Weight decay parameter of optimizer.
+                - scheduler_type: Type of scheduler. If 'None', no scheduling is used.
+                - scheduler_step_size: Step size of StepLR (if used).
+                - scheduler_gamma: Multiplicative factor of learning rate for StepLR or
+                    ExponentialLR (if used).
+                - scheduler_last_epoch: Last epoch of learning rate decay.
+                - patience: Maximum epochs without improvement. If zero, early breaks are disabled.
             logger: Logger object for logging messages
         """
 
-        params = self.to_params_dict()
-        params["epochs"] = epochs
-        params["batch_size"] = batch_size
-        params["learning_rate"] = learning_rate
-        params["momentum"] = self.momentum
-        params["weight_decay"] = self.weight_decay
-
         params = list(self.encoder.parameters()) + list(self.decoder.parameters())
         optimizer = optim.SGD(
-            params, lr=learning_rate, momentum=self.momentum, weight_decay=self.weight_decay
+            params,
+            lr=training_params.learning_rate,
+            momentum=training_params.momentum,
+            weight_decay=training_params.weight_decay,
         )
 
-        for epoch_idx in range(epochs):
+        scheduler = get_training_scheduler(
+            optimizer=optimizer,
+            scheduler_type=training_params.scheduler_type,
+            scheduler_step_size=training_params.scheduler_step_size,
+            scheduler_gamma=training_params.scheduler_gamma,
+            scheduler_last_epoch=training_params.scheduler_last_epoch,
+            logger=logger,
+        )
+
+        break_criterion = BreakCriterion(patience=training_params.patience)
+
+        for epoch in range(training_params.epochs):
             if logger:
-                logger.info(f"Starting epoch {epoch_idx + 1}/{epochs}")
+                logger.info(f"Starting epoch {epoch + 1}/{training_params.epochs}")
 
             self.encoder.train()
             self.decoder.train()
@@ -139,7 +155,7 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
             running_loss = 0.0
             input_samples = 0
 
-            for _, batch in enumerate(train_dataloader):
+            for batch in train_dataloader:
                 n_samples = batch["input_tensor"].shape[0]
                 loss = self._get_batch_loss(batch)
 
@@ -150,6 +166,15 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
                 running_loss += loss.item() * n_samples
                 input_samples += n_samples
 
+            if scheduler:
+                old_lr = optimizer.param_groups[0]["lr"]
+                scheduler.step()
+                new_lr = optimizer.param_groups[0]["lr"]
+                if new_lr != old_lr:
+                    logger.info(
+                        f"Learning rate modified by '{type(scheduler)}' from {old_lr} to {new_lr}."
+                    )
+
             loss_dict_train = {
                 "Total Loss": running_loss / input_samples,
             }
@@ -159,14 +184,28 @@ class EmatResNetAutoEncoder(BaseAutoEncoder):
                 metric_dict=loss_dict_train,
                 evaluation_type="Training",
                 logger=logger,
-                step=epoch_idx,
+                step=epoch,
             )
             self.log_metric_to_mlflow(
                 metric_dict=loss_dict_val,
                 evaluation_type="Validation",
                 logger=logger,
-                step=epoch_idx,
+                step=epoch,
             )
+
+            break_criterion.update(
+                val_loss=loss_dict_val["Total Loss"],
+                encoder=self.encoder,
+                decoder=self.decoder,
+                logger=logger,
+            )
+
+            if break_criterion.is_active() and break_criterion.is_met():
+                self.encoder, self.decoder = break_criterion.load_best_states(
+                    encoder=self.encoder, decoder=self.decoder
+                )
+                logger.info(f"Early stopping at epoch {epoch + 1}.")
+                break
 
         train_example = next(iter(train_dataloader))
         input_tensor_example = train_example["input_tensor"].to(self.encoder.device)

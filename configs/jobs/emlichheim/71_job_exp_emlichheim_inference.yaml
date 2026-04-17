@@ -1,32 +1,35 @@
 ops:
-  process_doppler_signals_op:
-    config:
-      batch_size: 10
-  load_noise_cleaning_model_op:
-    config:
-      alias: champion
-      registered_model_name: ex-emlichheimnoisecleaning-Ptn0012-EM71_Doppler
-      run_id: 3d8ad495c8fa45a788ab226a8c40c793
-      version: 0
   collect_sensor_files_op:
     config:
       file_extension: .hdf5
-      filter_string: doppler_2
-      start_time: 2025-12-16 10:00:00
-      stop_time: 2025-12-16 11:00:00
+      filter_string: doppler_reduced
+      start_time: 2026-02-02 17:00:00
+      stop_time: 2026-02-02 17:30:00
+  load_noise_cleaning_model_op:
+    config:
+      alias: champion
+      registered_model_name: hf-emlichheimnoisecleaning-Ptn0012-EM71
+      run_id: acbb2197e8e84a0f8ff41350d89ed4fb
+      version: 0
+  process_doppler_signals_op:
+    config:
+      batch_size: 10
+      liquid_height: 0.0729
+      pipe_inner_diameter: 0.0729
+      provide_liquid_flowrate: false
 resources:
   emat_input_storage:
     config:
-      experiment_id: Harbour_EM71_Doppler
+      experiment_id: Harbour_EM71_Doppler_reduced_v2
       sensor_id: rofm-n01-0012
       subfolder: wf
-  output_storage:
-    config:
-      experiment_id: Harbour_EM71_Doppler
-      sensor_id: rofm-n01-0012
   empty_processed:
     config:
       empty_processed: false
+  output_storage:
+    config:
+      experiment_id: Harbour_EM71_Doppler_reduced_v2
+      sensor_id: rofm-n01-0012
   set_configuration:
     config:
       save_as_sensor_config: false

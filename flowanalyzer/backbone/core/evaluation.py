@@ -3,6 +3,9 @@
 from logging import Logger
 
 import matplotlib
+
+matplotlib.use("Agg")
+
 import mlflow
 import numpy as np
 import polars as pl
@@ -17,8 +20,6 @@ from sklearn.preprocessing import StandardScaler
 from flowanalyzer.autocalibration.core.aggregation import AggregationParams
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
-
-matplotlib.use("Agg")
 
 
 def evaluate_embeddings(

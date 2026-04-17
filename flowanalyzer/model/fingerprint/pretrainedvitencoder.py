@@ -75,7 +75,9 @@ class PretrainedViTAutoEncoder(BaseAutoEncoder):
             tags: Tags to associate with the training run
         """
 
-        raise Exception("Training of ViT not implemented; use different model for training.")
+        raise NotImplementedError(
+            "Training of ViT not implemented; use different model for training."
+        )
 
     def get_channeled_bscan(self, bscan: BScan) -> BScan:
         """

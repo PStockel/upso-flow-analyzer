@@ -245,7 +245,7 @@ class LocalDataStorage(DataStorage):
                     destination_storage.put(destination_path, data)
                 self.delete(source_path)
             except Exception as error:
-                raise Exception(
+                raise OSError(
                     f"Error moving '{source_path}' to '{destination_path}' across storage "
                     f"types: {error}"
                 ) from error

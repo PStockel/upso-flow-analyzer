@@ -1,101 +1,23 @@
 """Preprocessing operations for dataset generation"""
 
-import logging
-from pathlib import Path
-
 import polars as pl
 
 from dagster import OpExecutionContext, op
-from flowanalyzer.data.configs import CleaningConfig, LoadMeasurementsConfig, SamplingConfig
-from flowanalyzer.data.sensor.bscan import load_bscans_from_file_list, save_bscans_to_hdf5
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.data.temperature.openmeteo_temperature import (
-    add_temperature_to_bscans,
     fetch_temperature_data_from_api,
 )
 from flowanalyzer.datasets.configs import BatchDatasetConfig, DatasetPipelineConfig
-from flowanalyzer.datasets.ops.datasetmetadata import (
+from flowanalyzer.datasets.core.datasetmetadata import (
     DatasetMetadata,
     load_or_create_dataset_metadata,
     save_dataset_metadata,
 )
-from flowanalyzer.datasets.ops.utils import get_batch_list, get_dataset_config_dict
-from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.fingerprint.core.cleaning import clean_emat_sensor_data
+from flowanalyzer.datasets.core.preprocessing import preprocess_sensor_files
+from flowanalyzer.datasets.core.utils import get_batch_list, get_dataset_config_dict
 from flowanalyzer.fingerprint.core.normalization import BscanNormalizationParams
-from flowanalyzer.fingerprint.core.sampling import sample_emat_sensor_data
 from flowanalyzer.utils.filenames import Dirnames
 from flowanalyzer.utils.ioutils import check_batch_size_for_file
-
-
-def preprocess_sensor_files(
-    sensor_files: list[EmatSensorDataFile],
-    dataset_name: str,
-    measurements_config: LoadMeasurementsConfig,
-    cleaning_config: CleaningConfig,
-    sampling_config: SamplingConfig,
-    dataset_normalization_parameters: BscanNormalizationParams,
-    output_storage: DataStorage,
-    temperature_data: pl.DataFrame | None = None,
-    sub_folder: str | None = None,
-    logger: logging.Logger | None = None,
-):
-    """Preprocess EMAT sensor data files.
-    The preprocessing includes loading, cleaning, sampling, normalizing, and saving the data.
-
-    Args:
-        sensor_files (list[EmatSensorDataFile]): List of EMAT sensor data files to preprocess.
-        dataset_name (str): Name of the dataset.
-        measurements_config (LoadMeasurementsConfig): Configuration for loading measurements.
-        cleaning_config (CleaningConfig): Configuration for cleaning the data.
-        sampling_config (SamplingConfig): Configuration for sampling the data.
-        dataset_normalization_parameters (BscanNormalizationParams): Normalization parameters.
-        output_storage (DataStorage): Data storage to save the preprocessed data.
-        temperature_data (pl.DataFrame, optional): Temperature data for correction.
-            Defaults to None.
-        sub_folder (str, optional): Subfolder to save the data in. Defaults to None.
-        logger (logging.Logger, optional): Logger for logging messages. Defaults to None.
-
-    Returns:
-        list: List of preprocessed BScans.
-    """
-    bscans_loaded = load_bscans_from_file_list(
-        sensor_files=sensor_files,
-        measurements_to_load=measurements_config.measurements_to_load,
-        logger=logger,
-    )
-    bscans_cleaned = clean_emat_sensor_data(
-        logger=logger,
-        bscans=bscans_loaded,
-        interpolate=cleaning_config.interpolate,
-        interpolation_type=cleaning_config.interpolation_type,
-    )
-    bscans_sampled = sample_emat_sensor_data(
-        bscans=bscans_cleaned,
-        ascan_start=sampling_config.ascan_start,
-        ascan_stop=sampling_config.ascan_stop,
-        a_scan_stride=sampling_config.a_scan_stride,
-        num_of_partitions=sampling_config.num_of_partitions,
-    )
-    bscans_normalized = dataset_normalization_parameters.apply(
-        data=bscans_sampled,
-        logger=logger,
-    )
-
-    if temperature_data is not None:
-        bscans_normalized = add_temperature_to_bscans(
-            bscans=bscans_normalized,
-            temperature_data=temperature_data,
-            logger=logger,
-        )
-
-    save_bscans_to_hdf5(
-        data_storage=output_storage,
-        logger=logger,
-        bscans=bscans_normalized,
-        subdir=Path(*[dataset_name, sub_folder, Dirnames.iq_cleaned]),
-    )
-    return bscans_normalized
 
 
 @op(required_resource_keys={"dataset_storage", "dataset_pipeline_config"})
@@ -124,11 +46,11 @@ def preprocess_dataset_op(
         ValueError: If sensor_files list is empty.
     """
     # Validate sub_folder first (config validation)
-    if config.sub_folder not in [
+    if config.sub_folder not in {
         Dirnames.train_dataset,
         Dirnames.test_dataset,
         Dirnames.validation_dataset,
-    ]:
+    }:
         raise ValueError(
             f"sub_folder must be one of '{Dirnames.train_dataset}', "
             f"'{Dirnames.test_dataset}', or '{Dirnames.validation_dataset}'"
@@ -140,6 +62,7 @@ def preprocess_dataset_op(
 
     preprocessing_config: DatasetPipelineConfig = context.resources.dataset_pipeline_config
     dataset_name = preprocessing_config.get_dataset_name()
+    dataset_version = preprocessing_config.get_dataset_version()
 
     cleaning_config = preprocessing_config.get_cleaning_config()
     sampling_config = preprocessing_config.get_sampling_config()
@@ -157,6 +80,7 @@ def preprocess_dataset_op(
         sub_dir=config.sub_folder,
         config=dataset_config,
         logger=context.log,
+        version=dataset_version,
     )
 
     if tempdata_config.enable_temperature_correction:
@@ -178,13 +102,14 @@ def preprocess_dataset_op(
         logger=context.log,
     )
 
-    batch_list = get_batch_list(sensor_files, batch_size)
+    batch_list = get_batch_list(items=sensor_files, batch_size=batch_size)
 
     for batch_index, batch_files in enumerate(batch_list):
         context.log.info(f"Processing batch {batch_index + 1} of {len(batch_list)}")
         batch_bscans = preprocess_sensor_files(
             sensor_files=batch_files,
             dataset_name=dataset_name,
+            dataset_version=metadata.version,
             measurements_config=measurements_config,
             cleaning_config=cleaning_config,
             sampling_config=sampling_config,
@@ -194,10 +119,7 @@ def preprocess_dataset_op(
             sub_folder=config.sub_folder,
             logger=context.log,
         )
-        processed_bscans = pl.concat(
-            [pl.DataFrame([bscan.to_dict() for bscan in batch_bscans])],
-            how="vertical",
-        )
+        processed_bscans = pl.DataFrame([bscan.to_dict() for bscan in batch_bscans])
 
         metadata.update(
             logged_bscans=processed_bscans,

@@ -5,6 +5,8 @@ management and processed files tracking. These ops are shared across multiple
 sensor-triggered jobs (fingerprint inference, autocalibration inference, emlichheim inference).
 """
 
+import copy
+
 from dagster import OpExecutionContext, op
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.utils.filenames import Filenames
@@ -15,9 +17,9 @@ from flowanalyzer.utils.storeutils import store_in_json, store_in_yaml
 def empty_processed_files_op(context: OpExecutionContext) -> None:
     """Clear processed files list to allow reprocessing of sensor data.
 
-    This op empties the processed files JSON list, which tracks which sensor files
-    have already been processed by the job. Clearing this list allows all files to
-    be reprocessed from the start.
+    Shared op that empties the processed files JSON list, which tracks which
+    sensor files have already been processed by the job. Clearing this list
+    allows all files to be reprocessed from the start.
 
     Typical use case: When you want to reprocess historical data with new model
     parameters or after fixing a bug in the processing pipeline.
@@ -26,31 +28,31 @@ def empty_processed_files_op(context: OpExecutionContext) -> None:
         context: Dagster op execution context providing resources and logging.
 
     Note:
-        This op is shared across all sensor-triggered jobs in Phases 4, 6, and 12:
-        - job_fingerprint_inference
-        - job_autocalibration_inference
-        - job_emlichheim_inference
+        This is a shared op used by the following sensor-triggered inference jobs:
+        - job_fingerprint_inference (fingerprint)
+        - job_autocalibration_inference (autocalibration)
+        - job_emlichheim_inference (emlichheim)
     """
     if context.resources.empty_processed:
         output_store: DataStorage = context.resources.output_storage
-        file_path = f"{context.job_def.name}/{Filenames.processed_files_json}"
+        file_path = f"{context.job_name}/{Filenames.processed_files_json}"
         store_in_json(
             output_storage=output_store,
             file_path=file_path,
-            data={},
+            data=[],
         )
         context.log.info(f"Emptied processed files list in {file_path}")
     else:
         context.log.info("Skipping empty processed files (not requested)")
 
 
-@op(required_resource_keys={"configuration_storage", "set_configuration"})
+@op(required_resource_keys={"configuration_storage", "set_configuration", "output_storage"})
 def save_sensor_configuration_op(context: OpExecutionContext) -> None:
     """Save current job configuration for sensor-triggered runs.
 
-    When set_configuration=True, this op saves the current run configuration to a
-    YAML file in the configuration storage. This saved configuration will be used by
-    sensors to trigger future inference runs automatically.
+    Shared op that saves the current run configuration to a YAML file in the
+    configuration storage when set_configuration=True. This saved configuration
+    will be used by sensors to trigger future inference runs automatically.
 
     The configuration is modified before saving:
     - set_configuration is set to False (to prevent recursive config saving)
@@ -62,11 +64,10 @@ def save_sensor_configuration_op(context: OpExecutionContext) -> None:
         context: Dagster op execution context providing resources and logging.
 
     Note:
-        This op is shared across all sensor-triggered jobs in Phases 4, 6, and 12:
-        - job_fingerprint_inference
-        - job_autocalibration_inference
-        - job_emlichheim_inference
-        - job_preprocess_field_process_data
+        This is a shared op used by the following sensor-triggered inference jobs:
+        - job_fingerprint_inference (fingerprint)
+        - job_autocalibration_inference (autocalibration)
+        - job_emlichheim_inference (emlichheim)
 
     Warning:
         When set_configuration=True, the job should NOT perform actual inference work.
@@ -76,7 +77,7 @@ def save_sensor_configuration_op(context: OpExecutionContext) -> None:
     if context.resources.set_configuration:
         config_store: DataStorage = context.resources.configuration_storage
 
-        run_config = context.run_config
+        run_config = copy.deepcopy(context.run_config)
 
         # Disable set_configuration and empty_processed for sensor configurations to avoid
         # accidentally saving config or emptying processed files on sensor-triggered runs

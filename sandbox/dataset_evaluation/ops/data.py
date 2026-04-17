@@ -342,7 +342,7 @@ def load_reference_data(
     config: LoadReferencesConfig,
 ) -> dict[str, list[FlowData]]:
     """
-    Asset to load reference data
+    Function to load reference data
 
     Args:
         reference_storage (DataStorage): The data storage instance to load reference data from.
@@ -392,7 +392,7 @@ def load_environment_data(
     longitude: float,
 ) -> dict[str, list[FlowData]]:
     """
-    Asset to load reference data
+    Function to load environment data
 
     Args:
         data_storage (DataStorage): The data storage instance to load environment data from.

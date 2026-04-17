@@ -2,13 +2,13 @@ ops:
   collect_sensor_files_op:
     config:
       file_extension: .hdf5
-      filter_string: doppler_noise
-      start_time: 2025-12-16 00:00:00
-      stop_time: 2025-12-17 12:00:00
+      filter_string: doppler_noise_reduced
+      start_time: 2026-01-28 10:00:00
+      stop_time: 2026-01-28 11:00:00
 resources:
   emat_input_storage:
     config:
-      experiment_id: Harbour_EM71_Doppler
+      experiment_id: Harbour_EM71_Doppler_reduced_v2
       sensor_id: rofm-n01-0012
       subfolder: wf
   set_configuration:

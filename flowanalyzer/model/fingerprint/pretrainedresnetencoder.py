@@ -20,6 +20,8 @@ class PretrainedResNetAutoEncoder(BaseAutoEncoder):
     decoder_cls = None
 
     transform: torch.nn.Module
+    resnet_type: str
+    weights: str | None
 
     """
     Initializes the ResNetEncoder with a ResNet model.
@@ -36,6 +38,11 @@ class PretrainedResNetAutoEncoder(BaseAutoEncoder):
         Initialize the encoder model. This method is called in the initialization.
         Note: ResNet does not use a decoder, so decoder_weights_path is not used.
         """
+
+        self.resnet_type = kwargs.get(
+            "resnet_type", "resnet18"
+        )  # e.g., "resnet18", "resnet34", "resnet50"
+        self.weights = kwargs.get("weights", "DEFAULT")  # e.g., "DEFAULT" or None
 
         self.encoder = PretrainedResNetEncoder(
             version=self.version,
@@ -69,7 +76,9 @@ class PretrainedResNetAutoEncoder(BaseAutoEncoder):
             tags: Tags to associate with the training run
         """
 
-        raise Exception("Training of ResNet not implemented; use different model for training.")
+        raise NotImplementedError(
+            "Training of ResNet not implemented; use different model for training."
+        )
 
     def get_channeled_bscan(self, bscan: BScan) -> BScan:
         """

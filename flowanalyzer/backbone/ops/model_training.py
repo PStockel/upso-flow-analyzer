@@ -1,8 +1,7 @@
 """Ops for backbone model training."""
 
-from pathlib import Path
-
 import numpy as np
+import pandas as pl
 from torch.utils.data import DataLoader
 
 from dagster import OpExecutionContext, op
@@ -13,7 +12,7 @@ from flowanalyzer.data.flow.reference import load_cleaned_reference_from_file
 from flowanalyzer.data.sensor.bscan import BscanDataset, BscanSampler
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datasets.configs import DatasetPipelineConfig
-from flowanalyzer.datasets.ops.datasetmetadata import DatasetMetadata
+from flowanalyzer.datasets.core.datasetmetadata import DatasetMetadata
 from flowanalyzer.model.fingerprint.baseautoencoder import BaseAutoEncoder
 from flowanalyzer.model.registry import add_description_to_run
 from flowanalyzer.model.utils import get_model_from_class, set_model_name_tag
@@ -31,6 +30,10 @@ def train_backbone_model_op(
     train_metadata: DatasetMetadata,
     val_files: list[EmatSensorDataFile],
     val_metadata: DatasetMetadata,
+    train_mpfloop_reference: pl.DataFrame | None,
+    val_mpfloop_reference: pl.DataFrame | None,
+    train_camera_reference: pl.DataFrame | None,
+    val_camera_reference: pl.DataFrame | None,
     config: TrainModelConfig,
 ) -> BaseAutoEncoder:
     """Train the backbone model for fingerprint calculation.
@@ -41,7 +44,11 @@ def train_backbone_model_op(
         train_metadata: Training dataset metadata.
         val_files: List of validation data files.
         val_metadata: Validation dataset metadata.
-        config: Training configuration with model params and hyperparameters.
+        train_mpfloop_reference: DataFrame with reference data from the MPF loop
+        val_mpfloop_reference: pl.DataFrame | None,
+        train_camera_reference: pl.DataFrame | None,
+        val_camera_reference: pl.DataFrame | None,
+        config: TrainModelConfig,
 
     Returns:
         Trained BaseAutoEncoder model.
@@ -62,7 +69,7 @@ def train_backbone_model_op(
 
     autoencoder: BaseAutoEncoder = get_model_from_class(
         model_name=config.model_name,
-        **config.model_params,
+        **config.model_params.model_dump(),
     )
 
     bscan_memory = (
@@ -70,16 +77,16 @@ def train_backbone_model_op(
     )  # 4 bytes for float32
 
     batch_size = min(
-        config.batch_size,
+        config.training_params.batch_size,
         get_max_batch_size(
             bscan_memory=bscan_memory,
             device_type=autoencoder.encoder.device.type,
         ),
     )
-    if batch_size < config.batch_size:
+    if batch_size < config.training_params.batch_size:
         context.log.warning(
-            f"Reducing batch size from {config.batch_size} to {batch_size} due to memory "
-            f"constraints."
+            f"Reducing batch size from {config.training_params.batch_size} to {batch_size} "
+            f"due to memory constraints."
         )
 
     context.log.info("Creating training dataset and dataloader")
@@ -87,6 +94,8 @@ def train_backbone_model_op(
         dataset_metadata=train_metadata,
         files=train_files,
         measurements_to_load=measurements_to_load,
+        mpfloop_reference=train_mpfloop_reference,
+        camera_reference=train_camera_reference,
         shuffle=True,
     )
     train_sampler = BscanSampler(dataset=train_dataset, fraction=config.train_sampling)
@@ -102,9 +111,11 @@ def train_backbone_model_op(
         dataset_metadata=val_metadata,
         files=val_files,
         measurements_to_load=measurements_to_load,
+        mpfloop_reference=val_mpfloop_reference,
+        camera_reference=val_camera_reference,
         shuffle=False,
     )
-    val_sampler = BscanSampler(val_dataset, config.val_sampling)
+    val_sampler = BscanSampler(dataset=val_dataset, fraction=config.val_sampling)
     val_dataloader = DataLoader(
         dataset=val_dataset,
         sampler=val_sampler,
@@ -113,15 +124,13 @@ def train_backbone_model_op(
     )
 
     context.log.info(
-        f"Starting training for {config.epochs} epochs with batch size {batch_size} "
-        f"and learning rate {config.learning_rate}"
+        f"Starting training for {config.training_params.epochs} epochs with batch "
+        f"size {batch_size} and learning rate {config.training_params.learning_rate}"
     )
     autoencoder.train(
         train_dataloader=train_dataloader,
         val_dataloader=val_dataloader,
-        epochs=config.epochs,
-        batch_size=batch_size,
-        learning_rate=config.learning_rate,
+        training_params=config.training_params,
         logger=context.log,
     )
 
@@ -129,12 +138,14 @@ def train_backbone_model_op(
     return autoencoder
 
 
-@op(required_resource_keys={"dataset_storage"})
+@op(required_resource_keys={"mlflow_resource", "dataset_storage"})
 def evaluate_backbone_model_op(
     context: OpExecutionContext,
     test_files: list[EmatSensorDataFile],
     test_metadata: DatasetMetadata,
     trained_model: BaseAutoEncoder,
+    test_mpfloop_reference: pl.DataFrame | None,
+    test_camera_reference: pl.DataFrame | None,
     config: EvaluateModelConfig,
 ) -> BaseAutoEncoder:
     """Evaluate the trained backbone model on test dataset.
@@ -144,6 +155,8 @@ def evaluate_backbone_model_op(
         test_files: List of test data files.
         test_metadata: Test dataset metadata.
         trained_model: Trained autoencoder model to evaluate.
+        test_mpfloop_reference: pl.DataFrame with reference data from the MPF loop
+        test_camera_reference: pl.DataFrame with camera reference data
         config: Evaluation configuration.
 
     Returns:
@@ -162,9 +175,11 @@ def evaluate_backbone_model_op(
         dataset_metadata=test_metadata,
         measurements_to_load=measurements_to_load,
         files=test_files,
+        mpfloop_reference=test_mpfloop_reference,
+        camera_reference=test_camera_reference,
         shuffle=False,
     )
-    test_sampler = BscanSampler(test_dataset, config.test_sampling)
+    test_sampler = BscanSampler(dataset=test_dataset, fraction=config.test_sampling)
     test_dataloader = DataLoader(
         dataset=test_dataset,
         sampler=test_sampler,
@@ -187,7 +202,7 @@ def evaluate_backbone_model_op(
         logger=context.log,
     )
 
-    sub_directory = Path(*[test_metadata.name, Dirnames.test_dataset, Dirnames.cleaned_reference])
+    sub_directory = test_metadata.versioned_data_path(Dirnames.cleaned_reference)
 
     context.log.info(f"Loading reference data from {sub_directory}")
     try:
@@ -200,7 +215,7 @@ def evaluate_backbone_model_op(
             time_of_last_measurement=embeddings[-1].timestamp,
             logger=context.log,
         )
-    except FileNotFoundError as error:
+    except (FileNotFoundError, NotADirectoryError) as error:
         context.log.warning(
             f"Reference data could not be loaded for time domain {embeddings[0].timestamp} "
             f"to {embeddings[-1].timestamp}. Evaluation is skipped: {error}"
@@ -238,13 +253,13 @@ def log_backbone_model_op(
     # Save dataset config to mlflow (only train as train, validation and test share config)
     dataset_config = DatasetPipelineConfig(**train_metadata.config)
     save_config_to_run(
-        dataset_config.get_sampling_config(),
+        config=dataset_config.get_sampling_config(),
         run_id=mlflow_run_id,
         subdir="",
         logger=context.log,
     )
     save_config_to_run(
-        dataset_config.get_cleaning_config(),
+        config=dataset_config.get_cleaning_config(),
         run_id=mlflow_run_id,
         subdir="",
         logger=context.log,
