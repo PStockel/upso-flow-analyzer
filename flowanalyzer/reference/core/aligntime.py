@@ -118,10 +118,14 @@ def get_time_windowed_data(
 
     if start_time:
         # Convert string to datetime and then to Unix timestamp
-        start_ts = pl.lit(start_time).str.strptime(pl.Datetime).dt.epoch("s").item()
+        start_ts = (
+            pl.select(pl.lit(start_time).str.strptime(pl.Datetime).dt.epoch("s")).item()
+        )
         df = df.filter(pl.col(start_time_column).cast(pl.Int64) >= start_ts)
     if end_time:
-        end_ts = pl.lit(end_time).str.strptime(pl.Datetime).dt.epoch("s").item()
+        end_ts = (
+            pl.select(pl.lit(end_time).str.strptime(pl.Datetime).dt.epoch("s")).item()
+        )
         df = df.filter(pl.col(end_time_column).cast(pl.Int64) <= end_ts)
 
     return df
