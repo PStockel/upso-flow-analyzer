@@ -12,6 +12,7 @@ import polars as pl
 
 from dagster import OpExecutionContext, op
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.utils.filenames import Filenames
 from flowanalyzer.utils.storeutils import store_in_yaml
 
 
@@ -38,7 +39,7 @@ def empty_processed_files_op(context: OpExecutionContext) -> None:
     """
     if context.resources.empty_processed:
         output_store: DataStorage = context.resources.output_storage
-        file_path = Path(context.job_name, "processed_files.parquet")
+        file_path = Path(context.job_name, Filenames.processed_files_table)
 
         # Create empty DataFrame with correct schema
         empty_df = pl.DataFrame(

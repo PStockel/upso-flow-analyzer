@@ -626,7 +626,7 @@ def load_mpfloop_reference(
     mpfloop_files: list[DataFile], start_time: str, stop_time: str
 ) -> pl.DataFrame:
     """
-    Load all available reference data from the mpflow loop Blob storage into pandas
+    Load all available reference data from the mpflow loop Blob storage into polars
     dataframe. Then, the data frame is filtered for values from 'start_time' to 'end_time'.
 
     Args:
@@ -642,30 +642,20 @@ def load_mpfloop_reference(
         return pl.DataFrame({"Time": []})
 
     data_list = []
-    start_time = pl.to_datetime(start_time)
-    stop_time = pl.to_datetime(stop_time)
 
     for mpfloop_file in mpfloop_files:
         with mpfloop_file.get() as f:
             data_list.append(pl.read_csv(f, encoding=MPFLOOP_REFERENCE_ENCODING))
 
-    full_data = pl.concat(data_list, ignore_index=True)
+    full_data = pl.concat(data_list)
 
-    full_data["Time"] = pl.to_datetime(
-        full_data["Time"],
-        format="%Y-%m-%d %H:%M:%S.%f",
-        errors="coerce",
-    ).dt.tz_localize(None)
-
-    full_data = full_data.sort_values("Time", ascending=True, na_position="last").reset_index(
-        drop=True
+    full_data = full_data.with_columns(
+        pl.col("Time").str.strptime(pl.Datetime, format="%Y-%m-%d %H:%M:%S%.f", strict=False)
     )
 
-    mask = (full_data["Time"] >= pl.to_datetime(start_time).dt.tz_localize(None)) & (
-        full_data["Time"] <= pl.to_datetime(stop_time).dt.tz_localize(None)
-    )
+    full_data = full_data.sort("Time", descending=False, nulls_last=True)
 
-    return full_data.filter(mask).reset_index(drop=True)
+    return full_data.filter((pl.col("Time") >= start_time) & (pl.col("Time") <= stop_time))
 
 
 def load_camera_reference(

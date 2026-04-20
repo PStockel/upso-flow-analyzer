@@ -28,7 +28,7 @@ class Filenames:
     flow_estimations: str = "flow_estimations.hdf5"
     benchmark_results: str = "benchmark_results.hdf5"
     benchmark_plots: str = "benchmark_plots.png"
-    processed_files_json: str = "processed_files.json"
+    processed_files_table: str = "processed_files.parquet"
     mlflow_model_file: str = "model.pth"
     dataset_metadata: str = "metadata.json"
     emlichheim_transfer_function: str = "emlichheim_transfer_function.npy"

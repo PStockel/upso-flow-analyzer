@@ -4,8 +4,9 @@ ops:
       sub_folder: test
   load_test_references_op:
     config:
-      file_extension: .csv
-      filter_str: ""
+      file_extension: .parquet
+      separator_id: "LCU_Foster_Separator_801"
+      well_id: ""
   load_mpfloop_reference_op:
     config:
       laboratory_run: true
@@ -57,7 +58,7 @@ resources:
       subfolder: wf
   reference_output_storage:
     config:
-      field_id: LCU_Foster_Separator_801
+      field_id: LCU_Foster
   set_configuration:
     config:
       save_as_sensor_config: false

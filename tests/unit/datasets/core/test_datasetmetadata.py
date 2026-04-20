@@ -4,7 +4,7 @@ import json
 import logging
 from pathlib import Path
 
-import pandas as pd
+import polars as pl
 import pytest
 
 from flowanalyzer.datasets.core.datasetmetadata import (
@@ -298,7 +298,7 @@ class TestLoadOrCreateExplicitVersion:
             config=sample_config,
             sub_dir="train",
             version=1,
-            logged_bscans=pd.DataFrame({"timestamp": [100, 200]}),
+            logged_bscans=pl.DataFrame({"timestamp": [100, 200]}),
             contained_runs={"run1"},
         )
         save_dataset_metadata(metadata, tmp_output_storage)
@@ -352,7 +352,7 @@ class TestLoadOrCreateExplicitVersion:
         )
         assert result.version == 0
         assert result.sub_dir == "test"
-        assert result.logged_bscans.empty
+        assert result.logged_bscans.is_empty()
 
 
 class TestLoadOrCreateAutoVersion:
@@ -377,7 +377,7 @@ class TestLoadOrCreateAutoVersion:
             config=sample_config,
             sub_dir="train",
             version=0,
-            logged_bscans=pd.DataFrame({"timestamp": [100]}),
+            logged_bscans=pl.DataFrame({"timestamp": [100]}),
             contained_runs={"run1"},
         )
         save_dataset_metadata(metadata, tmp_output_storage)
@@ -411,7 +411,7 @@ class TestLoadOrCreateAutoVersion:
         )
         assert result.version == 1
         assert result.config == different_config
-        assert result.logged_bscans.empty
+        assert result.logged_bscans.is_empty()
 
     def test_auto_increment_from_global_metadata(
         self, tmp_output_storage, sample_config, different_config, logger
@@ -487,7 +487,7 @@ class TestRoundTrip:
             config=sample_config,
             sub_dir="train",
             version=5,
-            logged_bscans=pd.DataFrame({"timestamp": [100, 200, 300]}),
+            logged_bscans=pl.DataFrame({"timestamp": [100, 200, 300]}),
             contained_runs={"run_a", "run_b"},
         )
         save_dataset_metadata(original, tmp_output_storage)
@@ -543,7 +543,7 @@ class TestLogDatasetAndSaveParity:
             config=sample_config,
             sub_dir="train",
             version=1,
-            logged_bscans=pd.DataFrame({"timestamp": [100, 200]}),
+            logged_bscans=pl.DataFrame({"timestamp": [100, 200]}),
             contained_runs={"run_a"},
         )
         metadata_save = DatasetMetadata(
@@ -551,7 +551,7 @@ class TestLogDatasetAndSaveParity:
             config=sample_config,
             sub_dir="train",
             version=1,
-            logged_bscans=pd.DataFrame({"timestamp": [100, 200]}),
+            logged_bscans=pl.DataFrame({"timestamp": [100, 200]}),
             contained_runs={"run_a"},
         )
 

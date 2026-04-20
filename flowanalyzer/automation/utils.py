@@ -52,8 +52,10 @@ def extract_timestamp_from_filename(
 
     format_parts = len(format.split("_"))
     try:
+        # Extract datetime string, excluding the 3-digit suffix before file extension
+        # e.g., "sensor_data_20250115_143000_001.hdf5" -> "20250115_143000"
         datetime_str = "_".join(
-            filename.split(".", maxsplit=1)[0].split("_")[-(format_parts + 1) :]
+            filename.split(".", maxsplit=1)[0].split("_")[-format_parts - 1 : -1]
         )
         dt_timestamp = datetime.datetime.strptime(datetime_str, format).replace(tzinfo=datetime.UTC)
         return dt_timestamp

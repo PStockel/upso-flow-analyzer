@@ -120,7 +120,7 @@ class TestAggregationParamsApply:
         assert len(result) == len(embeddings)
         # Embedding dimensions should increase by histogram features
         expected_dim = embedding_dim + (n_hist_bins * embedding_dim)
-        assert result[0].embedding_data.shape[0] == expected_dim
+        assert result[0].get_combined_embedding().shape[0] == expected_dim
 
     def test_apply_preserves_timestamps_no_aggregation(self):
         """Test that apply preserves timestamps when aggregation disabled."""
@@ -185,7 +185,7 @@ class TestAggregationParamsApply:
         # Assert - each embedding should have original dim + (n_bins * embedding_dim)
         expected_dim = embedding_dim + (n_hist_bins * embedding_dim)
         for emb in result:
-            assert emb.embedding_data.shape[0] == expected_dim
+            assert emb.get_combined_embedding().shape[0] == expected_dim
 
 
 class TestInferenceAggregationConfig:
@@ -357,20 +357,21 @@ class TestAggregationEdgeCases:
         """Test that histogram features are deterministic for same input."""
         embedding_dim = 32
         n_hist_bins = 3
-        embeddings = create_test_embeddings(n_embeddings=10, embedding_dim=embedding_dim)
+        embeddings1 = create_test_embeddings(n_embeddings=10, embedding_dim=embedding_dim)
+        embeddings2 = create_test_embeddings(n_embeddings=10, embedding_dim=embedding_dim)
         params = create_fitted_aggregation_params(
-            embeddings, add_histogram_features=True, n_hist_bins=n_hist_bins
+            embeddings1, add_histogram_features=True, n_hist_bins=n_hist_bins
         )
 
-        # Apply twice
+        # Apply twice to different embeddings with same data
         result1 = params.apply(
-            data=embeddings,
+            data=embeddings1,
             apply_aggregation=False,
             aggregation_time=900,
             logger=None,
         )
         result2 = params.apply(
-            data=embeddings,
+            data=embeddings2,
             apply_aggregation=False,
             aggregation_time=900,
             logger=None,
@@ -378,7 +379,9 @@ class TestAggregationEdgeCases:
 
         # Results should be identical
         for emb1, emb2 in zip(result1, result2, strict=True):
-            np.testing.assert_array_equal(emb1.embedding_data, emb2.embedding_data)
+            np.testing.assert_array_equal(
+                emb1.get_combined_embedding(), emb2.get_combined_embedding()
+            )
 
 
 class TestAggregationParamsAsDict:

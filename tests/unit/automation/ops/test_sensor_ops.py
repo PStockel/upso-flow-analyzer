@@ -1,7 +1,6 @@
 """Unit tests for automation sensor ops."""
 
-import json
-
+import polars as pl
 import yaml
 
 from flowanalyzer.utils.filenames import Filenames
@@ -39,7 +38,7 @@ class TestEmptyProcessedFilesOp:
             / "test-sensor"
             / "test-experiment"
             / "job_empty_processed_for_test"
-            / Filenames.processed_files_json
+            / Filenames.processed_files_table
         )
         assert not expected_path.exists()
 
@@ -71,13 +70,14 @@ class TestEmptyProcessedFilesOp:
             / "test-sensor"
             / "test-experiment"
             / "job_empty_processed_for_test"
-            / Filenames.processed_files_json
+            / Filenames.processed_files_table
         )
         assert expected_path.exists()
 
         # Verify the file contains an empty list
-        content = json.loads(expected_path.read_text())
-        assert content == []
+        content = pl.read_parquet(expected_path)
+
+        assert content.is_empty()
 
 
 class TestSaveSensorConfigurationOp:
