@@ -54,29 +54,36 @@ def assign_wells_to_reference(
 
     welltest_per_separator = welltest.filter(pl.col(SEPARATOR_NAME_COLUMN) == separator_name)
     well_names = welltest_per_separator[WELL_NAME_COLUMN].unique()
+    interval_assignments: list[tuple[str, int, int]] = []
 
     for well_name in well_names:
         well_rows = welltest_per_separator.filter(pl.col(WELL_NAME_COLUMN) == well_name)
-        start_times = well_rows[WELLTEST_UNIX_START_TIME_COLUMN].to_list()
-        end_times = well_rows[WELLTEST_UNIX_STOP_TIME_COLUMN].to_list()
+        interval_assignments.extend(
+            well_rows.select(
+                [
+                    pl.col(WELL_NAME_COLUMN),
+                    pl.col(WELLTEST_UNIX_START_TIME_COLUMN),
+                    pl.col(WELLTEST_UNIX_STOP_TIME_COLUMN),
+                ]
+            ).iter_rows()
+        )
 
-        for start_time, end_time in zip(start_times, end_times):
-            for phase in reference_data.keys():  # noqa PLC0206
-                # Initialize well_name column with None if it doesn't exist
-                if WELL_NAME_COLUMN not in reference_data[phase].columns:
-                    reference_data[phase] = reference_data[phase].with_columns(
-                        pl.lit(None).cast(pl.Utf8).alias(WELL_NAME_COLUMN)
-                    )
+    for phase, phase_data in reference_data.items():
+        if WELL_NAME_COLUMN not in phase_data.columns:
+            phase_data = phase_data.with_columns(pl.lit(None).cast(pl.Utf8).alias(WELL_NAME_COLUMN))
 
-                # Update well_name for rows in the time range
-                reference_data[phase] = reference_data[phase].with_columns(
-                    pl.when(
-                        (pl.col(UNIX_TIME_COLUMN) >= start_time)
-                        & (pl.col(UNIX_TIME_COLUMN) <= end_time)
-                    )
-                    .then(pl.lit(well_name))
-                    .otherwise(pl.col(WELL_NAME_COLUMN))
-                    .alias(WELL_NAME_COLUMN)
+        well_name_expression: pl.Expr = pl.col(WELL_NAME_COLUMN)
+        for well_name, start_time, end_time in interval_assignments:
+            well_name_expression = (
+                pl.when(
+                    (pl.col(UNIX_TIME_COLUMN) >= start_time)
+                    & (pl.col(UNIX_TIME_COLUMN) <= end_time)
                 )
+                .then(pl.lit(well_name))
+                .otherwise(well_name_expression)
+            )
 
+        reference_data[phase] = phase_data.with_columns(
+            well_name_expression.alias(WELL_NAME_COLUMN)
+        )
     return reference_data
