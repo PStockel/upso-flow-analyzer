@@ -51,7 +51,6 @@ def load_test_references_op(
     phase_reference = load_cleaned_reference_dataframe_from_file(
         data_storage=context.resources.reference_output_storage,
         separator_id=config.separator_id,
-        file_pattern=config.filter_str,
         file_extension=config.file_extension,
         well_id=config.well_id,
         time_of_first_measurement=start_time,

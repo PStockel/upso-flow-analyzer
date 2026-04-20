@@ -359,8 +359,8 @@ def normalize_references_op(
 def normalize_embeddings_op(
     context: OpExecutionContext,
     embeddings: list[Embedding],
-    embedding_normalization_params: EmbeddingNormalizationParams,
-) -> list[Embedding]:
+    embedding_normalization_params: EmbeddingNormalizationParams | None,
+) -> list:
     """Apply embedding normalization.
 
     Args:

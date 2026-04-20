@@ -731,9 +731,8 @@ def save_mpfloop_reference(
     file_path.parent.mkdir(parents=True, exist_ok=True)
 
     write_header = not os.path.exists(file_path)
-    mpfloop_reference.to_csv(
-        file_path, index=False, mode="a", header=write_header, encoding=encoding
-    )
+    with open(file_path, mode="a" if not write_header else "w", encoding=encoding) as f:
+        mpfloop_reference.write_csv(f, include_header=write_header)
 
     logger.info(f"Reference data saved to {file_path}.")
 
@@ -768,6 +767,7 @@ def save_camera_reference(
     file_path.parent.mkdir(parents=True, exist_ok=True)
 
     write_header = not os.path.exists(file_path)
-    camera_reference.to_csv(file_path, index=False, mode="a", header=write_header)
+    with open(file_path, mode="a" if not write_header else "w") as f:
+        camera_reference.write_csv(f, include_header=write_header)
 
     logger.info(f"Camera data saved to {file_path}.")

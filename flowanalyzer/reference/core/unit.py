@@ -133,7 +133,7 @@ def convert_rate_unit(
             key = (nu_time, ou_time)
             if key not in TIME_CONVERTERS:
                 raise NotImplementedError(
-                    f"Time unit conversion from {ou_time} to {nu_time} is not implemented."
+                    f"Time unit conversion from {nu_time} to {ou_time} is not implemented."
                 )
             # Apply time conversion with inverted key since we want to convert the rate in the
             # opposite direction of time conversion
