@@ -20,6 +20,9 @@ from flowanalyzer.automation.utils import (
 )
 from flowanalyzer.data.configs import EmatSensorFilesConfig
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.flowregime.configs import ModelConfig
+from flowanalyzer.model.flowregime.flowfeaturemodel import FlowFeatureModel
+from flowanalyzer.model.utils import get_model_from_class
 
 flowfeature_sensor_partitions = DynamicPartitionsDefinition(name="flowfeature")
 
@@ -94,6 +97,15 @@ def flowfeature_job_sensor(
             "experiment_id"
         ]
 
+        config = ModelConfig(**job_config["ops"]["load_flowfeature_model_op"]["config"])
+        flow_feature_model: FlowFeatureModel = get_model_from_class(
+            model_name=config.registered_model_name,
+            run_id=config.run_id,
+            version=config.version,
+            alias=config.alias,
+            logger=context.log,
+        )
+
         context.log.info(
             f"Processing configuration {config_cnt + 1}/{len(job_configurations)} | Configuration "
             f"details:\n"
@@ -130,6 +142,7 @@ def flowfeature_job_sensor(
                 input_timestamps=input_timestamps,
                 output_storage=output_storage,
                 job_name=job_name,
+                run_id=flow_feature_model.run_id,
                 timedelta_seconds=timedelta_seconds,
                 data_tag=partition_key,
             )

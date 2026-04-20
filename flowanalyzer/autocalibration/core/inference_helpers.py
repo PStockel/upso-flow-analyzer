@@ -7,7 +7,6 @@ for saving flow estimation results and tracking processed files.
 import logging
 
 from flowanalyzer.autocalibration.configs import InferenceAggregationConfig
-from flowanalyzer.automation.utils import update_processed_timestamps
 from flowanalyzer.data.flow.flowdata import FlowData, save_flowdata_to_files
 from flowanalyzer.data.sensor.embedding import Embedding
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
@@ -71,10 +70,3 @@ def save_inference_results(
             logger=logger,
             job_name=job_name,
         )
-
-    update_processed_timestamps(
-        files=embedding_files,
-        output_storage=data_storage,
-        job_name=job_name,
-        logger=logger,
-    )

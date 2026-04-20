@@ -126,6 +126,7 @@ def log_processed_files_op(
         # Update processed files tracking
         update_processed_timestamps(
             files=process_data_files,
+            run_id="",
             output_storage=context.resources.reference_output_storage,
             job_name=context.job_def.name,
             logger=context.log,

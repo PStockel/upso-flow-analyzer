@@ -15,6 +15,9 @@ from flowanalyzer.automation.utils import (
 )
 from flowanalyzer.data.configs import EmatSensorFilesConfig
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.emlichheim.configs import ModelConfig
+from flowanalyzer.model.emlichheim.noisecleaning import EmlichheimNoiseCleaningModel
+from flowanalyzer.model.utils import get_model_from_class
 from flowanalyzer.utils.filenames import Jobnames
 
 
@@ -79,6 +82,15 @@ def emlichheim_job_sensor(
         sensor_id = job_config["resources"]["emat_input_storage"]["config"]["sensor_id"]
         experiment_id = job_config["resources"]["emat_input_storage"]["config"]["experiment_id"]
 
+        config = ModelConfig(**job_config["ops"]["load_noise_cleaning_model_op"]["config"])
+        transfer_model: EmlichheimNoiseCleaningModel = get_model_from_class(
+            model_name=config.registered_model_name,
+            run_id=config.run_id,
+            version=config.version,
+            alias=config.alias,
+            logger=context.log,
+        )
+
         context.log.info(
             f"Processing configuration {config_cnt + 1}/{len(job_configurations)} | Configuration "
             f"details:\n"
@@ -113,6 +125,7 @@ def emlichheim_job_sensor(
             input_timestamps=input_timestamps,
             output_storage=output_storage,
             job_name=job_name,
+            run_id=transfer_model.run_id,
             logger=context.log,
         )
 

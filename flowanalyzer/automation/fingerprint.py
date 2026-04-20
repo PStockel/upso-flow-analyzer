@@ -17,6 +17,9 @@ from flowanalyzer.automation.utils import (
 )
 from flowanalyzer.data.configs import EmatSensorFilesConfig
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.fingerprint.configs import ModelConfig
+from flowanalyzer.model.fingerprint.abstractfingerprintmodel import AbstractFingerprintModel
+from flowanalyzer.model.utils import get_model_from_class
 
 
 def fingerprint_job_sensor(
@@ -83,6 +86,15 @@ def fingerprint_job_sensor(
         sensor_id = job_config["resources"]["emat_input_storage"]["config"]["sensor_id"]
         experiment_id = job_config["resources"]["emat_input_storage"]["config"]["experiment_id"]
 
+        model_config = ModelConfig(**job_config["ops"]["load_fingerprint_model_op"]["config"])
+
+        fingerprint_model: AbstractFingerprintModel = get_model_from_class(
+            model_name=model_config.registered_model_name,
+            run_id=model_config.run_id,
+            version=model_config.version,
+            alias=model_config.alias,
+        )
+
         context.log.info(
             f"Processing configuration {config_cnt + 1}/{len(job_configurations)} | Configuration "
             f"details:\n"
@@ -113,6 +125,7 @@ def fingerprint_job_sensor(
             logger=context.log,
             input_timestamps=input_timestamps,
             output_storage=output_storage,
+            run_id=fingerprint_model.run_id,
             job_name=job_name,
         )
 

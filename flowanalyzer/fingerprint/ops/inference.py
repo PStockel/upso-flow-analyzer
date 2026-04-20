@@ -155,6 +155,7 @@ def compute_fingerprints_op(
             update_processed_timestamps(
                 files=batch_files,
                 logger=context.log,
+                run_id=fp_model.run_id,
                 job_name=context.job_name,
                 output_storage=output_storage,
             )

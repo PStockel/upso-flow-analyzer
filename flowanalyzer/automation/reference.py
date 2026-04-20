@@ -106,7 +106,7 @@ def preprocess_process_data_job_sensor(
             ).replace(tzinfo=datetime.UTC),
             filter_str=sensor_config.filter_string,
             file_extension=sensor_config.file_extension,
-            time_format="%Y_%m_%d_%H_%M",
+            time_format=sensor_config.time_format,
             logger=context.log,
         )
         context.log.info(f"Input timestamps collected | count={len(input_timestamps)}")

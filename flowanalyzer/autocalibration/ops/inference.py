@@ -28,6 +28,7 @@ from flowanalyzer.autocalibration.core.preprocessing.crosscorr import CrossCorrP
 from flowanalyzer.autocalibration.core.preprocessing.gramschmidt import GramSchmidtPreprocessing
 from flowanalyzer.autocalibration.core.temperature_correction import TemperatureCorrectionModel
 from flowanalyzer.automation.decorators import with_mlflow_config_saving
+from flowanalyzer.automation.utils import update_processed_timestamps
 from flowanalyzer.data.configs import EmatSensorFilesConfig
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.data.sensor.embedding import Embedding
@@ -566,4 +567,11 @@ def estimate_flows_inference_op(
             logger=context.log,
         )
 
+    update_processed_timestamps(
+        files=embedding_files,
+        run_id=autocalibration_model.run_id,
+        output_storage=context.resources.output_storage,
+        job_name=context.job_name,
+        logger=context.log,
+    )
     return estimations

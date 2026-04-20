@@ -120,6 +120,7 @@ def predict_flowfeatures_op(
         files=datahandler_files,
         logger=context.log,
         job_name=context.job_name,
+        run_id=model.run_id,
         output_storage=context.resources.output_storage,
         data_tag=config.data_tag,
     )

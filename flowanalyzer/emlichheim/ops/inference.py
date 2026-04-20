@@ -207,7 +207,8 @@ def process_doppler_signals_op(
 
     update_processed_timestamps(
         files=sensor_files,
-        output_storage=output_storage,
-        job_name=job_name,
+        run_id=noise_cleaning_model.run_id,
+        output_storage=context.resources.output_storage,
+        job_name=context.job_name,
         logger=context.log,
     )

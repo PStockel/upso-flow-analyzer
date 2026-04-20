@@ -7,6 +7,8 @@ import datetime
 import logging
 from pathlib import Path
 
+import polars as pl
+
 from dagster import (
     DagsterRun,
     DagsterRunStatus,
@@ -23,8 +25,8 @@ from flowanalyzer.resources import (
     ReferenceOutputStorageConfig,
     ReferenceStorageConfig,
 )
-from flowanalyzer.utils.filenames import Filenames, Jobnames
-from flowanalyzer.utils.storeutils import load_from_json, load_from_yaml, store_in_json
+from flowanalyzer.utils.filenames import Jobnames
+from flowanalyzer.utils.storeutils import load_from_yaml
 
 
 def extract_timestamp_from_filename(
@@ -146,65 +148,88 @@ def get_input_file_timestamps(
     return timestamps
 
 
-# TODO (André): This does not capture all parameters of the run config,
-# e.g. if a different model is used to process the file, it
-# won't get processed again.
-# TODO (André): Having the timestamp only might lead to issues if
-# file name structure changes. Consider storing file names instead of timestamps.
 def update_processed_timestamps(
     files: list[DataFile],
+    run_id: str,
     output_storage: DataStorage,
     job_name: str,
     logger: logging.Logger,
-    data_tag: str = "default",
 ):
     """
-    Update list of processed timestamps for a specific job and save to the respective json file.
+    Update table of processed files with new entries. The table is stored as a parquet file in
+    the output storage under the job_name directory. If the parquet file does not exist, it is
+    created. If the parquet file exists, it is loaded and updated with new entries. Each entry
+    corresponds to a processed file and contains the file timestamp, filename, run_id, processing
+    time and an optional data tag.
+
     Args:
+        files: The list of processed files.
+        run_id: The run ID of the model/job execution.
         output_storage: Storage where the output files of the job should be saved.
         job_name: Name of the job.
-        files (list[EmatSensorDataFile]): The list of processed files.
-        logger (logging.Logger): Logger to use.
+        logger: Logger to use.
         data_tag: Optional string that labels the data. Defaults to 'default'.
     """
+    processed_file_path = Path(job_name, "processed_files.parquet")
 
-    processed_file_path = Path(job_name, Filenames.processed_files_json)
+    # Load existing processed files or create empty DataFrame
     try:
-        processed_timestamps = load_from_json(
-            input_storage=output_storage, file_path=processed_file_path
+        with output_storage.get(path=processed_file_path) as file:
+            processed_df = pl.read_parquet(file)
+        logger.info(
+            f"Loaded existing processed files | row_count={len(processed_df)} "
+            f"file_path={processed_file_path}"
         )
-
-        # Fallback method for old processed_files.json format
-        if isinstance(processed_timestamps, list):
-            processed_timestamps = {"default": processed_timestamps}
-
     except FileNotFoundError:
-        logger.warning(f"Processed timestamps file not found | file_path={processed_file_path}")
-        processed_timestamps = []
-        logger.warning(
-            f"Processed timestamp file not found: {processed_file_path}. Skipping load"
-            f"and returning empty list.",
+        logger.warning(f"Processed files table not found | file_path={processed_file_path}")
+        processed_df = pl.DataFrame(
+            schema={
+                "file_timestamp": pl.Datetime(time_zone="UTC"),
+                "filename": pl.Utf8,
+                "model_run_id": pl.Utf8,
+                "processed_at": pl.Datetime(time_zone="UTC"),
+            }
         )
-        processed_timestamps = {"default": []}
 
-    if data_tag not in processed_timestamps.keys():
-        logger.warning(f"Data tag not found: {processed_file_path}. Creating new list.")
-        processed_timestamps[data_tag] = []
+    # Get current time for all new entries
+    current_time = datetime.datetime.now(tz=datetime.UTC)
 
+    # Build list of new rows
+    new_rows = []
     for file in files:
-        if (
-            file.dt_timestamp is not None
-            and isinstance(file.dt_timestamp, datetime.datetime)
-            and file.dt_timestamp.strftime("%Y-%m-%d %H:%M:%S")
-            not in processed_timestamps[data_tag]
-        ):
-            processed_timestamps[data_tag].append(file.dt_timestamp.strftime("%Y-%m-%d %H:%M:%S"))
-    store_in_json(
-        output_storage=output_storage, file_path=processed_file_path, data=processed_timestamps
+        if file.dt_timestamp is not None and isinstance(file.dt_timestamp, datetime.datetime):
+            new_rows.append(
+                {
+                    "file_timestamp": file.dt_timestamp,
+                    "filename": file.filename,
+                    "model_run_id": run_id,
+                    "processed_at": current_time,
+                }
+            )
+
+    if not new_rows:
+        logger.info("No valid files to add to processed files table")
+        return
+
+    # Create DataFrame from new rows and concatenate
+    new_df = pl.DataFrame(new_rows)
+    combined_df = pl.concat([processed_df, new_df])
+
+    # Remove duplicates based on timestamp, filename, and data_tag
+    # Keep the most recent processing record
+    deduplicated_df = combined_df.unique(
+        subset=["filename"],
+        keep="last",
+        maintain_order=False,
     )
+
+    # Write parquet file
+    with output_storage.open_write_stream(processed_file_path) as file:
+        deduplicated_df.write_parquet(file)
+
     logger.info(
-        f"Processed timestamps saved | timestamp_count={len(processed_timestamps[data_tag])} "
-        f"file_path={processed_file_path}"
+        f"Processed files table updated | new_entries={len(new_rows)} "
+        f"total_entries={len(deduplicated_df)} file_path={processed_file_path}"
     )
 
 
@@ -304,40 +329,42 @@ def get_oldest_unprocessed_period(
     output_storage: DataStorage,
     job_name: str,
     logger: logging.Logger,
+    run_id: str = "",
     timedelta_seconds: float = 3600,
-    data_tag: str = "default",
 ) -> tuple[datetime.datetime | None, datetime.datetime | None]:
     """
     Get the oldest unprocessed hour (start and stop time) of input file timestamps. Comparing input
-    file timestamps with the list of unprocessed file timestamps loaded "processed_files.json" in
+    file timestamps with the list of processed file timestamps from the parquet table in
     output_storage. Translating input file timestamps to hourly date time
     (example: 2025-10-10 12:35:15 -> 2025-10-10 12:00:00).
     If all files have been processed, start and stop times are None.
 
     Args:
-        input_timestamps (list[datetime.datetime]): The list of all sensor data timestamps.
-        output_storage (DataStorage): The output data storage.
-        job_name (str): The name of the job to collect unprocessed files for.
-        logger (logging.Logger): The logger to use.
-        timedelta_seconds (float): Timedelta in seconds to process. Defaults to 1 hour.
-        data_tag: Optional string that labels the data. Defaults to 'default'.
-
+        input_timestamps: The list of all sensor data timestamps.
+        output_storage: The output data storage.
+        job_name: The name of the job to collect unprocessed files for.
+        logger: The logger to use.
+        run_id: Optional run_id to check against. If provided, only considers files
+            unprocessed if they haven't been processed with this specific run_id.
+            If empty string, checks all processed files regardless of run_id.
+        timedelta_seconds: Timedelta in seconds to process. Defaults to 1 hour.
 
     Returns:
         tuple[datetime, datetime]: The oldest unprocessed hour of input file timestamps (start
             and stop time)
     """
-    processed_timestamps = get_processed_timestamps(
+    # Get processed timestamps, filtered by run_id if provided
+    processed_files = get_processed_timestamps(
         job_name=job_name,
         output_storage=output_storage,
-        data_tag=data_tag,
         logger=logger,
+        run_id=run_id if run_id else None,
     )
 
     unprocessed_hours = {
         input_timestamp.replace(minute=0, second=0)
         for input_timestamp in input_timestamps
-        if input_timestamp not in processed_timestamps
+        if input_timestamp not in processed_files
     }
 
     if not unprocessed_hours:
@@ -361,9 +388,7 @@ def get_processed_timestamps(
     job_name: str,
     output_storage: DataStorage,
     logger: logging.Logger,
-    time_format: str = "%Y-%m-%d %H:%M:%S",
-    time_zone: datetime.timezone = datetime.UTC,
-    data_tag: str = "default",
+    run_id: str | None = None,
 ) -> list[datetime.datetime | None]:
     """
     Returns list of processed timestamps from given output data storage and job name.
@@ -372,42 +397,36 @@ def get_processed_timestamps(
         job_name: The name of the job to collect processed files for.
         output_storage: The output data storage.
         logger: The logger to use for logging.
-        time_format: The time format of stored timestamps. Defaults to "%Y-%m-%d %H:%M:%S".
-        time_zone: The time zone of stored timestamps. Defaults to UTC.
-        data_tag: Optional string that labels the data. Defaults to 'default'.
+        run_id: Optional run_id to filter by. If provided, only returns timestamps
+            for files processed with this specific run_id.
 
     Returns:
         list[datetime.datetime]: Timestamp list of previously processed files.
     """
-    processed_file_path = Path(job_name, Filenames.processed_files_json)
+    # Try parquet format first
+    parquet_file_path = Path(job_name, "processed_files.parquet")
     try:
-        processed_timestamps = load_from_json(
-            input_storage=output_storage, file_path=processed_file_path
-        )
+        with output_storage.get(path=parquet_file_path) as file:
+            processed_df = pl.read_parquet(file)
 
-        # Fallback method for old processed_files.json format
-        if isinstance(processed_timestamps, list):
-            processed_timestamps = {"default": processed_timestamps}
+        # Filter by run_id if provided
+        if run_id:
+            filtered_df = processed_df.filter(pl.col("model_run_id") == run_id)
+        else:
+            filtered_df = processed_df
 
-        processed_timestamps_utc = [
-            datetime.datetime.strptime(timestamp, time_format).replace(tzinfo=time_zone)
-            for timestamp in processed_timestamps[data_tag]
-        ]
+        processed_timestamps_utc = filtered_df["file_timestamp"].to_list()
+
         logger.info(
-            f"Processed timestamps loaded | timestamp_count={len(processed_timestamps_utc)} "
-            f"file_path={processed_file_path}"
+            f"Processed timestamps loaded from parquet | "
+            f"timestamp_count={len(processed_timestamps_utc)} "
+            f"file_path={parquet_file_path} run_id={run_id or 'all'}"
         )
+        return processed_timestamps_utc
+
     except FileNotFoundError:
-        logger.warning(f"Processed timestamps file not found | file_path={processed_file_path}")
-        processed_timestamps_utc = []
-
-    except KeyError:
-        logger.warning(
-            f"Key error: {data_tag=}. Returning empty list.",
-        )
-        processed_timestamps_utc = []
-
-    return processed_timestamps_utc
+        logger.info(f"Parquet file not found | file_path={parquet_file_path}")
+        return []
 
 
 def get_active_job_runs(context: SensorEvaluationContext, job_name: str) -> list[DagsterRun]:

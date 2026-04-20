@@ -19,7 +19,7 @@ from flowanalyzer.reference.core.schema import (
 )
 from flowanalyzer.reference.core.welltest import (
     _get_welltest_intervals_for_single_line,
-    _get_welltest_intervals_for_spidervalve,
+    _get_welltest_intervals_from_scheduling,
     _get_welltest_production_for_intervals,
     calculate_welltest,
 )
@@ -35,9 +35,10 @@ def test_get_welltest_intervals_for_spidervalve_basic():
         }
     )
 
-    result = _get_welltest_intervals_for_spidervalve(
+    result = _get_welltest_intervals_from_scheduling(
         dataframe=df,
         well_name="Well1",
+        separator_name="Sep1",
         scheduling_column="spider_valve",
     )
 
@@ -48,7 +49,7 @@ def test_get_welltest_intervals_for_spidervalve_basic():
     assert WELL_NAME_COLUMN in result.columns
 
 
-def test_get_welltest_intervals_for_spidervalve_no_transitions():
+def test_get_welltest_intervals_from_scheduling_no_transitions():
     """Test spidervalve with no transitions (all zeros or all ones)."""
     # All zeros - no well test
     df_zeros = pl.DataFrame(
@@ -59,9 +60,10 @@ def test_get_welltest_intervals_for_spidervalve_no_transitions():
         }
     )
 
-    result = _get_welltest_intervals_for_spidervalve(
+    result = _get_welltest_intervals_from_scheduling(
         dataframe=df_zeros,
         well_name="Well1",
+        separator_name="Sep1",
         scheduling_column="spider_valve",
     )
 
@@ -69,7 +71,7 @@ def test_get_welltest_intervals_for_spidervalve_no_transitions():
     assert len(result) == 0
 
 
-def test_get_welltest_intervals_for_spidervalve_missing_column():
+def test_get_welltest_intervals_from_scheduling_missing_column():
     """Test spidervalve interval extraction with missing scheduling column."""
     df = pl.DataFrame(
         {
@@ -78,9 +80,10 @@ def test_get_welltest_intervals_for_spidervalve_missing_column():
         }
     )
 
-    result = _get_welltest_intervals_for_spidervalve(
+    result = _get_welltest_intervals_from_scheduling(
         dataframe=df,
         well_name="Well1",
+        separator_name="Sep1",
         scheduling_column="missing_column",
     )
 
@@ -98,9 +101,10 @@ def test_get_welltest_intervals_for_spidervalve_with_nulls():
         }
     )
 
-    result = _get_welltest_intervals_for_spidervalve(
+    result = _get_welltest_intervals_from_scheduling(
         dataframe=df,
         well_name="Well1",
+        separator_name="Sep1",
         scheduling_column="spider_valve",
     )
 

@@ -7,8 +7,6 @@ import pytest
 
 from flowanalyzer.reference.configs import (
     AlignTimeConfig,
-    ComputeUnixTimestampConfig,
-    TimeWindowConfig,
 )
 from flowanalyzer.reference.core.aligntime import (
     align_time_dataframe,
@@ -341,8 +339,9 @@ def test_align_time_dataframe_with_unix_timestamp(temp_logger):
     df = pl.DataFrame({TIME_COLUMN: [datetime(2025, 1, 1, i) for i in range(5)]})
 
     config = AlignTimeConfig(
-        compute_unix_timestamp=ComputeUnixTimestampConfig(timezone="UTC"),
-        time_window=TimeWindowConfig(start_time="", stop_time=""),  # Empty strings = no filtering
+        start_time="",
+        stop_time="",
+        timezone="UTC",
     )
 
     result = align_time_dataframe(
@@ -363,10 +362,9 @@ def test_align_time_dataframe_with_windowing(temp_logger):
     )
 
     config = AlignTimeConfig(
-        compute_unix_timestamp=ComputeUnixTimestampConfig(timezone="UTC"),
-        time_window=TimeWindowConfig(
-            start_time="2025-01-01 06:00:00", stop_time="2025-01-01 18:00:00"
-        ),
+        start_time="2025-01-01 06:00:00",
+        stop_time="2025-01-01 18:00:00",
+        timezone="UTC",
     )
 
     result = align_time_dataframe(
@@ -382,8 +380,9 @@ def test_align_time_dataframe_no_windowing(temp_logger):
     df = pl.DataFrame({TIME_COLUMN: [datetime(2025, 1, 1, i) for i in range(5)]})
 
     config = AlignTimeConfig(
-        compute_unix_timestamp=ComputeUnixTimestampConfig(timezone="UTC"),
-        time_window=TimeWindowConfig(start_time="", stop_time=""),  # Empty = no filtering
+        start_time="",
+        stop_time="",
+        timezone="UTC",
     )
 
     result = align_time_dataframe(
@@ -399,8 +398,9 @@ def test_align_time_dataframe_minimal_config(temp_logger):
     df = pl.DataFrame({TIME_COLUMN: [datetime(2025, 1, 1, i) for i in range(5)]})
 
     config = AlignTimeConfig(
-        compute_unix_timestamp=ComputeUnixTimestampConfig(timezone="UTC"),
-        time_window=TimeWindowConfig(start_time="", stop_time=""),
+        start_time="",
+        stop_time="",
+        timezone="UTC",
     )
 
     result = align_time_dataframe(
@@ -421,8 +421,9 @@ def test_align_time_dataframe_multiple_time_columns(temp_logger):
     )
 
     config = AlignTimeConfig(
-        compute_unix_timestamp=ComputeUnixTimestampConfig(timezone="UTC"),
-        time_window=TimeWindowConfig(start_time="", stop_time=""),
+        start_time="",
+        stop_time="",
+        timezone="UTC",
     )
 
     result = align_time_dataframe(

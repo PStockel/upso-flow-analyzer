@@ -7,7 +7,6 @@ import pytest
 
 from flowanalyzer.autocalibration.configs import (
     AggregationConfig,
-    EvaluationConfig,
     LoadEmbeddingsConfig,
     LoadModelConfig,
 )
@@ -52,7 +51,6 @@ def test_get_config_path_valid(config_class, subdir, expected):
         # some other configs that have no defined path
         LoadModelConfig,
         ResourceConfig,
-        EvaluationConfig,
     ],
 )
 def test_get_config_path_invalid(config_class):

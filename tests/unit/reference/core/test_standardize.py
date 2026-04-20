@@ -13,20 +13,20 @@ from flowanalyzer.reference.core.constants import (
 from flowanalyzer.reference.core.field import SeparatorMapping, WellMapping
 from flowanalyzer.reference.core.schema import TIME_COLUMN, UNIX_TIME_COLUMN
 from flowanalyzer.reference.core.standardize import (
-    _convert_pressure_unit,
-    _convert_rate_unit,
-    _convert_temperature_unit,
-    _convert_volume_unit,
     _dedup_by_unix_time,
     _remove_redundant_volume_rows,
     _standardize_gas_volume,
     clean_redundant_rows,
-    combine_meters_welltest_data,
     convert_gaslift_units,
     convert_reference_data_units,
-    convert_welltest_data_units,
     standardize_separator_column_names,
     standardize_well_column_names,
+)
+from flowanalyzer.reference.core.unit import (
+    convert_pressure_unit,
+    convert_rate_unit,
+    convert_temperature_unit,
+    convert_volume_unit,
 )
 
 # ========== Volume Unit Conversion Tests ==========
@@ -61,7 +61,7 @@ def test_convert_volume_unit(
 ):
     """Test volume unit conversions."""
     series = pl.Series("volume", [value])
-    result = _convert_volume_unit(
+    result = convert_volume_unit(
         series=series, old_unit=old_unit, new_unit=new_unit, logger=temp_logger
     )
     assert result[0] == pytest.approx(expected, rel=1e-4)
@@ -71,21 +71,21 @@ def test_convert_volume_unit_unsupported_old_unit(temp_logger: logging.Logger):
     """Test that unsupported old unit raises ValueError."""
     series = pl.Series("volume", [100.0])
     with pytest.raises(ValueError, match="Unsupported old unit"):
-        _convert_volume_unit(series=series, old_unit="liters", new_unit="bbl", logger=temp_logger)
+        convert_volume_unit(series=series, old_unit="liters", new_unit="bbl", logger=temp_logger)
 
 
 def test_convert_volume_unit_unsupported_new_unit(temp_logger: logging.Logger):
     """Test that unsupported new unit raises ValueError."""
     series = pl.Series("volume", [100.0])
     with pytest.raises(ValueError, match="Unsupported new unit"):
-        _convert_volume_unit(series=series, old_unit="bbl", new_unit="liters", logger=temp_logger)
+        convert_volume_unit(series=series, old_unit="bbl", new_unit="liters", logger=temp_logger)
 
 
 def test_convert_volume_unit_empty_unit(temp_logger: logging.Logger):
     """Test that empty unit raises NotImplementedError."""
     series = pl.Series("volume", [100.0])
     with pytest.raises(NotImplementedError, match="Unit conversion requires"):
-        _convert_volume_unit(series=series, old_unit="", new_unit="bbl", logger=temp_logger)
+        convert_volume_unit(series=series, old_unit="", new_unit="bbl", logger=temp_logger)
 
 
 def test_convert_volume_unit_with_rate(temp_logger: logging.Logger):
@@ -94,7 +94,7 @@ def test_convert_volume_unit_with_rate(temp_logger: logging.Logger):
     with pytest.raises(
         NotImplementedError, match="does not support conversion from or to rate units"
     ):
-        _convert_volume_unit(series=series, old_unit="bbl/d", new_unit="m3/d", logger=temp_logger)
+        convert_volume_unit(series=series, old_unit="bbl/d", new_unit="m3/d", logger=temp_logger)
 
 
 # ========== Pressure Unit Conversion Tests ==========
@@ -139,7 +139,7 @@ def test_convert_pressure_unit(
 ):
     """Test pressure unit conversions."""
     series = pl.Series("pressure", [value])
-    result = _convert_pressure_unit(
+    result = convert_pressure_unit(
         series=series, old_unit=old_unit, new_unit=new_unit, logger=temp_logger
     )
     assert result[0] == pytest.approx(expected, rel=1e-3)
@@ -177,7 +177,7 @@ def test_convert_temperature_unit(
 ):
     """Test temperature unit conversions."""
     series = pl.Series("temperature", [value])
-    result = _convert_temperature_unit(
+    result = convert_temperature_unit(
         series=series, old_unit=old_unit, new_unit=new_unit, logger=temp_logger
     )
     assert result[0] == pytest.approx(expected, rel=1e-3)
@@ -202,7 +202,7 @@ def test_convert_rate_unit(
 ):
     """Test rate unit conversions."""
     series = pl.Series("rate", [value])
-    result = _convert_rate_unit(
+    result = convert_rate_unit(
         series=series, old_unit=old_unit, new_unit=new_unit, logger=temp_logger
     )
     assert result[0] == pytest.approx(expected, rel=1e-4)
@@ -463,44 +463,3 @@ def test_convert_gaslift_units(sample_well_mapping: WellMapping, temp_logger: lo
     # mscf/d to mscf/h: 1000 / 24 = 41.667
     # mscf/h to m3/h: 41.667 * 28.316846592 = 1179.868
     assert result["gas_injection_rate"][0] != 1000.0  # Should be converted
-
-
-def test_convert_welltest_data_units(temp_logger: logging.Logger):
-    """Test welltest data unit conversions."""
-    # Use meter suffix to avoid rename collision bug in implementation
-    df = pl.DataFrame(
-        {
-            "oil_production_meter1": [100.0],  # bbl
-        }
-    )
-
-    welltest_units = {"oil": "bbl"}
-
-    try:
-        result = convert_welltest_data_units(
-            reference_data=df, welltest_units=welltest_units, logger=temp_logger
-        )
-        # Function should complete without error
-        assert len(result) > 0
-    except Exception:
-        # If there's an implementation issue, skip this test
-        pytest.skip("Known issue with convert_welltest_data_units implementation")
-
-
-def test_combine_meters_welltest_data(temp_logger: logging.Logger):
-    """Test combining multiple meters for welltest data."""
-    df = pl.DataFrame(
-        {
-            "oil_production_meter1": [50.0],
-            "oil_production_meter2": [50.0],
-            "water_production": [100.0],
-        }
-    )
-
-    result = combine_meters_welltest_data(reference_data=df, logger=temp_logger)
-
-    # Should combine oil production from multiple meters
-    assert "oil_production" in result.columns
-    # Verify combination worked (50 + 50 = 100)
-    if result["oil_production"][0] is not None:
-        assert result["oil_production"][0] == pytest.approx(100.0, rel=1e-3)

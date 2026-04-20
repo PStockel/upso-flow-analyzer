@@ -11,7 +11,7 @@ class LoadRawProcessDataConfig(Config):
     header: list[int] = [0]  # noqa: RUF012
     start_time: str = ""  # Format: "%Y-%m-%d %H:%M:%S"
     stop_time: str = ""  # Format: "%Y-%m-%d %H:%M:%S"
-    time_format: str = "%Y_%m_%d_%H_%M_%S"  # Format of timestamp in filename for filtering files
+    time_format: str = ""  # Format of timestamp in filename for filtering files
 
 
 class LoadRawWellTestConfig(Config):

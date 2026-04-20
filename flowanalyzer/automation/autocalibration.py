@@ -4,6 +4,7 @@ import datetime
 from pathlib import Path
 
 from dagster import SensorEvaluationContext
+from flowanalyzer.autocalibration.configs import LoadModelConfig
 from flowanalyzer.automation.utils import (
     convert_datetime_entries_to_str,
     get_active_job_runs,
@@ -15,6 +16,10 @@ from flowanalyzer.automation.utils import (
 )
 from flowanalyzer.data.configs import EmatSensorFilesConfig
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.model.autocalibration.abstractautocalibrationmodel import (
+    AbstractAutoCalibrationModel,
+)
+from flowanalyzer.model.utils import get_model_from_class
 from flowanalyzer.utils.filenames import Dirnames, Jobnames
 
 
@@ -76,6 +81,17 @@ def autocalibration_job_sensor(
         sensor_id = job_config["resources"]["output_storage"]["config"]["sensor_id"]
         experiment_id = job_config["resources"]["output_storage"]["config"]["experiment_id"]
 
+        model_config = LoadModelConfig(
+            **job_config["ops"]["load_autocalibration_models_op"]["config"]
+        )
+
+        autocalibration_model: AbstractAutoCalibrationModel = get_model_from_class(
+            model_name=model_config.registered_model_name,
+            run_id=model_config.run_id,
+            version=model_config.version,
+            alias=model_config.alias,
+        )
+
         context.log.info(
             f"Processing configuration {i + 1}/{len(job_configurations)} | Configuration "
             f"details:\n"
@@ -111,6 +127,7 @@ def autocalibration_job_sensor(
             input_timestamps=input_timestamps,
             output_storage=output_storage,
             job_name=job_name,
+            run_id=autocalibration_model.run_id,
             logger=context.log,
         )
 
