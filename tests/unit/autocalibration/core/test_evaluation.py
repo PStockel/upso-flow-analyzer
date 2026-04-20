@@ -104,9 +104,9 @@ def test_calculate_evaluation_metrics_with_baseline():
         estimated_flowrates, references_flowrates, baseline_estimation=baseline
     )
 
-    assert "percentual_improvement_vs_baseline" in result["oil"]
+    assert "rel_mae_improvement_vs_baseline" in result["oil"]
     # Baseline MAE should be much larger than model MAE
-    assert result["oil"]["percentual_improvement_vs_baseline"] > 0
+    assert result["oil"]["rel_mae_improvement_vs_baseline"] > 0
 
 
 def test_calculate_evaluation_metrics_multiple_phases():
