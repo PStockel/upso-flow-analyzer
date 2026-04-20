@@ -151,15 +151,11 @@ class AggregationParams(BaseParameters):
 
         embeddings_out = {}
         references_out = {}
-        for phase, reference_item in prepared_reference_flowdata.items():
-            reference_time = np.array(
-                [reference_item[idx].timestamp for idx in range(len(reference_item))]
-            )
-            reference_array = np.array(
-                [reference_item[idx].flowrate for idx in range(len(reference_item))]
-            )
-            well_ids = [item.well_id for item in reference_item]
-            segment_ids = [item.segment for item in reference_item]
+        for phase, phase_references in prepared_reference_flowdata.items():
+            reference_time = np.array([ref.timestamp for ref in phase_references])
+            reference_array = np.array([ref.flowrate for ref in phase_references])
+            well_ids = [ref.well_id for ref in phase_references]
+            segment_ids = [ref.segment for ref in phase_references]
 
             embeddings_aggregated = []
             timestamps_aggregated = []
@@ -291,11 +287,11 @@ class AggregationParams(BaseParameters):
 
         aggregated_reference_flowdata = {}
         aggregated_estimations = {}
-        for phase, phase_reference_item in reference_flowdata.items():
-            reference_time = np.array([item.timestamp for item in phase_reference_item])
-            reference_array = np.array([item.flowrate for item in phase_reference_item])
-            well_ids = [item.well_id for item in phase_reference_item]
-            segment_ids = [item.segment for item in phase_reference_item]
+        for phase, phase_references in reference_flowdata.items():
+            reference_time = np.array([ref.timestamp for ref in phase_references])
+            reference_array = np.array([ref.flowrate for ref in phase_references])
+            well_ids = [ref.well_id for ref in phase_references]
+            segment_ids = [ref.segment for ref in phase_references]
 
             estimation_time = np.array([item.timestamp for item in data[phase]])
             estimation_array = np.array([item.flowrate for item in data[phase]])
@@ -342,6 +338,7 @@ class AggregationParams(BaseParameters):
                     flowrate=reference_aggregated[idx],
                     well_id=well_ids_aggregated[idx],
                     segment=segment_ids_aggregated[idx],
+                    unit=phase_references[idx].unit,
                 )
                 for idx in range(len(timestamps_aggregated))
             ]
@@ -351,6 +348,7 @@ class AggregationParams(BaseParameters):
                     timestamp=timestamps_aggregated[idx],
                     flowrate=estimations_aggregated[idx],
                     outlier_score=outlier_scores_aggregated[idx],
+                    unit=phase_references[idx].unit,
                 )
                 for idx in range(len(timestamps_aggregated))
             ]
@@ -520,7 +518,6 @@ class AggregationParams(BaseParameters):
                 temperature_data = (
                     temperature_aggregated[idx] if temperature_aggregated else None,
                 )
-            temperature_data
 
             aggregated_embeddings.append(
                 Embedding(
@@ -690,16 +687,35 @@ def prepare_reference_data(
             separator_sampling_time=separator_sampling_time,
         )
 
-        reference_flowdata["liquid"] = [
-            FlowData(
-                phase_name="liquid",
-                timestamp=reference_flowdata["water"][idx].timestamp,
-                flowrate=reference_flowdata["water"][idx].flowrate
-                + reference_flowdata["oil"][idx].flowrate,
-                well_id=reference_flowdata["water"][idx].well_id,
-                segment=reference_flowdata["water"][idx].segment,
+        reference_flowdata["liquid"] = []
+        for idx in range(len(reference_flowdata["water"])):
+            if reference_flowdata["water"][idx].unit != reference_flowdata["oil"][idx].unit:
+                raise ValueError(
+                    f"Units for water and oil phases do not match at index {idx}. "
+                    f"Water unit: {reference_flowdata['water'][idx].unit}, "
+                    f"Oil unit: {reference_flowdata['oil'][idx].unit}. "
+                    f"Ensure that units are aligned before combining into liquid phase."
+                )
+            if (
+                reference_flowdata["water"][idx].timestamp
+                != reference_flowdata["oil"][idx].timestamp
+            ):
+                raise ValueError(
+                    f"Timestamps for water and oil phases do not match at index {idx}. "
+                    f"Water timestamp: {reference_flowdata['water'][idx].timestamp}, "
+                    f"Oil timestamp: {reference_flowdata['oil'][idx].timestamp}. "
+                    f"Ensure that timestamps are aligned before combining into liquid phase."
+                )
+            reference_flowdata["liquid"].append(
+                FlowData(
+                    phase_name="liquid",
+                    timestamp=reference_flowdata["water"][idx].timestamp,
+                    flowrate=reference_flowdata["water"][idx].flowrate
+                    + reference_flowdata["oil"][idx].flowrate,
+                    well_id=reference_flowdata["water"][idx].well_id,
+                    segment=reference_flowdata["water"][idx].segment,
+                    unit=reference_flowdata["water"][idx].unit,
+                )
             )
-            for idx in range(len(reference_flowdata["water"]))
-        ]
 
     return reference_flowdata

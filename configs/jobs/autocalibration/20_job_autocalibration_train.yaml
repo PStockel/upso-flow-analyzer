@@ -48,7 +48,7 @@ ops:
       - DopplerVelocity
       - GasVoidFraction_Dir
       include_temp_in_embedding: false
-      use_features: false
+      add_human_generated_features: false
   load_references_with_embedding_files_op:
     config:
       file_extension: .parquet

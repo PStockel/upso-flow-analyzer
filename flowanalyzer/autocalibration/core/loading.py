@@ -46,7 +46,7 @@ def load_embeddings_from_files(
             "Temperature data will not be added to embeddings."
         )
 
-    if loading_config.use_features:
+    if loading_config.add_human_generated_features:
         start_time_str = datetime.fromtimestamp(embedding_files[0].unix_timestamp).strftime(
             "%Y-%m-%d %H:%M:%S"
         )
@@ -90,7 +90,7 @@ def load_embeddings_from_files(
                 logger=logger,
             )
 
-        if loading_config.use_features:
+        if loading_config.add_human_generated_features:
             try:
                 embeddings_extended = add_features_to_embeddings(
                     embeddings_in_file=embeddings_in_file,

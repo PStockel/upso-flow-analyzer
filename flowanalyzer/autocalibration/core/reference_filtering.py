@@ -222,6 +222,7 @@ def segmentwise_timebased_moving_average(
     flowrate_arrays = np.array([flowdata.flowrate for flowdata in flowdata_list])
     timestamp_arrays = np.array([flowdata.timestamp for flowdata in flowdata_list])
     well_ids = [flowdata.well_id for flowdata in flowdata_list]
+    units = [flowdata.unit for flowdata in flowdata_list]
     segment_ids = _get_segments(well_ids)
 
     df = pl.DataFrame(
@@ -230,6 +231,7 @@ def segmentwise_timebased_moving_average(
             "timestamp": timestamp_arrays,
             "well_id": well_ids,
             "segment": segment_ids,
+            "unit": units,
         }
     )
 
@@ -289,6 +291,7 @@ def segmentwise_timebased_moving_average(
             flowrate=row["moving_avg"],
             timestamp=row["timestamp"],
             well_id=row["well_id"],
+            unit=row["unit"],
         )
         for row in filtered_df.to_dicts()
     ]

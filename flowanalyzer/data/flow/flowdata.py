@@ -34,6 +34,7 @@ class FlowData(BaseModel):
     well_id: str | None = Field(
         None, description="Well ID associated with the flow data, if available"
     )
+    unit: str | None = Field(None, description="Unit of the flow rate, e.g., 'm3/h'")
     segment: int | None = Field(
         None, description="Segment ID for the flow data point, if applicable"
     )
@@ -79,6 +80,7 @@ def save_flowdata_to_files(
                 "timestamp": [flowdata.timestamp for flowdata in flowdata_list],
                 "flowrate": [flowdata.flowrate for flowdata in flowdata_list],
                 "outlier_score": [flowdata.outlier_score for flowdata in flowdata_list],
+                "unit": [flowdata.unit for flowdata in flowdata_list],
             }
         )
         with data_storage.open_write_stream(filepath) as file:

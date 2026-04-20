@@ -60,8 +60,9 @@ from flowanalyzer.model.versioning import (
     log_abstract_model,
     log_dagster_run_config,
 )
+from flowanalyzer.reference.core.constants import STANDARD_FLOWRATE_UNIT
 from flowanalyzer.reference.core.schema import (
-    FLOWRATE_WITH_UNIT_COLUMN,
+    FLOWRATE_COLUMN,
     UNIX_TIME_COLUMN,
     WELL_NAME_COLUMN,
 )
@@ -187,8 +188,9 @@ def load_references_with_embedding_files_op(
                 FlowData(
                     phase_name=phase,
                     timestamp=float(row[UNIX_TIME_COLUMN]),
-                    flowrate=float(row[FLOWRATE_WITH_UNIT_COLUMN]),
+                    flowrate=float(row[f"{FLOWRATE_COLUMN}_{STANDARD_FLOWRATE_UNIT}"]),
                     well_id=row[WELL_NAME_COLUMN],
+                    unit=STANDARD_FLOWRATE_UNIT,
                 )
             )
 

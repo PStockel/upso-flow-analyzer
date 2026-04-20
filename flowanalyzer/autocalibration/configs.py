@@ -10,7 +10,7 @@ class LoadEmbeddingsConfig(Config):
     Configuration for the embedding loading.
     """
 
-    use_features: bool = False
+    add_human_generated_features: bool = False
     feature_selection: list[str] = [  # noqa: RUF012
         "DopplerVelocity",
         "GasVoidFraction_Dir",

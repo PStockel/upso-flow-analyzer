@@ -36,13 +36,17 @@ def baseline_estimation(flowdata_references: dict[str, np.ndarray]) -> dict[str,
 def calculate_evaluation_metrics(
     estimated_flowrates: dict[str, np.ndarray],
     references_flowrates: dict[str, np.ndarray],
-    baseline_estimation: dict[str, np.floating] | None = None,
+    baseline_estimation: dict[str, float] | None = None,
 ) -> dict[str, dict[str, float]]:
     """
-    Evaluate the flow estimations against the reference data. Calculate RMS and correlation.
+    Evaluate the flow estimations against the reference data. Calculate metrics such as RMS error,
+    MAE, relative MAE, and correlation. Optionally compare against a baseline estimation.
     Args:
-        estimated_flowrates (FlowData): The flow estimations to calculate RMS and correlation from.
-        references_flowrates (FlowData): The reference flow data to compare against.
+        estimated_flowrates (dict[str, np.ndarray]): The flow estimations for each phase as numpy
+            arrays.
+        references_flowrates (dict[str, np.ndarray]): The reference flow data for each phase as
+            numpy arrays.
+        baseline_estimation (dict[str, float] | None): Optional baseline estimation for comparison.
     Returns:
         dict: A dictionary containing evaluation metrics such as RMS and correlation.
     """
@@ -60,14 +64,14 @@ def calculate_evaluation_metrics(
             rel_mae = mae / np.mean(references_flowrates[phase])
 
             estimation_results[phase] = {"rms": rms}
-            corr = pearsonr(
+            corr, p_value = pearsonr(
                 np.squeeze(flowdata_estimations_per_phase), np.squeeze(references_flowrates[phase])
             )
             estimation_results[phase]["mae"] = mae
             estimation_results[phase]["rel_mae"] = rel_mae
 
-            estimation_results[phase]["correlation"] = corr[0]
-            estimation_results[phase]["p_value"] = corr[1]
+            estimation_results[phase]["correlation"] = corr
+            estimation_results[phase]["p_value"] = p_value
 
             if baseline_estimation is not None and phase in baseline_estimation:
                 baseline_mae = np.mean(
@@ -75,7 +79,7 @@ def calculate_evaluation_metrics(
                 )
                 rel_baseline_mae = baseline_mae / np.mean(references_flowrates[phase])
                 improvement_over_baseline = rel_baseline_mae - rel_mae
-                estimation_results[phase]["percentual_improvement_vs_baseline"] = (
+                estimation_results[phase]["rel_mae_improvement_vs_baseline"] = (
                     100 * improvement_over_baseline
                 )
         else:
@@ -174,7 +178,7 @@ def plot_error_distribution(  # noqa: PLR0915, PLR0912, C901
     error_type: str = "absolute",
     logger: logging.Logger | None = None,
     min_density_threshold: float = 0.05,
-) -> plt.Figure:
+) -> plt.Figure | None:
     """
     Plot 2D error distribution showing how errors vary across flow regimes.
 
@@ -375,12 +379,12 @@ def plot_train_area(
     phase1: str = "gas",
     phase2: str = "liquid",
     bins: int = 50,
-) -> plt.Figure:
+) -> plt.Figure | None:
     """
     Plot 2D coverage map of training data in gas-liquid flowrate space.
 
     Args:
-        reference: Dictionary with phase keys ('gas', 'liquid' or 'oil'+'water')
+        reference: Dictionary with phase keys ('gas', 'oil', 'water' and eventually 'liquid')
             containing lists of flow objects with flowrate attributes
         min_density_threshold: Minimum density (as fraction of max) to consider area as trained.
             Default 0.05 means areas with <5% of max density are ignored as outliers.

@@ -1,5 +1,5 @@
 """
-This module defines fixed output column names and schemas used in the process data processing.
+This module defines fixed output column names and schemas for the field process data pipelines
 """
 
 from flowanalyzer.reference.core.constants import STANDARD_FLOWRATE_UNIT

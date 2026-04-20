@@ -63,7 +63,7 @@ def load_test_references_op(
         f"{start_time} to {stop_time} from "
         f"for well {config.well_id}"
         if config.well_id
-        else f" with separator ID {config.separator_id}"
+        else f"for separator ID {config.separator_id}"
         if config.separator_id
         else ""
     )

@@ -304,6 +304,7 @@ class FlowNormalizationParams(BaseParameters):
                 flowrate=normalized_flow_array[idx],
                 outlier_score=flowdata.outlier_score,
                 source_file=flowdata.source_file,
+                unit=flowdata.unit,
             )
             for idx, flowdata in enumerate(flowdata_for_phase)
         ]
@@ -340,6 +341,7 @@ class FlowNormalizationParams(BaseParameters):
                     flowrate=denormalized_flowrates[idx],
                     outlier_score=flow.outlier_score,
                     source_file=flow.source_file,
+                    unit=flow.unit,
                 )
                 for idx, flow in enumerate(phase_flowdata)
             ]
