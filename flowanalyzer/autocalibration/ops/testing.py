@@ -106,7 +106,6 @@ def evaluate_autocalibration_op(
         evaluation_flows: Aggregated flow estimations indexed by phase.
         evaluation_references: Aggregated reference measurements indexed by phase.
         autocalibration_model: The trained autocalibration model.
-        config: Evaluation configuration including train/test split date.
 
     Raises:
         ValueError: If inputs are empty or mismatched.

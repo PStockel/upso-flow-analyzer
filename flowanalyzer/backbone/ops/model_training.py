@@ -1,7 +1,7 @@
 """Ops for backbone model training."""
 
 import numpy as np
-import pandas as pl
+import polars as pl
 from torch.utils.data import DataLoader
 
 from dagster import OpExecutionContext, op

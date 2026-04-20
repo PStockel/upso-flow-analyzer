@@ -7,7 +7,8 @@ from datetime import datetime
 
 import polars as pl
 
-from flowanalyzer.reference.core.field import FieldMapping, SeparatorMapping
+from flowanalyzer.reference.core.constants import STANDARD_VOLUME_UNITS
+from flowanalyzer.reference.core.field import FieldMapping
 from flowanalyzer.reference.core.schema import (
     PRODUCTION_COLUMNS,
     SEPARATOR_NAME_COLUMN,
@@ -122,13 +123,16 @@ def test_get_welltest_intervals_for_single_line_basic():
         }
     )
 
-    result = _get_welltest_intervals_for_single_line(dataframe=df, well_name="Well1")
+    result = _get_welltest_intervals_for_single_line(
+        dataframe=df, well_name="Well1", separator_name="Sep1"
+    )
 
     # Should create one interval from first to last timestamp
     assert len(result) == 1
     assert result[WELLTEST_START_TIME_COLUMN][0] == datetime(2025, 1, 1, 0)
     assert result[WELLTEST_STOP_TIME_COLUMN][0] == datetime(2025, 1, 1, 4)
     assert result[WELL_NAME_COLUMN][0] == "Well1"
+    assert result[SEPARATOR_NAME_COLUMN][0] == "Sep1"
     # Note: Implementation doesn't add unix timestamps for single line
 
 
@@ -140,6 +144,7 @@ def test_get_welltest_production_for_intervals_basic():
             WELLTEST_START_TIME_COLUMN: [datetime(2025, 1, 1, 0), datetime(2025, 1, 1, 5)],
             WELLTEST_STOP_TIME_COLUMN: [datetime(2025, 1, 1, 3), datetime(2025, 1, 1, 8)],
             WELL_NAME_COLUMN: ["Well1", "Well1"],
+            SEPARATOR_NAME_COLUMN: ["Sep1", "Sep1"],
         }
     )
 
@@ -153,31 +158,40 @@ def test_get_welltest_production_for_intervals_basic():
         }
     )
 
-    separator_mapping = SeparatorMapping(
+    field_mapping = FieldMapping(
         mapping={
-            "name": "Sep1",
-            "oil_column": "oil_volume",
-            "water_column": "water_volume",
-            "gas_column": "gas_volume",
+            "timestamps_column": TIME_COLUMN,
+            "wells": [],
+            "separators": [
+                {
+                    "name": "Sep1",
+                    "oil_column": "oil_volume",
+                    "water_column": "water_volume",
+                    "gas_column": "gas_volume",
+                    "oil_unit": "bbl",
+                    "water_unit": "bbl",
+                    "gas_unit": "mcf",
+                }
+            ],
         }
     )
 
     result = _get_welltest_production_for_intervals(
         well_test_dataframe=welltest_df,
         process_dataframe=process_df,
-        separator_mapping=separator_mapping,
+        field_mapping=field_mapping,
     )
 
     # Should have production columns
     assert SEPARATOR_NAME_COLUMN in result.columns
-    assert PRODUCTION_COLUMNS["oil"] in result.columns
-    assert PRODUCTION_COLUMNS["water"] in result.columns
-    assert PRODUCTION_COLUMNS["gas"] in result.columns
+    assert f"{PRODUCTION_COLUMNS['oil']}_{STANDARD_VOLUME_UNITS['oil']}" in result.columns
+    assert f"{PRODUCTION_COLUMNS['water']}_{STANDARD_VOLUME_UNITS['water']}" in result.columns
+    assert f"{PRODUCTION_COLUMNS['gas']}_{STANDARD_VOLUME_UNITS['gas']}" in result.columns
 
     # Check production values are calculated (difference between last and first)
     assert len(result) == 2
     # Interval 1: indices 0-3, oil: 130-100 = 30
-    assert result[PRODUCTION_COLUMNS["oil"]][0] == 30.0
+    assert result[f"{PRODUCTION_COLUMNS['oil']}_{STANDARD_VOLUME_UNITS['oil']}"][0] == 30.0
 
 
 def test_get_welltest_production_for_intervals_with_missing_stop():
@@ -187,6 +201,7 @@ def test_get_welltest_production_for_intervals_with_missing_stop():
             WELLTEST_START_TIME_COLUMN: [datetime(2025, 1, 1, 0)],
             WELLTEST_STOP_TIME_COLUMN: [None],
             WELL_NAME_COLUMN: ["Well1"],
+            SEPARATOR_NAME_COLUMN: ["Sep1"],
         }
     )
 
@@ -197,24 +212,32 @@ def test_get_welltest_production_for_intervals_with_missing_stop():
         }
     )
 
-    separator_mapping = SeparatorMapping(
+    field_mapping = FieldMapping(
         mapping={
-            "name": "Sep1",
-            "oil_column": "oil_volume",
-            "water_column": "water_volume",
-            "gas_column": "gas_volume",
+            "timestamps_column": TIME_COLUMN,
+            "wells": [],
+            "separators": [
+                {
+                    "name": "Sep1",
+                    "oil_column": "oil_volume",
+                    "water_column": "water_volume",
+                    "gas_column": "gas_volume",
+                    "oil_unit": "bbl",
+                    "water_unit": "bbl",
+                    "gas_unit": "mcf",
+                }
+            ],
         }
     )
-
     result = _get_welltest_production_for_intervals(
         well_test_dataframe=welltest_df,
         process_dataframe=process_df,
-        separator_mapping=separator_mapping,
+        field_mapping=field_mapping,
     )
 
     # Should handle missing stop time gracefully
     assert len(result) == 1
-    assert result[PRODUCTION_COLUMNS["oil"]][0] is None
+    assert result[f"{PRODUCTION_COLUMNS['oil']}_{STANDARD_VOLUME_UNITS['oil']}"][0] is None
 
 
 def test_calculate_welltest_spidervalve():
@@ -237,6 +260,9 @@ def test_calculate_welltest_spidervalve():
                     "oil_column": "oil_volume",
                     "water_column": "water_volume",
                     "gas_column": "gas_volume",
+                    "oil_unit": "bbl",
+                    "water_unit": "bbl",
+                    "gas_unit": "mcf",
                 }
             ],
         }
@@ -264,7 +290,7 @@ def test_calculate_welltest_spidervalve():
     assert SEPARATOR_NAME_COLUMN in result.columns
     assert WELLTEST_START_TIME_COLUMN in result.columns
     assert WELLTEST_STOP_TIME_COLUMN in result.columns
-    assert PRODUCTION_COLUMNS["oil"] in result.columns
+    assert f"{PRODUCTION_COLUMNS['oil']}_{STANDARD_VOLUME_UNITS['oil']}" in result.columns
 
 
 def test_calculate_welltest_multiple_wells():
@@ -292,6 +318,9 @@ def test_calculate_welltest_multiple_wells():
                     "oil_column": "oil_volume",
                     "water_column": "water_volume",
                     "gas_column": "gas_volume",
+                    "oil_unit": "bbl",
+                    "water_unit": "bbl",
+                    "gas_unit": "mcf",
                 }
             ],
         }
@@ -334,7 +363,15 @@ def test_calculate_welltest_empty_dataframe():
                 }
             ],
             "separators": [
-                {"name": "Sep1", "oil_column": "oil", "water_column": "water", "gas_column": "gas"}
+                {
+                    "name": "Sep1",
+                    "oil_column": "oil",
+                    "water_column": "water",
+                    "gas_column": "gas",
+                    "oil_unit": "bbl",
+                    "water_unit": "bbl",
+                    "gas_unit": "mcf",
+                }
             ],
         }
     )

@@ -6,19 +6,21 @@ sensor-triggered jobs (fingerprint inference, autocalibration inference, emlichh
 """
 
 import copy
+from pathlib import Path
+
+import polars as pl
 
 from dagster import OpExecutionContext, op
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.utils.filenames import Filenames
-from flowanalyzer.utils.storeutils import store_in_json, store_in_yaml
+from flowanalyzer.utils.storeutils import store_in_yaml
 
 
 @op(required_resource_keys={"output_storage", "empty_processed"})
 def empty_processed_files_op(context: OpExecutionContext) -> None:
-    """Clear processed files list to allow reprocessing of sensor data.
+    """Clear processed files table to allow reprocessing of sensor data.
 
-    Shared op that empties the processed files JSON list, which tracks which
-    sensor files have already been processed by the job. Clearing this list
+    Shared op that empties the processed files parquet table, which tracks which
+    sensor files have already been processed by the job. Clearing this table
     allows all files to be reprocessed from the start.
 
     Typical use case: When you want to reprocess historical data with new model
@@ -32,16 +34,27 @@ def empty_processed_files_op(context: OpExecutionContext) -> None:
         - job_fingerprint_inference (fingerprint)
         - job_autocalibration_inference (autocalibration)
         - job_emlichheim_inference (emlichheim)
+        - job_preprocess_field_process_data (reference data preprocessing)
     """
     if context.resources.empty_processed:
         output_store: DataStorage = context.resources.output_storage
-        file_path = f"{context.job_name}/{Filenames.processed_files_json}"
-        store_in_json(
-            output_storage=output_store,
-            file_path=file_path,
-            data=[],
+        file_path = Path(context.job_name, "processed_files.parquet")
+
+        # Create empty DataFrame with correct schema
+        empty_df = pl.DataFrame(
+            schema={
+                "file_timestamp": pl.Datetime(time_zone="UTC"),
+                "filename": pl.Utf8,
+                "model_run_id": pl.Utf8,
+                "processed_at": pl.Datetime(time_zone="UTC"),
+            }
         )
-        context.log.info(f"Emptied processed files list in {file_path}")
+
+        # Write empty parquet file
+        with output_store.open_write_stream(file_path) as file:
+            empty_df.write_parquet(file)
+
+        context.log.info(f"Emptied processed files table | file_path={file_path}")
     else:
         context.log.info("Skipping empty processed files (not requested)")
 

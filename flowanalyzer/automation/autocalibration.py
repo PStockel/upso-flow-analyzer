@@ -101,7 +101,7 @@ def autocalibration_job_sensor(
             f" start_time={sensor_config.start_time}\n"
             f" stop_time={sensor_config.stop_time}\n"
             f" filter={sensor_config.filter_string}\n"
-            f" extension={sensor_config.file_extension}"
+            f" extension={sensor_config.file_extension}\n"
         )
 
         input_sub_dir = Path(

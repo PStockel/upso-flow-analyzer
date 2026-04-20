@@ -40,15 +40,12 @@ def align_time_dataframe(
             logger.warning("Input dataframe is empty. Skipping time alignment.")
         return dataframe
 
-    if align_time_config.timezone:
-        if logger:
-            logger.info("Computing Unix timestamps")
-        df = compute_unix_timestamp(
-            dataframe=dataframe,
-            source_tz=align_time_config.timezone,
-            time_columns=time_columns,
-            logger=logger,
-        )
+    df = compute_unix_timestamp(
+        dataframe=dataframe,
+        source_tz=align_time_config.timezone,
+        time_columns=time_columns,
+        logger=logger,
+    )
 
     if align_time_config.start_time and align_time_config.stop_time:
         if logger:
@@ -152,7 +149,7 @@ def compute_unix_timestamp(
 
         # Convert to datetime if not already
         if df[time_column].dtype != pl.Datetime:
-            time_format = detect_datetime_formats_from_column(df[time_column])
+            time_format = detect_datetime_formats_from_series(df[time_column])
             df = df.with_columns(
                 pl.col(time_column).str.strptime(pl.Datetime, format=time_format, strict=False)
             )
@@ -190,7 +187,7 @@ def compute_unix_timestamp(
     return df
 
 
-def detect_datetime_formats_from_column(
+def detect_datetime_formats_from_series(
     series: pl.Series,
     sample_size: int = 100,
 ) -> str:

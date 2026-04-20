@@ -11,7 +11,7 @@ from flowanalyzer.reference.configs import (
 from flowanalyzer.reference.core.aligntime import (
     align_time_dataframe,
     compute_unix_timestamp,
-    detect_datetime_formats_from_column,
+    detect_datetime_formats_from_series,
     get_time_windowed_data,
     rename_time_columns,
 )
@@ -284,40 +284,39 @@ def test_rename_time_columns_missing_column():
     assert len(result.columns) == 1
 
 
-# ========== detect_datetime_formats_from_column Tests ==========
+# ========== detect_datetime_formats_from_series Tests ==========
 
 
 def test_detect_datetime_formats_iso():
     """Test detection of ISO format datetime strings."""
-    df = pl.DataFrame(
-        {
-            "timestamp": [
-                "2025-01-01 00:00:00",
-                "2025-01-02 12:30:45",
-                "2025-01-03 23:59:59",
-            ]
-        }
+    series = pl.Series(
+        "timestamp",
+        [
+            "2025-01-01 00:00:00",
+            "2025-01-02 12:30:45",
+            "2025-01-03 23:59:59",
+        ],
     )
 
-    format_detected = detect_datetime_formats_from_column(df=df, column="timestamp")
+    format_detected = detect_datetime_formats_from_series(series=series, sample_size=2)
 
     assert format_detected == "%Y-%m-%d %H:%M:%S"
 
 
 def test_detect_datetime_formats_slash_separated():
     """Test detection of slash-separated datetime format."""
-    df = pl.DataFrame({"timestamp": ["01/15/2025", "02/20/2025", "03/25/2025"]})
+    series = pl.Series("timestamp", ["01/15/2025", "02/20/2025", "03/25/2025"])
 
-    format_detected = detect_datetime_formats_from_column(df=df, column="timestamp")
+    format_detected = detect_datetime_formats_from_series(series=series, sample_size=2)
 
     assert format_detected == "%m/%d/%Y"
 
 
 def test_detect_datetime_formats_with_nulls():
     """Test format detection when column contains nulls."""
-    df = pl.DataFrame({"timestamp": ["2025-01-01", None, "2025-01-03", None]})
+    series = pl.Series("timestamp", ["2025-01-01", None, "2025-01-03", None])
 
-    format_detected = detect_datetime_formats_from_column(df=df, column="timestamp")
+    format_detected = detect_datetime_formats_from_series(series=series)
 
     # Should detect format ignoring nulls
     assert format_detected == "%Y-%m-%d"
@@ -325,10 +324,10 @@ def test_detect_datetime_formats_with_nulls():
 
 def test_detect_datetime_formats_no_match():
     """Test that unrecognized format raises ValueError."""
-    df = pl.DataFrame({"timestamp": ["not a date", "also not a date"]})
+    series = pl.Series("timestamp", ["not a date", "also not a date"])
 
     with pytest.raises(ValueError, match="Could not detect a datetime format"):
-        detect_datetime_formats_from_column(df=df, column="timestamp")
+        detect_datetime_formats_from_series(series=series)
 
 
 # ========== align_time_dataframe Tests ==========

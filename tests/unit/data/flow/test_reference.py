@@ -31,7 +31,7 @@ def mock_data_setup(local_storage):
     mock_csv1 = pl.DataFrame(
         {
             "unix_timestamp": [100.0, 101.0, 102.0, 103.0],
-            "flowrate": [10.0, 20.0, 30.0, 40.0],
+            "flowrate_m3/h": [10.0, 20.0, 30.0, 40.0],
             "segment": [1, 1, 1, 1],
         }
     ).write_csv()
@@ -39,7 +39,7 @@ def mock_data_setup(local_storage):
     mock_csv2 = pl.DataFrame(
         {
             "unix_timestamp": [104.0, 105.0, 106.0],
-            "flowrate": [50.0, 60.0, 70.0],
+            "flowrate_m3/h": [50.0, 60.0, 70.0],
             "segment": [1, 1, 1],
         }
     ).write_csv()
@@ -122,7 +122,7 @@ def test_get_separator_dataframe_in_timerange(
     if expected_count > 0:
         # Check timestamps and flowrates
         actual_timestamps = result["unix_timestamp"].to_list()
-        actual_flowrates = result["flowrate"].to_list()
+        actual_flowrates = result["flowrate_m3/h"].to_list()
 
         assert actual_timestamps == expected_timestamps
         assert actual_flowrates == expected_flowrates

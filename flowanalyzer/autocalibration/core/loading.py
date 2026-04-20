@@ -1,5 +1,6 @@
 """Module for loading embeddings for autocalibration."""
 
+import bisect
 import logging
 from datetime import datetime
 
@@ -120,11 +121,14 @@ def filter_embedding_files_with_references(
     This function checks the timestamps of the embedding files against the timestamps of the
         reference data points. Only embedding files that are within the specified time threshold of
         any reference data point are retained.
-    Args:        embedding_files (list[EmatSensorDataFile]): List of embedding files to filter.
+
+    Args:
+        embedding_files (list[EmatSensorDataFile]): List of embedding files to filter.
         flow_data (dict[str, list[object]]): Dictionary containing flow data for different phases
         time_threshold_seconds (float): Maximum allowed time difference between embedding and
             reference data.
         logger (logging.Logger): Logger for logging messages.
+
     Returns:
         list[EmatSensorDataFile]: Filtered list of embedding files that are close to reference data
             points.
@@ -148,11 +152,20 @@ def filter_embedding_files_with_references(
     for embedding_file in embedding_files:
         embedding_timestamp = embedding_file.unix_timestamp
 
-        # Find minimum time difference to any reference point
-        min_time_diff = min(
-            abs(embedding_timestamp - ref_timestamp) for ref_timestamp in sorted_ref_timestamps
-        )
+        # Use binary search to find the insertion point for efficient lookup
+        idx = bisect.bisect_left(sorted_ref_timestamps, embedding_timestamp)
 
-        if min_time_diff <= time_threshold_seconds:
-            filtered_embedding_files.append(embedding_file)
+        # Check the closest reference timestamps (at most 2 candidates)
+        candidates = []
+        if idx < len(sorted_ref_timestamps):
+            candidates.append(sorted_ref_timestamps[idx])
+        if idx > 0:
+            candidates.append(sorted_ref_timestamps[idx - 1])
+
+        # Find minimum time difference from the candidates
+        if candidates:
+            min_time_diff = min(abs(embedding_timestamp - ref_ts) for ref_ts in candidates)
+
+            if min_time_diff <= time_threshold_seconds:
+                filtered_embedding_files.append(embedding_file)
     return filtered_embedding_files

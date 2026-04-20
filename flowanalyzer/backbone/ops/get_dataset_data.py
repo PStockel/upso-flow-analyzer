@@ -140,8 +140,8 @@ def read_mpfloop_reference_op(
 
     try:
         mpfloop_reference = pl.read_csv(path, encoding=MPFLOOP_REFERENCE_ENCODING)
-        mpfloop_reference = mpfloop_reference.with_column(
-            pl.col("Time").str.strptime(pl.Datetime, fmt="%Y-%m-%d %H:%M:%S").alias("Time")
+        mpfloop_reference = mpfloop_reference.with_columns(
+            pl.col("Time").str.strptime(pl.Datetime, format="%Y-%m-%d %H:%M:%S").alias("Time")
         )
 
     except Exception as e:
@@ -185,8 +185,8 @@ def read_camera_reference_op(
 
     try:
         camera_reference = pl.read_csv(path)
-        camera_reference = camera_reference.with_column(
-            pl.col("Time").str.strptime(pl.Datetime, fmt="%Y-%m-%d %H:%M:%S").alias("Time")
+        camera_reference = camera_reference.with_columns(
+            pl.col("Time").str.strptime(pl.Datetime, format="%Y-%m-%d %H:%M:%S").alias("Time")
         )
 
     except Exception as e:

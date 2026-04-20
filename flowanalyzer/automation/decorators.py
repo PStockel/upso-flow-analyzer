@@ -462,6 +462,12 @@ def _handle_execution_output(
                 save_logic(obj=event.value, name=output_name)
             return result
 
+        # Handle a single Output object
+        if isinstance(result, Output):
+            output_name = result.output_name or "result"
+            save_logic(obj=result.value, name=output_name)
+            return result
+
         # Handle single value return
         if context:
             name = context.op_def.name

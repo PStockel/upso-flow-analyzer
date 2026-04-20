@@ -92,7 +92,8 @@ def preprocess_process_data_job_sensor(
             f" start_time={sensor_config.start_time}\n"
             f" stop_time={sensor_config.stop_time}\n"
             f" filter={sensor_config.filter_string}\n"
-            f" extension={sensor_config.file_extension}"
+            f" extension={sensor_config.file_extension}\n"
+            f" time_format={sensor_config.time_format}"
         )
 
         input_timestamps = get_input_file_timestamps(

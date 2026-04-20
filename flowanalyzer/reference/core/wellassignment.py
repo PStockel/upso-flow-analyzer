@@ -4,6 +4,7 @@ import logging
 
 import polars as pl
 
+from flowanalyzer.reference.core.field import FieldMapping
 from flowanalyzer.reference.core.schema import (
     SEPARATOR_NAME_COLUMN,
     UNIX_TIME_COLUMN,
@@ -15,7 +16,7 @@ from flowanalyzer.reference.core.schema import (
 
 def assign_wells_to_reference(
     reference_data: dict[str, pl.DataFrame],
-    field_mapping: dict[str, str],
+    field_mapping: FieldMapping,
     separator_name: str,
     welltest: pl.DataFrame,
     logger: logging.Logger | None = None,
@@ -24,7 +25,7 @@ def assign_wells_to_reference(
 
     Args:
         reference_data: Dictionary of reference data groups with separate columns for each phase.
-        field_mapping: Dictionary mapping reference field names to column names in the
+        field_mapping: FieldMapping object mapping reference field names to column names in the
             reference_data DataFrames.
         welltest: DataFrame containing well test information with columns for well name and test
             times.

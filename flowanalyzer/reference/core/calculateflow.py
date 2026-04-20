@@ -100,9 +100,6 @@ def calculate_flow_rate(
         raise ValueError("DataFrame must contain volume and timestamp columns")
 
     # Add start_unix_timestamp column as time shifted by 1
-    ref_df = ref_df.with_columns(
-        pl.col(time_column).shift(1).fill_null(0).cast(pl.Int64).alias(f"start_{UNIX_TIME_COLUMN}")
-    )
 
     # Ensure numeric types (cast with strict=False to coerce bad values to null)
     # Sort by time to get correct consecutive differences
@@ -114,6 +111,10 @@ def calculate_flow_rate(
     )
     ref_df = ref_df.drop_nulls(subset=[time_column, volume_column])
     ref_df = ref_df.sort(time_column)
+
+    ref_df = ref_df.with_columns(
+        pl.col(time_column).shift(1).fill_null(0).cast(pl.Int64).alias(f"start_{UNIX_TIME_COLUMN}")
+    )
 
     ref_df = ref_df.with_columns(
         [

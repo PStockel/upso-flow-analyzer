@@ -24,7 +24,7 @@ def save_inference_results(
 ) -> None:
     """Save inference results to storage.
 
-    Helper function to handle saving flow estimations and updating processed file tracking.
+    Helper function to handle saving flow estimations.
 
     Args:
         data_storage: Storage backend for saving results.

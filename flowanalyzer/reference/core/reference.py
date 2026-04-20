@@ -33,7 +33,7 @@ def extract_reference_data(
     """
     reference_data_per_separator = {}
     for separator_name, separator in field_mapping.separators.items():
-        columns_to_extract = separator.columns
+        columns_to_extract = list(separator.columns)
         columns_to_extract.extend([TIME_COLUMN, UNIX_TIME_COLUMN])
         available_columns = [col for col in columns_to_extract if col in process_data.columns]
 

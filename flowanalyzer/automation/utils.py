@@ -19,6 +19,7 @@ from dagster import (
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
+from flowanalyzer.reference.core.aligntime import detect_datetime_formats_from_series
 from flowanalyzer.resources import (
     EmatInputStorageConfig,
     OutputStorageConfig,
@@ -51,18 +52,16 @@ def extract_timestamp_from_filename(
 
     format_parts = len(format.split("_"))
     try:
-        # Extract date and time parts from filename
-        # Format: *_YYYYMMDD_hhmmss_xxx.hdf5
-        # We need the -3 and -2 parts when split by '_'
-
-        datetime_str = "_".join(filename.rsplit("_")[-(format_parts + 1) : -1])
+        datetime_str = "_".join(
+            filename.split(".", maxsplit=1)[0].split("_")[-(format_parts + 1) :]
+        )
         dt_timestamp = datetime.datetime.strptime(datetime_str, format).replace(tzinfo=datetime.UTC)
         return dt_timestamp
     except (ValueError, IndexError) as e:
         if logger:
             logger.warning(
                 f"Failed to extract timestamp from filename | filename={filename} error={e} | "
-                f"Expected format: *_{format}"
+                f"Cound not extract timestmap from {datetime_str} with format: *{format}"
             )
         return None
 
@@ -113,7 +112,20 @@ def get_input_file_timestamps(
     failed_parse_count = 0
     for file in file_list:
         filename = Path(file).name
-        timestamp = extract_timestamp_from_filename(filename, logger=logger, format=time_format)
+        file_time_string = filename.split(".")[0].split("_", maxsplit=1)[-1]
+        if not time_format:
+            logger.info(f"Extracted time stamp : {file_time_string}")
+            time_format = detect_datetime_formats_from_series(
+                series=pl.Series("filename", [file_time_string])
+            )
+            logger.info(
+                f"Detected time format '{time_format}' for input files in storage "
+                f"{storage.base_path}. "
+                f"Using this format to extract timestamps from filenames."
+            )
+        timestamp = extract_timestamp_from_filename(
+            file_time_string, format=time_format, logger=logger
+        )
         if timestamp is not None:
             # Filter by time range
             if start_time.timestamp() <= timestamp.timestamp() < stop_time.timestamp():
@@ -126,7 +138,7 @@ def get_input_file_timestamps(
             error = FileNotFoundError(
                 f"No valid sensor files found in {storage.base_path} | "
                 f"All {len(file_list)} files failed timestamp parsing. "
-                f"Expected format: *_YYYYMMDD_hhmmss_xxx.hdf5"
+                f"Expected with time format: {time_format}"
             )
         elif failed_parse_count > 0:
             error = FileNotFoundError(

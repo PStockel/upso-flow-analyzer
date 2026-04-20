@@ -79,7 +79,7 @@ def _get_segments(well_ids: list | np.ndarray) -> np.ndarray:
         _get_segments(['A', 'A', None, None, 'B', 'B', 'A'])
         array([0, 0, 1, 1, 2, 2, 3])
     """
-    if not well_ids:
+    if len(well_ids) == 0:
         return np.array([], dtype=int)
 
     # Create a series to detect changes

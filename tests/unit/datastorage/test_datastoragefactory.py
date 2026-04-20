@@ -53,11 +53,7 @@ def test_create_azure_blob_storage_invalid_container(monkeypatch):
     """Tests that ValueError is raised if no Azure credentials are provided."""
     monkeypatch.delenv("AZURE_STORAGE_ACCOUNT_NAME_IN", raising=False)
     monkeypatch.delenv("AZURE_STORAGE_ACCOUNT_NAME_OUT", raising=False)
-    with pytest.raises(
-        ValueError,
-        match=r"Invalid container name 'test-container'. Expected 'iothub', 'results', 'models', "
-        r"'datasets' or 'reference'.",
-    ):
+    with pytest.raises(ValueError):
         create_data_storage("az://test-container/test_blob")
 
 
@@ -102,3 +98,87 @@ def test_create_mounted_blob_storage():
         # Use Path for OS-independent comparison
         assert Path(storage.base_path) == Path(mount_path).resolve()
         mock_mkdir.assert_called()
+
+
+def test_create_azure_blob_storage_with_explicit_account_name(monkeypatch):
+    """Tests creating AzureBlobDataStorage with an explicit account_name parameter."""
+    monkeypatch.setenv("AZURE_STORAGE_ACCOUNT_NAME_IN", "test-account-in")
+    monkeypatch.setenv("AZURE_STORAGE_ACCOUNT_NAME_OUT", "test-account-out")
+
+    with patch(
+        "flowanalyzer.datastorage.datastoragefactory.AzureBlobDataStorage"
+    ) as mock_azureblobstorage:
+        mock_instance = MagicMock(spec=AzureBlobDataStorage)
+        mock_azureblobstorage.return_value = mock_instance
+
+        storage = create_data_storage(
+            "az://custom-container/test_blob", account_name="my-custom-account"
+        )
+
+        assert storage is mock_instance
+        mock_azureblobstorage.assert_called_once()
+        _, kwargs = mock_azureblobstorage.call_args
+        assert kwargs["config"].container_name == "custom-container"
+        assert kwargs["config"].account_url == "https://my-custom-account.blob.core.windows.net"
+
+
+def test_create_azure_blob_storage_with_account_name_in(monkeypatch):
+    """Tests creating AzureBlobDataStorage with account_name='in'."""
+    monkeypatch.setenv("AZURE_STORAGE_ACCOUNT_NAME_IN", "test-account-in")
+
+    with patch(
+        "flowanalyzer.datastorage.datastoragefactory.AzureBlobDataStorage"
+    ) as mock_azureblobstorage:
+        mock_instance = MagicMock(spec=AzureBlobDataStorage)
+        mock_azureblobstorage.return_value = mock_instance
+
+        storage = create_data_storage("az://custom-container/test_blob", account_name="in")
+
+        assert storage is mock_instance
+        mock_azureblobstorage.assert_called_once()
+        _, kwargs = mock_azureblobstorage.call_args
+        assert kwargs["config"].container_name == "custom-container"
+        assert kwargs["config"].account_url == "https://test-account-in.blob.core.windows.net"
+
+
+def test_create_azure_blob_storage_with_account_name_out(monkeypatch):
+    """Tests creating AzureBlobDataStorage with account_name='out'."""
+    monkeypatch.setenv("AZURE_STORAGE_ACCOUNT_NAME_OUT", "test-account-out")
+
+    with patch(
+        "flowanalyzer.datastorage.datastoragefactory.AzureBlobDataStorage"
+    ) as mock_azureblobstorage:
+        mock_instance = MagicMock(spec=AzureBlobDataStorage)
+        mock_azureblobstorage.return_value = mock_instance
+
+        storage = create_data_storage("az://custom-container/test_blob", account_name="out")
+
+        assert storage is mock_instance
+        mock_azureblobstorage.assert_called_once()
+        _, kwargs = mock_azureblobstorage.call_args
+        assert kwargs["config"].container_name == "custom-container"
+        assert kwargs["config"].account_url == "https://test-account-out.blob.core.windows.net"
+
+
+def test_create_azure_blob_storage_with_account_name_in_missing_env(monkeypatch):
+    """Tests that ValueError is raised when account_name='in' but env var is not set."""
+    monkeypatch.delenv("AZURE_STORAGE_ACCOUNT_NAME_IN", raising=False)
+
+    with pytest.raises(
+        ValueError,
+        match=r"Environment variable AZURE_STORAGE_ACCOUNT_NAME_IN must be set for Azure Blob "
+        r"Storage access for container 'custom-container'.",
+    ):
+        create_data_storage("az://custom-container/test_blob", account_name="in")
+
+
+def test_create_azure_blob_storage_with_account_name_out_missing_env(monkeypatch):
+    """Tests that ValueError is raised when account_name='out' but env var is not set."""
+    monkeypatch.delenv("AZURE_STORAGE_ACCOUNT_NAME_OUT", raising=False)
+
+    with pytest.raises(
+        ValueError,
+        match=r"Environment variable AZURE_STORAGE_ACCOUNT_NAME_OUT must be set for Azure Blob "
+        r"Storage access for container 'custom-container'.",
+    ):
+        create_data_storage("az://custom-container/test_blob", account_name="out")

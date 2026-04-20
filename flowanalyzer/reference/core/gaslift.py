@@ -32,8 +32,7 @@ def extract_gaslift_data(
     """
     gaslift_data_per_well = {}
     for well_name, well in field_mapping.wells.items():
-        columns_to_extract = well.columns
-        columns_to_extract.extend(TIME_COLUMNS)
+        columns_to_extract = [*well.columns, *TIME_COLUMNS]
 
         available_columns = [col for col in columns_to_extract if col in process_data.columns]
 

@@ -186,8 +186,14 @@ def save_reference_output_op(
     context.log.info(f"Saving reference data to storage with parameters: {config}")
 
     for separator_name, ref_data in reference_data.items():
+        phase_row_counts = {
+            phase_name: phase_data.height for phase_name, phase_data in ref_data.items()
+        }
+        total_rows = sum(phase_row_counts.values())
         context.log.info(
-            f"Saving reference data for separator '{separator_name}' with {len(ref_data)} rows."
+            "Saving reference data for separator "
+            f"'{separator_name}' with {total_rows} total rows across phases: "
+            f"{phase_row_counts}."
         )
         save_reference_data(
             data_storage=context.resources.reference_output_storage,

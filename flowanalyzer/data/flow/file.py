@@ -8,7 +8,7 @@ import polars as pl
 
 from flowanalyzer.data.file import DataFile
 from flowanalyzer.datastorage.datastoragebase import DataStorage
-from flowanalyzer.reference.core.aligntime import detect_datetime_formats_from_column
+from flowanalyzer.reference.core.aligntime import detect_datetime_formats_from_series
 
 
 def collect_process_data_files(  # noqa C901 PLR0912
@@ -71,7 +71,7 @@ def collect_process_data_files(  # noqa C901 PLR0912
     else:
         if not time_format:
             try:
-                time_format = detect_datetime_formats_from_column(
+                time_format = detect_datetime_formats_from_series(
                     pl.Series([file.split("_", 1)[-1].split(".", 1)[0] for file in file_list])
                 )
                 if logger:
