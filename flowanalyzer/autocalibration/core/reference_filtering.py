@@ -82,16 +82,15 @@ def _get_segments(well_ids: list | np.ndarray) -> np.ndarray:
     if len(well_ids) == 0:
         return np.array([], dtype=int)
 
-    # Create a series to detect changes
-    series = pl.Series(well_ids)
+    well_ids_array = np.asarray(well_ids, dtype=object)
 
-    # Detect where value changes from previous row
-    changes = series != series.shift(1)
+    # Mark the first element as the start of the first segment and detect
+    # subsequent segment starts by comparing each value with its predecessor.
+    changes = np.empty(len(well_ids_array), dtype=bool)
+    changes[0] = True
+    changes[1:] = well_ids_array[1:] != well_ids_array[:-1]
 
-    # Cumulative sum of changes gives segment IDs
-    segment_ids = changes.cum_sum() - 1
-
-    return segment_ids.to_numpy().astype(int)
+    return np.cumsum(changes, dtype=int) - 1
 
 
 def remove_outliers_from_reference(
