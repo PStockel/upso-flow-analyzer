@@ -72,7 +72,9 @@ def assign_wells_to_reference(
 
     for phase, phase_data in reference_data.items():
         if WELL_NAME_COLUMN not in phase_data.columns:
-            phase_data = phase_data.with_columns(pl.lit(None).cast(pl.Utf8).alias(WELL_NAME_COLUMN))
+            reference_data[phase] = phase_data.with_columns(
+                pl.lit(None).cast(pl.Utf8).alias(WELL_NAME_COLUMN)
+            )
 
         well_name_expression: pl.Expr = pl.col(WELL_NAME_COLUMN)
         for well_name, start_time, end_time in interval_assignments:

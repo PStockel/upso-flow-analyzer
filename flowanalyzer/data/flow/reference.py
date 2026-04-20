@@ -663,7 +663,7 @@ def load_camera_reference(
 ) -> pl.DataFrame:
     """
     Load the camera reference data that is stored in the 'camera_data_location'
-    and return pandas dataframe. The data frame is filtered for values from 'start_time'
+    and return polars dataframe. The data frame is filtered for values from 'start_time'
     to 'end_time'.
 
     Args:
@@ -674,6 +674,8 @@ def load_camera_reference(
     Returns:
         Dataframe object with camera reference data
     """
+    if not len(camera_files):
+        return pl.DataFrame({"Time": []})
 
     times = []
     blobs = []
@@ -689,21 +691,13 @@ def load_camera_reference(
         {"Time": times, "Blobs": blobs, "Experiment": experiments, "Filename": filenames}
     )
 
-    full_data["Time"] = pl.to_datetime(
-        full_data["Time"],
-        format="%Y_%m_%d_%H_%M_%S.%f",
-        errors="coerce",
-    ).dt.tz_localize(None)
-
-    full_data = full_data.sort_values("Time", ascending=True, na_position="last").reset_index(
-        drop=True
+    full_data = full_data.with_columns(
+        pl.col("Time").str.strptime(pl.Datetime, format="%Y_%m_%d_%H_%M_%S%.f", strict=False)
     )
 
-    mask = (full_data["Time"] >= pl.to_datetime(start_time).dt.tz_localize(None)) & (
-        full_data["Time"] <= pl.to_datetime(stop_time).dt.tz_localize(None)
-    )
+    full_data = full_data.sort("Time", descending=False, nulls_last=True)
 
-    return full_data.filter(mask).reset_index(drop=True)
+    return full_data.filter((pl.col("Time") >= start_time) & (pl.col("Time") <= stop_time))
 
 
 def save_mpfloop_reference(
