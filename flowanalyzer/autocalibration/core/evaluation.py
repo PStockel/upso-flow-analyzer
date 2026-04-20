@@ -14,6 +14,7 @@ from scipy.stats import pearsonr
 from flowanalyzer.autocalibration.core.reference_filtering import (
     segmentwise_timebased_moving_average,
 )
+from flowanalyzer.constants import SECONDS_IN_HOUR
 from flowanalyzer.data.flow.flowdata import FlowData
 
 
@@ -596,7 +597,7 @@ def log_evaluation_figures(
         )
 
         filtered_references_flowrates = segmentwise_timebased_moving_average(
-            flowdata_list=flowdata_references[phase], filter_window_duration=3600 * 4
+            flowdata_list=flowdata_references[phase], filter_window_duration=SECONDS_IN_HOUR * 4
         )
         filtered_references_flowrates = np.array(
             [flowdata.flowrate for flowdata in filtered_references_flowrates]
@@ -670,7 +671,6 @@ def evaluate_estimations(
     Args:
         flowdata_estimations (FlowData): The flow estimations to evaluate.
         flowdata_references (FlowData): The reference flow data to compare against.
-        train_run (bool): Flag indicating if this is a training run.
         train_run_id (str): The MLflow run ID of the training run.
         logger (Logger | None): Logger for logging messages.
 
@@ -756,7 +756,10 @@ def evaluate_estimations(
             min_density_threshold=0.05,
             logger=logger,
         )
-        mlflow.log_figure(train_accuracy_fig, artifact_file=f"train_error_distribution_{phase}.png")
+        if train_accuracy_fig is not None:
+            mlflow.log_figure(
+                train_accuracy_fig, artifact_file=f"train_error_distribution_{phase}.png"
+            )
     log_evaluation_figures(
         flowdata_estimations=flowdata_estimations,
         flowdata_references=flowdata_references,
