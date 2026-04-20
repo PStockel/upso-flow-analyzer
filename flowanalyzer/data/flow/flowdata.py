@@ -158,4 +158,8 @@ def load_flowregime_data_from_storage(
         with output_storage.get(file) as f:
             dfs.append(pl.read_parquet(f))
 
+    if not dfs:
+        raise FileNotFoundError(
+            f"No parquet files found for metric='{metric}', regime='{regime}' in file_list"
+        )
     return pl.concat(dfs, rechunk=True)

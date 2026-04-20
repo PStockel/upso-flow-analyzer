@@ -26,9 +26,7 @@ def convert_pressure_unit(
     if key in PRESSURE_CONVERTERS:
         return PRESSURE_CONVERTERS[key](series)
     else:
-        if logger:
-            logger.warning(f"Conversion from {old_unit} to {new_unit} not implemented")
-        return series
+        raise NotImplementedError(f"Conversion from {old_unit} to {new_unit} not implemented")
 
 
 def convert_temperature_unit(
@@ -42,9 +40,7 @@ def convert_temperature_unit(
     if key in TEMPERATURE_CONVERTERS:
         return TEMPERATURE_CONVERTERS[key](series)
     else:
-        if logger:
-            logger.warning(f"Conversion from {old_unit} to {new_unit} not implemented")
-        return series
+        raise NotImplementedError(f"Conversion from {old_unit} to {new_unit} not implemented")
 
 
 def convert_volume_unit(
@@ -134,7 +130,7 @@ def convert_rate_unit(
             if nu_time not in TIME_UNITS:
                 raise ValueError(f"Unsupported new time unit: {nu_time}")
 
-            key = (ou_time, nu_time)
+            key = (nu_time, ou_time)
             if key not in TIME_CONVERTERS:
                 raise NotImplementedError(
                     f"Time unit conversion from {ou_time} to {nu_time} is not implemented."

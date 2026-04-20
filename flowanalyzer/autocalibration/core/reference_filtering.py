@@ -239,7 +239,7 @@ def segmentwise_timebased_moving_average(
     threshold_factor = 0.5  # This factor was tuned based on the expected noise level in the data
 
     result_frames = []
-    for segment_id, segment_group in df.group_by("segment", maintain_order=False):
+    for segment_id, segment_group in df.group_by("segment", maintain_order=True):
         segment_group_ = segment_group.clone()
 
         # Convert timestamp to datetime for rolling window

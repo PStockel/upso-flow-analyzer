@@ -29,6 +29,8 @@ def assign_wells_to_reference(
             reference_data DataFrames.
         welltest: DataFrame containing well test information with columns for well name and test
             times.
+        separator_name: Name of the separator to filter well test data for.
+        logger: Logger for logging information during the well assignment process.
 
     Returns:
         Dictionary mapping separator names to DataFrames with an additional column for

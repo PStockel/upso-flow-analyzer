@@ -1,7 +1,5 @@
 """Ops for loading reference data for test datasets."""
 
-from pathlib import Path
-
 import polars as pl
 
 from dagster import OpExecutionContext, op
@@ -17,7 +15,7 @@ from flowanalyzer.data.flow.reference import (
 from flowanalyzer.data.sensor.file import EmatSensorDataFile
 from flowanalyzer.datasets.configs import MPFloopReferenceConfig, TestReferenceConfig
 from flowanalyzer.datasets.core.datasetmetadata import DatasetMetadata
-from flowanalyzer.utils.filenames import Dirnames, Jobnames
+from flowanalyzer.utils.filenames import Dirnames
 
 
 @op(required_resource_keys={"reference_output_storage", "dataset_storage"})
@@ -50,22 +48,25 @@ def load_test_references_op(
     start_time = dataset_preprocessed.logged_bscans["timestamp"].min()
     stop_time = dataset_preprocessed.logged_bscans["timestamp"].max()
 
-    sub_directory = Path(*[Jobnames.preprocess_reference, Dirnames.cleaned_reference])
-
     phase_reference = load_cleaned_reference_dataframe_from_file(
         data_storage=context.resources.reference_output_storage,
-        sub_directory=sub_directory,
+        separator_id=config.separator_id,
         file_pattern=config.filter_str,
         file_extension=config.file_extension,
+        well_id=config.well_id,
         time_of_first_measurement=start_time,
         time_of_last_measurement=stop_time,
         logger=context.log,
     )
+
     context.log.info(
         f"Loaded {len(phase_reference)} reference data for time range "
         f"{start_time} to {stop_time} from "
-        f"{Path(*[context.resources.reference_output_storage.base_path, sub_directory])!s} "
-        f"with file pattern {config.filter_str}."
+        f"for well {config.well_id}"
+        if config.well_id
+        else f" with separator ID {config.separator_id}"
+        if config.separator_id
+        else ""
     )
 
     save_reference_data(

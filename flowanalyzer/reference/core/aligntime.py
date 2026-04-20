@@ -18,7 +18,7 @@ from flowanalyzer.reference.core.schema import TIME_COLUMN, UNIX_TIME_COLUMN
 def align_time_dataframe(
     dataframe: pl.DataFrame,
     align_time_config: AlignTimeConfig,
-    time_columns: list[str] = [TIME_COLUMN],
+    time_columns: list[str] | None = None,
     logger: logging.Logger | None = None,
 ) -> pl.DataFrame:
     """
@@ -39,6 +39,9 @@ def align_time_dataframe(
         if logger:
             logger.warning("Input dataframe is empty. Skipping time alignment.")
         return dataframe
+
+    if time_columns is None:
+        time_columns = [TIME_COLUMN]
 
     df = compute_unix_timestamp(
         dataframe=dataframe,
@@ -130,7 +133,7 @@ def get_time_windowed_data(
 def compute_unix_timestamp(
     dataframe: pl.DataFrame,
     source_tz: str,
-    time_columns: list[str] = [TIME_COLUMN],
+    time_columns: list[str] | None = None,
     logger: logging.Logger | None = None,
 ) -> pl.DataFrame:
     """
@@ -142,6 +145,9 @@ def compute_unix_timestamp(
         A DataFrame with an additional 'unix_timestamp' column converted from the 'time' column.
     """
     df = dataframe.clone()
+
+    if time_columns is None:
+        time_columns = [TIME_COLUMN]
 
     for time_column in time_columns:
         if time_column not in df.columns:

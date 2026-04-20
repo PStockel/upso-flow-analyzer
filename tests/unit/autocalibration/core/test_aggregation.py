@@ -136,7 +136,6 @@ def test_aggregation():
         hist_minmax_metric="perc",
         add_histogram_features=True,
         n_hist_bins=5,
-        combine_to_liquid=False,
         aligned_timestamps_between_phases=True,
         separator_sampling_time=900,
     )

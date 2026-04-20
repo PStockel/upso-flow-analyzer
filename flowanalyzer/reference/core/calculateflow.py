@@ -68,7 +68,7 @@ def calculate_flow_rate(
     volume_unit: str,
     time_column: str,
     min_interval_seconds: int = 0,
-    max_interval_seconds: int = 1,  # 24 hours in seconds
+    max_interval_seconds: int = 24 * 3600,  # 24 hours in seconds
     logger: logging.Logger | None = None,
 ) -> pl.DataFrame:
     """
@@ -129,7 +129,7 @@ def calculate_flow_rate(
             old_unit=volume_unit,
             new_unit=output_volume_unit,
         )
-        ref_df = ref_df.with_columns(converted_volume.alias("volume_diff"))
+        ref_df = ref_df.with_columns(pl.Series("volume_diff", converted_volume))
 
     flowrate_column = f"{FLOWRATE_COLUMN}_{output_volume_unit}/{time_unit}"
 

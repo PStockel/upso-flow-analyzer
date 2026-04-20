@@ -50,7 +50,7 @@ def fingerprint_inference_sensor(context: SensorEvaluationContext):
 @sensor(
     name="preprocess_field_process_data_sensor",
     job_name=Jobnames.preprocess_field_process_data,
-    minimum_interval_seconds=60,
+    minimum_interval_seconds=3600,
     required_resource_keys={
         "reference_storage",
         "reference_output_storage",

@@ -35,8 +35,7 @@ AUTOCALIBRATION_CLASSES = {
     "gaussianprocess": GaussianProcessModel,
     "randomforest": RandomForestModel,
     "multitasklasso": MultiTaskLassoModel,
-    "linearregression": LinearRegressionModel,  # Assuming you have a LinearRegressionModel defined
-    # Add more types as needed
+    "linearregression": LinearRegressionModel,
 }
 
 EXPERIMENT_CLASSES = {

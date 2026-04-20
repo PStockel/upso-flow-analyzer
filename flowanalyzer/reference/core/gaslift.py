@@ -55,6 +55,8 @@ def standardize_gaslift_data(
         reference_data: DataFrame containing gaslift data.
         well_mapping: Mapping of wells for standardization.
         logger: Logger for logging information during the standardization process.
+        config: Configuration parameters for standardization, including parameters for cleaning
+            redundant rows.
 
     Returns:
         Dictionary mapping phase names to standardized DataFrames for each phase.

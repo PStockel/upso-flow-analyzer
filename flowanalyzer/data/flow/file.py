@@ -17,7 +17,7 @@ def collect_process_data_files(  # noqa C901 PLR0912
     stop_time: str | None = None,
     sub_directory: str | Path = "",
     filter_str: str | None = None,
-    file_extension: str = ".hdf5",
+    file_extension: str = ".parquet",
     time_format: str = "%Y_%m_%d_%H_%M_%S",
     logger: logging.Logger | None = None,
 ) -> list[DataFile]:

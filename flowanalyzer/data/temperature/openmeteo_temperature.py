@@ -53,7 +53,7 @@ def fetch_temperature_data_from_api(
         datetime_format = "%Y-%m-%dT%H:%M"
         frame = frame.rename({"temperature_2m": "temperature"})
         frame = frame.with_columns(
-            pl.col("temperature").cast(pl.Float64),
+            pl.col("temperature").cast(pl.Float64, strict=False),
             pl.col("time").str.to_datetime(format=datetime_format, strict=False),
         )
         frame = frame.drop_nulls(subset="time")

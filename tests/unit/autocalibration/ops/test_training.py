@@ -106,7 +106,6 @@ def aggregation_config():
     return AggregationConfig(
         separator_sampling_time=15 * 60,
         aligned_timestamps_between_phases=True,
-        combine_to_liquid=False,
     )
 
 
@@ -342,7 +341,6 @@ def test_aggregation_config():
     config = AggregationConfig(
         separator_sampling_time=15 * 60,
         aligned_timestamps_between_phases=True,
-        combine_to_liquid=False,
     )
 
     assert config.separator_sampling_time == 900
@@ -508,7 +506,6 @@ def test_aggregation_params_creation():
         hist_minmax_metric="perc",
         add_histogram_features=True,
         n_hist_bins=5,
-        combine_to_liquid=False,
         aligned_timestamps_between_phases=True,
         separator_sampling_time=900,
     )
@@ -516,7 +513,6 @@ def test_aggregation_params_creation():
     assert params.hist_minmax_metric == "perc"
     assert params.add_histogram_features is True
     assert params.n_hist_bins == 5
-    assert params.combine_to_liquid is False
     assert params.aligned_timestamps_between_phases is True
     assert params.separator_sampling_time == 900
 
@@ -527,7 +523,6 @@ def test_aggregation_params_update(mock_embeddings):
         hist_minmax_metric="perc",
         add_histogram_features=True,
         n_hist_bins=5,
-        combine_to_liquid=False,
         aligned_timestamps_between_phases=True,
         separator_sampling_time=900,
     )
@@ -549,7 +544,6 @@ def test_aggregation_params_update_with_minmax_metric(mock_embeddings):
         hist_minmax_metric="minmax",
         add_histogram_features=True,
         n_hist_bins=10,
-        combine_to_liquid=False,
         aligned_timestamps_between_phases=True,
         separator_sampling_time=900,
     )
@@ -566,23 +560,7 @@ def test_aggregation_params_validation_invalid_metric():
         hist_minmax_metric="invalid",
         add_histogram_features=False,
         n_hist_bins=5,
-        combine_to_liquid=False,
         aligned_timestamps_between_phases=True,
-        separator_sampling_time=900,
-    )
-
-    with pytest.raises(ValueError):
-        params.validate()
-
-
-def test_aggregation_params_combine_to_liquid_requires_aligned_timestamps():
-    """Test that combine_to_liquid requires aligned_timestamps_between_phases."""
-    params = AggregationParams(
-        hist_minmax_metric="perc",
-        add_histogram_features=False,
-        n_hist_bins=5,
-        combine_to_liquid=True,
-        aligned_timestamps_between_phases=False,
         separator_sampling_time=900,
     )
 
@@ -596,7 +574,6 @@ def test_aggregation_params_invalid_separator_sampling_time():
         hist_minmax_metric="perc",
         add_histogram_features=False,
         n_hist_bins=5,
-        combine_to_liquid=False,
         aligned_timestamps_between_phases=True,
         separator_sampling_time=-100,
     )
@@ -610,7 +587,6 @@ def test_aggregation_config_creation():
     config = AggregationConfig(
         separator_sampling_time=15 * 60,
         aligned_timestamps_between_phases=True,
-        combine_to_liquid=True,
         hist_minmax_metric="perc",
         add_histogram_features=True,
         n_hist_bins=10,
@@ -618,7 +594,6 @@ def test_aggregation_config_creation():
 
     assert config.separator_sampling_time == 900
     assert config.aligned_timestamps_between_phases is True
-    assert config.combine_to_liquid is True
     assert config.hist_minmax_metric == "perc"
     assert config.add_histogram_features is True
     assert config.n_hist_bins == 10

@@ -49,7 +49,6 @@ class TestAggregationParamsApplyToFlows:
         """Create default aggregation parameters for testing."""
         return AggregationParams(
             separator_sampling_time=900.0,  # 15 minutes
-            combine_to_liquid=False,
             aligned_timestamps_between_phases=False,
         )
 

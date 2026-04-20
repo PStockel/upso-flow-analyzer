@@ -563,8 +563,11 @@ class CrossCorrPreprocessing(BaseParameters):
             list[Embedding]: A new list of Embedding objects with preprocessed data.
         """
 
+        preprocessed_embeddings = []
         for embedding in embeddings:
-            embedding.set_preprocessed_embedding(
-                data=embedding.get_combined_embedding()[self.feature_indices[phase]]
+            preprocessed_embeddings.append(
+                embedding.set_preprocessed_embedding(
+                    data=embedding.get_combined_embedding()[self.feature_indices[phase]]
+                )
             )
-        return embeddings
+        return preprocessed_embeddings

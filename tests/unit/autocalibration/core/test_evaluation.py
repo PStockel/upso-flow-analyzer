@@ -9,20 +9,13 @@ from flowanalyzer.autocalibration.core.evaluation import (
     calculate_evaluation_metrics,
     get_datetime_array,
 )
-from flowanalyzer.data.flow.flowdata import FlowData
 
 
 def test_baseline_estimation_single_phase():
     """
     Test baseline_estimation with single phase data.
     """
-    flowdata_references = {
-        "oil": [
-            FlowData(phase_name="oil", timestamp=0, flowrate=100),
-            FlowData(phase_name="oil", timestamp=60, flowrate=110),
-            FlowData(phase_name="oil", timestamp=120, flowrate=90),
-        ]
-    }
+    flowdata_references = {"oil": np.array([100, 110, 90])}
 
     result = baseline_estimation(flowdata_references)
 
@@ -35,15 +28,8 @@ def test_baseline_estimation_multiple_phases():
     Test baseline_estimation with multiple phases.
     """
     flowdata_references = {
-        "oil": [
-            FlowData(phase_name="oil", timestamp=0, flowrate=100),
-            FlowData(phase_name="oil", timestamp=60, flowrate=100),
-        ],
-        "water": [
-            FlowData(phase_name="water", timestamp=0, flowrate=50),
-            FlowData(phase_name="water", timestamp=60, flowrate=60),
-            FlowData(phase_name="water", timestamp=120, flowrate=40),
-        ],
+        "oil": np.array([100, 100]),
+        "water": np.array([50, 60, 40]),
     }
 
     result = baseline_estimation(flowdata_references)
@@ -58,7 +44,7 @@ def test_baseline_estimation_empty_data():
     """
     Test baseline_estimation with empty phase data.
     """
-    flowdata_references = {"oil": []}
+    flowdata_references = {"oil": np.array([])}
 
     result = baseline_estimation(flowdata_references)
 
@@ -118,9 +104,9 @@ def test_calculate_evaluation_metrics_with_baseline():
         estimated_flowrates, references_flowrates, baseline_estimation=baseline
     )
 
-    assert "improvement_vs_baseline" in result["oil"]
+    assert "percentual_improvement_vs_baseline" in result["oil"]
     # Baseline MAE should be much larger than model MAE
-    assert result["oil"]["improvement_vs_baseline"] > 0
+    assert result["oil"]["percentual_improvement_vs_baseline"] > 0
 
 
 def test_calculate_evaluation_metrics_multiple_phases():

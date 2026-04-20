@@ -64,7 +64,7 @@ def log_feature_indices(
                 # if histogram bins are used, the histogram information is concatenated to the
                 # embedding dimensions, meaning the embeddings have then
                 # the shape (n_hist_bins+1)*input_embed_dims
-                bin_idx = idx // (input_embed_dims)
+                bin_idx = idx // combined_embed_dims
                 if bin_idx > embedding.hist_bins:
                     raise ValueError(
                         f"Bin index {bin_idx} exceeds the number of histogram "

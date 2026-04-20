@@ -104,8 +104,8 @@ def save_sensor_configuration_op(context: OpExecutionContext) -> None:
             # Create configuration file path
             file_path = f"{context.job_def.name}_sen_{sensor_id}_exp_{experiment_id}.yaml"
         elif "reference_output_storage" in run_config["resources"]:
-            field_id = run_config["resources"]["reference_storage"]["config"]["field_id"]
-            subfolder = run_config["resources"]["reference_storage"]["config"]["subfolder"]
+            field_id = run_config["resources"]["reference_output_storage"]["config"]["field_id"]
+            subfolder = run_config["resources"]["reference_output_storage"]["config"]["subfolder"]
             # Create configuration file path
             file_path = f"{context.job_def.name}_field_{field_id}_exp_{subfolder}.yaml"
 

@@ -14,8 +14,9 @@ class BatchDatasetConfig(Config):
 class TestReferenceConfig(Config):
     """Configuration for generating test reference data files for dataset."""
 
-    filter_str: str = ""
     file_extension: str = "parquet"
+    separator_id: str = ""
+    well_id: str = ""
 
 
 class TemperatureDataConfig(Config):
