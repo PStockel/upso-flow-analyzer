@@ -1,4 +1,4 @@
-"""Modele for loading and processing well test data from files, aligning it with field mapping
+"""Module for loading and processing well test data from files, aligning it with field mapping
 configurations, and preparing it for analysis."""
 
 import logging
@@ -32,6 +32,18 @@ def load_raw_welltest_files(
     """
     Load raw volume data from a file path or blob storage
     and parse the files to a pandas DataFrame.
+    The function collects files based on the provided configuration, loads the data from these
+    files, and aligns the well and separator names with the field mapping configuration.
+
+    Args:
+        reference_storage: Data storage object to read from.
+        field_mapping: Mapping of field names to identify relevant columns in the DataFrame.
+        config: Configuration for loading raw well test data, including parameters for file
+            collection and column mapping.
+        logger: Logger for logging information during the loading process.
+
+    Returns:
+        A DataFrame containing the loaded and processed well test data.
     """
 
     reference_files = collect_files(
@@ -56,7 +68,7 @@ def load_welltest_files(
     reference_storage: DataStorage,
     field_mapping: FieldMapping,
     logger: logging.Logger | None = None,
-) -> tuple[pl.DataFrame, dict[str, str]]:
+) -> pl.DataFrame:
     """
     Load welltest data from tabular files (PARQUET)
 
@@ -64,10 +76,9 @@ def load_welltest_files(
         reference_storage: Data storage object to read from.
         field_mapping: Mapping of field names to identify relevant columns in the DataFrame.
         logger: Logger for logging information.
+
     Returns:
-        tuple containing:
-            - polars DataFrame with the well test data
-            - dictionary with well test units for oil, water, and gas
+        A Polars DataFrame with the well test data.
     """
     try:
         welltest_files = collect_files(
@@ -102,14 +113,19 @@ def load_welltest_files(
     if logger:
         logger.info(f"Loaded {len(df)} records from welltest data files")
 
-    units = get_units_from_welltest_df(welltest_df=df)
-    return df, units
+    return df
 
 
 def get_units_from_welltest_df(welltest_df: pl.DataFrame) -> dict[str, str]:
     """
     Extract units for oil, water, and gas production from the welltest DataFrame.
     This function assumes that the units are specified in the column names or metadata.
+
+    Args:
+        welltest_df: DataFrame containing the well test data, with production columns that
+            include units in their names.
+    Returns:
+        A dictionary mapping phase names ("oil", "water", "gas") to their respective units.
     """
 
     # Placeholder implementation - replace with actual logic to extract units
@@ -414,6 +430,16 @@ def load_raw_welltest_data_from_files(
     splitting them into logical groups.
     If an Excel file has only one sheet, the group prefix is the file stem;
     otherwise, the sheet name is appended.
+
+    Args:
+        data_storage: DataStorage instance to read the files.
+        reference_files: List of DataFile instances representing the reference files.
+        field_mapping: FieldMapping instance for aligning well and separator names.
+        config: LoadRawWellTestConfig instance containing configuration for loading.
+        logger: Logger instance for logging messages.
+
+    Returns:
+        A Polars DataFrame containing the loaded welltest data.
     """
 
     welltest_df = pl.DataFrame()
@@ -463,7 +489,15 @@ def load_welltest_data_from_files(
     logger: logging.Logger,
 ) -> pl.DataFrame:
     """
-    Load welltest data from tabular files (PARQUET)
+    Load (cleaned) welltest data from tabular files (PARQUET)
+
+    Args:
+        data_storage: DataStorage instance to read the files.
+        welltest_files: List of DataFile instances representing the welltest files.
+        logger: Logger instance for logging messages.
+
+    Returns:
+        A Polars DataFrame containing the loaded welltest data.
     """
 
     welltest_df = pl.DataFrame()
@@ -509,6 +543,9 @@ def combine_and_save_welltest_data(
         logger: Logger for logging information.
         sub_directory: Subdirectory path for saving files.
         job_name: Job name or path prefix for saving files.
+
+    Returns:
+        The combined DataFrame that was saved to the file.
     """
 
     file_path = Path(

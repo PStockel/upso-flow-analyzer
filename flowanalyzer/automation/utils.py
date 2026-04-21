@@ -63,7 +63,7 @@ def extract_timestamp_from_filename(
         if logger:
             logger.warning(
                 f"Failed to extract timestamp from filename | filename={filename} error={e} | "
-                f"Cound not extract timestmap from {datetime_str} with format: *{format}"
+                f"Cound not extract timestamp from {datetime_str} with format: *{format}"
             )
         return None
 
@@ -140,7 +140,7 @@ def get_input_file_timestamps(
             error = FileNotFoundError(
                 f"No valid sensor files found in {storage.base_path} | "
                 f"All {len(file_list)} files failed timestamp parsing. "
-                f"Expected with time format: {time_format}"
+                f"Expected time format: {time_format}"
             )
         elif failed_parse_count > 0:
             error = FileNotFoundError(
@@ -182,7 +182,6 @@ def update_processed_timestamps(
         output_storage: Storage where the output files of the job should be saved.
         job_name: Name of the job.
         logger: Logger to use.
-        data_tag: Optional string that labels the data. Defaults to 'default'.
     """
     processed_file_path = Path(job_name, "processed_files.parquet")
 
@@ -519,7 +518,8 @@ def get_storage_from_job_config(
     else:
         raise ValueError(
             f"Parameter 'storage_name' must either be 'emat_input_storage', "
-            f"'datahandler_input_storage' or 'output_storage'. Got {storage_name=}."
+            f"'datahandler_input_storage', 'output_storage', 'reference_output_storage' or "
+            f"'reference_storage'. Got {storage_name}."
         )
 
     data_path = get_joined_path(base_path, storage_path)

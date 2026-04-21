@@ -48,11 +48,11 @@ class FlowData(BaseModel):
 
     @field_validator("flowrate")
     @classmethod
-    def validate_flowrate_is_finite(cls, value: float) -> float:
+    def validate_flowrate_is_finite(cls, flowrate: float) -> float:
         """Ensure flowrate is a valid finite number (not NaN or infinite)."""
-        if math.isnan(value) or math.isinf(value):
-            raise ValueError(f"flowrate must be a finite number, got {value}")
-        return value
+        if math.isnan(flowrate) or math.isinf(flowrate):
+            raise ValueError(f"Flowrate must be a finite number, got {flowrate}")
+        return flowrate
 
 
 def save_flowdata_to_files(
@@ -113,6 +113,7 @@ def load_flowdata_from_file(
         timestamps = df["timestamp"].to_numpy()
         flowrates = df["flowrate"].to_numpy()
         outlier_scores = df["outlier_score"].to_numpy()
+        units = df["unit"]
 
         flowdata = [
             FlowData(
@@ -121,6 +122,7 @@ def load_flowdata_from_file(
                 flowrate=flowrates[idx],
                 source_file=flowdata_file,
                 outlier_score=outlier_scores[idx],
+                unit=units[idx],
             )
             for idx in range(len(timestamps))
         ]
@@ -151,9 +153,7 @@ def load_flowregime_data_from_storage(
     file_list.sort()
 
     if not file_list:
-        raise FileNotFoundError(
-            f"No parquet files found for metric='{metric}', regime='{regime}' in file_list"
-        )
+        raise FileNotFoundError(f"No parquet files found for '{metric=}', '{regime=}' in file_list")
 
     dfs = []
     for file in file_list:
@@ -161,7 +161,5 @@ def load_flowregime_data_from_storage(
             dfs.append(pl.read_parquet(f))
 
     if not dfs:
-        raise FileNotFoundError(
-            f"No parquet files found for metric='{metric}', regime='{regime}' in file_list"
-        )
+        raise FileNotFoundError(f"No parquet files found for '{metric=}', '{regime=}' in file_list")
     return pl.concat(dfs, rechunk=True)

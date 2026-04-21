@@ -199,7 +199,7 @@ def _setup_azure_blob_storage(  # noqa PLR0912, C901
                 )
         else:
             raise ValueError(
-                f"Can not determine account name for container '{container_name}'. "
+                f"Cannot determine account name for container '{container_name}'. "
                 "Expected 'iothub', 'results', 'models', 'datasets' or 'reference'."
             )
     elif account_name == "in":

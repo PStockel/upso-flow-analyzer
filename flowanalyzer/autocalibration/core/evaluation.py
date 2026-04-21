@@ -507,6 +507,7 @@ def plot_train_area(
         colors=["gray"],
         alpha=0.2,
     )
+
     ax.contour(
         phase1_bins[:-1],
         phase2_bins[:-1],
@@ -517,9 +518,10 @@ def plot_train_area(
         linestyles="--",
     )
 
-    # Also adjust left plot to match
-    ax.set_xlim(x_min, x_max)
-    ax.set_ylim(y_min, y_max)
+    if len(trained_x_indices) > 0 and len(trained_y_indices) > 0:
+        # Also adjust left plot to match
+        ax.set_xlim(x_min, x_max)
+        ax.set_ylim(y_min, y_max)
 
     fig.tight_layout()
 
@@ -797,7 +799,6 @@ def evaluate_estimations(
             phase2="liquid",
             error_type="relative",
             bins=25,
-            min_density_threshold=0.05,
             logger=logger,
         )
         if train_accuracy_fig is not None:
@@ -849,7 +850,6 @@ def evaluate_estimations_train(
         phase1="gas",
         phase2="liquid",
         bins=25,
-        min_density_threshold=0.05,
     )
     mlflow.log_figure(train_area_fig, artifact_file="train_data_coverage.png")
 
@@ -863,7 +863,6 @@ def evaluate_estimations_train(
             phase2="liquid",
             error_type="relative",
             bins=25,
-            min_density_threshold=0.05,
             logger=logger,
         )
         mlflow.log_figure(train_accuracy_fig, artifact_file=f"train_error_distribution_{phase}.png")

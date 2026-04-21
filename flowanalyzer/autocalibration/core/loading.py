@@ -110,7 +110,7 @@ def load_embeddings_from_files(
     return embeddings, embedding_model_dict
 
 
-def filter_embedding_files_with_references(
+def filter_embedding_files_with_references(  # noqa C901
     embedding_files: list[EmatSensorDataFile],
     flow_data: dict[str, list[object]],
     time_threshold_seconds: float = 20 * 60,
@@ -151,6 +151,12 @@ def filter_embedding_files_with_references(
     filtered_embedding_files = []
     for embedding_file in embedding_files:
         embedding_timestamp = embedding_file.unix_timestamp
+        if embedding_timestamp is None:
+            if logger:
+                logger.warning(
+                    f"Skipping embedding file with missing unix_timestamp: {embedding_file}"
+                )
+            continue
 
         # Use binary search to find the insertion point for efficient lookup
         idx = bisect.bisect_left(sorted_ref_timestamps, embedding_timestamp)

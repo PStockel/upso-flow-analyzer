@@ -180,7 +180,7 @@ def load_cleaned_reference_dataframe_from_file(
     return separator_dfs
 
 
-def get_separator_dataframe_in_timerange(
+def get_separator_dataframe_in_timerange(  # noqa C901
     reference_files: list[DataFile],
     start_time: float,
     stop_time: float,
@@ -222,6 +222,13 @@ def get_separator_dataframe_in_timerange(
             df_section = df_section.with_columns(
                 pl.lit(str(reference_file.filepath)).alias(SOURCE_FILE_COLUMN)
             )
+            if well_id and WELL_NAME_COLUMN not in df_section.columns:
+                if logger:
+                    logger.warning(
+                        f"Well ID column '{WELL_NAME_COLUMN}' not found in file"
+                        f" {reference_file.filepath}. Cannot filter by well ID '{well_id}'."
+                    )
+                continue
             df_section = (
                 df_section.filter(pl.col(WELL_NAME_COLUMN) == well_id) if well_id else df_section
             )

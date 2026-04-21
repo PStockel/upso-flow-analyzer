@@ -200,10 +200,7 @@ def detect_datetime_formats_from_series(
     """
     Inspect a Polars string column and detect which datetime formats are present.
 
-    Returns a DetectedFormat with:
-    - formats: list of all matched strftime patterns
-    - primary_format: most frequent matched pattern (or None)
-    - examples: pattern -> example raw string
+    Returns a string representing the most frequent datetime format detected.
     """
 
     # Get sample of non-null strings
