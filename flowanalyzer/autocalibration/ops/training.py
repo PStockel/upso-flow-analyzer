@@ -768,7 +768,7 @@ def train_autocalibration_model_op(
         ValueError: If inputs are empty or incompatible.
     """
     if not embeddings:
-        raise ValueError("No temperature corrected embeddings provided for model training.")
+        raise ValueError("No embeddings provided for model training.")
     if not normalized_references:
         raise ValueError("No normalized references provided for model training.")
 

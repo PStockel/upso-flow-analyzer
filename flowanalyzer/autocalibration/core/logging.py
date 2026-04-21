@@ -24,12 +24,14 @@ def log_feature_indices(
     """
 
     input_embed_dims = embedding.embedding_data_len
-    feature_dims = embedding.feature_data_len if embedding.feature_data_len is not None else 0
+    human_generated_feature_dims = (
+        embedding.feature_data_len if embedding.feature_data_len is not None else 0
+    )
     temperature_dims = (
-        1 if embedding.temperature is not None and embedding.add_temperature_to_embedding else 0
+        1 if embedding.add_temperature_to_embedding and embedding.temperature is not None else 0
     )
 
-    combined_embed_dims = input_embed_dims + feature_dims + temperature_dims
+    combined_embed_dims = input_embed_dims + human_generated_feature_dims + temperature_dims
 
     # number of selected timeslots/shots from profile, measurement names is set to "combined" if
     # the auto encoder combines all selected timeslots directly
@@ -42,13 +44,17 @@ def log_feature_indices(
         feature_str_list = []
         for idx, corr_factor in zip(indices, correlation_factors[phase]):
             idx_in_combined_embedding = idx % (combined_embed_dims)
-            if input_embed_dims + feature_dims > idx_in_combined_embedding >= input_embed_dims:
+            if (
+                input_embed_dims + human_generated_feature_dims
+                > idx_in_combined_embedding
+                >= input_embed_dims
+            ):
                 # if the index is in the feature dimensions, we log it as feature
                 feature_idx = idx_in_combined_embedding - input_embed_dims
                 feature_str = (
                     f"Idx: {idx}, Corr: {corr_factor:.3f}, {feature_idx}th Human generated feature "
                 )
-            elif idx_in_combined_embedding >= input_embed_dims + feature_dims:
+            elif idx_in_combined_embedding >= input_embed_dims + human_generated_feature_dims:
                 # if the index is in the temperature dimension, we log it as temperature
                 feature_str = f"Idx: {idx}, Corr: {corr_factor:.3f}, Temperature "
             elif idx_in_combined_embedding < input_embed_dims:

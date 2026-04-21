@@ -7,67 +7,48 @@ data from csv files (if they have been generated in a previous run) or directly 
 import copy
 from logging import Logger
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 import polars as pl
 
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
+import mlflow
 import numpy as np
 from flowanalyzer.autocalibration.core.aggregation import (
     AggregationParams,
     prepare_reference_data,
 )
 from flowanalyzer.autocalibration.core.evaluation import plot_error_distribution, plot_train_area
-from flowanalyzer.autocalibration.core.reference_filtering import _get_segments, segmentwise_timebased_moving_average
-from flowanalyzer.data.configs import (
-    EmatSensorFilesConfig,
-    LoadReferencesConfig,
-)
+from flowanalyzer.autocalibration.core.reference_filtering import segmentwise_timebased_moving_average
+from flowanalyzer.changepoint_detection.change_point_detection import change_point_detection
+from sandbox.changepoints import detect_change_points
+from flowanalyzer.data.flow.flowdata import FlowData
 
 from flowanalyzer.datastorage.datastoragefactory import create_data_storage, get_joined_path
-from flowanalyzer.reference.core.changepoints import detect_change_points
 from flowanalyzer.reference.core.unit import convert_rate_unit
-from sandbox.dataset_evaluation.ops.data import (
-    load_csv_data,
-    load_flowestimations,
-    load_reference_data,
-)
+
 from sandbox.dataset_evaluation.ops.utils import (
     get_datetime,
     save_data_to_csv,
 )
 
-READ_CSV_OUTPUT = True
-DETECT_CHANGE_POINTS= True
+DETECT_CHANGE_POINTS = True
 UNIT_CHANGE = False
 
 in_units = {"gas": "m3/h", "oil": "m3/h", "water": "m3/h"}
 out_units = {"gas": "mscf/d", "oil": "bbl/d", "water": "bbl/d"}
 
-################# parameters for loading data from generated csv files ################
 
-# wrong separator (everything generated before april)
-# subfolder = "57f4b2be98ed496d85d259316aaaa5aa"
-# subfolder = "6be4e630623e4935aaf4bd72b010fdd5"
 
-subfolder = '9099f0ed0e3c4688b45cd0618d2f0a66'
-# subfolder = '2816729d6dba4c24a5139927af04a239'
-
-################# parameters for loading data from storage ################
-
-sensor_id = "rofm-n01-0006"
-field_id = "LCU_Foster"
-experiment_id = "LCU_Foster_Separator_801"
-separator_id = "LCU_Foster_Separator_801"
+run_id= '933bf28657c047b0862dac7353c66a5d'
 
 start_time = "2026-01-20 00:00:00"
 stop_time = "2026-04-26 00:00:00"
 
-input_base_path = os.getenv("OUTPUT_DATA_LOCATION")
+
 
 ############## parameters for well filtering ################
 
-separation_timestamp = datetime.strptime("2026-03-08 08:00:00", "%Y-%m-%d %H:%M:%S")
 
 gas_segment_max = 10000
 gas_segment_min = 100
@@ -93,6 +74,139 @@ if UNIT_CHANGE:
                                      out_units["water"]).to_numpy()[0]
 
 
+# Helper functions for metric calculations
+############################################################################
+
+
+def calculate_flowrate_metrics(estimation: np.ndarray, reference: np.ndarray, 
+                               reference_segmented: np.ndarray) -> dict[str, float]:
+    """
+    Calculate RMS, MAE, and relative MAE for flowrate data.
+    
+    Args:
+        estimation: Estimated flowrates
+        reference: Reference flowrates
+        reference_segmented: Segmented reference flowrates for relative calculations
+        
+    Returns:
+        Dictionary containing RMS, MAE, and relative MAE
+    """
+    rms = np.sqrt(np.mean((estimation - reference)**2))
+    mae = np.mean(np.abs(estimation - reference))
+    rel_mae = np.mean(np.abs(estimation - reference) / (reference_segmented + 1e-6)) * 100
+    
+    return {"rms": rms, "mae": mae, "rel_mae": rel_mae}
+
+
+def calculate_volume_metrics(volume_estimation: list[np.ndarray], 
+                             volume_reference: list[np.ndarray],
+                             volume_baseline: list[np.ndarray] | None = None) -> dict[str, float]:
+    """
+    Calculate volume-based metrics (RMS, MAE, relative MAE).
+    
+    Args:
+        volume_estimation: List of volume estimation arrays per segment
+        volume_reference: List of volume reference arrays per segment  
+        volume_baseline: Optional baseline volume arrays for comparison
+        
+    Returns:
+        Dictionary containing volume metrics
+    """
+    if len(volume_estimation) == 0 or len(volume_reference) == 0:
+        return {"rms": np.nan, "mae": np.nan, "rel_mae": np.nan, "rel_mae_baseline": np.nan, 
+                "improvement": np.nan}
+    
+    est_concat = np.concatenate(volume_estimation)
+    ref_concat = np.concatenate(volume_reference)
+    
+    rms = np.sqrt(np.mean((est_concat - ref_concat)**2))
+    mae = np.mean(np.abs(est_concat - ref_concat))
+    rel_mae = np.mean(np.abs(est_concat - ref_concat) / (ref_concat + 1e-6)) * 100
+    
+    metrics = {"rms": rms, "mae": mae, "rel_mae": rel_mae}
+    
+    if volume_baseline is not None and len(volume_baseline) > 0:
+        base_concat = np.concatenate(volume_baseline)
+        mae_baseline = np.mean(np.abs(base_concat - ref_concat))
+        rel_mae_baseline = np.mean(np.abs(base_concat - ref_concat) / (ref_concat + 1e-6)) * 100
+        improvement = rel_mae_baseline - rel_mae
+        metrics.update({"rel_mae_baseline": rel_mae_baseline, "improvement": improvement})
+    
+    return metrics
+
+
+def print_phase_metrics(phase: str, flowrate_train: dict, flowrate_test: dict,
+                       flowrate_test_baseline: dict, volume_train: dict, 
+                       volume_test: dict, flowrate_train_in_limits: dict | None = None,
+                       flowrate_test_in_limits: dict | None = None,
+                       volume_train_in_limits: dict | None = None,
+                       volume_test_in_limits: dict | None = None):
+    """
+    Print formatted metrics for a phase.
+    
+    Args:
+        phase: Phase name
+        flowrate_train: Training flowrate metrics
+        flowrate_test: Test flowrate metrics
+        flowrate_test_baseline: Baseline flowrate metrics for test
+        volume_train: Training volume metrics
+        volume_test: Test volume metrics
+        flowrate_train_in_limits: Optional in-limits training flowrate metrics
+        flowrate_test_in_limits: Optional in-limits test flowrate metrics
+        volume_train_in_limits: Optional in-limits training volume metrics
+        volume_test_in_limits: Optional in-limits test volume metrics
+    """
+    print(f"Phase {phase}:\n")
+    print("Flowrates")
+    print(f"   Train:     RMS = {flowrate_train['rms']:.2f} m³/h, MAE = {flowrate_train['mae']:.2f} m³/h, "
+          f"Rel MAE = {flowrate_train['rel_mae']:.2f} %")
+    
+    if flowrate_train_in_limits:
+        print(f"      in lim: RMS = {flowrate_train_in_limits['rms']:.2f} m³/h, "
+              f"MAE = {flowrate_train_in_limits['mae']:.2f} m³/h, "
+              f"Rel MAE = {flowrate_train_in_limits['rel_mae']:.2f} %")
+    
+    print(f"   Test:      RMS = {flowrate_test['rms']:.2f} m³/h, MAE = {flowrate_test['mae']:.2f} m³/h, "
+          f"Rel MAE = {flowrate_test['rel_mae']:.2f} %")
+    print(f"      Base:   RMS = {flowrate_test_baseline['rms']:.2f} m³/h, "
+          f"MAE = {flowrate_test_baseline['mae']:.2f} m³/h, "
+          f"Rel MAE = {flowrate_test_baseline['rel_mae']:.2f} %")
+    
+    improvement = flowrate_test_baseline['rel_mae'] - flowrate_test['rel_mae']
+    print(f"              Improvement over baseline: {improvement:.2f} %")
+    
+    if flowrate_test_in_limits:
+        print(f"      in lim: RMS = {flowrate_test_in_limits['rms']:.2f} m³/h, "
+              f"MAE = {flowrate_test_in_limits['mae']:.2f} m³/h, "
+              f"Rel MAE = {flowrate_test_in_limits['rel_mae']:.2f} %")
+        improvement_in_limits = flowrate_test_baseline['rel_mae'] - flowrate_test_in_limits['rel_mae']
+        print(f"              Improvement over baseline: {improvement_in_limits:.2f} %")
+    
+    print("\nVolumes")
+    print(f"   Train:     RMS = {volume_train['rms']:.2f} m³, MAE = {volume_train['mae']:.2f} m³, "
+          f"Rel MAE = {volume_train['rel_mae']:.2f} %")
+    
+    if volume_train_in_limits:
+        print(f"      in lim: RMS = {volume_train_in_limits['rms']:.2f} m³, "
+              f"MAE = {volume_train_in_limits['mae']:.2f} m³, "
+              f"Rel MAE = {volume_train_in_limits['rel_mae']:.2f} %")
+    
+    print(f"   Test:      RMS = {volume_test['rms']:.2f} m³, MAE = {volume_test['mae']:.2f} m³, "
+          f"Rel MAE = {volume_test['rel_mae']:.2f} %")
+    
+    if 'rel_mae_baseline' in volume_test:
+        print(f"      Base:   RMS = {volume_test['rms']:.2f} m³, MAE = {volume_test['mae']:.2f} m³, "
+              f"Rel MAE = {volume_test['rel_mae_baseline']:.2f} %")
+        print(f"              Improvement over baseline: {volume_test['improvement']:.2f} %")
+    
+    if volume_test_in_limits:
+        print(f"      in lim: RMS = {volume_test_in_limits['rms']:.2f} m³, "
+              f"MAE = {volume_test_in_limits['mae']:.2f} m³, "
+              f"Rel MAE = {volume_test_in_limits['rel_mae']:.2f} %")
+        if 'improvement' in volume_test_in_limits:
+            print(f"              Improvement over baseline: {volume_test_in_limits['improvement']:.2f} %")
+    
+    print()
 
 
 
@@ -108,96 +222,176 @@ if __name__ == "__main__":
     segment_max = {"water": water_segment_max, "oil": oil_segment_max, "gas": gas_segment_max, "liquid": liquid_segment_max, "wlr": 1 }
 
 
+    #### Read flow estimation and reference from test run using MLflow artifacts
+    print(f"Loading test dataset from MLflow run: {run_id}")
+    
+    # Download and load the test dataset parquet from MLflow
+    test_artifact_path = mlflow.artifacts.download_artifacts(
+        artifact_uri=f"runs:/{run_id}/test_dataset.parquet"
+    )
+    run = mlflow.get_run(run_id)
+    train_run_id = run.data.params["model_run_url"].split("/")[-1]
+    train_artifact_path = mlflow.artifacts.download_artifacts(
+        artifact_uri=f"runs:/{train_run_id}/train_dataset.parquet"
+    )
+    
+    # Load training run to get model information
+    train_run = mlflow.get_run(train_run_id)
+    
+    # Extract and display model information
+    print(f"\n{'='*80}")
+    print("MODEL INFORMATION")
+    print(f"{'='*80}")
+    print(f"Training Run ID: {train_run_id}")
+    
+    # Get model class/type
+    if "model_class" in train_run.data.params:
+        print(f"Model Class: {train_run.data.params['model_class']}")
+    
+    # Get registered model name if available
+    if "registered_model_name" in train_run.data.params:
+        print(f"Registered Model: {train_run.data.params['registered_model_name']}")
+    
+    # Get model name
+    if "name" in train_run.data.params:
+        print(f"Model Name: {train_run.data.params['name']}")
+    
+    # Get experiment/sensor information
+    if "experiment_id" in train_run.data.params:
+        print(f"Experiment ID: {train_run.data.params['experiment_id']}")
+    if "sensor_id" in train_run.data.params:
+        print(f"Sensor ID: {train_run.data.params['sensor_id']}")
+    
+    # Get training date
+    train_start_time = datetime.fromtimestamp(train_run.info.start_time / 1000, tz=timezone.utc)
+    print(f"Training Date: {train_start_time}")
+    
+    print(f"{'='*80}\n")
+
+    train_df = pl.read_parquet(train_artifact_path)
+    test_df = pl.read_parquet(test_artifact_path)
+    
+    # Automatically detect separation timestamp from data
+    train_max_timestamp = train_df.select("timestamps").max().item()
+    test_min_timestamp = test_df.select("timestamps").min().item()
+    
+    # Use the boundary between train and test (midpoint for safety)
+    separation_ts = (train_max_timestamp + test_min_timestamp) / 2
+    separation_timestamp = datetime.fromtimestamp(separation_ts, tz=timezone.utc).replace(tzinfo=None)
+    
+    print(f"\nDetected train/test separation at: {separation_timestamp}")
+    print(f"  Train data ends at: {datetime.fromtimestamp(train_max_timestamp, tz=timezone.utc)}")
+    print(f"  Test data starts at: {datetime.fromtimestamp(test_min_timestamp, tz=timezone.utc)}")
+
+    # Extract phases from column names
+    phase_columns = [col for col in test_df.columns if col.endswith('_flow_estimations')]
+    phases = [col.replace('_flow_estimations', '') for col in phase_columns]
+    
+    print(f"Found phases in dataset: {phases}")
+    
+    # Initialize dictionaries for flowdata and reference_data
+    flowdata = {}
+    reference_data = {}
+    
+    # Convert dataframes to FlowData objects for each phase (train + test combined)
+    for phase in phases:
+        # Process training data
+        train_phase_df = train_df.select(
+            "timestamps", 
+            f"{phase}_flow_estimations", 
+            f"{phase}_flow_references"
+        ).drop_nulls()
+        
+        # Process test data
+        test_phase_df = test_df.select(
+            "timestamps", 
+            f"{phase}_flow_estimations", 
+            f"{phase}_flow_references"
+        ).drop_nulls()
+        
+        # Combine train and test data, sorted by timestamp
+        combined_phase_df = pl.concat([train_phase_df, test_phase_df]).sort("timestamps")
+        
+        if len(combined_phase_df) > 0:
+            # Create FlowData objects for estimations
+            flowdata[phase] = [
+                FlowData(
+                    phase_name=phase,
+                    timestamp=float(row["timestamps"]),
+                    flowrate=float(row[f"{phase}_flow_estimations"]),
+                )
+                for row in combined_phase_df.iter_rows(named=True)
+            ]
+            
+            # Create FlowData objects for references
+            reference_data[phase] = [
+                FlowData(
+                    phase_name=phase,
+                    timestamp=float(row["timestamps"]),
+                    flowrate=float(row[f"{phase}_flow_references"]),
+                )
+                for row in combined_phase_df.iter_rows(named=True)
+            ]
+    
+    print(f"Loaded {len(flowdata)} phases with combined train+test data")
+    for phase in flowdata.keys():
+        train_count = sum(1 for f in flowdata[phase] if f.timestamp < separation_timestamp.timestamp())
+        test_count = len(flowdata[phase]) - train_count
+        print(f"  - {phase}: {len(flowdata[phase])} total data points (train: {train_count}, test: {test_count})")
+
+    #####
 
     
-    data_path = get_joined_path("./data/", ["customer_results", subfolder])
-    output_storage = create_data_storage(data_path)
+    if DETECT_CHANGE_POINTS:
 
-    if READ_CSV_OUTPUT:
-        flowdata, reference_data = load_csv_data(output_storage)
-
-    else:
-
-        reference_output_base_path = os.getenv("REFERENCE_OUTPUT_DATA_LOCATION")
-
-
-        data_path = get_joined_path(reference_output_base_path, [field_id, "separators", separator_id])
-        reference_storage = create_data_storage(data_path)
-        reference_config = LoadReferencesConfig(
-            reference_file_pattern="Foster",
-        )
-
-        data_path = get_joined_path(input_base_path, [sensor_id, experiment_id])
-        embedding_storage = create_data_storage(data_path)
-        embedding_config = EmatSensorFilesConfig(
-            start_time=start_time,
-            stop_time=stop_time,
-            filter_string="mux_config",
-            file_extension=".hdf5",
-        )
-
-        flowdata = load_flowestimations(data_storage=embedding_storage, 
-                                        config=embedding_config,
-                                        phase_list = phase_list
-                                        )
-
-        start_time =next(iter(flowdata.values()))[0].timestamp
-        stop_time = next(iter(flowdata.values()))[-1].timestamp
-
-        reference_data = load_reference_data(
-            reference_storage=reference_storage,
-            config=reference_config,
-            start_time=start_time,
-            stop_time=stop_time,
-        )
+        change_points_timestamps =detect_change_points(
+            timestamps_list=[np.array([ref.timestamp for ref in reference_data[phase]]) 
+                             for phase in reference_data.keys()],
+            signal_list=[np.array([ref.flowrate for ref in reference_data[phase]]) 
+                            for phase in reference_data.keys()],
+            timestamp_maxdiff_threshold=6 * 3600,
+            timestamp_cluster_threshold=3600,
+        ) 
+        
+        print(f"Detected {len(change_points_timestamps)} change points")
+    
+    # Detect segments for each phase based on well_name and change points
+    for phase in reference_data.keys():
+        timestamps = np.array([ref.timestamp for ref in reference_data[phase]])
+        flowrates = np.array([ref.flowrate for ref in reference_data[phase]])
+        well_ids = [getattr(ref, 'well_id', None) for ref in reference_data[phase]]
+        
+        # Detect well changes from well_id attribute
+        well_change_idxs = []
+        for i in range(1, len(well_ids)):
+            if well_ids[i] != well_ids[i-1]:
+                well_change_idxs.append(i)
+        well_change_idxs = np.array(well_change_idxs)
+        
 
         if DETECT_CHANGE_POINTS:
-            # Detect change points in the flow signal
-            change_points_timestamps = detect_change_points(
-                    timestamps_list=[np.array([ref.timestamp for ref in reference_data[phase]]) for phase in reference_data.keys()],
-                    signal_list=[np.array([ref.flowrate for ref in reference_data[phase]]) for phase in reference_data.keys()],
-                )
+            # Convert change point timestamps to indices
+            changepoint_idxs = []
+            for cp_timestamp in change_points_timestamps:
+                idx = np.argmin(np.abs(timestamps - cp_timestamp))
+                changepoint_idxs.append(idx)
+            changepoint_idxs = np.array(changepoint_idxs)
+            
+            # Combine well changes and detected change points
+            well_change_idxs = np.unique(np.concatenate([
+                [0],  # Start
+                well_change_idxs,
+                changepoint_idxs,
+            ]))
+
+        well_change_idxs = np.sort(well_change_idxs)
         
-        # Detect segments for each phase based on well_name and change points
-        for phase in reference_data.keys():
-            timestamps = np.array([ref.timestamp for ref in reference_data[phase]])
-            flowrates = np.array([ref.flowrate for ref in reference_data[phase]])
-            well_ids = [getattr(ref, 'well_id', None) for ref in reference_data[phase]]
-            
-            # Detect well changes from well_id attribute
-            well_change_idxs = []
-            for i in range(1, len(well_ids)):
-                if well_ids[i] != well_ids[i-1]:
-                    well_change_idxs.append(i)
-            well_change_idxs = np.array(well_change_idxs)
-            
-
-            if DETECT_CHANGE_POINTS:
-                # Convert change point timestamps to indices
-                changepoint_idxs = []
-                for cp_timestamp in change_points_timestamps:
-                    idx = np.argmin(np.abs(timestamps - cp_timestamp))
-                    changepoint_idxs.append(idx)
-                changepoint_idxs = np.array(changepoint_idxs)
-                
-                # Combine well changes and detected change points
-                well_change_idxs = np.unique(np.concatenate([
-                    [0],  # Start
-                    well_change_idxs,
-                    changepoint_idxs,
-                ]))
-
-            well_change_idxs = np.sort(well_change_idxs)
-            
-            # Assign segment IDs to each reference point
-            segment_id = 0
-            for i, ref in enumerate(reference_data[phase]):
-                if i in well_change_idxs and i > 0:
-                    segment_id += 1
-                ref.segment = segment_id
-
-            asdf=0
-
+        # Assign segment IDs to each reference point
+        segment_id = 0
+        for i, ref in enumerate(reference_data[phase]):
+            if i in well_change_idxs and i > 0:
+                segment_id += 1
+            ref.segment = segment_id
 
     # prepare data for evaluation
     ###############################################################
@@ -314,137 +508,6 @@ if __name__ == "__main__":
     )
     well_change_timestamps = [phase_reference_timestamps[idx] for idx in well_change_idxs]
     
-    # generate CSV output files for flowestimations and reference data
-    ###############################################################
-
-    if not READ_CSV_OUTPUT:
-
-        well_change_datetime = get_datetime(well_change_timestamps)
-        well_change_data = {
-            "well_change_datetime": well_change_datetime,
-            "well_change_timestamps": well_change_timestamps,
-        }
-        save_data_to_csv(output_storage, "well_changes.csv", well_change_data)
-
-        full_estimation_data = {
-            "timestamps": [data.timestamp for data in flowdata["gas"]],
-        }
-        for phase, phase_flowrates in flowdata.items():
-            full_estimation_data[f"flowestimation_{phase}"] = [
-                data.flowrate for data in phase_flowrates
-            ]
-
-        save_data_to_csv(
-            output_storage, f"full_estimation_data.csv", full_estimation_data
-        )
-
-        full_reference_data = {
-            "timestamps": np.squeeze([ref.timestamp for ref in reference_aggregated["gas"]]),
-        }
-        for phase, phase_references in reference_aggregated.items():
-            full_reference_data[f"reference_{phase}"] = [data.flowrate for data in phase_references]
-
-        save_data_to_csv(
-            output_storage, f"full_reference_data.csv", full_reference_data
-        )
-
-        aggregated_data = {
-            "timestamps": np.squeeze([emb.timestamp for emb in flowdata_aggregated["gas"]])
-        }
-
-        for phase, phase_references in reference_aggregated.items():
-            aggregated_data[f"reference_{phase}"] = [data.flowrate for data in phase_references]
-
-        for phase, phase_flowrates in flowdata_aggregated.items():
-            aggregated_data[f"flowestimation_{phase}"] = [
-                data.flowrate for data in phase_flowrates
-            ]
-
-        save_data_to_csv(output_storage, f"aggregated_data.csv", aggregated_data)
-
-    # plot flowestimations and reference data
-    ###############################################################
-
-    fig_vol = plt.figure(num=1)
-    fig_flow = plt.figure(num=1)
-
-    phases = list(flowdata_aggregated.keys())
-    num_phases = len(phases)
-    for idx, phase in enumerate(phases):
-        phase_flowdata = flowdata_aggregated[phase]
-        phase_flowdata_timestamps = np.squeeze(
-            np.array([flow.timestamp for flow in phase_flowdata])
-        )
-        phase_flowdata_array = np.squeeze(np.array([flow.flowrate for flow in phase_flowdata]))
-
-        phase_reference_array = np.squeeze(
-            np.array([ref.flowrate for ref in reference_aggregated[phase]])
-        )
-        phase_reference_timestamps = np.squeeze(
-            np.array([ref.timestamp for ref in reference_aggregated[phase]])
-        )
-
-        ax_vol = fig_vol.add_subplot(num_phases, 1, idx + 1)
-        ax_flow = fig_flow.add_subplot(num_phases, 1, idx + 1)
-        for start_idx, stop_idx in zip(well_change_idxs[:-1], well_change_idxs[1:]-1):
-            well_timestamps = phase_reference_timestamps[start_idx:stop_idx]
-            well_reference_flowrates = phase_reference_array[start_idx:stop_idx]
-            well_flowrates = phase_flowdata_array[start_idx:stop_idx]
-
-            # timestamp_diffs = np.diff(well_timestamps,prepend=well_timestamps[0])
-
-
-            if len(well_timestamps)<8:
-                continue
-
-            well_reference_volume = np.cumsum(
-                well_reference_flowrates
-                * 900
-                # * np.diff(well_timestamps, prepend=well_timestamps[0])
-                / 3600
-            )
-            well_volume = np.cumsum(
-                well_flowrates * 900 
-                # * np.diff(well_timestamps, prepend=well_timestamps[0])
-                / 3600
-            )
-
-            ax_flow.plot(
-                get_datetime(well_timestamps), np.squeeze(well_reference_flowrates), "tab:orange"
-            )
-            ax_flow.plot(get_datetime(well_timestamps), np.squeeze(well_flowrates), "b")
-
-            ax_vol.plot(
-                get_datetime(well_timestamps), np.squeeze(well_reference_volume), "tab:orange"
-            )
-            ax_vol.plot(get_datetime(well_timestamps), np.squeeze(well_volume), "b")
-
-
-
-        ax_flow.xaxis.set_major_formatter(date_format)
-        if UNIT_CHANGE:
-            ax_flow.set_ylabel(f"Flowrate [{out_units[phase]}]")
-        else:
-            ax_flow.set_ylabel("Flowrate [m³/h]")
-        ax_flow.set_title(f"Phase {phase}")
-        ax_flow.set_xlabel("Time")
-        ax_flow.legend(["Reference", "Estimation"])
-
-        ax_vol.xaxis.set_major_formatter(date_format)
-        if UNIT_CHANGE:
-            ax_vol.set_ylabel(f"Volume [{out_units[phase].split('/')[0]}]")
-        else:
-            ax_vol.set_ylabel("Volume [m³]")
-        ax_vol.set_title(f"Phase {phase}")
-        ax_vol.set_xlabel("Time")
-        ax_vol.legend(["Reference", "Estimation"])
-
-        ax_vol.axvline(x=separation_timestamp, color="r", linestyle="--")
-        ax_flow.axvline(x=separation_timestamp, color="r", linestyle="--")
-
-    fig_flow.tight_layout()
-    fig_vol.tight_layout()
-
 
 
 # Plot flowestimations per segment
@@ -689,47 +752,15 @@ if __name__ == "__main__":
     fig_rate.tight_layout()
 
 
-    # Plot complete flowestimations and reference data
-    ############################################################################
-
-
-    plt.figure()
-    for idx, (phase, phase_reference) in enumerate(reference_data.items()):
-        flowestimation_timestamps = [data.timestamp for data in flowdata[phase]]
-        flowestimation_array = [data.flowrate for data in flowdata[phase]]
-
-        phase_reference_array = [ref.flowrate for ref in phase_reference]
-        phase_reference_timestamps = [ref.timestamp for ref in phase_reference]
-
-        ax = plt.subplot(len(reference_data), 1, idx + 1)
-        ax.plot(
-            get_datetime(flowestimation_timestamps),
-            np.squeeze(flowestimation_array),
-            "b",
-            label="Flowestimation",
-        )
-        ax.plot(
-            get_datetime(phase_reference_timestamps),
-            np.squeeze(phase_reference_array),
-            "tab:orange",
-            label="Reference",
-        )
-
-        date_format = mdates.DateFormatter("%Y-%m-%d %H")
-        ax.xaxis.set_major_formatter(date_format)
-        if UNIT_CHANGE:
-            ax.set_ylabel(f"Flowrate [{out_units[phase]}]")
-        else:
-            ax.set_ylabel("Flowrate [m³/h]")
-        ax.set_title(f"Phase {phase}")
-        ax.set_xlabel("Time")
-        ax.axvline(x=separation_timestamp, color="r", linestyle="--")
-        ax.legend()
-    plt.tight_layout()
-
-
     # Calculate and print evaluation metrics
     ############################################################################
+
+
+    # Plot error distribution for each phase
+    print("\n" + "="*80)
+    print("ERROR METRICS")
+    print("="*80)
+    print("\n")
 
 
     for phase, phase_flowdata in flowdata_aggregated.items():
@@ -826,141 +857,57 @@ if __name__ == "__main__":
                     reference[segment_mask] * 900 / 3600))
             
 
-
-        vol_rms_train = np.sqrt(np.mean( (np.concatenate(volume_estimation_train) 
-                                          - np.concatenate(volume_reference_train))**2 ))
-        vol_rms_test = np.sqrt(np.mean( (np.concatenate(volume_estimation_test) 
-                                         - np.concatenate(volume_reference_test))**2 ))
-        vol_mae_train = np.mean( np.abs(np.concatenate(volume_estimation_train) 
-                                        - np.concatenate(volume_reference_train)) )
-        vol_mae_test = np.mean( np.abs(np.concatenate(volume_estimation_test) 
-                                       - np.concatenate(volume_reference_test)) )
-        vol_mae_base_test = np.mean( np.abs(np.concatenate(volume_estimation_base_test) 
-                                - np.concatenate(volume_reference_test)) )
-        vol_rms_base_test = np.sqrt( np.mean( (np.concatenate(volume_estimation_base_test) 
-                                               - np.concatenate(volume_reference_test))**2 ) )
-        vol_rel_mae_train = np.mean( np.abs(np.concatenate(volume_estimation_train) 
-                                            - np.concatenate(volume_reference_train)) 
-                                    / (np.concatenate(volume_reference_train)+1e-6) ) *100
-        vol_rel_mae_test = np.mean( np.abs(np.concatenate(volume_estimation_test) 
-                                           - np.concatenate(volume_reference_test)) 
-                                   / (np.concatenate(volume_reference_test)+1e-6) ) *100
-        vol_rel_mae_base_test = np.mean( np.abs(np.concatenate(volume_estimation_base_test) 
-                                           - np.concatenate(volume_reference_test))
-                                      / (np.concatenate(volume_reference_test)+1e-6) ) *100
-        vol_rel_improvement_test = (vol_rel_mae_base_test - vol_rel_mae_test) 
-        vol_rms_in_limits_train = np.sqrt(np.mean( (np.concatenate(volume_estimation_train_in_limits) 
-                                            - np.concatenate(volume_reference_train_in_limits))**2 ))
-        vol_rms_in_limits_test = np.sqrt(np.mean( (np.concatenate(volume_estimation_test_in_limits) 
-                                            - np.concatenate(volume_reference_test_in_limits))**2 ))
-        vol_mae_in_limits_train = np.mean( np.abs(np.concatenate(volume_estimation_train_in_limits) 
-                                                  - np.concatenate(volume_reference_train_in_limits)) )
-        vol_mae_in_limits_test = np.mean( np.abs(np.concatenate(volume_estimation_test_in_limits) 
-                                                 - np.concatenate(volume_reference_test_in_limits)) )
-
-        vol_rel_mae_in_limits_train = np.mean( np.abs(np.concatenate(volume_estimation_train_in_limits) 
-                                                      - np.concatenate(volume_reference_train_in_limits)) 
-                                    / (np.concatenate(volume_reference_train_in_limits)+1e-6) ) *100
-        vol_rel_mae_in_limits_test = np.mean( np.abs(np.concatenate(volume_estimation_test_in_limits) 
-                                                     - np.concatenate(volume_reference_test_in_limits)) 
-                                   / (np.concatenate(volume_reference_test_in_limits)+1e-6) ) *100
-        vol_mae_base_in_limits_test = np.mean( np.abs(np.concatenate(volume_estimation_base_test_in_limits) 
-                                                 - np.concatenate(volume_reference_test_in_limits)) )        
-        vol_rel_mae_base_in_limits_test = (vol_mae_base_in_limits_test 
-                                           / (np.concatenate(volume_reference_test_in_limits)+1e-6) ) *100
-        vol_rel_improvement_test_in_limits = (vol_rel_mae_base_in_limits_test  
-                                               - vol_rel_mae_in_limits_test) 
-
-        vol_rms_train = np.sqrt(np.mean( (np.concatenate(volume_estimation_train) 
-                                          - np.concatenate(volume_reference_train))**2 ))
-        vol_rms_test = np.sqrt(np.mean( (np.concatenate(volume_estimation_test) 
-                                         - np.concatenate(volume_reference_test))**2 ))
-        vol_mae_train = np.mean( np.abs(np.concatenate(volume_estimation_train) 
-                                        - np.concatenate(volume_reference_train)) )
-        vol_mae_test = np.mean( np.abs(np.concatenate(volume_estimation_test) 
-                                       - np.concatenate(volume_reference_test)) )
-        vol_mae_base_test = np.mean( np.abs(np.concatenate(volume_estimation_base_test) 
-                                - np.concatenate(volume_reference_test)) )
-        vol_rel_mae_train = np.mean( np.abs(np.concatenate(volume_estimation_train) 
-                                            - np.concatenate(volume_reference_train)) 
-                                    / (np.concatenate(volume_reference_train)+1e-6) ) *100
-        vol_rel_mae_test = np.mean( np.abs(np.concatenate(volume_estimation_test) 
-                                           - np.concatenate(volume_reference_test)) 
-                                   / (np.concatenate(volume_reference_test)+1e-6) ) *100
-        vol_rel_mae_base_test = np.mean( np.abs(np.concatenate(volume_estimation_base_test) 
-                                           - np.concatenate(volume_reference_test))
-                                      / (np.concatenate(volume_reference_test)+1e-6) ) *100
-        vol_rel_improvement_test = (vol_rel_mae_base_test - vol_rel_mae_test) 
-        vol_rms_in_limits_train = np.sqrt(np.mean( (np.concatenate(volume_estimation_train_in_limits) 
-                                            - np.concatenate(volume_reference_train_in_limits))**2 ))
-        vol_rms_in_limits_test = np.sqrt(np.mean( (np.concatenate(volume_estimation_test_in_limits) 
-                                            - np.concatenate(volume_reference_test_in_limits))**2 ))
-        vol_mae_in_limits_train = np.mean( np.abs(np.concatenate(volume_estimation_train_in_limits) 
-                                                  - np.concatenate(volume_reference_train_in_limits)) )
-        vol_mae_in_limits_test = np.mean( np.abs(np.concatenate(volume_estimation_test_in_limits) 
-                                                 - np.concatenate(volume_reference_test_in_limits)) )
-
-        vol_rel_mae_in_limits_train = np.mean( np.abs(np.concatenate(volume_estimation_train_in_limits) 
-                                                      - np.concatenate(volume_reference_train_in_limits)) 
-                                    / (np.concatenate(volume_reference_train_in_limits)+1e-6) ) *100
-        vol_rel_mae_in_limits_test = np.mean( np.abs(np.concatenate(volume_estimation_test_in_limits) 
-                                                     - np.concatenate(volume_reference_test_in_limits)) 
-                                   / (np.concatenate(volume_reference_test_in_limits)+1e-6) ) *100
-        vol_mae_base_in_limits_test = np.mean( np.abs(np.concatenate(volume_estimation_base_test_in_limits) 
-                                                 - np.concatenate(volume_reference_test_in_limits)) )        
-        vol_rel_mae_base_in_limits_test = np.mean( np.abs(np.concatenate(volume_estimation_base_test_in_limits) 
-                                                 - np.concatenate(volume_reference_test_in_limits))
-                                           / (np.concatenate(volume_reference_test_in_limits)+1e-6) ) *100
-        vol_rel_improvement_test_in_limits = (vol_rel_mae_base_in_limits_test  
-                                               - vol_rel_mae_in_limits_test) 
-
-        rel_mae_train = np.mean( np.abs(estimation[train_mask] - reference[train_mask]) 
-                                / (reference_segmented[train_mask]+1e-6) ) *100
-        rel_mae_test = np.mean( np.abs(estimation[test_mask] - reference[test_mask]) 
-                               / (reference_segmented[test_mask]+1e-6) ) *100
-        rel_mae_base_test = np.mean( np.abs(baseline_estimation[test_mask] - reference[test_mask])
-                                    / (reference_segmented[test_mask]+1e-6) ) *100
-        rms_in_limits_train = np.sqrt(np.mean( (estimation[train_mask & in_limits]  
-                                       - reference[train_mask & in_limits])**2 ))
-        rms_in_limits_test = np.sqrt(np.mean( (estimation[test_mask & in_limits] 
-                                       - reference[test_mask & in_limits])**2 ))
-        mae_in_limits_train = np.mean( np.abs(estimation[train_mask & in_limits] 
-                                              - reference[train_mask & in_limits]) )
-        mae_in_limits_test = np.mean( np.abs(estimation[test_mask & in_limits] 
-                                             - reference[test_mask & in_limits]) )
-        rel_mae_in_limits_train = np.mean( np.abs(estimation[train_mask & in_limits] 
-                                                  - reference[train_mask & in_limits]) 
-                                        / (reference_segmented[train_mask & in_limits]+1e-6) ) *100
-        rel_mae_in_limits_test = np.mean( np.abs(estimation[test_mask & in_limits] 
-                                                 - reference[test_mask & in_limits]) 
-                                       / (reference_segmented[test_mask & in_limits]+1e-6) ) *100
-        mae_base_in_limits_test = np.mean(np.abs(baseline_estimation_in_limits[test_mask & in_limits] 
-                                                      - reference[test_mask & in_limits]))
-        rel_mae_base_in_limits_test = np.mean(np.abs(baseline_estimation_in_limits[test_mask & in_limits] 
-                                                      - reference[test_mask & in_limits])
-                                       / (reference_segmented[test_mask & in_limits]+1e-6) ) *100
-        rel_improvement_test = (rel_mae_base_test - rel_mae_test)
-        rel_improvement_test_in_limits = (rel_mae_base_in_limits_test - rel_mae_in_limits_test) 
+        # Calculate flowrate metrics using helper functions
+        flowrate_train_metrics = calculate_flowrate_metrics(
+            estimation[train_mask], reference[train_mask], reference_segmented[train_mask]
+        )
+        flowrate_test_metrics = calculate_flowrate_metrics(
+            estimation[test_mask], reference[test_mask], reference_segmented[test_mask]
+        )
+        flowrate_test_baseline_metrics = calculate_flowrate_metrics(
+            baseline_estimation[test_mask], reference[test_mask], reference_segmented[test_mask]
+        )
         
-
-        print(f"Phase {phase}: \n")
-        print("Flowrates \n"      
-            f"   Train:     RMS = {rms_train:.2f} m³/h, MAE = {mae_train:.2f} m³/h, Rel MAE = {rel_mae_train:.2f} %\n"
-            f"      in lim: RMS = {rms_in_limits_train:.2f} m³/h, MAE = {mae_in_limits_train:.2f} m³/h, Rel MAE= {rel_mae_in_limits_train:.2f} %\n"
-            f"   Test:      RMS = {rms_test:.2f} m³/h, MAE = {mae_test:.2f} m³/h, Rel MAE = {rel_mae_test:.2f} %\n"  
-            f"      Base:   RMS = {rms_base_test:.2f} m³/h, MAE = {mae_base_test:.2f} m³/h, Rel MAE = {rel_mae_base_test:.2f} %\n"  
-            f"              Improvement over baseline: {rel_improvement_test:.2f} %\n"
-            f"      in lim: RMS = {rms_in_limits_test:.2f} m³/h, MAE = {mae_in_limits_test:.2f} m³/h, Rel MAE= {rel_mae_in_limits_test:.2f} %\n" 
-            f"              Improvement over baseline: {rel_improvement_test_in_limits:.2f} %\n")  
+        # Calculate in-limits flowrate metrics
+        flowrate_train_in_limits_metrics = calculate_flowrate_metrics(
+            estimation[train_mask & in_limits], 
+            reference[train_mask & in_limits],
+            reference_segmented[train_mask & in_limits]
+        )
+        flowrate_test_in_limits_metrics = calculate_flowrate_metrics(
+            estimation[test_mask & in_limits], 
+            reference[test_mask & in_limits],
+            reference_segmented[test_mask & in_limits]
+        )
         
-        print(f"Volumes \n"
-            f"   Train:     RMS = {vol_rms_train:.2f} m³, MAE = {vol_mae_train:.2f} m³, Rel MAE = {vol_rel_mae_train:.2f} %\n"
-            f"      in lim: RMS = {vol_rms_in_limits_train:.2f} m³, MAE = {vol_mae_in_limits_train:.2f} m³, Rel MAE= {vol_rel_mae_in_limits_train:.2f} %\n"
-            f"   Test:      RMS = {vol_rms_test:.2f} m³, MAE = {vol_mae_test:.2f} m³, Rel MAE = {vol_rel_mae_test:.2f} %\n"   
-            f"      Base:   RMS = {vol_rms_base_test:.2f} m³, MAE = {vol_mae_base_test:.2f} m³, Rel MAE = {vol_rel_mae_base_test:.2f} %\n"
-            f"              Improvement over baseline: {vol_rel_improvement_test:.2f} %\n"
-            f"      in lim: RMS = {vol_rms_in_limits_test:.2f} m³, MAE = {vol_mae_in_limits_test:.2f} m³, Rel MAE= {vol_rel_mae_in_limits_test:.2f} %\n"
-            f"              Improvement over baseline: {vol_rel_improvement_test_in_limits:.2f} %\n")   
+        # Calculate volume metrics using helper functions
+        volume_train_metrics = calculate_volume_metrics(
+            volume_estimation_train, volume_reference_train
+        )
+        volume_test_metrics = calculate_volume_metrics(
+            volume_estimation_test, volume_reference_test, volume_estimation_base_test
+        )
+        volume_train_in_limits_metrics = calculate_volume_metrics(
+            volume_estimation_train_in_limits, volume_reference_train_in_limits
+        )
+        volume_test_in_limits_metrics = calculate_volume_metrics(
+            volume_estimation_test_in_limits, volume_reference_test_in_limits,
+            volume_estimation_base_test_in_limits
+        )
+        
+        # Print metrics using helper function
+        print_phase_metrics(
+            phase=phase,
+            flowrate_train=flowrate_train_metrics,
+            flowrate_test=flowrate_test_metrics,
+            flowrate_test_baseline=flowrate_test_baseline_metrics,
+            volume_train=volume_train_metrics,
+            volume_test=volume_test_metrics,
+            flowrate_train_in_limits=flowrate_train_in_limits_metrics,
+            flowrate_test_in_limits=flowrate_test_in_limits_metrics,
+            volume_train_in_limits=volume_train_in_limits_metrics,
+            volume_test_in_limits=volume_test_in_limits_metrics
+        )   
 
 
 
@@ -988,7 +935,6 @@ if __name__ == "__main__":
     _ = plot_train_area(reference = references_train,
                     phase1="gas",
                     phase2="liquid",
-                    min_density_threshold=0.05,
                     bins=25)
     
     for phase in estimation_test.keys():

@@ -86,8 +86,7 @@ def _get_segments(well_ids: list | np.ndarray) -> np.ndarray:
 
     # Mark the first element as the start of the first segment and detect
     # subsequent segment starts by comparing each value with its predecessor.
-    changes = np.empty(len(well_ids_array), dtype=bool)
-    changes[0] = True
+    changes = np.zeros(len(well_ids_array), dtype=bool)
     changes[1:] = well_ids_array[1:] != well_ids_array[:-1]
 
     return np.cumsum(changes, dtype=int) - 1

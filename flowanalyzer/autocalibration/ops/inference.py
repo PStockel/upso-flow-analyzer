@@ -199,7 +199,7 @@ def load_autocalibration_models_op(
 
     """
     if context.resources.set_configuration:
-        context.log.info("Configuration mode: returning empty model dictionary")
+        context.log.info("Configuration mode: returning None for all models and parameters")
         return (
             None,
             LoadEmbeddingsConfig(),

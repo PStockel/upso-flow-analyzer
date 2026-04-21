@@ -14,7 +14,7 @@ from scipy.stats import pearsonr
 from flowanalyzer.autocalibration.core.reference_filtering import (
     segmentwise_timebased_moving_average,
 )
-from flowanalyzer.constants import SECONDS_IN_HOUR
+from flowanalyzer.constants import MIN_DENSITY_THRESHOLD_PER_PHASE, SECONDS_IN_HOUR
 from flowanalyzer.data.flow.flowdata import FlowData
 
 
@@ -92,9 +92,10 @@ def calculate_evaluation_metrics(
 def _calculate_training_histogram(
     train_ref_phase1: np.ndarray,
     train_ref_phase2: np.ndarray,
-    x_bins: np.ndarray,
-    y_bins: np.ndarray,
-    min_density_threshold: float = 0.05,
+    phase1_bins: np.ndarray,
+    phase2_bins: np.ndarray,
+    min_density_threshold_phase1: float,
+    min_density_threshold_phase2: float,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Calculate binary mask of trained areas based on training data density.
@@ -102,19 +103,30 @@ def _calculate_training_histogram(
     Args:
         train_ref_phase1: Training data for first phase (X-axis)
         train_ref_phase2: Training data for second phase (Y-axis)
-        x_bins: Bin edges for X-axis
-        y_bins: Bin edges for Y-axis
-        min_density_threshold: Minimum density (as fraction of max) to consider area as trained
+        phase1_bins: Bin edges for X-axis
+        phase2_bins: Bin edges for Y-axis
+        min_density_threshold_phase1: Minimum density (as fraction of max) to consider area as
+            trained for phase1
+        min_density_threshold_phase2: Minimum density (as fraction of max) to consider area as
+            trained for phase2
 
     Returns:
         Tuple of (histogram, binary mask) indicating trained areas
     """
     # Create 2D histogram of training data
-    h, _, _ = np.histogram2d(train_ref_phase1, train_ref_phase2, bins=[x_bins, y_bins])
+    h, _, _ = np.histogram2d(train_ref_phase1, train_ref_phase2, bins=[phase1_bins, phase2_bins])
 
-    # Calculate trained mask based on density threshold
-    density_threshold = min_density_threshold * np.nanmax(h)
-    trained_mask = h >= density_threshold
+    bin_width_phase1 = phase1_bins[1] - phase1_bins[0]
+    bin_width_phase2 = phase2_bins[1] - phase2_bins[0]
+
+    combined_threshold = max(
+        min_density_threshold_phase1
+        * bin_width_phase1
+        * min_density_threshold_phase2
+        * bin_width_phase2,
+        1,
+    )
+    trained_mask = h >= combined_threshold
 
     return h, trained_mask
 
@@ -123,8 +135,8 @@ def _calculate_error_grid(
     ref_phase1: np.ndarray,
     ref_phase2: np.ndarray,
     errors: np.ndarray,
-    x_bins: np.ndarray,
-    y_bins: np.ndarray,
+    phase1_bins: np.ndarray,
+    phase2_bins: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Calculate binned error statistics.
@@ -133,21 +145,21 @@ def _calculate_error_grid(
         ref_phase1: Reference data for first phase (X-axis)
         ref_phase2: Reference data for second phase (Y-axis)
         errors: Error values for each data point
-        x_bins: Bin edges for X-axis
-        y_bins: Bin edges for Y-axis
+        phase1_bins: Bin edges for X-axis
+        phase2_bins: Bin edges for Y-axis
 
     Returns:
         Tuple of (error_grid, count_grid) with mean errors and sample counts per bin
     """
-    bins = len(x_bins) - 1
+    bins = len(phase1_bins) - 1
 
     # Initialize arrays for binned statistics
     error_grid = np.full((bins, bins), np.nan)
     count_grid = np.zeros((bins, bins))
 
     # Assign each point to a bin and accumulate errors
-    x_indices = np.digitize(ref_phase1, x_bins) - 1
-    y_indices = np.digitize(ref_phase2, y_bins) - 1
+    x_indices = np.digitize(ref_phase1, phase1_bins) - 1
+    y_indices = np.digitize(ref_phase2, phase2_bins) - 1
 
     # Clip indices to valid range
     x_indices = np.clip(x_indices, 0, bins - 1)
@@ -178,7 +190,6 @@ def plot_error_distribution(  # noqa: PLR0915, PLR0912, C901
     bins: int = 30,
     error_type: str = "absolute",
     logger: logging.Logger | None = None,
-    min_density_threshold: float = 0.05,
 ) -> plt.Figure | None:
     """
     Plot 2D error distribution showing how errors vary across flow regimes.
@@ -208,6 +219,8 @@ def plot_error_distribution(  # noqa: PLR0915, PLR0912, C901
 
     ref_phase1 = test_reference_dict[phase1]
     ref_phase2 = test_reference_dict[phase2]
+    min_density_threshold_phase1 = MIN_DENSITY_THRESHOLD_PER_PHASE[phase1]
+    min_density_threshold_phase2 = MIN_DENSITY_THRESHOLD_PER_PHASE[phase2]
 
     if error_phase not in test_estimations_dict or error_phase not in test_reference_dict:
         print(f"Warning: Error phase {error_phase} not found in estimations or reference data")
@@ -230,17 +243,27 @@ def plot_error_distribution(  # noqa: PLR0915, PLR0912, C901
             print("Warning: Length of errors does not match reference data length")
         return
 
-    # Create 2D bins and calculate average error in each bin
-    # Define bin edges
-    x_bins = np.linspace(ref_phase1.min(), ref_phase1.max(), bins + 1)
-    y_bins = np.linspace(ref_phase2.min(), ref_phase2.max(), bins + 1)
-
-    # Calculate error grid using helper function
-    error_grid, count_grid = _calculate_error_grid(ref_phase1, ref_phase2, errors, x_bins, y_bins)
-
     # Calculate percentiles for colormap limits (robust to outliers)
     error_vmin = np.percentile(errors, 3)
     error_vmax = np.percentile(errors, 97)
+
+    # Create 2D bins and calculate average error in each bin
+    # Define bin edges
+    # Calculate percentiles for colormap limits (robust to outliers)
+    phase1_vmin = np.percentile(ref_phase1, 0.5)
+    phase1_vmax = np.percentile(ref_phase1, 99.5)
+    phase2_vmin = np.percentile(ref_phase2, 0.5)
+    phase2_vmax = np.percentile(ref_phase2, 99.5)
+    phase1_bins = np.linspace(phase1_vmin, phase1_vmax, bins + 1)
+    phase2_bins = np.linspace(phase2_vmin, phase2_vmax, bins + 1)
+    # Calculate error grid using helper function
+    error_grid, count_grid = _calculate_error_grid(
+        ref_phase1=ref_phase1,
+        ref_phase2=ref_phase2,
+        errors=errors,
+        phase1_bins=phase1_bins,
+        phase2_bins=phase2_bins,
+    )
 
     # Calculate trained mask if training data is provided
     trained_mask = None
@@ -249,7 +272,12 @@ def plot_error_distribution(  # noqa: PLR0915, PLR0912, C901
             train_ref_phase1 = train_reference_dict[phase1]
             train_ref_phase2 = train_reference_dict[phase2]
             _, trained_mask = _calculate_training_histogram(
-                train_ref_phase1, train_ref_phase2, x_bins, y_bins, min_density_threshold
+                train_ref_phase1=train_ref_phase1,
+                train_ref_phase2=train_ref_phase2,
+                phase1_bins=phase1_bins,
+                phase2_bins=phase2_bins,
+                min_density_threshold_phase1=min_density_threshold_phase1,
+                min_density_threshold_phase2=min_density_threshold_phase2,
             )
 
     # Create figure with 3 subplots
@@ -263,16 +291,16 @@ def plot_error_distribution(  # noqa: PLR0915, PLR0912, C901
         # Show untrained areas with semi-transparent overlay
         untrained_mask = ~trained_mask
         ax1.contourf(
-            x_bins[:-1],
-            y_bins[:-1],
+            phase1_bins[:-1],
+            phase2_bins[:-1],
             untrained_mask.T,
             levels=[0.5, 1.5],
             colors=["gray"],
             alpha=0.2,
         )
         ax1.contour(
-            x_bins[:-1],
-            y_bins[:-1],
+            phase1_bins[:-1],
+            phase2_bins[:-1],
             trained_mask.T,
             levels=[0.5],
             colors=["green"],
@@ -281,8 +309,8 @@ def plot_error_distribution(  # noqa: PLR0915, PLR0912, C901
         )
 
     im1 = ax1.pcolormesh(
-        x_bins,
-        y_bins,
+        phase1_bins,
+        phase2_bins,
         error_grid_masked,
         cmap="hot_r",
         shading="flat",
@@ -300,23 +328,23 @@ def plot_error_distribution(  # noqa: PLR0915, PLR0912, C901
 
     count_grid[count_grid == 0] = np.nan  # Avoid division by zero in percentage calculation
     perc_grid = count_grid / np.nansum(count_grid)
-    im2 = ax2.pcolormesh(x_bins, y_bins, perc_grid, cmap="Blues", shading="flat")
+    im2 = ax2.pcolormesh(phase1_bins, phase2_bins, perc_grid, cmap="Blues", shading="flat")
 
     # Plot 2: Sample density (to show where data is sparse)
     # Overlay trained mask if available
     if trained_mask is not None:
         untrained_mask = ~trained_mask
         ax2.contourf(
-            x_bins[:-1],
-            y_bins[:-1],
+            phase1_bins[:-1],
+            phase2_bins[:-1],
             untrained_mask.T,
             levels=[0.5, 1.5],
             colors=["gray"],
             alpha=0.2,
         )
         ax2.contour(
-            x_bins[:-1],
-            y_bins[:-1],
+            phase1_bins[:-1],
+            phase2_bins[:-1],
             trained_mask.T,
             levels=[0.5],
             colors=["green"],
@@ -336,16 +364,16 @@ def plot_error_distribution(  # noqa: PLR0915, PLR0912, C901
     if trained_mask is not None:
         untrained_mask = ~trained_mask
         ax3.contourf(
-            x_bins[:-1],
-            y_bins[:-1],
+            phase1_bins[:-1],
+            phase2_bins[:-1],
             untrained_mask.T,
             levels=[0.5, 1.5],
             colors=["gray"],
             alpha=0.2,
         )
         ax3.contour(
-            x_bins[:-1],
-            y_bins[:-1],
+            phase1_bins[:-1],
+            phase2_bins[:-1],
             trained_mask.T,
             levels=[0.5],
             colors=["green"],
@@ -376,7 +404,6 @@ def plot_error_distribution(  # noqa: PLR0915, PLR0912, C901
 
 def plot_train_area(
     reference: dict[str, np.ndarray],
-    min_density_threshold: float = 0.05,
     phase1: str = "gas",
     phase2: str = "liquid",
     bins: int = 50,
@@ -387,8 +414,6 @@ def plot_train_area(
     Args:
         reference: Dictionary with phase keys ('gas', 'oil', 'water' and eventually 'liquid')
             containing lists of flow objects with flowrate attributes
-        min_density_threshold: Minimum density (as fraction of max) to consider area as trained.
-            Default 0.05 means areas with <5% of max density are ignored as outliers.
         phase1: First phase for X-axis (default: "gas")
         phase2: Second phase for Y-axis (default: "liquid")
         bins: Number of bins for 2D histogram (default: 50)
@@ -398,6 +423,7 @@ def plot_train_area(
     # Extract flowrates
     if phase1 in reference:
         rates1 = reference[phase1]
+        min_density_threshold_phase1 = MIN_DENSITY_THRESHOLD_PER_PHASE[phase1]
     else:
         print(f"Warning: No {phase1} data found in reference")
         return
@@ -405,6 +431,7 @@ def plot_train_area(
     # Handle liquid: either direct or combine oil + water
     if phase2 in reference:
         rates2 = reference[phase2]
+        min_density_threshold_phase2 = MIN_DENSITY_THRESHOLD_PER_PHASE[phase2]
     else:
         print(f"Warning: No {phase2} data found in reference")
         return
@@ -425,20 +452,32 @@ def plot_train_area(
     phase1_vmax = np.percentile(rates1, 99.5)
     phase2_vmin = np.percentile(rates2, 0.5)
     phase2_vmax = np.percentile(rates2, 99.5)
-    x_bins = np.linspace(phase1_vmin, phase1_vmax, bins + 1)
-    y_bins = np.linspace(phase2_vmin, phase2_vmax, bins + 1)
+    phase1_bins = np.linspace(phase1_vmin, phase1_vmax, bins + 1)
+    phase2_bins = np.linspace(phase2_vmin, phase2_vmax, bins + 1)
 
     hist, trained_mask = _calculate_training_histogram(
-        rates1, rates2, x_bins, y_bins, min_density_threshold
+        train_ref_phase1=rates1,
+        train_ref_phase2=rates2,
+        phase1_bins=phase1_bins,
+        phase2_bins=phase2_bins,
+        min_density_threshold_phase1=min_density_threshold_phase1,
+        min_density_threshold_phase2=min_density_threshold_phase2,
     )
     # Create 2D histogram to identify trained areas
     fig, ax = plt.subplots(1, 1, figsize=(10, 10))
 
+    hist[hist == 0] = np.nan  # Mask bins with no data for better visualization
     im = ax.pcolormesh(
-        x_bins, y_bins, hist.T, cmap="YlOrRd", shading="flat", edgecolors="k", linewidth=0.5
+        phase1_bins,
+        phase2_bins,
+        hist.T,
+        cmap="YlOrRd",
+        shading="flat",
+        edgecolors="k",
+        linewidth=0.5,
     )
-    ax.set_xlabel("Gas Flowrate [m³/h]")
-    ax.set_ylabel("Liquid Flowrate [m³/h]")
+    ax.set_xlabel(f"{phase1.capitalize()} Flowrate [m³/h]")
+    ax.set_ylabel(f"{phase2.capitalize()} Flowrate [m³/h]")
     ax.set_title("Training Data Density Map \n(Gray areas = untrained regions)")
     plt.colorbar(im, ax=ax, label="Sample Count")
     ax.grid(True, alpha=0.3)
@@ -453,19 +492,24 @@ def plot_train_area(
         y_max_idx = min(bins - 1, trained_y_indices.max() + int(0.1 * bins))
 
         # Convert indices to actual flowrate values
-        x_min = x_bins[x_min_idx]
-        x_max = x_bins[x_max_idx + 1]
-        y_min = y_bins[y_min_idx]
-        y_max = y_bins[y_max_idx + 1]
+        x_min = phase1_bins[x_min_idx]
+        x_max = phase1_bins[x_max_idx + 1]
+        y_min = phase2_bins[y_min_idx]
+        y_max = phase2_bins[y_max_idx + 1]
 
     # Show untrained areas with semi-transparent overlay
     untrained_mask = ~trained_mask
     ax.contourf(
-        x_bins[:-1], y_bins[:-1], untrained_mask.T, levels=[0.5, 1.5], colors=["gray"], alpha=0.2
+        phase1_bins[:-1],
+        phase2_bins[:-1],
+        untrained_mask.T,
+        levels=[0.5, 1.5],
+        colors=["gray"],
+        alpha=0.2,
     )
     ax.contour(
-        x_bins[:-1],
-        y_bins[:-1],
+        phase1_bins[:-1],
+        phase2_bins[:-1],
         trained_mask.T,
         levels=[0.5],
         colors=["green"],

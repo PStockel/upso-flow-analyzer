@@ -121,14 +121,10 @@ def get_time_windowed_data(
 
     if start_time:
         # Convert string to datetime and then to Unix timestamp
-        start_ts = (
-            pl.select(pl.lit(start_time).str.strptime(pl.Datetime).dt.epoch("s")).item()
-        )
+        start_ts = pl.select(pl.lit(start_time).str.strptime(pl.Datetime).dt.epoch("s")).item()
         df = df.filter(pl.col(start_time_column).cast(pl.Int64) >= start_ts)
     if end_time:
-        end_ts = (
-            pl.select(pl.lit(end_time).str.strptime(pl.Datetime).dt.epoch("s")).item()
-        )
+        end_ts = pl.select(pl.lit(end_time).str.strptime(pl.Datetime).dt.epoch("s")).item()
         df = df.filter(pl.col(end_time_column).cast(pl.Int64) <= end_ts)
 
     return df
@@ -157,15 +153,15 @@ def compute_unix_timestamp(
         if time_column not in df.columns:
             raise ValueError(f"Time column '{time_column}' not found in DataFrame.")
 
+        # Drop completely unparsable rows up front
+        df = df.drop_nulls(subset=[time_column])
+
         # Convert to datetime if not already
         if df[time_column].dtype != pl.Datetime:
             time_format = detect_datetime_formats_from_series(df[time_column])
             df = df.with_columns(
                 pl.col(time_column).str.strptime(pl.Datetime, format=time_format, strict=False)
             )
-
-        # Drop completely unparsable rows up front
-        df = df.drop_nulls(subset=[time_column])
 
         if df[time_column].dtype.time_zone is None:
             # Handle timezone: polars uses .dt.replace_time_zone() and .dt.convert_time_zone()

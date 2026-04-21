@@ -139,11 +139,9 @@ def calculate_flow_rate(
     ref_df = ref_df.filter(mask)
 
     # Calculate flowrate
-    time_converter = TIME_CONVERTERS[("s", time_unit)]
+    converted_timestamps = TIME_CONVERTERS[("s", time_unit)](ref_df["unix_timestamp_diff"])
     ref_df = ref_df.with_columns(
-        (pl.col("volume_diff") / time_converter(pl.col("unix_timestamp_diff"))).alias(
-            flowrate_column
-        )
+        (pl.col("volume_diff") / converted_timestamps).alias(flowrate_column)
     )
 
     # Remove rows with null or infinite flowrate values

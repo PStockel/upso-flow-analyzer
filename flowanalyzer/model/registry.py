@@ -155,8 +155,8 @@ def get_fingerprint_run_description(
         f"Dagster run ID: {dagster_run_id}, MLflow run ID: {mlflow_run_id}. \n \n"
     )
 
-    start_time = run_config["ops"]["get_sensor_files"]["config"].get("start_time", "N/A")
-    stop_time = run_config["ops"]["get_sensor_files"]["config"].get("stop_time", "N/A")
+    start_time = run_config["ops"]["collect_sensor_files_op"]["config"].get("start_time", "N/A")
+    stop_time = run_config["ops"]["collect_sensor_files_op"]["config"].get("stop_time", "N/A")
     description += f"Fitted using data from {start_time} to {stop_time}. \n \n"
     description += "Bscan Configuration: \n"
     for key, value in run_config["resources"]["fp_preprocessing_config"]["config"].items():

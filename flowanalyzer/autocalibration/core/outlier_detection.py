@@ -76,6 +76,7 @@ class OutlierDetectionModel(BaseAuxiliaryModel):
 
         Args:
             data: List of Embedding objects containing the embedding data used for fitting.
+            logger: A logger object to use for logging messages. Optional defaults to None.
         """
         embedding_array = np.array([embedding.get_combined_embedding() for embedding in data])
         self.model.fit(embedding_array.reshape(len(data), -1))
