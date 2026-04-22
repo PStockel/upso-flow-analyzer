@@ -8,7 +8,7 @@ import numpy as np
 import polars as pl
 from scipy import interpolate
 
-from flowanalyzer.constants import MPFLOOP_REFERENCE_ENCODING
+from flowanalyzer.constants import MPFLOOP_REFERENCE_ENCODING, SECONDS_IN_HOUR
 from flowanalyzer.data.file import DataFile, collect_files
 from flowanalyzer.data.flow.flowdata import FlowData
 from flowanalyzer.datastorage.datastoragebase import DataStorage
@@ -492,8 +492,7 @@ def _interpolate_well_ids(
     reference_times: list[float],
     reference_well_ids: list[str | None],
     target_timestamps: np.ndarray,
-    phase: str,
-    time_threshold: float = 3600.0,
+    time_threshold: float = SECONDS_IN_HOUR,
 ) -> list[str | None]:
     """
     Interpolate well IDs to target timestamps using nearest-neighbor matching.
@@ -506,10 +505,9 @@ def _interpolate_well_ids(
         reference_times: Original timestamps from the reference data.
         reference_well_ids: Original well ID values corresponding to the reference times.
         target_timestamps: Target timestamps to assign well IDs to.
-        phase: Phase name for error messages.
         time_threshold: Maximum time difference (in seconds) for well ID assignment.
             If the closest reference time is farther than this, well ID is set to None.
-            Default is 3600.0 seconds (1 hour).
+            Default is SECONDS_IN_HOUR (3600.0 seconds, 1 hour).
 
     Returns:
         List of well IDs corresponding to the target timestamps. Values are None
@@ -519,7 +517,7 @@ def _interpolate_well_ids(
         ValueError: If no reference times are provided.
     """
     if not reference_times:
-        raise ValueError(f"No reference times provided for phase '{phase}'.")
+        raise ValueError("No reference times provided.")
 
     # Create a mapping of reference times to well IDs
     time_to_well_id = dict(zip(reference_times, reference_well_ids))

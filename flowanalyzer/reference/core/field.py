@@ -23,6 +23,14 @@ class WellMapping:
         partial_name: Partial name of the well
         units: Dictionary of units for the well
         columns: List of columns for the well
+        separator_scheduling: List of dictionaries containing separator scheduling information for
+            the well
+        pressure_columns: Dictionary mapping pressure types to their respective column names
+        pressure_units: Dictionary mapping pressure types to their respective units
+        injection_rate_column: Name of the column containing injection rate data
+        injection_rate_unit: Unit of the injection rate data
+        injection_volume_column: Name of the column containing injection volume data
+        injection_volume_unit: Unit of the injection volume data
     """
 
     name: str
@@ -74,6 +82,12 @@ class SeparatorMapping:
         partial_name: Partial name of the separator
         units: Dictionary of units for the separator
         columns: List of columns for the separator
+        production_columns: Dictionary mapping phase names to their respective production column
+            names
+        gas_pressure_column: Name of the column containing gas pressure data
+        gas_pressure_unit: Unit of the gas pressure data
+        gas_temperature_column: Name of the column containing gas temperature data
+        gas_temperature_unit: Unit of the gas temperature data
     """
 
     name: str
@@ -83,6 +97,8 @@ class SeparatorMapping:
     units: dict[str, str]
     gas_pressure_column: str
     gas_temperature_column: str
+    gas_pressure_unit: str
+    gas_temperature_unit: str
 
     def __init__(self, mapping: dict[str, any]):
         """Initialize SeparatorMapping from configuration dictionary.
@@ -159,7 +175,16 @@ class FieldMapping:
                 self.columns.extend(separator.columns)
 
     def get_production_units(self, logger: logging.Logger) -> dict[str, str]:
-        """Get the production units for oil, water, and gas."""
+        """Get the production units for oil, water, and gas.
+
+        Args:
+            logger: Logger for logging warnings if production units are missing or conflicting.
+
+        Returns:
+            Dictionary mapping phase names ("oil", "water", "gas") to their respective production
+                units
+
+        """
         units = {}
         for separator in self.separators.values():
             for prod_type in PHASE_LIST:

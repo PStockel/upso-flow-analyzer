@@ -240,7 +240,7 @@ def segmentwise_timebased_moving_average(
 
     result_frames = []
     for segment_id, segment_group in df.group_by("segment", maintain_order=True):
-        segment_group_ = segment_group.clone()
+        segment_group_ = segment_group
 
         # Convert timestamp to datetime for rolling window
         segment_group_ = segment_group_.with_columns(

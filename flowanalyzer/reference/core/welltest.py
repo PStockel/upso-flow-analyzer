@@ -51,53 +51,53 @@ def calculate_welltest(  # noqa C901
            DataFrame containing calculated well test information
     """
 
+    implemented_scheduling_types = ["spidervalve"]
+
     if not scheduling_type:
         if logger:
             logger.warning(
                 "Scheduling type not specified in configuration. Skipping well test calculation."
             )
         return pl.DataFrame()  # Return empty DataFrame if scheduling type is not specified
+    elif scheduling_type in implemented_scheduling_types:
+        if logger:
+            logger.info(f"Using {scheduling_type} scheduling.")
     else:
-        if scheduling_type == "spidervalve":
-            if logger:
-                logger.info("Assuming boolean scheduling per well based on spidervalve data.")
-        elif scheduling_type == "manifold":
-            if logger:
-                logger.warning(
-                    "Calculation of scheduling for manifold data not implemented. "
-                    "Skipping well test calculation."
-                )
+        if logger:
+            logger.warning(
+                f"Calculation of scheduling for {scheduling_type=} not implemented. "
+                "Skipping well test calculation."
+            )
+            # TODO: Implement manifold scheduling logic
+        return pl.DataFrame()
 
-            # dataframe = caclculate_boolean_scheduling_for_manifold(dataframe=dataframe,
-            #                                                        field_mapping=field_mapping)
-            return pl.DataFrame()
+    field_welltest_df = pl.DataFrame()
+    for well_mapping in field_mapping.wells.values():
+        # Extract relevant columns based on the well mapping configuration
 
-        field_welltest_df = pl.DataFrame()
-        for well_mapping in field_mapping.wells.values():
-            # Extract relevant columns based on the well mapping configuration
+        well_name = well_mapping.name
 
-            well_name = well_mapping.name
+        for well_separator in well_mapping.separator_scheduling:
+            scheduling_column = well_separator.get("scheduling_column")
+            separator_name = well_separator.get("separator_name", None)
 
-            for well_separator in well_mapping.separator_scheduling:
-                scheduling_column = well_separator.get("scheduling_column")
-                separator_name = well_separator.get("separator_name", None)
-
-                if not well_separator.get(FIXED_SCHEDULE_COLUMN, False):
+            if not well_separator.get(FIXED_SCHEDULE_COLUMN, False):
+                if scheduling_type == "spidervalve":
                     welltest_df = _get_welltest_intervals_from_scheduling(
                         dataframe=dataframe,
                         well_name=well_name,
                         separator_name=separator_name,
                         scheduling_column=scheduling_column,
                     )
-                else:
-                    welltest_df = _get_welltest_intervals_for_single_line(
-                        dataframe=dataframe,
-                        separator_name=separator_name,
-                        well_name=well_name,
-                    )
+            else:
+                welltest_df = _get_welltest_intervals_for_single_line(
+                    dataframe=dataframe,
+                    separator_name=separator_name,
+                    well_name=well_name,
+                )
 
-                if not welltest_df.is_empty():
-                    field_welltest_df = pl.concat([field_welltest_df, welltest_df], how="diagonal")
+            if not welltest_df.is_empty():
+                field_welltest_df = pl.concat([field_welltest_df, welltest_df], how="diagonal")
 
         field_welltest_df = _get_welltest_production_for_intervals(
             well_test_dataframe=field_welltest_df,
@@ -384,7 +384,7 @@ def _get_welltest_intervals_from_scheduling(
     if unix_time_column in dataframe.columns:
         columns_to_select.append(unix_time_column)
 
-    scheduling_df = dataframe.select(columns_to_select).clone()
+    scheduling_df = dataframe.select(columns_to_select)
     scheduling_df = scheduling_df.drop_nulls(subset=[scheduling_column])
 
     # Detect transitions by comparing current value with previous value

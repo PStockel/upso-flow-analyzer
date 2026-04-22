@@ -14,13 +14,13 @@ ______________________________________________________________________
 
 ## 1. Overview
 
-The job is defined in `22_job_autocalibration_inference.yaml` and orchestrates the following 12 ops:
+The job is defined in `22_job_autocalibration_inference.yaml` and orchestrates the following 13 ops:
 
 1. `empty_processed_files_op` — Clear the processed files list to allow reprocessing (sensor automation)
 1. `save_sensor_configuration_op` — Save current job configuration for sensor-triggered reruns (sensor automation)
 1. `collect_embedding_files_op` — Collect embedding files from storage within a time range
-1. `load_embeddings_op` — Load embeddings from collected files
 1. `load_autocalibration_models_op` — Load all trained models and parameters from MLflow
+1. `load_embeddings_op` — Load embeddings from collected files using trained embedding configuration
 1. `load_aggregation_parameters_op` — Load aggregation parameters from the trained model run
 1. `normalize_embeddings_op` — Apply embedding normalization using trained parameters
 1. `aggregate_embeddings_inference_op` — Aggregate embeddings using trained aggregation parameters

@@ -17,7 +17,8 @@ def load_field_mapping_op(
         context: Dagster op execution context providing resources and logging.
 
     Returns:
-        Dictionary containing the field mapping data.
+        FieldMapping: An object containing the field mapping information described in the
+            mapping.yaml for the field.
     """
     if context.resources.set_configuration:
         context.log.info("Configuration mode: returning empty FieldMapping")
@@ -31,6 +32,6 @@ def load_field_mapping_op(
 
     context.log.info(
         f"Loaded dictionary with {len(field_mapping_dict)} entries from 'mapping.yaml' and "
-        f"converted it to field mappings object"
+        f"converted it to FieldMapping object"
     )
     return field_mapping

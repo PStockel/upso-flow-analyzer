@@ -13,7 +13,7 @@ from flowanalyzer.datastorage.datastoragebase import DataStorage
 from flowanalyzer.reference.configs import LoadRawProcessDataConfig
 from flowanalyzer.reference.core.field import FieldMapping
 from flowanalyzer.utils.filenames import Dirnames
-from flowanalyzer.utils.polarsutils import get_time_range_tag, load_tabular_file
+from flowanalyzer.utils.tabularutils import get_time_range_tag, load_tabular_file
 
 
 def load_cleaned_gaslift_from_file(

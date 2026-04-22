@@ -16,13 +16,13 @@ ______________________________________________________________________
 
 ## 1. Overview
 
-The job is defined in `21_job_autocalibration_test.yaml` and orchestrates the following 14 ops:
+The job is defined in `21_job_autocalibration_test.yaml` and orchestrates the following 15 ops:
 
 1. `collect_embedding_files_op` — Collect embedding files from storage within a time range
-1. `load_embeddings_op` — Load embeddings from collected files
-1. `load_embedding_references_op` — Load reference data for the embedding time range
-1. `filter_embedding_references_op` — Filter reference data by removing outliers and applying moving average
+1. `load_references_with_embedding_files_op` — Load reference data and filter embedding files based on reference availability
 1. `load_autocalibration_models_op` — Load all trained models and parameters from MLflow
+1. `load_embeddings_op` — Load embeddings from filtered files using trained embedding configuration
+1. `filter_embedding_references_op` — Filter reference data by removing outliers and applying moving average
 1. `load_aggregation_parameters_op` — Load aggregation parameters from the trained model run
 1. `normalize_embeddings_op` — Apply embedding normalization using trained parameters
 1. `aggregate_embeddings_inference_op` — Aggregate embeddings using trained aggregation parameters
@@ -61,10 +61,10 @@ Configures which embedding files to collect from `output_storage`.
 - **filter_string (`str`)**: Pattern to match within filenames.
 - **file_extension (`str`)**: File type to load (e.g., `.hdf5`).
 
-#### **load_embedding_references_op**
+#### **load_references_with_embedding_files_op**
 
 ```yaml
-load_embedding_references_op:
+load_references_with_embedding_files_op:
   config:
     apply_well_filter: false
     file_extension: .parquet

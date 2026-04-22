@@ -53,14 +53,14 @@ def convert_gaslift_units(
     Returns:
         DataFrame with units converted according to the provided mapping.
     """
-    df = gaslift_data.clone()
+    df = gaslift_data
 
-    for press_col in well_mapping.pressure_columns.values():
-        if press_col in df.columns:
+    for press_col, press_col_tag in well_mapping.pressure_columns.items():
+        if press_col_tag in df.columns:
             df = df.with_columns(
                 convert_pressure_unit(
-                    series=df[press_col],
-                    old_unit=well_mapping.units.get(f"{press_col}_unit", ""),
+                    series=df[press_col_tag],
+                    old_unit=well_mapping.units.get(f"{press_col.rsplit('_', 1)[0]}_unit", ""),
                     new_unit=STANDARD_PRESSURE_UNIT,
                     logger=logger,
                 ).alias(press_col)
@@ -100,7 +100,7 @@ def convert_reference_data_units(
     Returns:
         DataFrame with units converted according to the provided mapping.
     """
-    ref_df = reference_data.clone()
+    ref_df = reference_data
 
     if standardize_gas and phase == "gas":
         ref_df = _standardize_gas_volume(
@@ -155,7 +155,7 @@ def standardize_well_column_names(
     Returns:
         DataFrame with standardized column names.
     """
-    df = gaslift_data.clone()
+    df = gaslift_data
 
     for key, col in well_mapping.pressure_columns.items():
         if col and col in df.columns:
@@ -212,7 +212,7 @@ def standardize_separator_column_names(
     Returns:
         DataFrame with standardized column names.
     """
-    ref_df = reference_data.clone()
+    ref_df = reference_data
 
     col = separator_mapping.production_columns.get(phase)
     if col and col in ref_df.columns:
@@ -245,6 +245,15 @@ def standardize_production_data(
     Checks for flow rate columns in the reference data and converts them back to cummulative
     production columns if necessary. This is done by multiplying the flow rate with the time
     difference between the start and stop time of the well test.
+
+    Args:
+        reference_data: The DataFrame containing the reference data with potential flow rate
+            columns that need to be converted back to cumulative production columns.
+        logger: Logger for logging information during the standardization process.
+
+    Returns:
+        DataFrame with flow rate columns converted back to cumulative production columns if
+        necessary.
     """
 
     production_columns = [name for name in reference_data.columns if "production" in name]
@@ -513,7 +522,7 @@ def _standardize_gas_volume(
                 .rolling_mean_by(TIME_COLUMN, window_size="24h")
                 .alias("gas_temp_avg"),
             ]
-        )
+        ).drop(["gas_press_temp", "gas_temp_temp", "gas_press_avg", "gas_temp_avg"])
 
         # Update gas_column with standardized volume
         df = df.with_columns(
@@ -523,9 +532,6 @@ def _standardize_gas_volume(
                 * ((STANDARD_GAS_TEMP + 459.67) / (df["gas_temp_avg"].cast(pl.Float64) + 459.67))
             ).alias(gas_column)
         )
-
-        # Clean up temporary columns
-        df = df.drop(["gas_press_temp", "gas_temp_temp", "gas_press_avg", "gas_temp_avg"])
 
     elif logger:
         logger.info(
@@ -544,16 +550,8 @@ def _remove_redundant_volume_rows(
     """
     Remove rows generated due to higher modbus sampling compared to actual sensor sampling rate.
 
-    Rows are kept if:
-    - Any non-time column has changed from the previous row, OR
-    - More than max_time_seconds have elapsed since the last kept row (maintains temporal
-      resolution)
-
     Args:
         ref_df: DataFrame that may contain redundant rows with no change in volume values.
-        max_time_seconds: Maximum time (in seconds) between kept rows. Even if values are
-            stable, a row will be kept after this interval to preserve temporal information.
-            Default: 900s (15 min).
         logger: Logger for logging information during the redundant row removal process.
 
     Returns:

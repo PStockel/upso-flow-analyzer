@@ -30,6 +30,8 @@ def align_time_dataframe(
             - start_time: The start time for the time window (inclusive).
             - stop_time: The end time for the time window (inclusive).
             - timezone: Configuration for the timezone to use when computing Unix timestamps.
+        time_columns: List of column names to use as time columns.
+            If None, defaults to [TIME_COLUMN].
         logger: Logger for logging information during the time alignment process.
     Returns:
         A DataFrame with the aligned time data.
@@ -86,15 +88,14 @@ def rename_time_columns(dataframe: pl.DataFrame, timestamp_column: str) -> pl.Da
     Returns:
         A DataFrame with renamed time columns.
     """
-    df = dataframe.clone()
     rename_map = {}
-    if timestamp_column in df.columns:
+    if timestamp_column in dataframe.columns:
         rename_map[timestamp_column] = TIME_COLUMN
-    if f"unix_{timestamp_column}" in df.columns:
+    if f"unix_{timestamp_column}" in dataframe.columns:
         rename_map[f"unix_{timestamp_column}"] = UNIX_TIME_COLUMN
     if rename_map:
-        df = df.rename(rename_map)
-    return df
+        dataframe = dataframe.rename(rename_map)
+    return dataframe
 
 
 ### Utility functions for time alignment ###
@@ -116,18 +117,15 @@ def get_time_windowed_data(
     Returns:
         A DataFrame filtered by the specified time window.
     """
-    # Identify time column and rename it to 'time' for consistency
-    df = dataframe
-
     if start_time:
         # Convert string to datetime and then to Unix timestamp
         start_ts = pl.select(pl.lit(start_time).str.strptime(pl.Datetime).dt.epoch("s")).item()
-        df = df.filter(pl.col(start_time_column).cast(pl.Int64) >= start_ts)
+        dataframe = dataframe.filter(pl.col(start_time_column).cast(pl.Int64) >= start_ts)
     if end_time:
         end_ts = pl.select(pl.lit(end_time).str.strptime(pl.Datetime).dt.epoch("s")).item()
-        df = df.filter(pl.col(end_time_column).cast(pl.Int64) <= end_ts)
+        dataframe = dataframe.filter(pl.col(end_time_column).cast(pl.Int64) <= end_ts)
 
-    return df
+    return dataframe
 
 
 def compute_unix_timestamp(
@@ -141,10 +139,13 @@ def compute_unix_timestamp(
     Args:
         dataframe: The DataFrame with timestamp columns.
         source_tz: The timezone of the input timestamps.
+        time_columns: List of column names to use as time columns.
+            If None, defaults to [TIME_COLUMN].
+        logger: Logger for logging information during the timestamp conversion process.
     Returns:
         A DataFrame with an additional 'unix_timestamp' column converted from the 'time' column.
     """
-    df = dataframe.clone()
+    df = dataframe
 
     if time_columns is None:
         time_columns = [TIME_COLUMN]

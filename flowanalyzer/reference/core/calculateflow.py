@@ -7,6 +7,7 @@ import logging
 
 import polars as pl
 
+from flowanalyzer.constants import SECONDS_IN_DAY
 from flowanalyzer.reference.configs import CalculateFlowConfig
 from flowanalyzer.reference.core.constants import (
     STANDARD_FLOWRATE_UNIT,
@@ -38,7 +39,7 @@ def calculate_flow(
         volume_column = f"{VOLUME_COLUMN}_{STANDARD_VOLUME_UNITS[phase]}"
         if volume_column in phase_data.columns:
             reference_data[phase] = calculate_flow_rate(
-                reference_data=phase_data.clone(),
+                reference_data=phase_data,
                 volume_column=volume_column,
                 volume_unit=volume_unit,
                 time_column=UNIX_TIME_COLUMN,
@@ -68,7 +69,7 @@ def calculate_flow_rate(
     volume_unit: str,
     time_column: str,
     min_interval_seconds: int = 0,
-    max_interval_seconds: int = 24 * 3600,  # 24 hours in seconds
+    max_interval_seconds: int = SECONDS_IN_DAY,  # 24 hours in seconds
     logger: logging.Logger | None = None,
 ) -> pl.DataFrame:
     """
@@ -86,13 +87,18 @@ def calculate_flow_rate(
         volume_column: The name of the column containing cumulative volume data.
         volume_unit: The unit of the volume data.
         time_column: The name of the column containing unix-second timestamp data.
+        min_interval_seconds: Minimum allowed time difference between consecutive data points to
+            be included in flow rate calculation.
+        max_interval_seconds: Maximum allowed time difference between consecutive data points to
+            be included in flow rate calculation.
+        logger: Logger for logging information during the flow rate calculation process.
 
     Returns:
         A DataFrame with an additional 'flowrate' column and an additional 'start_unix_timestamp'
             column representing the start of each interval.
     """
 
-    ref_df = reference_data.clone()
+    ref_df = reference_data
     flowrate_unit = STANDARD_FLOWRATE_UNIT
     output_volume_unit, time_unit = flowrate_unit.split("/")
 

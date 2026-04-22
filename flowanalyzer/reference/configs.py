@@ -1,6 +1,7 @@
 """This module defines configuration classes for preprocessing reference data."""
 
 from dagster import Config
+from flowanalyzer.constants import SECONDS_IN_DAY
 
 
 class LoadRawProcessDataConfig(Config):
@@ -51,22 +52,12 @@ class CalculateFlowConfig(Config):
     """Configuration class for calculating flow rates from volume data in reference data."""
 
     min_interval_seconds: int = 1
-    max_interval_seconds: int = 24 * 3600  # 24 hours in seconds
+    max_interval_seconds: int = SECONDS_IN_DAY  # 24 hours in seconds
 
 
 class StandardizationConfig(Config):
     """
-    Configuration class for standardizing reference data.
-
-    remove_redundant_volume_rows: Whether to remove rows where all non-time columns have
-    zero change, which can occur due to higher sampling of the mod bus device compared to
-    actual sensor sampling. If True, such redundant rows will be removed to reduce noise
-    in flow rate calculations.
-
-    max_time_seconds_for_redundant_rows: Maximum time (in seconds) between kept rows when removing
-    redundant volume rows. Even if values are stable, a row will be kept after this interval to
-    preserve temporal information. Default: 900s (15 minutes).
-    """
+    Configuration class for standardizing reference data."""
 
     remove_redundant_volume_rows: bool = True
     remove_duplicate_timestamp_rows: bool = True
@@ -74,12 +65,7 @@ class StandardizationConfig(Config):
 
 
 class CleanedReferenceOutputConfig(Config):
-    """
-    Configuration class for saving output data to a specified path in a file format.
-
-    Args:
-        file_extension: The format of the output file (e.g., 'parquet').
-    """
+    """Configuration class for saving output data to a specified path in a file format."""
 
     file_extension: str = "parquet"
 

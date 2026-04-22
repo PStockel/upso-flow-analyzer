@@ -27,10 +27,17 @@ def extract_gaslift_op(
     process_data: pl.DataFrame,
     field_mapping: FieldMapping,
 ) -> dict[str, pl.DataFrame] | None:
-    """Preprocess gaslift data by extracting the relevant columns.
+    """Extract gaslift data from raw process data.
 
-    return gaslift_standardized_data
+    Args:
+        context: Dagster op execution context providing logging.
+        process_data: Raw process data as a polars DataFrame.
+        field_mapping: Field mapping for the gaslift data.
 
+    Returns:
+        Dictionary of extracted gaslift data, keyed by well name. Each value is a polars
+            DataFrame containing the extracted gaslift data for that well. Returns None if in
+            configuration mode.
     """
     if context.resources.set_configuration:
         context.log.info("Configuration mode: returning empty dictionary")

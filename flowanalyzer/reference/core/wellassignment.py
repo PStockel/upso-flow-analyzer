@@ -14,7 +14,7 @@ from flowanalyzer.reference.core.schema import (
 )
 
 
-def assign_wells_to_reference(
+def assign_wells_to_reference(  # noqa C901
     reference_data: dict[str, pl.DataFrame],
     field_mapping: FieldMapping,
     separator_name: str,
@@ -54,6 +54,16 @@ def assign_wells_to_reference(
             print("Warning: One or more reference data phases are empty. Skipping well assignment.")
         return reference_data
 
+    if WELL_NAME_COLUMN not in welltest.columns:
+        if logger:
+            logger.warning(
+                f"Well test data does not contain required column '{WELL_NAME_COLUMN}'. "
+                "Skipping well assignment to reference data."
+            )
+        return {
+            phase: ref.with_columns(pl.lit(None).alias(WELL_NAME_COLUMN))
+            for phase, ref in reference_data.items()
+        }
     welltest_per_separator = welltest.filter(pl.col(SEPARATOR_NAME_COLUMN) == separator_name)
     well_names = welltest_per_separator[WELL_NAME_COLUMN].unique()
     interval_assignments: list[tuple[str, int, int]] = []
@@ -87,7 +97,7 @@ def assign_wells_to_reference(
                 .otherwise(well_name_expression)
             )
 
-        reference_data[phase] = phase_data.with_columns(
+        reference_data[phase] = reference_data[phase].with_columns(
             well_name_expression.alias(WELL_NAME_COLUMN)
         )
     return reference_data

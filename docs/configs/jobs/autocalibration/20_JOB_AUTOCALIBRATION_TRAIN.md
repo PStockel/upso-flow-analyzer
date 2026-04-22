@@ -15,11 +15,11 @@ ______________________________________________________________________
 
 ## 1. Overview
 
-The job is defined in `20_job_autocalibration_train.yaml` and orchestrates the following 16 ops:
+The job is defined in `20_job_autocalibration_train.yaml` and orchestrates the following 17 ops:
 
 1. `collect_embedding_files_op` — Collect embedding files from storage within a time range
-1. `load_embeddings_op` — Load embeddings from collected files, optionally adding temperature or features
-1. `load_embedding_references_op` — Load reference data for the embedding time range
+1. `load_references_with_embedding_files_op` — Load reference data and filter embedding files based on reference availability
+1. `load_embeddings_train_op` — Load embeddings from filtered files, optionally adding temperature or features
 1. `filter_embedding_references_op` — Filter reference data by removing outliers and applying moving average
 1. `fit_embedding_normalization_op` — Fit normalization parameters for embeddings
 1. `normalize_embeddings_op` — Apply embedding normalization
@@ -33,6 +33,7 @@ The job is defined in `20_job_autocalibration_train.yaml` and orchestrates the f
 1. `apply_temperature_correction_op` — Apply temperature correction to preprocessed embeddings
 1. `fit_outlier_detection_op` — Fit outlier detection model (Local Outlier Factor)
 1. `train_autocalibration_model_op` — Train the autocalibration model and log to MLflow
+1. `evaluate_trained_model_op` — Evaluate the trained model performance on training data
 
 Each step is configurable via the YAML file.
 
@@ -62,10 +63,10 @@ Configures which embedding files to collect from `output_storage`. Filters by ti
 - **filter_string (`str`)**: Pattern to match within filenames (e.g., `mux_config`).
 - **file_extension (`str`)**: File type to load (e.g., `.hdf5`).
 
-#### **load_embeddings_op**
+#### **load_embeddings_train_op**
 
 ```yaml
-load_embeddings_op:
+load_embeddings_train_op:
   config:
     add_openmeteo_temperature: false
     emat_sensor_latitude: 48.04951
@@ -77,7 +78,7 @@ load_embeddings_op:
     use_features: false
 ```
 
-Configures how embeddings are loaded from the collected files.
+Configures how embeddings are loaded from the filtered embedding files during training.
 
 - **use_features (`bool`)**: Whether to extract specific feature columns from result files (intermediate data).
 - **feature_selection (`list[str]`)**: Feature columns to select when `use_features` is `true`.
@@ -86,10 +87,10 @@ Configures how embeddings are loaded from the collected files.
 - **emat_sensor_latitude (`float`)**: Latitude for temperature lookup.
 - **emat_sensor_longitude (`float`)**: Longitude for temperature lookup.
 
-#### **load_embedding_references_op**
+#### **load_references_with_embedding_files_op**
 
 ```yaml
-load_embedding_references_op:
+load_references_with_embedding_files_op:
   config:
     apply_well_filter: true
     file_extension: .parquet

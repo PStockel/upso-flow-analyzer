@@ -20,7 +20,7 @@ from flowanalyzer.reference.core.schema import (
     WELLTEST_STOP_TIME_COLUMN,
 )
 from flowanalyzer.utils.filenames import Dirnames
-from flowanalyzer.utils.polarsutils import load_columns_from_tabular_file, load_tabular_file
+from flowanalyzer.utils.tabularutils import load_columns_from_tabular_file, load_tabular_file
 
 
 def load_raw_welltest_files(
@@ -160,7 +160,7 @@ def _align_well_names_with_field_mapping(
     Returns:
         A DataFrame with well names aligned according to the field mapping configuration.
     """
-    aligned_df = welltest_dataframe.clone()
+    aligned_df = welltest_dataframe
 
     # Build mapping dictionary from partial_name to standardized name
     partial_to_standard = {}
@@ -224,7 +224,7 @@ def _align_separator_names_with_field_mapping(
     Returns:
         A DataFrame with separator names aligned according to the field mapping configuration.
     """
-    aligned_df = welltest_dataframe.clone()
+    aligned_df = welltest_dataframe
 
     # Build mapping dictionary from partial_name to standardized name
     partial_to_standard = {}
@@ -333,7 +333,7 @@ def _merge_welltest_data(
     """
     if existing_df.is_empty():
         logger.info(f"Creating new file with {len(reference_data)} records")
-        return reference_data.clone()
+        return reference_data
 
     # Define key columns for matching records
     key_columns = [

@@ -1,37 +1,49 @@
 """
-This module contains utility functions for processing tabular reference data (CSV, XLSX).
+This module contains utility functions for processing tabular reference data
+(CSV, XLSX, Parquet) using Polars.
 """
 
 import io
 from pathlib import Path
 
 import pandas as pd
+import polars as pl
 
 from flowanalyzer.datastorage.datastoragebase import DataStorage
+from flowanalyzer.reference.core.constants import NULL_VALUES
 
 
 def load_tabular_file(
     data_storage: DataStorage,
     file_path: Path,
     header: list[int],
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
     Load and split a tabular file into multiple reference data groups.
+
     Args:
         data_storage: The data storage handler.
         file_path: The path to the file to load.
         header: The header row(s) for the DataFrame.
-        columns: The columns to use for splitting.
 
     Returns:
-        A dictionary mapping group names to their corresponding DataFrames.
+        A polars DataFrame with all-null rows removed.
     """
-    df = _load_tabular_file_to_dataframe(
+    dataframes = _load_tabular_file_to_dataframes(
         data_storage=data_storage,
         filepath=file_path,
         header=header,
     )
-    df_clean = df.dropna(axis=0, how="all")
+    if not dataframes:
+        raise ValueError(f"No valid dataframes loaded from {file_path}")
+    elif len(dataframes) > 1:
+        raise ValueError(
+            f"Multiple sheets found in {file_path}, expected only one. "
+            f"Sheets: {list(dataframes.keys())}"
+        )
+    df = next(iter(dataframes.values()))
+    # Drop rows where all values are null
+    df_clean = df.filter(~pl.all_horizontal(pl.all().is_null()))
 
     return df_clean
 
@@ -41,17 +53,18 @@ def load_columns_from_tabular_file(
     file_path: Path,
     header: list[int],
     column_dict: dict[str, int | str],
-) -> pd.DataFrame:
+) -> pl.DataFrame:
     """
-    Load and split a tabular file into multiple reference data groups.
+    Load specific columns from a tabular file using column indices or names.
+
     Args:
         data_storage: The data storage handler.
         file_path: The path to the file to load.
         header: The header row(s) for the DataFrame.
-        columns: The columns to use for splitting.
+        column_dict: Dictionary mapping new column names to column indices or names.
 
     Returns:
-        A dictionary mapping group names to their corresponding DataFrames.
+        A polars DataFrame with selected and renamed columns, null rows removed.
     """
     dataframes = _load_tabular_file_to_dataframes(
         data_storage=data_storage,
@@ -60,21 +73,27 @@ def load_columns_from_tabular_file(
     )
 
     for df in dataframes.values():
-        valid_indices = [i for i in column_dict.values() if i < len(df.columns)]
+        # Get valid column indices
+        valid_indices = [
+            i for i in column_dict.values() if i >= 0 and isinstance(i, int) and i < len(df.columns)
+        ]
 
         if not valid_indices:
             continue
 
-        df_selected = df.iloc[:, valid_indices].copy()
+        # Select columns by index
+        selected_columns = [df.columns[idx] for idx in valid_indices]
+        df_selected = df.select(selected_columns)
 
-        # Create a mapping from index position to column name
+        # Create mapping from old column names to new column names
         index_to_name = {idx: key for key, idx in column_dict.items() if idx in valid_indices}
-        new_column_names = [index_to_name[idx] for idx in valid_indices]
+        rename_map = {df.columns[idx]: index_to_name[idx] for idx in valid_indices}
 
-        # Rename the columns
-        df_selected.columns = new_column_names
+        # Rename columns
+        df_selected = df_selected.rename(rename_map)
 
-        df_clean = df_selected.dropna()
+        # Drop rows with any null values
+        df_clean = df_selected.drop_nulls()
 
     return df_clean
 
@@ -83,42 +102,81 @@ def _load_tabular_file_to_dataframes(
     data_storage: DataStorage,
     filepath: Path,
     header: list[int] | None,
-) -> dict[str, pd.DataFrame]:
+) -> dict[str, pl.DataFrame]:
     """
-    Read a CSV or XLSX file from data_storage and return a dict of DataFrames.
+    Read a CSV, XLSX, or Parquet file from data_storage and return a dict of polars DataFrames.
+
+    For Excel files with multiple sheets, returns one DataFrame per sheet.
+    For single-sheet Excel, CSV, and Parquet files, returns a single-item dict.
 
     Args:
         data_storage: Storage handler providing a `.get(path)` context manager.
-        filepath: Full path to the file containing suffix. e.g. "path_to_file/reference.csv"
-        header: Header row(s) for pandas read operations.
+        filepath: Full path to the file containing suffix. e.g. "path_to_file/reference.csv".
+        header: Header row(s) for reading operations (0-indexed).
 
     Returns:
-        Dict mapping names to pandas DataFrames.
+        Dict mapping names to polars DataFrames.
     """
     suffix = filepath.suffix.lower()
     group_prefix = filepath.stem.lower()
-    dataframes: dict[str, pd.DataFrame] = {}
+    dataframes: dict[str, pl.DataFrame] = {}
+    skip_rows = header[0] if header else 0
 
     with data_storage.get(filepath) as file:
         if suffix == ".xlsx":
-            excel = pd.ExcelFile(file, engine="openpyxl")
-            sheet_names = excel.sheet_names
+            # Try using polars native Excel reader first (faster)
+            try:
+                # Note: pl.read_excel requires calamine engine and reads one sheet at a time
+                df = pl.read_excel(
+                    file,
+                    sheet_id=0,
+                    engine="calamine",
+                    read_options={"skip_rows": skip_rows},
+                )
 
-            if not sheet_names:
-                raise ValueError(f"No sheets found in {filepath}")
+                # Apply null value replacements for string columns
+                for col in df.columns:
+                    if df[col].dtype == pl.Utf8:
+                        df = df.with_columns(pl.col(col).replace(NULL_VALUES, None))
 
-            # If only one sheet → use file stem as key
-            if len(sheet_names) == 1:
-                sheet_name = sheet_names[0]
-                df = _parse_single_sheet(bio=file, sheet_name=sheet_name, header=header)
                 dataframes[group_prefix] = df
-            else:
-                for sheet_name in sheet_names:
-                    df = _parse_single_sheet(bio=file, sheet_name=sheet_name, header=header)
-                    dataframes[f"{group_prefix}_{sheet_name.lower()}"] = df
+
+            except Exception:
+                # Fallback to pandas for complex Excel files (multi-sheet, multi-index headers)
+                file.seek(0)
+                excel = pd.ExcelFile(file, engine="openpyxl")
+                sheet_names = excel.sheet_names
+
+                if not sheet_names:
+                    raise ValueError(f"No sheets found in {filepath}")
+
+                # If only one sheet → use file stem as key
+                if len(sheet_names) == 1:
+                    sheet_name = sheet_names[0]
+                    df_pandas = _parse_single_sheet_pandas(
+                        file, sheet_name, header, na_values=NULL_VALUES
+                    )
+                    dataframes[group_prefix] = pl.from_pandas(df_pandas)
+                else:
+                    for sheet_name in sheet_names:
+                        df_pandas = _parse_single_sheet_pandas(
+                            file, sheet_name, header, na_values=NULL_VALUES
+                        )
+                        dataframes[f"{group_prefix}_{sheet_name.lower()}"] = pl.from_pandas(
+                            df_pandas
+                        )
 
         elif suffix == ".csv":
-            df = pd.read_csv(file, header=header)
+            df = pl.read_csv(
+                file,
+                has_header=True,
+                skip_rows=skip_rows,
+                null_values=NULL_VALUES,
+            )
+            dataframes[group_prefix] = df
+
+        elif suffix == ".parquet":
+            df = pl.read_parquet(file)
             dataframes[group_prefix] = df
 
         else:
@@ -127,65 +185,52 @@ def _load_tabular_file_to_dataframes(
     return dataframes
 
 
-def _load_tabular_file_to_dataframe(
-    data_storage: DataStorage,
-    filepath: Path,
-    header: list[int] | None,
-) -> pd.DataFrame:
-    """
-    Read a CSV or XLSX file from data_storage and return a DataFrame.
-
-    Args:
-        data_storage: Storage handler providing a `.get(path)` context manager.
-        filepath: Full path to the file containing suffix. e.g. "path_to_file/reference.csv"
-        header: Header row(s) for pandas read operations.
-
-    Returns:
-        Dict mapping names to pandas DataFrames.
-    """
-    suffix = filepath.suffix.lower()
-
-    with data_storage.get(filepath) as file:
-        if suffix == ".xlsx":
-            excel = pd.ExcelFile(file, engine="openpyxl")
-            sheet_names = excel.sheet_names
-
-            if not sheet_names:
-                raise ValueError(f"No sheets found in {filepath}")
-
-            sheet_name = sheet_names[0]
-            df = _parse_single_sheet(file, sheet_name, header)
-
-        elif suffix == ".csv":
-            df = pd.read_csv(file, header=header)
-        elif suffix == ".parquet":
-            df = pd.read_parquet(file)
-        else:
-            raise ValueError(f"Unsupported file type: {filepath}")
-
-    return df
-
-
-def _parse_single_sheet(
+def _parse_single_sheet_pandas(
     bio: io.BytesIO,
     sheet_name: str,
-    header: list[int],
+    header: list[int] | None,
+    na_values: list[str] | None = None,
 ) -> pd.DataFrame:
     """
     Reads a specific sheet from an Excel file with header detection if header is not provided.
+
+    Note: Uses pandas for complex Excel files. Returns pandas DataFrame for conversion to polars.
+
+    Args:
+        bio: BytesIO buffer containing Excel file.
+        sheet_name: Name of the sheet to read.
+        header: Header row indices, or None for auto-detection.
+        na_values: List of strings to recognize as null values.
+
+    Returns:
+        A pandas DataFrame.
     """
     # Reset the buffer to the beginning for each read
     bio.seek(0)
 
     if header is not None:
-        df = pd.read_excel(bio, sheet_name=sheet_name, header=header, engine="openpyxl")
+        df = pd.read_excel(
+            bio,
+            sheet_name=sheet_name,
+            header=header,
+            engine="openpyxl",
+            na_values=na_values,
+            keep_default_na=True,
+        )
     else:
         raw_df = pd.read_excel(bio, sheet_name=sheet_name, header=None, engine="openpyxl")
-        detected = _auto_detect_header_rows(raw_df)
+        detected = _auto_detect_header_rows_pandas(raw_df)
 
         if detected:
             bio.seek(0)
-            df = pd.read_excel(bio, sheet_name=sheet_name, header=detected, engine="openpyxl")
+            df = pd.read_excel(
+                bio,
+                sheet_name=sheet_name,
+                header=detected,
+                engine="openpyxl",
+                na_values=na_values,
+                keep_default_na=True,
+            )
         else:
             df = raw_df
 
@@ -196,9 +241,9 @@ def _parse_single_sheet(
     return df
 
 
-def _auto_detect_header_rows(
+def _auto_detect_header_rows_pandas(
     df: pd.DataFrame,
-    max_rows_to_check=5,
+    max_rows_to_check: int = 5,
     str_like_threshold: float = 0.7,
     num_like_threshold: float = 0.3,
 ) -> list[int]:
@@ -206,8 +251,16 @@ def _auto_detect_header_rows(
     Detect likely header rows in a raw DataFrame by inspecting first N rows.
     Returns the row indices (0-based) that likely make up the header.
 
-    NOTE: This is a preliminary approach and needs to be improved for better accuracy.
-    Suggest to use header parameter if known.
+    Note: Uses pandas for Excel header detection (fallback for complex files).
+
+    Args:
+        df: Raw pandas DataFrame.
+        max_rows_to_check: Maximum number of rows to inspect.
+        str_like_threshold: Minimum ratio of string-like cells for header row.
+        num_like_threshold: Maximum ratio of numeric-like cells for header row.
+
+    Returns:
+        List of row indices (0-based) that are likely header rows.
     """
     header_rows = []
 
@@ -228,24 +281,63 @@ def _auto_detect_header_rows(
     return header_rows
 
 
-def get_time_range_tag(time_col: pd.Series) -> str:
+def get_time_range_tag(time_col: pl.Series) -> str:
     """
-    Get the time range of a DataFrame from its time column.
+    Get the time range from a time column.
+
     Args:
-        time_col (pd.Series): The time column of the DataFrame.
+        time_col: A polars Series containing timestamps.
+
     Returns:
-        str: A string representing the time range in the format "YYYY-MM-DDTHHMM-YYYY-MM-DDTHHMM".
+        A string representing the time range in the format "YYYY-MM-DDTHHMM-YYYY-MM-DDTHHMM".
     """
-    time_col = pd.to_datetime(time_col, errors="coerce").dropna()
+    # Convert to datetime if not already, handling parsing errors
+    try:
+        if time_col.dtype != pl.Datetime:
+            time_col = time_col.str.strptime(pl.Datetime, format="%Y-%m-%d %H:%M:%S", strict=False)
+    except Exception:
+        # If conversion fails, try coercion
+        time_col = time_col.cast(pl.Datetime, strict=False)
 
-    if not time_col.empty:
-        first_ts = time_col.iloc[0]
-        last_ts = time_col.iloc[-1]
+    # Drop null values
+    time_col = time_col.drop_nulls()
 
+    if len(time_col) > 0:
+        first_ts = time_col[0]
+        last_ts = time_col[-1]
+
+        # Format timestamps
         first_str = first_ts.strftime("%Y-%m-%dT%H%M")
         last_str = last_ts.strftime("%Y-%m-%dT%H%M")
 
         time_range_tag = f"{first_str}-{last_str}"
     else:
         time_range_tag = "no_valid_timestamps"
+
     return time_range_tag
+
+
+def pandas_to_polars(df: pd.DataFrame) -> pl.DataFrame:
+    """
+    Convert a pandas DataFrame to a polars DataFrame.
+
+    Args:
+        df: A pandas DataFrame.
+
+    Returns:
+        A polars DataFrame.
+    """
+    return pl.from_pandas(df)
+
+
+def polars_to_pandas(df: pl.DataFrame) -> pd.DataFrame:
+    """
+    Convert a polars DataFrame to a pandas DataFrame.
+
+    Args:
+        df: A polars DataFrame.
+
+    Returns:
+        A pandas DataFrame.
+    """
+    return df.to_pandas()

@@ -16,7 +16,7 @@ class LoadEmbeddingsConfig(Config):
         "GasVoidFraction_Dir",
     ]
     add_openmeteo_temperature: bool = False
-    include_temp_in_embedding: bool = False
+    add_temperature_to_embedding: bool = False
     emat_sensor_latitude: float = 48.04951  # Default latitude (e.g., North Dakota)
     emat_sensor_longitude: float = -103.42707  # Default longitude (e.g., North Dakota)
 

@@ -27,6 +27,6 @@ resources:
       field_id: LCU_Foster
   reference_storage:
     config:
-      subfolder: well_test_report
+      subfolder: welltest_report
       reference_base_path: ./data/reference
       field_id: LCU_Foster

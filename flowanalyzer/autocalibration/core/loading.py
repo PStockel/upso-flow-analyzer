@@ -40,9 +40,9 @@ def load_embeddings_from_files(
         embedding_model_dict: Dictionary containing embedding model information:
     """
     embeddings = []
-    if not loading_config.add_openmeteo_temperature and loading_config.include_temp_in_embedding:
+    if not loading_config.add_openmeteo_temperature and loading_config.add_temperature_to_embedding:
         logger.warning(
-            "include_temp_in_embedding is set to True, but add_openmeteo_temperature is False. "
+            "add_temperature_to_embedding is set to True, but add_openmeteo_temperature is False. "
             "Temperature data will not be added to embeddings."
         )
 
@@ -86,7 +86,7 @@ def load_embeddings_from_files(
             embeddings_in_file = add_temperature_to_embeddings(
                 embeddings=embeddings_in_file,
                 temperature_data=temperature_data,
-                include_in_embedding=loading_config.include_temp_in_embedding,
+                add_temperature_to_embedding=loading_config.add_temperature_to_embedding,
                 logger=logger,
             )
 

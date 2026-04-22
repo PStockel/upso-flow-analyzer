@@ -1,4 +1,4 @@
-"""Unit tests for polars utility functions in flowanalyzer.utils.polarsutils."""
+"""Unit tests for tabular utility functions in flowanalyzer.utils.tabularutils."""
 
 from unittest.mock import Mock
 
@@ -6,7 +6,7 @@ import pandas as pd
 import polars as pl
 import pytest
 
-from flowanalyzer.utils.polarsutils import (
+from flowanalyzer.utils.tabularutils import (
     get_time_range_tag,
     load_columns_from_tabular_file,
     load_tabular_file,

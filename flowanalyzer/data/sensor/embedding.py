@@ -298,7 +298,7 @@ def distribute_combined_embedding_to_components(
 
 def get_embeddings_in_time(
     embeddings: list[Embedding],
-    start_time: int,
+    start_time: int | None,
     end_time: int | None,
 ) -> list[Embedding]:
     """
@@ -307,21 +307,28 @@ def get_embeddings_in_time(
 
     Args:
         embeddings (list[Embedding]): List of Embedding objects.
-        start_time (int): Start time in seconds.
+        start_time (int | None): Start time in seconds.
+            If None, it will return all Embeddings from the beginning of the list to the end_time.
         end_time (int | None): End time in seconds.
             If None, it will return all Embeddings from start_time to the end.
 
     Returns:
         list[Embedding]: List of Embedding objects within the specified time range.
     """
-    if end_time:
+    if end_time and start_time and end_time < start_time:
         embedding_in_file = [
             embedding for embedding in embeddings if start_time <= embedding.timestamp < end_time
         ]
-    else:
+    elif end_time is None and start_time:
         embedding_in_file = [
             embedding for embedding in embeddings if start_time <= embedding.timestamp
         ]
+    elif end_time is not None and start_time is None:
+        embedding_in_file = [
+            embedding for embedding in embeddings if embedding.timestamp < end_time
+        ]
+    else:
+        embedding_in_file = embeddings
     return embedding_in_file
 
 

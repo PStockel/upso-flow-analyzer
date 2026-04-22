@@ -25,6 +25,7 @@ def extract_gaslift_data(
         process_data: DataFrame containing the raw process data.
         field_mapping: FieldMapping object containing the mapping of gaslift field names
             to column names in the process_data DataFrame.
+        logger: Logger for logging information during the data extraction process.
 
     Returns:
         Dictionary mapping well names to DataFrames containing only the columns relevant for
@@ -36,7 +37,7 @@ def extract_gaslift_data(
 
         available_columns = [col for col in columns_to_extract if col in process_data.columns]
 
-        gaslift_data_per_well[well_name] = process_data.select(available_columns).clone()
+        gaslift_data_per_well[well_name] = process_data.select(available_columns)
 
     return gaslift_data_per_well
 
@@ -52,7 +53,7 @@ def standardize_gaslift_data(
     and cleaning data, according to the specified configuration parameters.
 
     Args:
-        reference_data: DataFrame containing gaslift data.
+        gaslift_data: DataFrame containing gaslift data.
         well_mapping: Mapping of wells for standardization.
         logger: Logger for logging information during the standardization process.
         config: Configuration parameters for standardization, including parameters for cleaning
@@ -68,22 +69,21 @@ def standardize_gaslift_data(
         logger.warning("Gaslift data is empty. Skipping standardization.")
         return gaslift_data
 
-    df = gaslift_data.clone()
-    logger.info(f"Standardizing gaslift data with {len(df)} rows.")
-    df = convert_gaslift_units(
-        gaslift_data=df,
+    logger.info(f"Standardizing gaslift data with {len(gaslift_data)} rows.")
+    gaslift_data = convert_gaslift_units(
+        gaslift_data=gaslift_data,
         well_mapping=well_mapping,
         logger=logger,
     )
 
-    df = standardize_well_column_names(
-        gaslift_data=df,
+    gaslift_data = standardize_well_column_names(
+        gaslift_data=gaslift_data,
         well_mapping=well_mapping,
         logger=logger,
     )
 
-    df = clean_redundant_rows(
-        dataframe=df, data_columns=well_mapping.columns, config=config, logger=logger
+    gaslift_data = clean_redundant_rows(
+        dataframe=gaslift_data, data_columns=well_mapping.columns, config=config, logger=logger
     )
 
-    return df
+    return gaslift_data

@@ -26,6 +26,7 @@ def extract_reference_data(
         process_data: DataFrame containing the raw process data.
         field_mapping: FieldMapping object containing the mapping of reference field names
             to column names in the process_data DataFrame.
+        logger: Logger for logging information during the data extraction process.
 
     Returns:
         Dictionary mapping separator names to DataFrames containing only the columns relevant for
@@ -37,9 +38,7 @@ def extract_reference_data(
         columns_to_extract.extend([TIME_COLUMN, UNIX_TIME_COLUMN])
         available_columns = [col for col in columns_to_extract if col in process_data.columns]
 
-        reference_data_per_separator[separator_name] = process_data.select(
-            available_columns
-        ).clone()
+        reference_data_per_separator[separator_name] = process_data.select(available_columns)
 
     return reference_data_per_separator
 
@@ -63,7 +62,6 @@ def separate_phases(
     reference_data_separated = {}
     for separator_name, ref_df in reference_data.items():
         separator_mapping = field_mapping.separators[separator_name]
-        ref_df_separated = ref_df.clone()
         ref_df_phases = {}
 
         for phase in PHASE_LIST:
@@ -75,8 +73,8 @@ def separate_phases(
             if phase == "gas":
                 columns.append(separator_mapping.gas_pressure_column)
                 columns.append(separator_mapping.gas_temperature_column)
-            available_columns = [col for col in columns if col in ref_df_separated.columns]
-            ref_df_per_phase = ref_df_separated.select(available_columns).drop_nulls()
+            available_columns = [col for col in columns if col in ref_df.columns]
+            ref_df_per_phase = ref_df.select(available_columns).drop_nulls()
             ref_df_phases[phase] = ref_df_per_phase
 
         reference_data_separated[separator_name] = ref_df_phases
@@ -95,14 +93,13 @@ def standardize_reference_data(
 
     Args:
         reference_data: Dictionary mapping phase names to DataFrames containing reference data for
-        each phase.
+            each phase.
         separator_mapping: Mapping of separators for standardization.
         logger: Logger for logging information during the standardization process.
         config: Configuration object containing standardization parameters.
+
     Returns:
         Dictionary mapping phase names to standardized DataFrames for each phase.
-
-
     """
 
     for phase, phase_data in reference_data.items():

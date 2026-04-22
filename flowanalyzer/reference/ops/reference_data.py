@@ -176,6 +176,8 @@ def save_reference_output_op(
     Args:
         context: Dagster op execution context providing resources and logging.
         reference_data: Dictionary of reference data groups to save.
+        field_mapping: FieldMapping object containing the mapping of field names to column names.
+            Currtently not used in this function but included for future use.
         config: Configuration for output format and storage.
 
     """

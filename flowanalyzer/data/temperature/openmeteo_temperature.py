@@ -114,7 +114,7 @@ def add_temperature_to_bscans(
 def add_temperature_to_embeddings(
     embeddings: list[Embedding],
     temperature_data: pl.DataFrame,
-    include_in_embedding: bool = False,
+    add_temperature_to_embedding: bool = False,
     logger: Logger | None = None,
 ) -> list[Embedding]:
     """Add temperature data to Embeddings based on their timestamps.
@@ -122,8 +122,8 @@ def add_temperature_to_embeddings(
     Args:
         embeddings (list[Embedding]): List of Embeddings to add temperature data to.
         temperature_data (pd.DataFrame): DataFrame containing the temperature data.
-        include_in_embedding (bool, optional): Whether to include temperature in embedding data.
-                                                Defaults to False.
+        add_temperature_to_embedding (bool, optional): Whether to include temperature in embedding
+            data. Defaults to False.
         logger (Optional[Logger], optional): Logger for logging messages. Defaults to None.
 
     Returns:
@@ -139,6 +139,6 @@ def add_temperature_to_embeddings(
 
     for embedding in embeddings:
         embedding.temperature = np.interp(embedding.timestamp, temp_timestamps, temp_values)
-        embedding.add_temperature_to_embedding = include_in_embedding
+        embedding.add_temperature_to_embedding = add_temperature_to_embedding
 
     return embeddings

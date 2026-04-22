@@ -200,7 +200,7 @@ def _(mo):
 
 @app.cell
 def _(pl):
-    pl.read_parquet(f"./data/results/XTO_Muller/cleaned_welltest/welltest_Muller.parquet")
+    pl.read_parquet(f"./data/results/LCU_Foster/cleaned_welltest/welltest_Foster.parquet")
     return
 
 
@@ -296,10 +296,10 @@ def _(END_DATE, START_DATE, STORAGE_ACCOUNT, pl):
 
 
     df_gaslift = pl.scan_parquet(
-        f"./data/results/LCU_Foster/wells/FOSTER 2-28H WELL/cleaned_gaslift/gaslift_2026-01-21.parquet",
+        f"./data/results/XTO_Muller/wells/Muller 31x-12C/cleaned_gaslift/*.parquet",
         storage_options={
             "account_name": STORAGE_ACCOUNT,
-        },extra_columns="ignore"
+        },missing_columns="insert"
     )
 
     df_gaslift_plot = (
@@ -307,6 +307,7 @@ def _(END_DATE, START_DATE, STORAGE_ACCOUNT, pl):
             "time",
             "unix_timestamp",
             "casing_pressure_psia",
+            "tubing_pressure_psia"
         )
         .filter(
             pl.col("time").is_between(START_DATE.date(), END_DATE.date()),
@@ -323,11 +324,11 @@ def _(df_gaslift_plot, px):
     px.scatter(
         df_gaslift_plot,
         x="time",
-        y="casing_pressure_psia",
-        title=f"Casing Pressure over Time ",
+        y="tubing_pressure_psia",
+        title=f"Well Head Pressure over Time ",
         labels={
             "time": "Timestamp",
-            "casing_pressure_psia": "Casing Pressure [psig] ",
+            "tubing_pressure_psia": "Well head Pressure [psig] ",
         },
     )
     return

@@ -144,8 +144,11 @@ def load_flowregime_data_from_storage(
             'slowslug_regime', or 'trend_regime'
         output_storage: DataStorage instance where flow regimes parquet files are stored
 
-    returns:
+    Returns:
         Flowregime data as polars dataframe
+
+    Raises:
+        FileNotFoundError: If no parquet files are found for the specified metric and regime.
     """
 
     file_list = output_storage.ls(recursive=True)
