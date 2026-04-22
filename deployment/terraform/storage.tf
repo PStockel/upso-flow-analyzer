@@ -44,7 +44,7 @@ data "azurerm_subnet" "private_endpoints" {
 
 module "data_storage_account" {
   source           = "registry.terraform.io/Azure/avm-res-storage-storageaccount/azurerm"
-  version          = "0.6.7"
+  version          = "0.6.8"
   enable_telemetry = false
 
   name                = module.naming_azurerm_storage_account_iothub_data.storage_account.name
